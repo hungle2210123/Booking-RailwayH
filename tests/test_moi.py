@@ -1166,3 +1166,10 @@ def test_add_direct_guest_without_room_type(client, throwaway):
     assert got[0] == '506' and got[1] == 3
     src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
     assert "'Khách trực tiếp'" in src and 'M.addRooms = () =>' in src
+
+
+def test_calendar_bar_shows_guest_says_paid():
+    """Owner Nov 29: a guest ticked "Khách báo đã trả" in the Cần thu box must also show on the calendar bars below
+    (purple ☑ instead of the red ₫), so rooms and payments are checked in one place."""
+    src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
+    assert "b.claimed ? ['☑', '#7C3AED']" in src and 'Khách báo đã trả (chưa bấm Đã thu)' in src
