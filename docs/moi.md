@@ -292,3 +292,14 @@ rooms Hội Vũ 101/102 stayed on it although the server list was already right.
   the house + guests who left ≤ 10 days ago not marked paid, ☑ "khách báo đã trả" tick = pay claim, its own sum) then the
   calendar. The Thu tiền page (tab 'pay') is gone from the computer: sidebar item = "Nộp & Chi" (/chi-tieu); old 'pay' → 'cal'.
   Doanh thu: one card per apartment, "So sánh các căn" table, and the day calendar can show one apartment (`S.revApt`).
+
+## 🛏 Empty rooms in "Trả" + iPhone bars fix (owner Nov 29)
+- Chi tiết ngày › Trả ↔ Đến: a room nobody slept in the night before (`emptyPrev`) gets a grey dashed line in "Trả"
+  ("101 · Trống đêm qua" + "→ đón <khách>" / "Sẵn sàng đón khách" / "Vẫn trống đêm nay"); header "Trả · 0 + 2 trống".
+  Both columns sorted by room number. A guest without a room number last night → only "N phòng trống (chưa ghi số phòng)".
+- `vfix` (moi.html, before renderNav): iOS home-screen app sometimes keeps a short viewport after the keyboard / coming
+  back → bottom bar, Tải lại, Tìm khách float mid-screen. A 1-px bottom probe vs the largest value seen → 1-px scroll
+  nudge, then `body.vfix` + `--vfix` translateY on the bars. Home-screen app only, never while a field is focused.
+- ➕ Khách mới form (same day): only Tên + ngày + Tổng tiền required; quick "Đêm qua / Đêm nay / Đêm mai"; apartment
+  chips then room chips (red = taken those nights, with the guest's first name); phone / booking code / loại phòng folded
+  in "Thêm chi tiết". Empty loại phòng → "Khách trực tiếp · <căn>" (the server needs one). Room → `/api/moi/room`.

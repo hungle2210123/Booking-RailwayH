@@ -1,4 +1,5 @@
 """/moi — the new phone-first app (owner, Oct 26). Old pages stay; data and actions are shared with them."""
+import pathlib
 import pytest
 from sqlalchemy import text
 
@@ -1135,3 +1136,33 @@ def test_ask_whatsapp_from_phone(client, db, booking, app_module):
         A.mail_notify = real
         db.session.execute(text("DELETE FROM ext_chat_jobs WHERE booking_id = :b"), {'b': bid})
         db.session.commit()
+
+
+def test_day_view_empty_rooms_and_iphone_bar_fix():
+    """Owner Nov 29: (1) a room nobody slept in the night before still gets a line in "Trả" ("101 · Trống đêm qua") so
+    Trả and Đến can be matched room by room; (2) the bottom bar / Tải lại / Tìm khách floated half-way up the iPhone
+    screen → vfix measures the gap and moves them back down (home-screen app only, never while typing)."""
+    import pathlib
+    src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
+    assert 'const emptyPrev = (a) =>' in src and "Trống ${prevN}" in src and 'trống</span>' in src
+    assert '(function vfix()' in src and 'body.vfix .nav' in src and "display-mode: standalone" in src
+    assert 'typing()' in src   # never moves the bars while the keyboard is open
+
+
+@pytest.mark.db_write
+def test_add_direct_guest_without_room_type(client, throwaway):
+    """Owner Nov 29: a guest booked directly (not Booking) stayed in 25HV room 103 but could not be added — "Loại phòng"
+    was missing. The phone form now sends "Khách trực tiếp · <căn>" when it is empty, then puts the guest in the room
+    tapped (/api/moi/room)."""
+    bid = throwaway()
+    r = client.post('/api/booking_from_photo/save', json={
+        'booking_id': bid, 'guest_name': 'ZZ Test Direct', 'checkin_date': '2030-02-10', 'checkout_date': '2030-02-11',
+        'listing': 'Khách trực tiếp · 25HV', 'room_amount': '500000', 'phone': ''})
+    assert r.status_code == 200 and r.get_json()['success'], r.get_json()
+    q = client.post('/api/moi/room', json={'booking_id': bid, 'apartment_id': 506, 'room_no': 3})
+    assert q.status_code == 200, q.get_json()
+    from core.models import db
+    got = db.session.execute(text("SELECT actual_apartment, room_no FROM bookings WHERE booking_id = :b"), {'b': bid}).fetchone()
+    assert got[0] == '506' and got[1] == 3
+    src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
+    assert "'Khách trực tiếp'" in src and 'M.addRooms = () =>' in src

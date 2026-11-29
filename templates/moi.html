@@ -22,6 +22,11 @@ html,body{margin:0;background:#F4F5F8;color:#0E1525;font-family:'Be Vietnam Pro'
 button{font-family:inherit;cursor:pointer;touch-action:manipulation;color:inherit}
 a{color:#1D4ED8}
 .num{font-variant-numeric:tabular-nums}
+/* 📱 iPhone bars jumping up (owner Nov 29): after the keyboard / coming back to the app, iOS sometimes keeps a short
+   viewport → the bottom bar, Tải lại, Tìm khách float in the middle of the screen. JS (vfix, end of script) measures the
+   gap and moves them back down by --vfix until iOS fixes itself. */
+body.vfix .nav,body.vfix .reload,body.vfix #float>*,body.vfix .toast,body.vfix .undo{transform:translateY(var(--vfix,0px))}
+body.vfix .ov{bottom:calc(0px - var(--vfix,0px))}
 #app{max-width:780px;margin:0 auto;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 body.wide #app{max-width:1180px}
 .card{background:#fff;border-radius:20px;box-shadow:0 1px 2px rgba(14,21,37,.05),0 10px 30px rgba(14,21,37,.06)}
@@ -75,6 +80,7 @@ body.wide #app{max-width:1180px}
 .colh{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;margin-bottom:2px}
 .g{display:block;width:100%;text-align:left;border:none;background:transparent;padding:8px 0;border-top:1px solid #F1F2F5}
 .colh+.g{border-top:none}
+div.gfree{cursor:default}.gfree .gn{color:#64748B}.gfree .g2{color:#94A3B8}
 .g1{display:flex;align-items:center;gap:6px;min-width:0}
 .gn{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
 .g2{font-size:12px;color:#475569;margin-top:2px;padding-left:14px}.g2 b{color:#0E1525}
@@ -176,6 +182,15 @@ textarea.note{width:100%;min-height:70px;border-radius:12px;border:1.5px solid #
 .fld{display:block;margin-top:10px}.fld span{display:block;font-size:12px;font-weight:700;color:#475569;margin-bottom:4px}
 .fld input,.fld select{width:100%;min-height:46px;border-radius:12px;border:1.5px solid #E2E5EB;padding:0 12px;font-size:16px;font-family:inherit;background:#fff;color:#0E1525}
 .fld2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+/* ➕ Khách mới (owner Nov 29: "không thêm được vì thiếu loại phòng — làm đơn giản hơn") */
+.fld input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;display:flex;align-items:center;font-size:15px!important}
+.fqd{display:flex;gap:6px;margin-top:10px}.fqd button{flex:1;min-height:38px;border-radius:10px;border:1.5px solid #E2E5EB;background:#F7F8FA;font-size:13px;font-weight:800}
+.fhint{font-size:12px;font-weight:700;color:#64748B;margin-top:4px}
+.fapt{display:flex;flex-wrap:wrap;gap:6px}.fapt button,.frm button{min-height:42px;padding:0 12px;border-radius:12px;border:1.5px solid #E2E5EB;background:#fff;font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:6px}
+.fapt button.on{border-color:#0E1525;background:#0E1525;color:#fff}
+.frm{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:8px;border-top:1px dashed #E2E5EB}
+.frm button.on{border-color:#15803D;background:#15803D;color:#fff}.frm button.busy{color:#B91C1C;border-color:#FECACA;background:#FEF2F2}
+.fmore{margin-top:12px;border:1.5px solid #EEF0F4;border-radius:12px;padding:10px 12px}.fmore summary{font-size:13px;font-weight:800;color:#475569;cursor:pointer}
 a.big{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:99999;max-width:520px;margin:0 auto;background:#0E1525;color:#fff;border-radius:14px;padding:12px 16px;font-size:13px;font-weight:700;box-shadow:0 10px 30px rgba(14,21,37,.3)}
 /* sheets */
@@ -357,18 +372,47 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.open = (id) => { S.sel = id; S.move = false; S.pick = null; S.edit = null; renderSheet(); };
   M.close = () => { if (S.staffOn || S.cleanSetup) setTimeout(M_staffBadge, 300); S.pm = null; S.depPot = null; S.depBook = false; S.calSheet = false; S.staffOn = false; S.cleanSetup = null; S.sel = null; S.collect = null; S.aptSheet = false; S.etaFor = null; S.adding = false; renderSheet(); renderFloat(); };
   M.add = () => { S.sel = null; S.adding = true; renderSheet(); setTimeout(() => { const i = $('#fName'); if (i) i.focus(); }, 50); };
+  // ➕ Khách mới (owner Nov 29): only name + dates + price needed; apartment and room are tapped (rooms already taken on
+  // those nights in red); "Loại phòng" is optional (empty = "Khách trực tiếp · <căn>").
+  M.addDates = (a, b) => { $('#fCi').value = a; $('#fCo').value = b; M.addRooms(); };
+  M.addPick = (aid, no) => {
+    const fa = $('#fApt'), fr = $('#fRoom');
+    if (no == null) { fa.value = String(fa.value) === String(aid) ? '' : aid; fr.value = ''; }
+    else fr.value = String(fr.value) === String(no) ? '' : no;
+    M.addRooms();
+  };
+  M.addRooms = () => {
+    const el = $('#fRooms'); if (!el) return;
+    const ci = $('#fCi').value, co = $('#fCo').value, n = ci && co ? Math.round((Date.parse(co) - Date.parse(ci)) / 864e5) : 0;
+    const amt = +($('#fAmt').value || '').replace(/\D/g, '');
+    $('#fNights').textContent = n > 0 ? `${n} đêm · ${dm(offOf(ci))} → ${dm(offOf(co))}${amt ? ' · ' + fmt(amt) + (n > 1 ? ' (' + fmt(amt / n) + '/đêm)' : '') : ''}` : 'Ngày đi phải sau ngày đến';
+    const aid = +$('#fApt').value || 0, no = +$('#fRoom').value || 0, a0 = offOf(ci), a1 = offOf(co);
+    const who = (aa, r) => B.find((o) => !o.du && o.apt === aa && o.room_no === r && o.ciO < a1 && a0 < o.coO);
+    let h = `<div class="fapt">${APT.map((a) => `<button type="button" class="${aid === a.id ? 'on' : ''}" onclick="M.addPick(${a.id})"><span class="dot" style="background:${a.color}"></span>${esc(a.short || a.name)}</button>`).join('')}</div>`;
+    const a = aptById[aid];
+    if (a) h += `<div class="frm">${Array.from({ length: a.rooms }, (_, k) => { const r = k + 1, o = n > 0 && who(a.id, r);
+      return `<button type="button" class="${no === r ? 'on' : o ? 'busy' : ''}" onclick="M.addPick(${a.id},${r})">${esc(rn(a.id, r))}${o ? ' · ' + esc(o.name.split(' ')[0]) : ''}</button>`; }).join('')}</div>`;
+    el.innerHTML = h;
+  };
   M.addSave = async (btn) => {
     const v = (id) => ($('#' + id).value || '').trim();
-    const body = { guest_name: v('fName'), checkin_date: v('fCi'), checkout_date: v('fCo'), listing: v('fListing'),
+    const aid = v('fApt'), no = v('fRoom'), a = aptById[+aid];
+    const body = { guest_name: v('fName'), checkin_date: v('fCi'), checkout_date: v('fCo'),
+                   listing: v('fListing') || ('Khách trực tiếp' + (a ? ' · ' + (a.short || a.name) : '')),
                    room_amount: v('fAmt').replace(/\D/g, ''), phone: v('fPhone'), booking_id: v('fBid') };
-    if (!body.guest_name || !body.checkin_date || !body.checkout_date) return toast('Cần tên khách, ngày đến và ngày đi');
-    if (body.checkout_date <= body.checkin_date) return toast('Ngày đi phải sau ngày đến');
+    if (!body.guest_name) { $('#fName').focus(); return toast('Cần tên khách'); }
+    if (!body.checkin_date || !body.checkout_date || body.checkout_date <= body.checkin_date) return toast('Ngày đi phải sau ngày đến');
+    if (!+body.room_amount) { $('#fAmt').focus(); return toast('Cần tổng tiền (để tính doanh thu)'); }
     btn.disabled = true; btn.textContent = 'Đang lưu…';
     const r = await post('/api/booking_from_photo/save', body);
     if (!r.ok) { btn.disabled = false; btn.textContent = 'Lưu khách'; return toast('Lỗi: ' + (r.j.error || r.j.message || 'không lưu được')); }
-    const apt = v('fApt');
-    if (apt && r.j.booking_id) await post('/api/set_actual_apartment', { booking_id: r.j.booking_id, actual_apartment: apt });
-    S.adding = false; renderSheet(); toast((r.j.action === 'created' ? 'Đã thêm ' : 'Đã cập nhật ') + body.guest_name); await load(true);
+    const bid = r.j.booking_id;
+    if (bid && aid && no) {
+      let q = await post('/api/moi/room', { booking_id: bid, apartment_id: +aid, room_no: +no });
+      if (q.status === 409 && confirm((q.j.error || 'Phòng đã có khách') + '\n\nVẫn xếp vào đây?')) q = await post('/api/moi/room', { booking_id: bid, apartment_id: +aid, room_no: +no, force: true });
+      if (!q.ok) await post('/api/set_actual_apartment', { booking_id: bid, actual_apartment: aid });
+    } else if (bid && aid) await post('/api/set_actual_apartment', { booking_id: bid, actual_apartment: aid });
+    S.adding = false; renderSheet(); toast((r.j.action === 'created' ? 'Đã thêm ' : 'Đã cập nhật ') + body.guest_name + (a ? ' · ' + (a.short || a.name) + (no ? ' ' + rn(a.id, +no) : '') : '')); await load(true);
   };
   M.place = async (id, aid) => {
     const b = byId[id]; const r = await post('/api/set_actual_apartment', { booking_id: id, actual_apartment: String(aid) });
@@ -790,6 +834,37 @@ button.info.on{border-color:#0E1525;background:#fff}
     $('#app').innerHTML = v;
     renderNav(); renderFloat();
   }
+  // 📱 vfix (owner Nov 29, screenshots: the bottom bar half-way up the screen). iOS (home-screen app) sometimes keeps the
+  // page's "window" shorter than the screen after the keyboard closed / the app came back → every bar stuck to the bottom
+  // floats up. A 1-px probe stuck to the bottom shows where iOS thinks the bottom is; the largest value seen (same
+  // orientation, no keyboard) is the real bottom. Gap → first a 1-px scroll (often makes iOS fix itself), still a gap →
+  // the bars are moved down by the gap (CSS --vfix). Never while a text field has the keyboard open.
+  (function vfix() {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;pointer-events:none;visibility:hidden';
+    document.body.appendChild(probe);
+    // only in the home-screen app: in Safari the toolbars change the height on purpose
+    const app = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    const best = {}; let nudged = 0, on = 0;
+    const typing = () => { const a = document.activeElement; return !!(a && a.matches && a.matches('input,textarea,select,[contenteditable="true"]')); };
+    function set(px) { if (px === on) return; on = px; document.body.style.setProperty('--vfix', px + 'px'); document.body.classList.toggle('vfix', px > 0); }
+    function check() {
+      const k = window.innerWidth > window.innerHeight ? 'l' : 'p';
+      const bot = Math.round(probe.getBoundingClientRect().bottom);
+      if (typing()) { set(0); return; }
+      if (!best[k] || bot > best[k]) best[k] = bot;
+      const gap = best[k] - bot;
+      if (gap <= 6 || gap > best[k] * 0.6) { set(0); return; }
+      if (!on && Date.now() - nudged > 2000) { nudged = Date.now(); window.scrollBy(0, 1); window.scrollBy(0, -1); setTimeout(check, 120); return; }
+      set(app ? gap : 0);
+    }
+    ['resize', 'scroll', 'pageshow', 'orientationchange'].forEach((e) => window.addEventListener(e, () => setTimeout(check, 60), { passive: true }));
+    if (window.visualViewport) ['resize', 'scroll'].forEach((e) => window.visualViewport.addEventListener(e, () => setTimeout(check, 60)));
+    document.addEventListener('focusout', () => { setTimeout(check, 350); setTimeout(check, 900); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { setTimeout(check, 200); setTimeout(check, 1000); } });
+    setInterval(check, 1500);
+    setTimeout(check, 300);
+  })();
   function renderNav() {
     const todoMsg = B.filter((b) => b.ciO === 0 && !b.unreach && stOf(b).k === 'todo').length;
     const unpaid = payItems().filter((b) => payStatus(b) !== 'paid').length;
@@ -901,13 +976,36 @@ button.info.on{border-color:#0E1525;background:#fff}
           <div class="g2 num">${b.nights} đêm · <b>${short(b.per_night)}</b>/đêm${b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : ''}</div>
           <div class="g3">${esc(b.listing)}</div>
           ${kind === 'in' ? `<div class="g4" style="color:${st.c === '#F59E0B' ? '#B45309' : st.c}">${st.line}</div>` : (b.paid ? '' : '<div class="g4" style="color:#DC2626">Chưa thu</div>')}${remLine(b)}</div>`; };
+      // 🛏 owner Nov 29: a room EMPTY the night before has no guest leaving → it still gets a line in "Trả"
+      // ("Phòng 101 · trống đêm qua") so Trả and Đến can be matched room by room; both columns sorted by room number.
+      const byRoom = (p, q) => (p.room_no || 99) - (q.room_no || 99);
+      const prevN = d === 0 ? 'đêm qua' : 'đêm ' + dm(d - 1);
+      const emptyRow = (a, no, cnt) => { const inc = ins.find((b) => b.apt === a.id && b.room_no === no);
+        const tonight = B.some((b) => b.apt === a.id && b.room_no === no && !b.du && inHouse(b, d));
+        const loose = ins.filter((b) => b.apt === a.id && !b.room_no).length;   // arriving, no room number yet
+        return `<div class="g gfree"><div class="g1"><span class="dot" style="background:#fff;border:1.5px dashed #94A3B8"></span><span class="gn">${no ? esc(rn(a.id, no)) : cnt + ' phòng trống'}</span></div>
+          <div class="g2">Trống ${prevN}${no ? '' : ' (chưa ghi số phòng)'}</div>
+          <div class="g4" style="color:${inc || tonight || loose ? '#15803D' : '#64748B'}">${inc ? '→ đón ' + esc(inc.name.split(' ')[0]) : tonight ? 'Có khách ở đêm nay' : loose ? 'Sẵn sàng đón khách' : 'Vẫn trống đêm nay'}</div></div>`; };
+      const emptyPrev = (a) => {   // rooms of this apartment nobody slept in the night before day d
+        const last = B.filter((b) => b.apt === a.id && !b.du && inHouse(b, d - 1));
+        const free = a.rooms - last.length;
+        if (free <= 0) return [];
+        if (last.some((b) => !b.room_no)) return [{ no: 0, n: free }];   // some guest without a room number → only the count is sure
+        const out = [];
+        for (let n = 1; n <= a.rooms; n++) if (!last.some((b) => b.room_no === n)) out.push({ no: n });
+        return out;
+      };
       APT.forEach((a) => {
-        const o = outs.filter((b) => b.apt === a.id), i = ins.filter((b) => b.apt === a.id);
+        const o = outs.filter((b) => b.apt === a.id).sort(byRoom), i = ins.filter((b) => b.apt === a.id).sort(byRoom);
+        const ep = emptyPrev(a), epN = ep.reduce((t, e) => t + (e.n || 1), 0);
+        const oRows = [...o.map((b) => ({ no: b.room_no || 99, h: row(b, 'out') })),
+          ...ep.map((e) => ({ no: e.no || 98, h: emptyRow(a, e.no, e.n) }))]
+          .sort((p, q) => p.no - q.no).map((x) => x.h).join('');
         const used = B.filter((b) => b.apt === a.id && inHouse(b, d)).length, over = used > a.rooms;
         h += `<div class="card ab"><div class="abh"><span class="dot" style="width:12px;height:12px;background:${a.color}"></span><b>${esc(a.name)}</b>
           <span class="cells">${Array.from({ length: a.rooms }, (_, k) => `<i style="background:${k < used ? (over ? '#DC2626' : a.color) : '#E5E7EB'}"></i>`).join('')}</span>
           <em class="num" style="color:${over ? '#DC2626' : '#475569'}">${over ? 'vượt ' + (used - a.rooms) : 'đã xếp ' + used + '/' + a.rooms}</em></div>
-          <div class="cols"><div class="col"><div class="colh" style="color:#64748B">Trả · ${o.length}</div>${o.map((b) => row(b, 'out')).join('') || '<div style="font-size:13px;color:#94A3B8;padding:6px 0">—</div>'}</div>
+          <div class="cols"><div class="col"><div class="colh" style="color:#64748B">Trả · ${o.length}${epN ? `<span style="color:#94A3B8"> + ${epN} trống</span>` : ''}</div>${oRows || '<div style="font-size:13px;color:#94A3B8;padding:6px 0">—</div>'}</div>
           <div class="col"><div class="colh" style="color:#15803D">Đến · ${i.length}</div>${i.map((b) => row(b, 'in')).join('') || '<div style="font-size:13px;color:#94A3B8;padding:6px 0">—</div>'}</div></div></div>`;
       });
       const oNone = outs.filter((b) => !b.apt);
@@ -1604,12 +1702,18 @@ button.info.on{border-color:#0E1525;background:#fff}
         <div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><div class="kick" style="color:#64748B">THÊM ĐẶT PHÒNG</div><div style="font-size:20px;font-weight:800">Khách mới</div></div><button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>
         <button type="button" onclick="M.photo()" style="display:flex;align-items:center;justify-content:center;margin-top:12px;min-height:48px;border-radius:12px;border:1.5px dashed #94A3B8;font-size:13px;font-weight:800;color:#0E1525;background:#fff;width:100%">Thêm từ ảnh chụp app Booking (tự điền)</button>
         <label class="fld"><span>Tên khách *</span><input id="fName" autocomplete="off"></label>
-        <div class="fld2"><label class="fld"><span>Ngày đến *</span><input id="fCi" type="date" value="${iso(0)}"></label><label class="fld"><span>Ngày đi *</span><input id="fCo" type="date" value="${iso(1)}"></label></div>
-        <label class="fld"><span>Loại phòng (như trên Booking)</span><input id="fListing" list="fLst" autocomplete="off"><datalist id="fLst">${lst.map((x) => `<option value="${esc(x)}"></option>`).join('')}</datalist></label>
-        <div class="fld2"><label class="fld"><span>Tổng tiền (đ)</span><input id="fAmt" inputmode="numeric" placeholder="vd 1500000"></label><label class="fld"><span>Số điện thoại</span><input id="fPhone" type="tel" placeholder="+84…"></label></div>
-        <div class="fld2"><label class="fld"><span>Xếp vào căn</span><select id="fApt"><option value="">Chưa xếp</option>${APT.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>
-          <label class="fld"><span>Mã đặt phòng (nếu có)</span><input id="fBid" inputmode="numeric" placeholder="để trống = mã tạm"></label></div>
+        <div class="fqd">${[['Đêm qua', -1, 0], ['Đêm nay', 0, 1], ['Đêm mai', 1, 2]].map(([l, a, b]) => `<button type="button" onclick="M.addDates('${iso(a)}','${iso(b)}')">${l}</button>`).join('')}</div>
+        <div class="fld2"><label class="fld"><span>Ngày đến *</span><input id="fCi" type="date" value="${iso(0)}" onchange="M.addRooms()"></label><label class="fld"><span>Ngày đi *</span><input id="fCo" type="date" value="${iso(1)}" onchange="M.addRooms()"></label></div>
+        <div id="fNights" class="fhint"></div>
+        <label class="fld"><span>Tổng tiền *</span><input id="fAmt" inputmode="numeric" placeholder="vd 1500000" oninput="M.addRooms()"></label>
+        <div class="fld"><span>Căn hộ · phòng (chạm để chọn)</span><div id="fRooms"></div></div>
+        <input type="hidden" id="fApt" value=""><input type="hidden" id="fRoom" value="">
+        <details class="fmore"><summary>Thêm chi tiết (không bắt buộc): số điện thoại, mã đặt phòng, loại phòng</summary>
+          <label class="fld"><span>Số điện thoại</span><input id="fPhone" type="tel" placeholder="+84…"></label>
+          <label class="fld"><span>Mã đặt phòng Booking</span><input id="fBid" inputmode="numeric" placeholder="để trống = khách ngoài (mã tạm)"></label>
+          <label class="fld"><span>Loại phòng</span><input id="fListing" list="fLst" autocomplete="off" placeholder="để trống = Khách trực tiếp"><datalist id="fLst">${lst.map((x) => `<option value="${esc(x)}"></option>`).join('')}</datalist></label></details>
         <button class="big" onclick="M.addSave(this)" style="margin-top:16px;background:#0E1525;color:#fff">Lưu khách</button></div></div>`;
+      setTimeout(() => M.addRooms(), 0);
       return;
     }
     if (S.depPot && S.dep && S.dep.pots) {
