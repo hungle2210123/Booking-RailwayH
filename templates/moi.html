@@ -22,11 +22,12 @@ html,body{margin:0;background:#F4F5F8;color:#0E1525;font-family:'Be Vietnam Pro'
 button{font-family:inherit;cursor:pointer;touch-action:manipulation;color:inherit}
 a{color:#1D4ED8}
 .num{font-variant-numeric:tabular-nums}
-/* 📱 iPhone bars jumping up (owner Nov 29): after the keyboard / coming back to the app, iOS sometimes keeps a short
-   viewport → the bottom bar, Tải lại, Tìm khách float in the middle of the screen. JS (vfix, end of script) measures the
-   gap and moves them back down by --vfix until iOS fixes itself. */
-body.vfix .nav,body.vfix .reload,body.vfix #float>*,body.vfix .toast,body.vfix .undo{transform:translateY(var(--vfix,0px))}
-body.vfix .ov{bottom:calc(0px - var(--vfix,0px))}
+/* 📱 Bars jumping (owner Nov 29 + Nov 30): iOS home-screen apps sometimes misplace everything stuck to the bottom
+   (tab bar, Tải lại, Tìm khách) after the keyboard / coming back — up in the middle, or pushed below the screen.
+   Fix: the PAGE never scrolls (html/body fixed to the screen), only #app scrolls inside → the bars always sit on the
+   real screen edge. (Nov 29's measuring fix moved them by a wrong amount — removed.) */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+#app{position:fixed;top:0;left:0;right:0;bottom:0;margin:0 auto;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
 #app{max-width:780px;margin:0 auto;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 body.wide #app{max-width:1180px}
 .card{background:#fff;border-radius:20px;box-shadow:0 1px 2px rgba(14,21,37,.05),0 10px 30px rgba(14,21,37,.06)}
@@ -366,7 +367,7 @@ button.info.on{border-color:#0E1525;background:#fff}
                          el.textContent = t; clearTimeout(toastT); toastT = setTimeout(() => el.remove(), 2600); };
   const M = window.M = {};
   M.reload = async () => { const b = $('#reload'); b.classList.add('busy'); await load(true); b.classList.remove('busy'); toast('Đã tải dữ liệu mới nhất'); };
-  M.tab = (t) => { S.tab = t; S.pick = null; LS.set('tab', t); render(); window.scrollTo(0, 0); load(true); };
+  M.tab = (t) => { S.tab = t; S.pick = null; LS.set('tab', t); render(); $('#app').scrollTop = 0; load(true); };
   M.set = (k, v) => { S[k] = v; if (k === 'calView') LS.set(k, v); render(); };
   M.day = (d) => { S.day = Math.max(0, Math.min(20, d)); render(); };
   M.open = (id) => { S.sel = id; S.move = false; S.pick = null; S.edit = null; renderSheet(); };
@@ -834,37 +835,12 @@ button.info.on{border-color:#0E1525;background:#fff}
     $('#app').innerHTML = v;
     renderNav(); renderFloat();
   }
-  // 📱 vfix (owner Nov 29, screenshots: the bottom bar half-way up the screen). iOS (home-screen app) sometimes keeps the
-  // page's "window" shorter than the screen after the keyboard closed / the app came back → every bar stuck to the bottom
-  // floats up. A 1-px probe stuck to the bottom shows where iOS thinks the bottom is; the largest value seen (same
-  // orientation, no keyboard) is the real bottom. Gap → first a 1-px scroll (often makes iOS fix itself), still a gap →
-  // the bars are moved down by the gap (CSS --vfix). Never while a text field has the keyboard open.
-  (function vfix() {
-    const probe = document.createElement('div');
-    probe.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;pointer-events:none;visibility:hidden';
-    document.body.appendChild(probe);
-    // only in the home-screen app: in Safari the toolbars change the height on purpose
-    const app = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-    const best = {}; let nudged = 0, on = 0;
-    const typing = () => { const a = document.activeElement; return !!(a && a.matches && a.matches('input,textarea,select,[contenteditable="true"]')); };
-    function set(px) { if (px === on) return; on = px; document.body.style.setProperty('--vfix', px + 'px'); document.body.classList.toggle('vfix', px > 0); }
-    function check() {
-      const k = window.innerWidth > window.innerHeight ? 'l' : 'p';
-      const bot = Math.round(probe.getBoundingClientRect().bottom);
-      if (typing()) { set(0); return; }
-      if (!best[k] || bot > best[k]) best[k] = bot;
-      const gap = best[k] - bot;
-      if (gap <= 6 || gap > best[k] * 0.6) { set(0); return; }
-      if (!on && Date.now() - nudged > 2000) { nudged = Date.now(); window.scrollBy(0, 1); window.scrollBy(0, -1); setTimeout(check, 120); return; }
-      set(app ? gap : 0);
-    }
-    ['resize', 'scroll', 'pageshow', 'orientationchange'].forEach((e) => window.addEventListener(e, () => setTimeout(check, 60), { passive: true }));
-    if (window.visualViewport) ['resize', 'scroll'].forEach((e) => window.visualViewport.addEventListener(e, () => setTimeout(check, 60)));
-    document.addEventListener('focusout', () => { setTimeout(check, 350); setTimeout(check, 900); });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { setTimeout(check, 200); setTimeout(check, 1000); } });
-    setInterval(check, 1500);
-    setTimeout(check, 300);
-  })();
+  // 📱 after the keyboard closes iOS may leave the screen shifted; the page itself never scrolls (#app does), so putting
+  // it back to 0 is always safe (owner Nov 30).
+  const kbReset = () => { if (window.scrollY || (window.visualViewport && window.visualViewport.offsetTop)) window.scrollTo(0, 0); };
+  document.addEventListener('focusout', () => { setTimeout(kbReset, 100); setTimeout(kbReset, 500); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(kbReset, 200); });
+  window.addEventListener('pageshow', () => setTimeout(kbReset, 200));
   function renderNav() {
     const todoMsg = B.filter((b) => b.ciO === 0 && !b.unreach && stOf(b).k === 'todo').length;
     const unpaid = payItems().filter((b) => payStatus(b) !== 'paid').length;

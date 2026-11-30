@@ -1145,8 +1145,9 @@ def test_day_view_empty_rooms_and_iphone_bar_fix():
     import pathlib
     src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
     assert 'const emptyPrev = (a) =>' in src and "Trống ${prevN}" in src and 'trống</span>' in src
-    assert '(function vfix()' in src and 'body.vfix .nav' in src and "display-mode: standalone" in src
-    assert 'typing()' in src   # never moves the bars while the keyboard is open
+    # Nov 30: the measuring fix pushed the bars BELOW the screen → replaced: the page never scrolls, #app does
+    assert 'vfix' not in src and 'html,body{height:100%;overflow:hidden' in src
+    assert '#app{position:fixed;top:0;left:0;right:0;bottom:0' in src and 'window.scrollTo(0, 0); };' in src
 
 
 @pytest.mark.db_write
