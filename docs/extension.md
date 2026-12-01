@@ -337,3 +337,13 @@ when something changed (+ toast "Danh sách nhắn vừa cập nhật").
 - Test `test_commission_from_reservation_page_and_list_labels`.
 Nov 28 (owner: "vẫn không thấy khách nào" — the 2 clicked guests were Báo hủy): `/api/moi/after_stay?list=1` shows the
 listed guests WHATEVER their state (only 'deleted' left out), with `state` (Báo hủy / Đã hủy / Không đến) as a red tag.
+
+## 1.62 — "Show phone number" on an ENGLISH Booking page (owner Dec 1)
+Both guests of Dec 1 (Rose Marie Turla 5966719097, Imad Kouzaz 6805617623, account NgoTri) got no number: since that
+morning Booking showed the reservation page in English ("Reservation details" — up to Nov 30 it was Vietnamese, likely
+reset by the profile-data clear of 1.54), and `autoRevealTry` only searched `button, a, [role=button]` → no click; the
+7:00 run fell back to the picture without the number. Now `findRevealEl()`: any visible small element (button, a,
+role=button/link, span, div, p, u, label) whose text has the reveal words, the innermost, then its nearest clickable
+parent ([tabindex] too) or itself. Not found although the words are on the page → `revealMissNote` sends the HTML
+around them once (emails masked) → `/api/ext/reveal_miss` (p02) keeps the last 10 in moi_settings `ext_reveal_miss`.
+If numbers are still missing: read that key, it shows the exact button.

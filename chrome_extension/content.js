@@ -601,7 +601,7 @@
   // Chỉ phản ứng khi bạn bấm đúng nút "Hiển thị số điện thoại"; số hiện ra sau đó một chút.
   document.addEventListener('click', e => {
     if (host.contains(e.target)) return;
-    const el = e.target.closest ? e.target.closest('button, a, [role="button"], span') : null;
+    const el = e.target.closest ? e.target.closest('button, a, [role="button"], [role="link"], span, div') : null;
     if (!isRevealEl(el)) return;
     revealAt = Date.now();
     revealSpot = el.parentElement?.parentElement || el.parentElement;
@@ -627,6 +627,28 @@
   // 1 lần cho mỗi res_id, chờ 1–2 giây ngẫu nhiên; el.click() kích hoạt listener ở trên → checkPhone + ảnh.
   // Bấm cả khi đang chạy "▶ Mở từng khách" (kể cả lần tự chạy 7:00 — runStep chờ lưu số), không bấm đặt phòng qua đối tác.
   // Tắt được trong popup tiện ích (hpAutoReveal, mặc định bật).
+  // 1.62 (owner Dec 1: both guests of the day had no number — Booking now shows the page in ENGLISH, "Show phone
+  // number" was not found as a button/link): any visible element whose own text is the reveal words, the innermost one,
+  // then its nearest clickable parent (or itself — the click bubbles to Booking's handler).
+  function findRevealEl() {
+    const c = [...document.querySelectorAll('button, a, [role="button"], [role="link"], span, div, p, u, label')]
+      .filter(b => !host.contains(b) && b.offsetParent !== null && isRevealEl(b));
+    const inner = c.filter(b => !c.some(o => o !== b && b.contains(o)));
+    if (!inner.length) return null;
+    return inner[0].closest('button, a, [role="button"], [role="link"], [tabindex]') || inner[0];
+  }
+  // reveal words in the page but no element found → send the HTML around them once, so the next fix is exact
+  const revealMissSent = new Set();
+  function revealMissNote(bid) {
+    if (!bid || revealMissSent.has(bid)) return;
+    const t = fold(document.body.innerText || '');
+    if (!REVEAL_WORDS.some(w => t.includes(w))) return;
+    revealMissSent.add(bid);
+    const hit = [...document.querySelectorAll('body *')].reverse().find(e => !host.contains(e) && REVEAL_WORDS.some(w => fold(e.textContent).includes(w)));
+    const box = hit ? (hit.parentElement || hit) : null;
+    api('/api/ext/reveal_miss', { booking_id: bid, lang: document.documentElement.lang || '',
+      html: box ? box.outerHTML.replace(/[^\s@<>"]+@[^\s@<>"]+/g, '[email]').slice(0, 1500) : '' }).catch(() => {});
+  }
   const revealClicked = new Set();
   let revealTimer = null;
   let autoRevealOn = false;
@@ -636,8 +658,8 @@
     if (!autoRevealOn || !bid || revealClicked.has(bid)) return false;
     if (revealTimer) return true;
     if (isPartnerBooking()) return false;
-    const el = [...document.querySelectorAll('button, a, [role="button"]')].find(b => !host.contains(b) && b.offsetParent !== null && isRevealEl(b));
-    if (!el) return false;
+    const el = findRevealEl();
+    if (!el) { revealMissNote(bid); return false; }
     revealTimer = setTimeout(() => {
       revealTimer = null;
       if (resId() !== bid || revealClicked.has(bid) || isPartnerBooking() || !el.isConnected) return;

@@ -729,3 +729,27 @@ def test_commission_from_reservation_page_and_list_labels(client, db, booking):
     client.post('/api/ext/booking/save', json={**body, 'commission': None})                 # list read: N/A
     client.post('/api/ext/booking/save', json={**body, 'commission': 5000000})          # nonsense (> price)
     assert client.post('/api/ext/commissions', json={'ids': [bid]}).get_json()['items'][bid]['commission'] == 150_000
+
+
+@pytest.mark.db_write
+def test_ext_reveal_button_found_on_english_page(client, db, monkeypatch):
+    """Owner Dec 1: both guests of the day got no phone number — Booking showed the reservation in ENGLISH and the
+    extension did not find "Show phone number" (it only looked at button / a). 1.62 looks at any small element with the
+    words and clicks its clickable parent; when it still finds nothing it sends the HTML around the words once."""
+    import pathlib, json as _json
+    src = (pathlib.Path(__file__).resolve().parents[1] / 'chrome_extension' / 'content.js').read_text(encoding='utf-8')
+    assert 'function findRevealEl()' in src and "const el = findRevealEl();" in src and "'show phone'" in src
+    monkeypatch.delenv('EXTENSION_TOKEN', raising=False)
+    from sqlalchemy import text as _t
+    old = db.session.execute(_t("SELECT value FROM moi_settings WHERE key = 'ext_reveal_miss'")).scalar()
+    try:
+        r = client.post('/api/ext/reveal_miss', json={'booking_id': '9990000001', 'lang': 'en', 'html': '<span>Show phone number</span>'})
+        assert r.status_code == 200 and r.get_json()['success']
+        got = _json.loads(db.session.execute(_t("SELECT value FROM moi_settings WHERE key = 'ext_reveal_miss'")).scalar())
+        assert got[0]['booking_id'] == '9990000001' and 'Show phone' in got[0]['html']
+    finally:
+        if old is None:
+            db.session.execute(_t("DELETE FROM moi_settings WHERE key = 'ext_reveal_miss'"))
+        else:
+            db.session.execute(_t("UPDATE moi_settings SET value = :v WHERE key = 'ext_reveal_miss'"), {'v': old})
+        db.session.commit()

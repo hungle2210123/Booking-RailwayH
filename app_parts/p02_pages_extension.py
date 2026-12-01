@@ -262,6 +262,27 @@ def ext_login_needed():
     return jsonify({'success': True})
 
 
+@app.route('/api/ext/reveal_miss', methods=['POST'])
+def ext_reveal_miss():
+    """Ext 1.62 (owner Dec 1: no guest number on an English Booking page): the extension saw the "Show phone number"
+    words but no element to click → keeps the HTML around them (emails masked, last 10) so the button can be matched."""
+    err = _ext_auth_error()
+    if err:
+        return err
+    from core.models import db as _xdb
+    d = request.get_json(silent=True) or {}
+    note = {'at': (datetime.utcnow() + timedelta(hours=7)).strftime('%Y-%m-%d %H:%M'),
+            'booking_id': str(d.get('booking_id') or '')[:20], 'lang': str(d.get('lang') or '')[:10],
+            'html': str(d.get('html') or '')[:1500]}
+    try:
+        old = _zbot_get(_xdb, 'ext_reveal_miss') or []
+        _zbot_put(_xdb, 'ext_reveal_miss', ([note] + [o for o in old if isinstance(o, dict)])[:10])
+    except Exception as e:
+        _xdb.session.rollback()
+        return jsonify({'success': False, 'error': str(e)})
+    return jsonify({'success': True})
+
+
 def _ext_listing_text(v):
     """Room name as sent — '' when it is a picture label ("photo"), so it never overwrites the real name."""
     from core.booking_page_parser import looks_like_room
