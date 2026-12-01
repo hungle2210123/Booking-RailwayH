@@ -69,7 +69,7 @@ a.nav{text-decoration:none}
 .colh{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;padding:0 8px 4px}
 .gr{display:flex;align-items:center;gap:8px;border-radius:8px;padding:2px 4px}
 .gr:hover{background:#F4F6F9}
-.gr>button.main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:none;background:transparent;text-align:left;padding:7px 4px;color:#0E1525}
+.gr>.main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:none;background:transparent;text-align:left;padding:7px 4px;color:#0E1525}
 .gn{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gs{font-size:12px;color:#475569;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bell{flex-shrink:0;min-width:34px;height:30px;border-radius:8px;border:1px solid #E2E5EB;background:#fff;font-size:13px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;gap:3px}
@@ -722,13 +722,35 @@ button.info.on{border-color:#0E1525;background:#fff}
     const dueL = B.filter((b) => !b.paid && b.total > 0 && b.ciO <= d && d <= b.coO && (b.confirmed || b.ciO > 0));
     const rems = REM().filter((r) => !r.done).sort((p, q) => p.at.localeCompare(q.at));
     const overN = rems.filter(overdue).length;
+    // 🛏 same as the phone (owner Dec 1): a room EMPTY the night before gets a dashed line in "Trả" ("101 · Trống đêm qua"
+    // → đón <khách> / Sẵn sàng đón khách / Vẫn trống đêm nay); both columns sorted by room number.
+    const byRoom = (p, q) => (p.room_no || 99) - (q.room_no || 99);
+    const prevN = d === 0 ? 'đêm qua' : 'đêm ' + dm(d - 1);
+    const emptyPrev = (a) => {
+      const last = B.filter((b) => b.apt === a.id && !b.du && inHouse(b, d - 1));
+      const free = a.rooms - last.length;
+      if (free <= 0) return [];
+      if (last.some((b) => !b.room_no)) return [{ no: 0, n: free }];
+      const out = [];
+      for (let k = 1; k <= a.rooms; k++) if (!last.some((b) => b.room_no === k)) out.push({ no: k });
+      return out;
+    };
+    const emptyRow = (a, no, cnt) => { const inc = ins.find((b) => b.apt === a.id && b.room_no === no);
+      const tn = B.some((b) => b.apt === a.id && b.room_no === no && !b.du && inHouse(b, d));
+      const loose = ins.filter((b) => b.apt === a.id && !b.room_no).length;
+      return `<div class="gr"><div class="main" style="cursor:default"><span class="dot" style="background:#fff;border:1.5px dashed #94A3B8"></span>
+        <span style="flex:1;min-width:0"><span class="gn" style="display:block;color:#64748B">${no ? esc(rn(a.id, no)) : cnt + ' phòng trống'}</span><span class="gs" style="display:block">Trống ${prevN}${no ? '' : ' (chưa ghi số phòng)'}</span></span>
+        <span class="pill" style="background:${inc || tn || loose ? '#DCFCE7;color:#166534' : '#F1F5F9;color:#475569'}">${inc ? '→ đón ' + esc(inc.name.split(' ')[0]) : tn ? 'Có khách đêm nay' : loose ? 'Sẵn sàng đón khách' : 'Vẫn trống đêm nay'}</span></div></div>`; };
     const apts = APT.map((a) => {
       const n = a.rooms, used = usedIn(a.id, d), over = used > n;
-      const o = outs.filter((b) => b.apt === a.id && match(b)), i = ins.filter((b) => b.apt === a.id && match(b));
+      const o = outs.filter((b) => b.apt === a.id && match(b)).sort(byRoom), i = ins.filter((b) => b.apt === a.id && match(b)).sort(byRoom);
+      const ep = emptyPrev(a), epN = ep.reduce((t, e) => t + (e.n || 1), 0);
+      const oRows = [...o.map((b) => ({ no: b.room_no || 99, h: gRow(b, 'out') })), ...ep.map((e) => ({ no: e.no || 98, h: emptyRow(a, e.no, e.n) }))]
+        .sort((p, q) => p.no - q.no).map((x) => x.h).join('');
       return `<div class="apb"><div class="aph"><span class="dot" style="width:12px;height:12px;background:${a.color}"></span><b style="font-size:15px">${esc(a.name)}</b>
         <span class="cells">${Array.from({ length: n }, (_, k) => `<i style="background:${k < used ? (over ? '#DC2626' : a.color) : '#E5E7EB'}"></i>`).join('')}</span>
         <span style="font-size:13px;font-weight:700;color:${over ? '#B91C1C' : fcol(n - used)}">${over ? 'thừa ' + (used - n) + ' khách' : used + '/' + n + ' phòng có khách · trống ' + (n - used)}</span></div>
-        <div class="pcols"><div><div class="colh" style="color:#64748B">Trả · ${o.length}</div>${o.map((b) => gRow(b, 'out')).join('') || '<div class="muted" style="font-size:13px;padding:6px 8px">—</div>'}</div>
+        <div class="pcols"><div><div class="colh" style="color:#64748B">Trả · ${o.length}${epN ? `<span style="color:#94A3B8"> + ${epN} trống</span>` : ''}</div>${oRows || '<div class="muted" style="font-size:13px;padding:6px 8px">—</div>'}</div>
         <div><div class="colh" style="color:#15803D">Đến · ${i.length}</div>${i.map((b) => gRow(b, 'in')).join('') || '<div class="muted" style="font-size:13px;padding:6px 8px">—</div>'}</div></div></div>`;
     }).join('');
     const un = B.filter((b) => !b.apt && (inHouse(b, d) || b.ciO === d) && match(b));

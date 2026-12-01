@@ -1150,6 +1150,14 @@ def test_day_view_empty_rooms_and_iphone_bar_fix():
     assert '#app{position:fixed;top:0;left:0;right:0;bottom:0' in src and 'window.scrollTo(0, 0); };' in src
 
 
+
+def test_desk_today_shows_empty_rooms_like_phone():
+    """Owner Dec 1: the computer's "Trả ↔ Đến theo căn" must show the rooms empty the night before, same as the phone."""
+    import pathlib
+    src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'desk.html').read_text(encoding='utf-8')
+    assert 'const emptyPrev = (a) =>' in src and "Trống ${prevN}" in src and '${oRows ||' in src
+    assert '.gr>.main{' in src
+
 @pytest.mark.db_write
 def test_add_direct_guest_without_room_type(client, throwaway):
     """Owner Nov 29: a guest booked directly (not Booking) stayed in 25HV room 103 but could not be added — "Loại phòng"

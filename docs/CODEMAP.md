@@ -683,7 +683,7 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - templates/chi.html: 780 `bookField` · 785 `bookWire` · 792 `kindField` · 798 `catField` · 803 `kindWire` · 813 `add` · 853 `nopEdit` · 876 `edit`
 - templates/chi.html: 913 `pick` · 929 `save` · 936 `pinSheet` · 971 `share` · 984 `copy` · 988 `drawBot` · 1003 `post`
 
-## templates/desk.html (1451 lines)
+## templates/desk.html (1473 lines)
 - templates/desk.html: 339 `load` · 352 `loadRev` · 365 `needRev` · 383 `D.tab` · 384 `D.set` · 385 `D.q` · 386 `D.reload` · 388 `D.shift`
 - templates/desk.html: 394 `D.toToday` · 395 `D.open` · 396 `D.openDay` · 397 `D.close` · 398 `closeDrawer` · 399 `D.closeModal` · 402 `D.place` · 407 `D.unplace`
 - templates/desk.html: 413 `D.room` · 420 `D.confirm` · 453 `D.zbotResend` · 460 `D.cleanCopy` · 461 `D.cancel` · 467 `D.mark` · 471 `D.status` · 475 `D.dayuse`
@@ -691,9 +691,9 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - templates/desk.html: 493 `D.renameRoom` · 501 `D.pickG` · 502 `D.auto` · 517 `D.payOpen` · 518 `D.collect` · 527 `D.partial` · 529 `D.undoPay` · 533 `D.claim`
 - templates/desk.html: 536 `D.payCycle` · 546 `D.edit` · 548 `D.extN` · 552 `D.splitApt` · 558 `D.extTyped` · 559 `D.editCalc` · 586 `D.editSave` · 621 `D.remind`
 - templates/desk.html: 622 `D.remPreset` · 625 `D.remSet` · 626 `D.remSave` · 633 `D.remDone` · 637 `D.add` · 638 `D.addSave` · 653 `render` · 662 `renderSide`
-- templates/desk.html: 684 `renderTop` · 713 `viewToday` · 772 `dayCard` · 804 `viewDay` · 861 `D.uncancel` · 870 `viewCal` · 1024 `renderPick` · 1032 `viewMsg`
-- templates/desk.html: 1072 `viewPay` · 1112 `D.payQuick` · 1119 `aptCards` · 1136 `aptTable` · 1144 `viewRev` · 1229 `D.revMonth` · 1230 `D.revDay` · 1231 `D.revApt`
-- templates/desk.html: 1232 `D.goDay` · 1233 `drawRevCharts` · 1256 `renderDrawer` · 1262 `guestCard` · 1323 `dayPanel` · 1344 `renderModal` · 1434 `D.mset` · 1435 `D.extOpen`
+- templates/desk.html: 684 `renderTop` · 713 `viewToday` · 794 `dayCard` · 826 `viewDay` · 883 `D.uncancel` · 892 `viewCal` · 1046 `renderPick` · 1054 `viewMsg`
+- templates/desk.html: 1094 `viewPay` · 1134 `D.payQuick` · 1141 `aptCards` · 1158 `aptTable` · 1166 `viewRev` · 1251 `D.revMonth` · 1252 `D.revDay` · 1253 `D.revApt`
+- templates/desk.html: 1254 `D.goDay` · 1255 `drawRevCharts` · 1278 `renderDrawer` · 1284 `guestCard` · 1345 `dayPanel` · 1366 `renderModal` · 1456 `D.mset` · 1457 `D.extOpen`
 
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`

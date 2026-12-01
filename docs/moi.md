@@ -297,6 +297,7 @@ rooms Hội Vũ 101/102 stayed on it although the server list was already right.
 - Chi tiết ngày › Trả ↔ Đến: a room nobody slept in the night before (`emptyPrev`) gets a grey dashed line in "Trả"
   ("101 · Trống đêm qua" + "→ đón <khách>" / "Sẵn sàng đón khách" / "Vẫn trống đêm nay"); header "Trả · 0 + 2 trống".
   Both columns sorted by room number. A guest without a room number last night → only "N phòng trống (chưa ghi số phòng)".
+  Dec 1: /may-tinh Hôm nay › "Trả ↔ Đến theo căn" does the same (`emptyPrev` / `emptyRow` in desk.html viewToday).
 - Bars jumping (Nov 29/30): the page never scrolls (`html,body{height:100%;overflow:hidden}`), `#app` is a fixed
   full-screen scroller → bars stuck to the real screen edge. `kbReset` scrolls the (unscrollable) page back to 0 after the
   keyboard / coming back. The Nov 29 measuring fix (`vfix`) pushed the bars below the screen — removed, don't bring back.
