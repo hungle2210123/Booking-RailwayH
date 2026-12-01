@@ -303,3 +303,12 @@ rooms Hội Vũ 101/102 stayed on it although the server list was already right.
 - ➕ Khách mới form (same day): only Tên + ngày + Tổng tiền required; quick "Đêm qua / Đêm nay / Đêm mai"; apartment
   chips then room chips (red = taken those nights, with the guest's first name); phone / booking code / loại phòng folded
   in "Thêm chi tiết". Empty loại phòng → "Khách trực tiếp · <căn>" (the server needs one). Room → `/api/moi/room`.
+
+## ↩ Báo hủy guests who already arrived, in "Cần thu" (owner Dec 1)
+A 1-night Hội Vũ guest (Tessa Wolters 29→30/11, no apartment, Báo hủy set by an automatic read; Booking sent no cancel
+mail) vanished from the calendar and Cần thu → the owner could not tap her to ask for the money. Each apartment's Cần thu
+box now ends with a folded line "↩ Khách báo hủy đã tới ngày ở · N" (`dueBox` → `cx`, from `data.cancelled`: arrival ≤
+today, checkout ≥ 10 days ago, placed in the apartment OR its name — number stripped, accents folded — in the listing).
+Open → each guest crossed-out price + "↩ Khôi phục" (`M.dueRestore`: clears Báo hủy, places the guest in that apartment
+if unplaced, opens the card to message). Open state kept across reloads (`M.cxTog`, `S.cxOpen`). Folded because most
+are real cancellations (Hàng Bè had 10).

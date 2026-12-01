@@ -1174,3 +1174,23 @@ def test_calendar_bar_shows_guest_says_paid():
     (purple ☑ instead of the red ₫), so rooms and payments are checked in one place."""
     src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
     assert "b.claimed ? ['☑', '#7C3AED']" in src and 'Khách báo đã trả (chưa bấm Đã thu)' in src
+
+
+@pytest.mark.db_write
+def test_cancelled_guest_who_arrived_shows_in_due_box(client, throwaway):
+    """Owner Dec 1: a 1-night Hội Vũ guest (Tessa Wolters) marked Báo hủy vanished from the calendar and "Cần thu", so the
+    owner could not tap her to ask for the money. Báo hủy guests whose stay began are listed (folded) in the apartment's
+    Cần thu box — by placement or by the apartment's name in the listing — with ↩ Khôi phục (placed there + card opens)."""
+    from datetime import date, timedelta
+    bid = throwaway()
+    d0 = date.today() - timedelta(days=2)
+    r = client.post('/api/booking_from_photo/save', json={
+        'booking_id': bid, 'guest_name': 'ZZ Test Cancelled', 'checkin_date': d0.isoformat(),
+        'checkout_date': (d0 + timedelta(days=1)).isoformat(), 'listing': 'Studio Queen (Phòng Thường Hội Vũ)',
+        'room_amount': '700000', 'phone': ''})
+    assert r.status_code == 200 and r.get_json()['success'], r.get_json()
+    assert client.post('/api/set_checkin_status', json={'booking_id': bid, 'status': 'cancelling'}).status_code == 200
+    cx = [c for c in client.get('/api/moi/data').get_json()['cancelled'] if c['id'] == bid]
+    assert cx and cx[0]['apt'] is None and 'Hội Vũ' in cx[0]['listing']
+    src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
+    assert 'M.dueRestore = async (id, aid)' in src and 'class="dcx"' in src and 'foldS(c.listing).includes(key)' in src
