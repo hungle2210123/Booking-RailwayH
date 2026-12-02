@@ -45,6 +45,26 @@ LABELS = {
 
 CANCEL_WORDS = ['cancelled', 'canceled', 'da huy', 'bi huy', 'huy dat phong']
 NOSHOW_WORDS = ['no-show', 'no show', 'khach khong den']
+# Owner Dec 2: since Booking shows the page in ENGLISH, its own texts "Mark as a no-show" (a button), "If cancelled or
+# modified up to … no fee" (the policy), "Guest didn't show up?" sat in the top 40 lines → 6 last-minute guests became
+# Báo hủy and new guests were refused as "vắng mặt". Only a SHORT status line counts — never a button, policy or question.
+_STATUS_SKIP = ('if ', 'neu ', 'mark ', 'danh dau', 'request', 'yeu cau', 'report', 'bao cao', 'what ', 'how ')
+_STATUS_NOISE = ('policy', 'chinh sach', 'fee', 'phi ', 'charge', 'free', 'mien phi', '?', 'modified', 'thay doi',
+                 'until', 'truoc ', 'before', 'can cancel', 'co the huy', 'cancellation')
+
+
+def page_status(lines):
+    """'cancelled' / 'no_show' / 'ok' from the top of a reservation page: a short line that IS the status
+    ("Canceled", "Cancelled by guest", "Đã hủy", "No-show"), not a button / policy sentence / question."""
+    for line in lines[:40]:
+        f = _fold(line)
+        if len(f) > 60 or f.startswith(_STATUS_SKIP) or any(w in f for w in _STATUS_NOISE):
+            continue
+        if any(w in f for w in NOSHOW_WORDS):
+            return 'no_show'
+        if any(w in f for w in CANCEL_WORDS):
+            return 'cancelled'
+    return 'ok'
 
 MONTHS = {
     'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6, 'jul': 7, 'aug': 8,
@@ -339,13 +359,7 @@ def parse_reservation_page(page):
     if out['rooms']:
         out['listing'] = ' + '.join(b['title'] for b in blocks)
 
-    head = _fold(' '.join(lines[:40]))
-    if any(w in head for w in NOSHOW_WORDS):
-        out['status'] = 'no_show'
-    elif any(w in head for w in CANCEL_WORDS):
-        out['status'] = 'cancelled'
-    else:
-        out['status'] = 'ok'
+    out['status'] = page_status(lines)
 
     if out['checkin_date'] and out['checkout_date'] and out['checkout_date'] <= out['checkin_date']:
         notes.append('Ngày trả phòng không sau ngày nhận phòng — kiểm tra lại')

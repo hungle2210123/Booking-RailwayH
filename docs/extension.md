@@ -328,6 +328,12 @@ nhắn MỚI"); `at` now has seconds. (b) /moi did not show new clicks until the
 the app, every 45 s) now also reloads the list (`M.outLoad`), the Đã trả phòng tab checks every 15 s and draws again only
 when something changed (+ toast "Danh sách nhắn vừa cập nhật").
 
+### Dec 2 — English page made guests "Báo hủy" / "vắng mặt" (server parser, no extension change)
+`parse_reservation_page` status looked for cancel / no-show words ANYWHERE in the top 40 lines → the English page's
+"Mark as a no-show" button and "If cancelled or modified … no fee" policy made 8 guests (Dec 1–2) Báo hủy, and
+`_create_from_page` refused new guests as "vắng mặt". `page_status(lines)`: only a short status line counts (skips
+buttons / policy / questions: `_STATUS_SKIP`, `_STATUS_NOISE`). Test `test_english_page_buttons_and_policy_are_not_a_cancellation`.
+
 ### 1.64 (owner Dec 2) — commission visible in the GUEST picture (English page)
 "Estimated commission:" / "Notepad (internal only)" did not start with a `MASK_LABELS` entry → not covered. `isMaskLabel`:
 starts with a label, or a short text (< 50) containing commission / hoa hong / iata / internal only / noi bo.

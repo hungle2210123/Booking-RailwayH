@@ -413,32 +413,33 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - core/auto_sync_service.py:23 class `SyncStatus` — Status of database synchronization
 - core/auto_sync_service.py:32 class `AutoSyncService` — Automatic bidirectional database synchronization service
 
-## core/booking_page_parser.py (673 lines)
+## core/booking_page_parser.py (687 lines)
 - core/booking_page_parser.py:21 `_fold`
-- core/booking_page_parser.py:58 `parse_date` — 'Fri, 3 Oct 2026' · 'Oct 3, 2026' · '2026-10-03' · '03/10/2026' · 'T6, 3 thg 10, 2026'
-- core/booking_page_parser.py:80 `_mk`
-- core/booking_page_parser.py:87 `parse_money` — 'VND 1,234,567' · '₫ 1.234.567' · '1 234 567 ₫' · 'US$120.50' → float (largest number found).
-- core/booking_page_parser.py:106 `clean_phone`
-- core/booking_page_parser.py:117 `_from_pairs` — Most specific label first ('total price' before 'total'), exact matches only, so a
-- core/booking_page_parser.py:128 `_from_lines` — Value on the same line after the label ('Phone: +84…') or on the next line.
-- core/booking_page_parser.py:153 `_room_block` — The detail page has no "room type" label: the room box shows its title, then the price, then the dates
-- core/booking_page_parser.py:173 `_room_title_line` — Last resort when the room box is laid out differently (Nov 23: the English page gave only "photo"): the room
-- core/booking_page_parser.py:194 `_is_rate_line`
-- core/booking_page_parser.py:201 `room_blocks` — Every room box on the detail page, in page order: title ("1 Studio … (Phòng Thường Hội Vũ) Hủy bởi khách"),
-- core/booking_page_parser.py:234 `_value`
-- core/booking_page_parser.py:238 `hotel_id_of`
-- core/booking_page_parser.py:244 `_property_ok`
-- core/booking_page_parser.py:251 `property_from_page` — Listing name in the extranet's top bar: "Studio Hanoi Old Quarter - Steps to Everything  16496275"
-- core/booking_page_parser.py:271 `strip_name_badges`
-- core/booking_page_parser.py:283 `parse_reservation_page`
-- core/booking_page_parser.py:384 `_column_index` — header texts → {field: column index}.
-- core/booking_page_parser.py:409 `_infer_columns` — No usable headers: recognise columns from their content.
-- core/booking_page_parser.py:452 `is_reservation_list`
-- core/booking_page_parser.py:464 `looks_like_room` — A room / unit name ("Studio Có Sân Hiên (101 - 103 TN)", "2 PN Hàng Bè") — not one of Booking's
-- core/booking_page_parser.py:482 `split_rooms` — '101 - 103 TN' → ('101 - 103 TN', 1); two lines or '2 x Phòng Đôi' → several rooms.
-- core/booking_page_parser.py:494 `parse_reservation_list` — rows: [[{'text': cell innerText, 'link': first link text}, ...], ...]
-- core/booking_page_parser.py:550 `parse_pulse_texts` — Several screenshots of one booking (booking screen, call dialog with the phone, booking number…): each is read
-- core/booking_page_parser.py:575 `parse_pulse_text`
+- core/booking_page_parser.py:56 `page_status` — 'cancelled' / 'no_show' / 'ok' from the top of a reservation page: a short line that IS the status
+- core/booking_page_parser.py:78 `parse_date` — 'Fri, 3 Oct 2026' · 'Oct 3, 2026' · '2026-10-03' · '03/10/2026' · 'T6, 3 thg 10, 2026'
+- core/booking_page_parser.py:100 `_mk`
+- core/booking_page_parser.py:107 `parse_money` — 'VND 1,234,567' · '₫ 1.234.567' · '1 234 567 ₫' · 'US$120.50' → float (largest number found).
+- core/booking_page_parser.py:126 `clean_phone`
+- core/booking_page_parser.py:137 `_from_pairs` — Most specific label first ('total price' before 'total'), exact matches only, so a
+- core/booking_page_parser.py:148 `_from_lines` — Value on the same line after the label ('Phone: +84…') or on the next line.
+- core/booking_page_parser.py:173 `_room_block` — The detail page has no "room type" label: the room box shows its title, then the price, then the dates
+- core/booking_page_parser.py:193 `_room_title_line` — Last resort when the room box is laid out differently (Nov 23: the English page gave only "photo"): the room
+- core/booking_page_parser.py:214 `_is_rate_line`
+- core/booking_page_parser.py:221 `room_blocks` — Every room box on the detail page, in page order: title ("1 Studio … (Phòng Thường Hội Vũ) Hủy bởi khách"),
+- core/booking_page_parser.py:254 `_value`
+- core/booking_page_parser.py:258 `hotel_id_of`
+- core/booking_page_parser.py:264 `_property_ok`
+- core/booking_page_parser.py:271 `property_from_page` — Listing name in the extranet's top bar: "Studio Hanoi Old Quarter - Steps to Everything  16496275"
+- core/booking_page_parser.py:291 `strip_name_badges`
+- core/booking_page_parser.py:303 `parse_reservation_page`
+- core/booking_page_parser.py:398 `_column_index` — header texts → {field: column index}.
+- core/booking_page_parser.py:423 `_infer_columns` — No usable headers: recognise columns from their content.
+- core/booking_page_parser.py:466 `is_reservation_list`
+- core/booking_page_parser.py:478 `looks_like_room` — A room / unit name ("Studio Có Sân Hiên (101 - 103 TN)", "2 PN Hàng Bè") — not one of Booking's
+- core/booking_page_parser.py:496 `split_rooms` — '101 - 103 TN' → ('101 - 103 TN', 1); two lines or '2 x Phòng Đôi' → several rooms.
+- core/booking_page_parser.py:508 `parse_reservation_list` — rows: [[{'text': cell innerText, 'link': first link text}, ...], ...]
+- core/booking_page_parser.py:564 `parse_pulse_texts` — Several screenshots of one booking (booking screen, call dialog with the phone, booking number…): each is read
+- core/booking_page_parser.py:589 `parse_pulse_text`
 
 ## core/cache_config.py (60 lines)
 - core/cache_config.py:13 `init_cache` — Initialize Flask-Caching with app

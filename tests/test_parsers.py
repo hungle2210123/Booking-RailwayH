@@ -206,3 +206,20 @@ def test_guest_picture_masks_english_commission():
         assert re.search(words, label), label
     for label in ('guest name:', 'total price', 'preferred language', 'booking number:'):
         assert not re.search(words, label), label
+
+
+def test_english_page_buttons_and_policy_are_not_a_cancellation():
+    """Owner Dec 2: on the ENGLISH Booking page "Mark as a no-show" (button) and "If cancelled or modified … no fee"
+    (policy) made 6 last-minute guests Báo hủy / refused as vắng mặt. Only a real status line counts."""
+    from core.booking_page_parser import page_status, parse_reservation_page
+    head = ['Reservation details', 'Check-in', 'Wed 2 Dec 2026', 'Check-out', 'Thu 3 Dec 2026', 'Guest name:', 'Trà Khánh',
+            'Booking number:', '5406305544', 'Reservation actions', 'Print this page', 'Change reservation dates & prices',
+            'Mark as a no-show', "Guest didn't show up?", 'What can I do now?',
+            'If cancelled or modified up to 1 day before the date of arrival, no fee will be charged.',
+            'Cancellation policy', 'Free cancellation until 1 Dec']
+    assert page_status(head) == 'ok'
+    assert parse_reservation_page({'url': 'x?res_id=5406305544', 'text': '\n'.join(head)})['status'] == 'ok'
+    assert page_status(['Reservation details', 'Canceled', 'Check-in']) == 'cancelled'
+    assert page_status(['Chi tiết đặt phòng', 'Đã hủy', 'Nhận phòng']) == 'cancelled'
+    assert page_status(['Reservation details', 'Cancelled by guest']) == 'cancelled'
+    assert page_status(['Reservation details', 'No-show']) == 'no_show'
