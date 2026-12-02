@@ -108,7 +108,10 @@
   // ── Reservation LIST page ("Đặt phòng" table) ───────────────────
   const fold = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
-  const LIST_KEYS = ['ma so dat phong', 'ma dat phong', 'booking number', 'reservation number'];
+  // 1.63 (owner Dec 2): Booking renamed the column "Mã số đặt phòng" → "Số đặt chỗ" — the list was not recognised, so
+  // clicked guests were no longer added to the Nhắn khách list (and 💬 Hỏi thăm / 💰 Hoa hồng disappeared).
+  const LIST_KEYS = ['ma so dat phong', 'ma dat phong', 'so dat cho', 'ma dat cho', 'so dat phong', 'booking number',
+    'reservation number', 'confirmation number', 'booking no'];
   const BID_RE = /^\s*\d{8,12}\s*$/;
   const cellText = el => (el?.innerText || el?.textContent || '').trim();
   const rawText = el => (el?.textContent || '').trim();
@@ -1346,7 +1349,7 @@
   }
   function pickBid(ev) {
     const a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
-    if (!a || host.contains(a) || resId() || runGet() || groupGet() || !askRows()) return '';
+    if (!a || host.contains(a) || resId() || runGet() || groupGet() || groupTable() || !(isResList() || askRows())) return '';
     let bid = '';
     try { bid = new URL(a.href, location.href).searchParams.get('res_id') || ''; } catch (e) {}
     if (!/^\d{8,12}$/.test(bid) && BID_RE.test(rawText(a))) bid = rawText(a).trim();

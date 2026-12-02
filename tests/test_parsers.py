@@ -181,3 +181,16 @@ def test_fill_room_number_token():
     from core import journey as J
     assert J.fill('your room{so_phong} is', {'so': '102'}) == 'your room 102 is'
     assert J.fill('your room{so_phong} is', {}) == 'your room is'
+
+
+def test_list_with_so_dat_cho_header():
+    """Owner Dec 2: Booking renamed the list column "Mã số đặt phòng" → "Số đặt chỗ"; the list was not recognised and
+    clicked guests were no longer added to the messaging list."""
+    import pathlib
+    from core.booking_page_parser import is_reservation_list, _column_index
+    h = ['Tên khách', 'Nhận phòng', 'Trả phòng', 'Phòng', 'Đã đặt vào', 'Trạng thái', 'Giá', 'Hoa hồng', 'Số đặt chỗ']
+    idx = _column_index(h)
+    assert idx['booking_id'] == 8 and idx['checkin'] == 1 and idx['booked_on'] == 4 and idx['room'] == 3
+    assert is_reservation_list(h)
+    src = (pathlib.Path(__file__).resolve().parents[1] / 'chrome_extension' / 'content.js').read_text(encoding='utf-8')
+    assert "'so dat cho'" in src and '!(isResList() || askRows())' in src

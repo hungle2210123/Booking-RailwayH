@@ -412,7 +412,7 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - core/auto_sync_service.py:23 class `SyncStatus` — Status of database synchronization
 - core/auto_sync_service.py:32 class `AutoSyncService` — Automatic bidirectional database synchronization service
 
-## core/booking_page_parser.py (672 lines)
+## core/booking_page_parser.py (673 lines)
 - core/booking_page_parser.py:21 `_fold`
 - core/booking_page_parser.py:58 `parse_date` — 'Fri, 3 Oct 2026' · 'Oct 3, 2026' · '2026-10-03' · '03/10/2026' · 'T6, 3 thg 10, 2026'
 - core/booking_page_parser.py:80 `_mk`
@@ -430,14 +430,14 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - core/booking_page_parser.py:251 `property_from_page` — Listing name in the extranet's top bar: "Studio Hanoi Old Quarter - Steps to Everything  16496275"
 - core/booking_page_parser.py:271 `strip_name_badges`
 - core/booking_page_parser.py:283 `parse_reservation_page`
-- core/booking_page_parser.py:383 `_column_index` — header texts → {field: column index}.
-- core/booking_page_parser.py:408 `_infer_columns` — No usable headers: recognise columns from their content.
-- core/booking_page_parser.py:451 `is_reservation_list`
-- core/booking_page_parser.py:463 `looks_like_room` — A room / unit name ("Studio Có Sân Hiên (101 - 103 TN)", "2 PN Hàng Bè") — not one of Booking's
-- core/booking_page_parser.py:481 `split_rooms` — '101 - 103 TN' → ('101 - 103 TN', 1); two lines or '2 x Phòng Đôi' → several rooms.
-- core/booking_page_parser.py:493 `parse_reservation_list` — rows: [[{'text': cell innerText, 'link': first link text}, ...], ...]
-- core/booking_page_parser.py:549 `parse_pulse_texts` — Several screenshots of one booking (booking screen, call dialog with the phone, booking number…): each is read
-- core/booking_page_parser.py:574 `parse_pulse_text`
+- core/booking_page_parser.py:384 `_column_index` — header texts → {field: column index}.
+- core/booking_page_parser.py:409 `_infer_columns` — No usable headers: recognise columns from their content.
+- core/booking_page_parser.py:452 `is_reservation_list`
+- core/booking_page_parser.py:464 `looks_like_room` — A room / unit name ("Studio Có Sân Hiên (101 - 103 TN)", "2 PN Hàng Bè") — not one of Booking's
+- core/booking_page_parser.py:482 `split_rooms` — '101 - 103 TN' → ('101 - 103 TN', 1); two lines or '2 x Phòng Đôi' → several rooms.
+- core/booking_page_parser.py:494 `parse_reservation_list` — rows: [[{'text': cell innerText, 'link': first link text}, ...], ...]
+- core/booking_page_parser.py:550 `parse_pulse_texts` — Several screenshots of one booking (booking screen, call dialog with the phone, booking number…): each is read
+- core/booking_page_parser.py:575 `parse_pulse_text`
 
 ## core/cache_config.py (60 lines)
 - core/cache_config.py:13 `init_cache` — Initialize Flask-Caching with app
@@ -659,15 +659,15 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - static/js/photo_import.js: 154 `form` · 175 `saveShot` · 190 `save` · 210 `phone` · 237 `draw` · 253 `save`
 
 ## chrome_extension/content.js
-- chrome_extension/content.js: 119 `allDocs` · 130 `cellsOf` · 137 `fromTable` · 153 `fromBookingNumbers` · 182 `captureList` · 191 `diagnostics` · 216 `capture` · 259 `show`
-- chrome_extension/content.js: 310 `save` · 345 `showList` · 403 `showProblem` · 486 `phonesIn` · 494 `phoneNear` · 502 `guestPhone` · 510 `toast` · 527 `checkPhone`
-- chrome_extension/content.js: 559 `autoShot` · 581 `domAutoShot` · 588 `shotAfterReveal` · 615 `phoneWatch` · 633 `findRevealEl` · 642 `revealMissNote` · 656 `autoRevealTry` · 683 `chatBox`
-- chrome_extension/content.js: 689 `putInChat` · 763 `chatThread` · 773 `pageBookingNumber` · 780 `aiAsk` · 791 `drawAi` · 826 `stopMic` · 827 `toggleMic` · 869 `prepareShot`
-- chrome_extension/content.js: 945 `finishShot` · 1010 `cancelShot` · 1018 `restoreFloating` · 1064 `guestLinks` · 1098 `groupTable` · 1111 `groupProps` · 1150 `numUnder` · 1172 `arrivalsToday`
-- chrome_extension/content.js: 1208 `startGroup` · 1222 `stopGroup` · 1233 `showGroupDone` · 1244 `groupStep` · 1277 `refreshRunBtn` · 1340 `pickPage` · 1347 `pickBid` · 1360 `pickSend`
-- chrome_extension/content.js: 1392 `commLinks` · 1404 `commRefresh` · 1464 `nextPageBtn` · 1476 `readAllPages` · 1525 `monthJob` · 1564 `finishMonth` · 1569 `startRun` · 1593 `finishRun`
-- chrome_extension/content.js: 1608 `showRunDone` · 1618 `withSes` · 1625 `logoutLoop` · 1644 `fetchJob` · 1674 `chatBoxStrict` · 1681 `chatOpenSection` · 1687 `chatSendBtn` · 1698 `chatJob`
-- chrome_extension/content.js: 1748 `learnHotels` · 1761 `runStep` · 1853 `autoMorning` · 1927 `startTab`
+- chrome_extension/content.js: 122 `allDocs` · 133 `cellsOf` · 140 `fromTable` · 156 `fromBookingNumbers` · 185 `captureList` · 194 `diagnostics` · 219 `capture` · 262 `show`
+- chrome_extension/content.js: 313 `save` · 348 `showList` · 406 `showProblem` · 489 `phonesIn` · 497 `phoneNear` · 505 `guestPhone` · 513 `toast` · 530 `checkPhone`
+- chrome_extension/content.js: 562 `autoShot` · 584 `domAutoShot` · 591 `shotAfterReveal` · 618 `phoneWatch` · 636 `findRevealEl` · 645 `revealMissNote` · 659 `autoRevealTry` · 686 `chatBox`
+- chrome_extension/content.js: 692 `putInChat` · 766 `chatThread` · 776 `pageBookingNumber` · 783 `aiAsk` · 794 `drawAi` · 829 `stopMic` · 830 `toggleMic` · 872 `prepareShot`
+- chrome_extension/content.js: 948 `finishShot` · 1013 `cancelShot` · 1021 `restoreFloating` · 1067 `guestLinks` · 1101 `groupTable` · 1114 `groupProps` · 1153 `numUnder` · 1175 `arrivalsToday`
+- chrome_extension/content.js: 1211 `startGroup` · 1225 `stopGroup` · 1236 `showGroupDone` · 1247 `groupStep` · 1280 `refreshRunBtn` · 1343 `pickPage` · 1350 `pickBid` · 1363 `pickSend`
+- chrome_extension/content.js: 1395 `commLinks` · 1407 `commRefresh` · 1467 `nextPageBtn` · 1479 `readAllPages` · 1528 `monthJob` · 1567 `finishMonth` · 1572 `startRun` · 1596 `finishRun`
+- chrome_extension/content.js: 1611 `showRunDone` · 1621 `withSes` · 1628 `logoutLoop` · 1647 `fetchJob` · 1677 `chatBoxStrict` · 1684 `chatOpenSection` · 1690 `chatSendBtn` · 1701 `chatJob`
+- chrome_extension/content.js: 1751 `learnHotels` · 1764 `runStep` · 1856 `autoMorning` · 1930 `startTab`
 
 ## chrome_extension/background.js
 - chrome_extension/background.js: 6 `settings` · 30 `shoot` · 78 `cdpShot` · 102 `morningTime` · 107 `scheduleMorning` · 116 `stayAwake` · 125 `openTab` · 132 `morningRun`

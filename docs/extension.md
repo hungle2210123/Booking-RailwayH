@@ -328,6 +328,11 @@ nhắn MỚI"); `at` now has seconds. (b) /moi did not show new clicks until the
 the app, every 45 s) now also reloads the list (`M.outLoad`), the Đã trả phòng tab checks every 15 s and draws again only
 when something changed (+ toast "Danh sách nhắn vừa cập nhật").
 
+### 1.63 (owner Dec 2) — Booking renamed "Mã số đặt phòng" → "Số đặt chỗ"
+The list was no longer recognised (`LIST_KEYS`) → clicked guests were not added to Nhắn khách › Đã trả phòng, 💬 Hỏi thăm
+and 💰 Hoa hồng vanished. LIST_KEYS + server `LIST_COLUMNS` now know "Số đặt chỗ" / "Đã đặt vào"; `pickBid` also
+accepts any `search_reservations` page. Test `test_list_with_so_dat_cho_header`.
+
 ### 1.61 (owner Nov 28) — 💰 Hoa hồng (Booking's list hides it: "N/A · Net Rate")
 - Server `_ext_diff`: every read WITH a commission updates the stored one (was: only when the booking was created → guests
   first saved from the list kept 0). None (list read) never clears it; ignored when ≥ the room price or on split bookings.

@@ -363,12 +363,13 @@ def parse_reservation_page(page):
 
 # ── Reservations LIST page ("Đặt phòng" table) ────────────────────────────────
 LIST_COLUMNS = {
-    'booking_id': ['ma so dat phong', 'ma dat phong', 'so dat phong', 'booking number', 'reservation number'],
+    'booking_id': ['ma so dat phong', 'ma dat phong', 'so dat phong', 'so dat cho', 'ma dat cho', 'booking number',
+                   'reservation number', 'confirmation number'],   # "Số đặt chỗ" = Booking's new name (Dec 2)
     'guest_name': ['ten khach', 'guest name', 'guest', 'booker'],
     'checkin': ['nhan phong', 'check-in', 'check in', 'arrival'],
     'checkout': ['ngay di', 'tra phong', 'check-out', 'check out', 'departure'],
     'room': ['phong', 'room', 'unit', 'loai phong'],
-    'booked_on': ['duoc dat vao', 'booked on', 'ngay dat'],
+    'booked_on': ['duoc dat vao', 'da dat vao', 'booked on', 'ngay dat'],
     'status': ['tinh trang', 'status', 'trang thai'],
     'price': ['gia', 'price', 'tong gia'],
     'commission': ['hoa hong', 'commission'],
