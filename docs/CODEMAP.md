@@ -662,12 +662,12 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - chrome_extension/content.js: 122 `allDocs` · 133 `cellsOf` · 140 `fromTable` · 156 `fromBookingNumbers` · 185 `captureList` · 194 `diagnostics` · 219 `capture` · 262 `show`
 - chrome_extension/content.js: 313 `save` · 348 `showList` · 406 `showProblem` · 489 `phonesIn` · 497 `phoneNear` · 505 `guestPhone` · 513 `toast` · 530 `checkPhone`
 - chrome_extension/content.js: 562 `autoShot` · 584 `domAutoShot` · 591 `shotAfterReveal` · 618 `phoneWatch` · 636 `findRevealEl` · 645 `revealMissNote` · 659 `autoRevealTry` · 686 `chatBox`
-- chrome_extension/content.js: 692 `putInChat` · 766 `chatThread` · 776 `pageBookingNumber` · 783 `aiAsk` · 794 `drawAi` · 829 `stopMic` · 830 `toggleMic` · 872 `prepareShot`
-- chrome_extension/content.js: 948 `finishShot` · 1013 `cancelShot` · 1021 `restoreFloating` · 1067 `guestLinks` · 1101 `groupTable` · 1114 `groupProps` · 1153 `numUnder` · 1175 `arrivalsToday`
-- chrome_extension/content.js: 1211 `startGroup` · 1225 `stopGroup` · 1236 `showGroupDone` · 1247 `groupStep` · 1280 `refreshRunBtn` · 1343 `pickPage` · 1350 `pickBid` · 1363 `pickSend`
-- chrome_extension/content.js: 1395 `commLinks` · 1407 `commRefresh` · 1467 `nextPageBtn` · 1479 `readAllPages` · 1528 `monthJob` · 1567 `finishMonth` · 1572 `startRun` · 1596 `finishRun`
-- chrome_extension/content.js: 1611 `showRunDone` · 1621 `withSes` · 1628 `logoutLoop` · 1647 `fetchJob` · 1677 `chatBoxStrict` · 1684 `chatOpenSection` · 1690 `chatSendBtn` · 1701 `chatJob`
-- chrome_extension/content.js: 1751 `learnHotels` · 1764 `runStep` · 1856 `autoMorning` · 1930 `startTab`
+- chrome_extension/content.js: 692 `putInChat` · 766 `chatThread` · 776 `pageBookingNumber` · 783 `aiAsk` · 794 `drawAi` · 829 `stopMic` · 830 `toggleMic` · 876 `prepareShot`
+- chrome_extension/content.js: 952 `finishShot` · 1017 `cancelShot` · 1025 `restoreFloating` · 1071 `guestLinks` · 1105 `groupTable` · 1118 `groupProps` · 1157 `numUnder` · 1179 `arrivalsToday`
+- chrome_extension/content.js: 1215 `startGroup` · 1229 `stopGroup` · 1240 `showGroupDone` · 1251 `groupStep` · 1284 `refreshRunBtn` · 1347 `pickPage` · 1354 `pickBid` · 1367 `pickSend`
+- chrome_extension/content.js: 1399 `commLinks` · 1411 `commRefresh` · 1471 `nextPageBtn` · 1483 `readAllPages` · 1532 `monthJob` · 1571 `finishMonth` · 1576 `startRun` · 1600 `finishRun`
+- chrome_extension/content.js: 1615 `showRunDone` · 1625 `withSes` · 1632 `logoutLoop` · 1651 `fetchJob` · 1681 `chatBoxStrict` · 1688 `chatOpenSection` · 1694 `chatSendBtn` · 1705 `chatJob`
+- chrome_extension/content.js: 1755 `learnHotels` · 1768 `runStep` · 1860 `autoMorning` · 1934 `startTab`
 
 ## chrome_extension/background.js
 - chrome_extension/background.js: 6 `settings` · 30 `shoot` · 78 `cdpShot` · 102 `morningTime` · 107 `scheduleMorning` · 116 `stayAwake` · 125 `openTab` · 132 `morningRun`

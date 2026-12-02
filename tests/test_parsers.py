@@ -194,3 +194,15 @@ def test_list_with_so_dat_cho_header():
     assert is_reservation_list(h)
     src = (pathlib.Path(__file__).resolve().parents[1] / 'chrome_extension' / 'content.js').read_text(encoding='utf-8')
     assert "'so dat cho'" in src and '!(isResList() || askRows())' in src
+
+
+def test_guest_picture_masks_english_commission():
+    """Owner Dec 2: the picture sent to the guest showed "Estimated commission: VND 198,900" (English Booking page)."""
+    import pathlib, re
+    src = (pathlib.Path(__file__).resolve().parents[1] / 'chrome_extension' / 'content.js').read_text(encoding='utf-8')
+    assert 'if (isMaskLabel(t)) {' in src
+    words = re.search(r"const MASK_WORDS = /(.+?)/;", src).group(1)
+    for label in ('estimated commission:', 'notepad (internal only)', 'hoa hong uoc tinh', 'iata/tids code'):
+        assert re.search(words, label), label
+    for label in ('guest name:', 'total price', 'preferred language', 'booking number:'):
+        assert not re.search(words, label), label

@@ -862,6 +862,10 @@
   // right after you invoke the extension). Saves 2 versions: full (owner) + guest (internal parts covered).
   const MASK_LABELS = ['khoan co tinh hoa hong', 'hoa hong uoc tinh', 'ma iata', 'ghi chu (chi danh cho noi bo)',
                        'commissionable amount', 'commission', 'iata', 'internal note'];
+  // 1.64 (owner Dec 2): the ENGLISH page says "Estimated commission:" / "Notepad (internal only)" — they do not START
+  // with a label above → the guest saw the commission. A short label CONTAINING one of these words is covered too.
+  const MASK_WORDS = /commission|hoa hong|iata|internal only|noi bo/;
+  const isMaskLabel = t => MASK_LABELS.some(w => t.startsWith(w)) || (t.length < 50 && MASK_WORDS.test(t));
   const R = el => el.getBoundingClientRect();
   const box = r => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.right - r.left, height: r.bottom - r.top });
   const union = (a, b) => box({ left: Math.min(a.left, b.left), top: Math.min(a.top, b.top),
@@ -914,7 +918,7 @@
     leaves.forEach(el => {
       const t = ft(el), r = R(el);
       if (r.bottom < area.top || r.top > area.bottom) return;
-      if (MASK_LABELS.some(w => t.startsWith(w))) {
+      if (isMaskLabel(t)) {
         const val = leaves.find(v => v !== el && R(v).top >= r.bottom - 3 && R(v).top - r.bottom < 40 &&
                                      R(v).left < r.right && R(v).right > r.left);
         masks.push(grow(val ? union(r, R(val)) : box(r), 3));
