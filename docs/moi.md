@@ -222,6 +222,11 @@ Owner: the cleaners' phones are slow → no link / page; they answer the bot wit
   one line. No timer. Compare-and-swap on the row = told once. A room already marked cleaned is not announced.
 - ⚡ Dọn sớm: the owner picks a room in that list (`clean_prio`) → saved in `clean_state.prio`, the bot tells the cleaner of
   that room at once. No automatic "khách vào hôm nay" (owner: the app cannot know).
+- 🧽 Dọn phòng khách đang ở (owner Dec 2, its own button under "Gửi lại tin dọn"): `M.stayClean` lists the rooms whose guest
+  slept here last night and stays tonight; "Yêu cầu dọn" → `/api/moi/zbot` action `clean_stay` → `clean_stay` (p16) adds the
+  key to `clean_state.stay` → the room joins today's list (`clean_rooms`, item `stay`: her number, answer by number, 12:30
+  reminders, "Dọn xong hôm nay" shows "🧽 khách đang ở") and that room's cleaner is told at once ("Bỏ yêu cầu" tells her too).
+  `clean_sent.keys` is updated so `clean_changes` does not announce it again. Test `test_clean_room_of_staying_guest`.
 
 ## 💬 Tin nhắn bot (Nov 12)
 Owner: the merged list in their Zalo was confusing; they want to manage every bot ↔ cleaner message.

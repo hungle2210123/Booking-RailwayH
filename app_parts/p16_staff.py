@@ -445,18 +445,21 @@ def clean_rooms(_xdb, day):
     iso = day.isoformat()
     st = _zbot_get(_xdb, 'clean_state') or {}
     if st.get('day') != iso:
-        st = {'day': iso, 'done': {}, 'prio': []}
-    st.setdefault('done', {}); st.setdefault('prio', [])
+        st = {'day': iso, 'done': {}, 'prio': [], 'stay': []}
+    st.setdefault('done', {}); st.setdefault('prio', []); st.setdefault('stay', [])
     rows = _xdb.session.execute(text("""
         SELECT actual_apartment, room_no FROM bookings
         WHERE checkout_date = :d AND COALESCE(booking_status, '') NOT IN ('cancelled', 'deleted')
           AND checkin_status = 'confirmed' AND room_no IS NOT NULL AND COALESCE(actual_apartment, '') <> ''"""), {'d': day}).fetchall()
     apts, items = _moi_apartments(_xdb), []
     for a in apts:
-        for no in sorted({r[1] for r in rows if str(r[0]) == str(a['id'])}):
+        out_nos = {r[1] for r in rows if str(r[0]) == str(a['id'])}
+        # 🧽 owner Dec 2: rooms of guests STAYING on that the owner asked to clean (button "Dọn phòng khách đang ở")
+        stay_nos = {int(k.split(':')[1]) for k in st['stay'] if k.split(':')[0] == str(a['id'])} - out_nos
+        for no in sorted(out_nos | {n for n in stay_nos if 1 <= n <= a['rooms']}):
             key = f"{a['id']}:{no}"
             items.append({'key': key, 'apt': a['id'], 'no': no, 'label': clean_label(a, no),
-                          'prio': key in st['prio'], 'done': st['done'].get(key)})
+                          'prio': key in st['prio'], 'done': st['done'].get(key), 'stay': no in stay_nos})
     return items, st, apts
 
 
@@ -485,7 +488,8 @@ def clean_board(_xdb, day, got=None):
 
 
 def clean_lines(items):
-    return '\n'.join((f"{x['n']}. " if x.get('n') else '• ') + x['label'] + (' — ⚡ ƯU TIÊN dọn sớm' if x['prio'] else '')
+    return '\n'.join((f"{x['n']}. " if x.get('n') else '• ') + x['label'] + (' (khách đang ở)' if x.get('stay') else '')
+                     + (' — ⚡ ƯU TIÊN dọn sớm' if x['prio'] else '')
                      + (f" ✅ {x['done'].get('at', '')}".rstrip() if x['done'] else '') for x in items)
 
 
@@ -598,6 +602,52 @@ def clean_prio(_xdb, key, on):
         return ''
     who = next((_staff_name(c).split()[0] for c in _staff_people(_xdb).values() if x['apt'] in clean_side(c)), 'các cô')
     _clean_send(_xdb, today, make, lambda: (f"⚡ Đã báo {who} dọn sớm: {x['label']}." if on else f"↩️ Đã báo {who} bỏ ưu tiên: {x['label']}."))
+    return clean_board(_xdb, today)
+
+
+def clean_stay(_xdb, key, on):
+    """🧽 owner Dec 2 ("thêm một nút để yêu cầu dọn phòng cho những khách đang ở"): the owner asks to clean the room of a
+    guest who stays on → it joins today's cleaning list (same numbers, answers, reminders, "Dọn xong hôm nay") and the
+    cleaner of that room is told at once. on=False takes it off again (she is told not to)."""
+    today = _vn_now().date()
+    _, st, apts = clean_rooms(_xdb, today)
+    a = next((x for x in apts if str(x['id']) == key.split(':')[0]), None)
+    try:
+        no = int(key.split(':')[1])
+    except (IndexError, ValueError):
+        no = 0
+    if not a or not 1 <= no <= a['rooms'] or (key in st['stay']) == bool(on):
+        return clean_board(_xdb, today)
+    st['stay'] = [k for k in st['stay'] if k != key] + ([key] if on else [])
+    if not on:
+        st['prio'] = [k for k in st['prio'] if k != key]
+        st['done'].pop(key, None)
+    _zbot_put(_xdb, 'clean_state', st)
+    # the 8:00 list already sent → count this room as told, so the "đổi lịch" check does not announce it a second time
+    raw = _xdb.session.execute(text("SELECT value FROM moi_settings WHERE key = 'clean_sent'")).scalar()
+    try:
+        sent = json.loads(raw) if raw else None
+    except ValueError:
+        sent = None
+    if sent and sent.get('day') == today.isoformat():
+        keys = set(sent.get('keys') or [])
+        keys = keys | {key} if on else keys - {key}
+        _xdb.session.execute(text("UPDATE moi_settings SET value = :v WHERE key = 'clean_sent'"),
+                             {'v': json.dumps({'day': today.isoformat(), 'keys': sorted(keys)}, ensure_ascii=False)})
+        _xdb.session.commit()
+    label = clean_label(a, no)
+    off = staff_off_on(_xdb, today)
+    covered = {i for cid, p in _staff_people(_xdb).items() if cid not in off for i in clean_side(p)}
+
+    def make(c):
+        if not clean_side(c) or not (a['id'] in clean_side(c) or a['id'] not in covered):
+            return ''
+        n = clean_nums(apts, c).get(key, 0)
+        return (f"🧽 Dọn phòng KHÁCH ĐANG Ở: {n}. {label} — khách vẫn ở tiếp. Xong nhắn số {n}." if on
+                else f"↩️ {n}. {label} (khách đang ở) KHÔNG cần dọn nữa.")
+    who = next((_staff_name(c).split()[0] for c in _staff_people(_xdb).values() if a['id'] in clean_side(c)), 'các cô')
+    _clean_send(_xdb, today, make, lambda: (f"🧽 Đã báo {who} dọn phòng khách đang ở: {label}." if on
+                                            else f"↩️ Đã báo {who} không cần dọn {label} nữa."))
     return clean_board(_xdb, today)
 
 

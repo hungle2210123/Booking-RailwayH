@@ -1202,3 +1202,46 @@ def test_cancelled_guest_who_arrived_shows_in_due_box(client, throwaway):
     assert cx and cx[0]['apt'] is None and 'Hội Vũ' in cx[0]['listing']
     src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
     assert 'M.dueRestore = async (id, aid)' in src and 'class="dcx"' in src and 'foldS(c.listing).includes(key)' in src
+
+
+@pytest.mark.db_write
+def test_clean_room_of_staying_guest(app, db, booking, monkeypatch):
+    """Owner Dec 2: "thêm một nút nữa để yêu cầu dọn phòng cho những khách đang ở" — the room of a guest who stays on joins
+    today's cleaning list (her number, answer by number), the cleaner is told at once; taking it off tells her too."""
+    import app as appmod
+    from datetime import date, datetime
+    bid = booking(checkin_date='2030-01-10', checkout_date='2030-01-14')
+    db.session.execute(appmod.text("UPDATE bookings SET actual_apartment = '506', room_no = 3, checkin_status = 'confirmed' "
+                                   "WHERE booking_id = :b"), {'b': bid})
+    db.session.commit()
+    sent = []
+    monkeypatch.setattr(appmod, '_zbot_call', lambda m, body=None, timeout=15: (sent.append((m, body)) or {'ok': True, 'result': {}}))
+    monkeypatch.setattr(appmod, '_vn_now', lambda: datetime(2030, 1, 12, 10, 5))
+    D = date(2030, 1, 12)
+    huong, boss = {'name': 'ZZTEST Hường', 'role': 'staff', 'on': True}, {'name': 'ZZTEST Chủ', 'role': 'owner', 'on': True}
+    to = lambda cid: [b['text'] for m, b in sent if m == 'sendMessage' and b['chat_id'] == cid]
+    with app.app_context():
+        keep = {k: appmod._zbot_get(db, k) for k in ('clean_state', 'zbot_chats')}
+        try:
+            appmod._zbot_put(db, 'zbot_chats', {'zz-b': huong, 'zz-o': boss})
+            appmod._zbot_put(db, 'clean_state', {'day': D.isoformat(), 'done': {}, 'prio': [], 'stay': []})
+            assert not any(x['key'] == '506:3' for x in appmod.clean_rooms(db, D)[0])
+            b = appmod.clean_stay(db, '506:3', True)
+            x = next(x for x in b if x['key'] == '506:3')
+            assert x['stay'] and x['n'] == 7 and x['who'] == 'ZZTEST Hường'
+            assert 'KHÁCH ĐANG Ở: 7. Hội Vũ' in to('zz-b')[-1] and 'Xong nhắn số 7' in to('zz-b')[-1]
+            assert 'dọn phòng khách đang ở' in to('zz-o')[-1]
+            assert '(khách đang ở)' in appmod.clean_message(db, D, huong)
+            assert '✅ Đã ghi dọn xong: Hội Vũ' in appmod.staff_clean_reply(db, huong, '7')
+            appmod.clean_stay(db, '506:3', False)
+            assert 'KHÔNG cần dọn nữa' in to('zz-b')[-1]
+            assert not any(x['key'] == '506:3' for x in appmod.clean_rooms(db, D)[0])
+            n = len(sent)
+            appmod.clean_stay(db, '506:9', True)                      # no such room → nothing
+            assert len(sent) == n
+        finally:
+            for k, v in keep.items():
+                if v is None:
+                    db.session.execute(appmod.text("DELETE FROM moi_settings WHERE key = :k"), {'k': k}); db.session.commit()
+                else:
+                    appmod._zbot_put(db, k, v)
