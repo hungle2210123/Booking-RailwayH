@@ -1756,6 +1756,20 @@ button.info.on{border-color:#0E1525;background:#fff}
         ${depRows(S.dep.rows.filter((r) => r.pot === S.depPot), false)}<div style="height:10px"></div></div></div>`;
       return;
     }
+    // Owner Dec 2: this month next to LAST month (one column each) — see both at a glance. d.months[1] = the month before.
+    const depCompare = (d, tot) => {
+      const pm = (d.months || [])[1] || {}, pTot = d.pots.reduce((t, p) => t + (pm[p.key] || 0), 0);
+      const ml = (k) => k ? 'T' + (+k.slice(5, 7)) : '';
+      const diff = (a, b) => (!b || a === b) ? '' : `<div class="num" style="font-size:10.5px;font-weight:700;color:#64748B">${a > b ? '▲' : '▼'} ${short(Math.abs(a - b))}</div>`;
+      const row = (name, sub, a, b, dark) => `<div style="display:flex;align-items:center;gap:6px;padding:10px 12px;${dark ? 'background:#0E1525;color:#fff;border-radius:12px;margin-top:6px' : 'border-bottom:1px solid #E7E9EE'}">
+          <div style="flex:1.1;min-width:0"><div style="font-size:12.5px;font-weight:800">${name}</div>${sub ? `<div style="font-size:10.5px;color:#64748B;font-weight:700">${sub}</div>` : ''}</div>
+          <div style="flex:1.3;text-align:right"><div class="num" style="font-size:${dark ? 16 : 15}px;font-weight:800">${fmt(a)}</div>${dark ? '' : diff(a, b)}</div>
+          <div class="num" style="flex:1.2;text-align:right;font-size:13px;font-weight:700;color:${dark ? '#A7B0C0' : '#64748B'}">${fmt(b)}</div></div>`;
+      return `<div style="background:#F7F8FA;border-radius:14px;padding:4px;margin-top:10px">
+        <div style="display:flex;gap:6px;padding:6px 12px 2px;font-size:10.5px;color:#64748B;font-weight:800"><span style="flex:1.1"></span><span style="flex:1.3;text-align:right;color:#0E1525">Tháng ${+d.month.slice(5, 7)}</span><span style="flex:1.2;text-align:right">${pm.month ? "Tháng " + (+pm.month.slice(5, 7)) + " (trước)" : ""}</span></div>
+        ${d.pots.map((p) => row(esc(p.name), p.count + ' lần nộp', p.total, pm[p.key] || 0)).join('')}
+        ${row('Tổng', '', tot, pTot, true)}</div>`;
+    };
     if (S.depBook) {
       const d = S.dep;
       let h = `<div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><div class="kick" style="color:#64748B">SỔ NỘP TIỀN</div><div style="font-size:20px;font-weight:800">${d && d.month ? monLbl(d.month) : ''}</div></div><button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>`;
@@ -1764,8 +1778,7 @@ button.info.on{border-color:#0E1525;background:#fff}
         const tot = d.pots.reduce((t, p) => t + p.total, 0), last = d.month >= d.today.slice(0, 7);
         h += `<div style="display:flex;gap:8px;margin-top:10px"><button onclick="M.depMonth(-1)" style="flex:1;min-height:42px;border-radius:12px;border:1.5px solid #E2E5EB;background:#fff;font-size:13px;font-weight:800">‹ Tháng trước</button>
             <button onclick="M.depMonth(1)" ${last ? 'disabled' : ''} style="flex:1;min-height:42px;border-radius:12px;border:1.5px solid #E2E5EB;background:#fff;font-size:13px;font-weight:800;${last ? 'opacity:.4' : ''}">Tháng sau ›</button></div>
-          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px">${d.pots.map((p) => `<div style="background:#F7F8FA;border-radius:14px;padding:10px 12px"><div style="font-size:12.5px;font-weight:800">${esc(p.name)}</div><div class="num" style="font-size:18px;font-weight:800">${fmt(p.total)}</div><div style="font-size:11px;color:#64748B;font-weight:700">${p.count} lần nộp</div></div>`).join('')}</div>
-          <div style="display:flex;align-items:center;margin-top:8px;background:#0E1525;color:#fff;border-radius:14px;padding:10px 12px"><b style="flex:1;font-size:13px">Tổng cả tháng</b><b class="num" style="font-size:18px">${fmt(tot)}</b></div>
+          ${depCompare(d, tot)}
           <div class="lbl">Từng lần nộp</div>${depRows(d.rows, true)}
           <div class="lbl">6 tháng gần đây</div>
           <div style="background:#F7F8FA;border-radius:14px;padding:4px 12px"><div style="display:flex;gap:8px;padding:6px 0;font-size:10.5px;color:#64748B;font-weight:800"><span style="width:64px">tháng</span>${d.pots.map((p) => `<span style="flex:1;text-align:right">${esc(p.name)}</span>`).join('')}<span style="flex:1;text-align:right">tổng</span></div>${d.months.map((m) => `<div style="display:flex;gap:8px;padding:8px 0;border-bottom:1px solid #E7E9EE;font-size:12.5px"><b style="width:64px">${+m.month.slice(5, 7)}/${m.month.slice(2, 4)}</b>${d.pots.map((p) => `<span class="num" style="flex:1;text-align:right;color:#475569;font-weight:700">${short(m[p.key])}</span>`).join('')}<b class="num" style="flex:1;text-align:right">${short(d.pots.reduce((t, p) => t + (m[p.key] || 0), 0))}</b></div>`).join('')}</div>`;

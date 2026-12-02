@@ -700,7 +700,7 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`
 
-## templates/moi.html (1869 lines)
+## templates/moi.html (1882 lines)
 - templates/moi.html: 258 `roomKind` · 284 `M_staffBadge` · 288 `load` · 371 `M.reload` · 372 `M.tab` · 373 `M.set` · 374 `M.day` · 375 `M.open`
 - templates/moi.html: 376 `M.close` · 377 `M.add` · 380 `M.addDates` · 381 `M.addPick` · 387 `M.addRooms` · 400 `M.addSave` · 420 `M.place` · 425 `M.unplace`
 - templates/moi.html: 431 `M.room` · 438 `M.confirm` · 472 `M.cleanLink` · 475 `M.staffLoad` · 477 `M.staffOpen` · 479 `M.logOpen` · 481 `M.logSet` · 482 `M.staffRe`
@@ -717,7 +717,7 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - templates/moi.html: 1254 `M.outCopy` · 1255 `M.outSent` · 1261 `M.outPhone` · 1270 `M.askWa` · 1279 `M.findOpen` · 1285 `M.findRun` · 1315 `M.findTplGet` · 1320 `M.findWaOne`
 - templates/moi.html: 1327 `M.findWa` · 1336 `M.findWaDraw` · 1346 `M.findWaPick` · 1358 `M.findWaGo` · 1359 `M.findBack` · 1361 `M.outPick` · 1368 `M.outPickDraw` · 1377 `M.outChoose`
 - templates/moi.html: 1378 `outRow` · 1395 `viewOut` · 1432 `viewMsg` · 1469 `M.aptSheetOpen` · 1482 `viewPay` · 1523 `depCard` · 1534 `depRows` · 1547 `payMsgBox`
-- templates/moi.html: 1566 `renderSheet` · 1853 `S_set` · 1854 `renderSheetPub` · 1855 `S_put`
+- templates/moi.html: 1566 `renderSheet` · 1866 `S_set` · 1867 `renderSheetPub` · 1868 `S_put`
 
 ## templates/quick.html (357 lines)
 - templates/quick.html: 158 `toast` · 163 `go` · 171 `copyNow` · 179 `sendText` · 184 `copyText` · 185 `sendImgs` · 196 `setIn` · 218 `takeOut`
