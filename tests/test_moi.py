@@ -1245,3 +1245,11 @@ def test_clean_room_of_staying_guest(app, db, booking, monkeypatch):
                     db.session.execute(appmod.text("DELETE FROM moi_settings WHERE key = :k"), {'k': k}); db.session.commit()
                 else:
                     appmod._zbot_put(db, k, v)
+
+
+def test_chi_nop_pot_detail(client):
+    """Owner Dec 3: Nộp tiền tab "chung quá" — tapping a pot (Thọ Nhuộm / 3 căn chung) shows that pot ALONE: its figures
+    vs last month, its own list and 6 months. The page's scripts must still parse."""
+    h = client.get('/chi-tieu').get_data(as_text=True)
+    assert 'nopPot' in h and 'Xem riêng' in h and 'chi tiết' in h and 'So với tháng trước' in h
+    test_page_scripts_parse(client, '/chi-tieu')

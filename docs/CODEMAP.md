@@ -678,12 +678,12 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 
 # Templates (inline JS functions)
 
-## templates/chi.html (1053 lines)
-- templates/chi.html: 348 `desk` · 389 `det` · 412 `catColor` · 417 `sumBy` · 422 `donut` · 434 `legend` · 438 `dayChart` · 480 `groups`
-- templates/chi.html: 490 `drawGroups` · 515 `drawStat` · 554 `tab` · 562 `drawNop` · 594 `view` · 601 `breakdown` · 614 `drawBooks` · 631 `ledger`
-- templates/chi.html: 642 `draw` · 698 `load` · 724 `photoField` · 734 `usePhoto` · 740 `pasteClip` · 757 `photoWire` · 765 `shrink` · 775 `form`
-- templates/chi.html: 780 `bookField` · 785 `bookWire` · 792 `kindField` · 798 `catField` · 803 `kindWire` · 813 `add` · 853 `nopEdit` · 876 `edit`
-- templates/chi.html: 913 `pick` · 929 `save` · 936 `pinSheet` · 971 `share` · 984 `copy` · 988 `drawBot` · 1003 `post`
+## templates/chi.html (1091 lines)
+- templates/chi.html: 358 `desk` · 399 `det` · 422 `catColor` · 427 `sumBy` · 432 `donut` · 444 `legend` · 448 `dayChart` · 490 `groups`
+- templates/chi.html: 500 `drawGroups` · 525 `drawStat` · 564 `tab` · 572 `drawNop` · 631 `view` · 638 `breakdown` · 651 `drawBooks` · 668 `ledger`
+- templates/chi.html: 679 `draw` · 735 `load` · 761 `photoField` · 771 `usePhoto` · 777 `pasteClip` · 794 `photoWire` · 802 `shrink` · 812 `form`
+- templates/chi.html: 817 `bookField` · 822 `bookWire` · 829 `kindField` · 835 `catField` · 840 `kindWire` · 850 `add` · 890 `nopEdit` · 913 `edit`
+- templates/chi.html: 950 `pick` · 966 `save` · 973 `pinSheet` · 1008 `share` · 1021 `copy` · 1025 `drawBot` · 1040 `post`
 
 ## templates/desk.html (1473 lines)
 - templates/desk.html: 339 `load` · 352 `loadRev` · 365 `needRev` · 383 `D.tab` · 384 `D.set` · 385 `D.q` · 386 `D.reload` · 388 `D.shift`

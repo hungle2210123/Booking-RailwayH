@@ -88,6 +88,15 @@
   .pots { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .pot { padding:12px; border-radius:12px; background:#F7F8FA; }
   .pot .v { font-size:19px; font-weight:800; font-variant-numeric:tabular-nums; margin-top:2px; }
+  button.pot { border:2px solid transparent; text-align:left; font:inherit; color:inherit; cursor:pointer; width:100%; }
+  button.pot.on { border-color:#0E1525; background:#fff; }
+  button.pot.off { opacity:.55; }
+  .pot .go { font-size:12px; font-weight:800; color:#0E1525; margin-top:6px; }
+  .kv { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; margin-top:10px; }
+  .kv > div { background:#F7F8FA; border-radius:10px; padding:8px 10px; }
+  .kv span { display:block; font-size:11.5px; color:#64748B; font-weight:700; }
+  .kv b { font-size:15px; font-variant-numeric:tabular-nums; }
+  @media (min-width: 700px) { .kv { grid-template-columns:repeat(4, 1fr); } }
   table.hist { width:100%; border-collapse:collapse; font-size:13px; }
   table.hist th { text-align:right; color:var(--mut); font-weight:800; font-size:12px; padding:6px 0; }
   table.hist th:first-child, table.hist td:first-child { text-align:left; padding-left:0; white-space:normal !important; }
@@ -322,6 +331,7 @@
   // the bank's automatic transfer text ("X chuyen khoan nhanh qua Zalo", "… chuyen tien QR") says nothing about the expense
   const AUTO_NOTE = /chuyen (khoan|tien)( nhanh)?( qua zalo| qr)?\s*$/i;
   let month = '', J = null, D = null, F = { apt: null, payer: null, kind: null, day: null, todo: false, q: '', cat: null };
+  let NOP = '';                // Nộp tiền tab: '' = all pots, else that pot alone
   let TAB = location.hash === '#nop' ? 'nop' : location.hash === '#thong-ke' ? 'stat' : 'chi';
   // 🖥️ computer (owner Nov 24 "Nộp & Chi trên máy tính"): ≥1000px → 2 columns, the list as a table
   const WIDE = matchMedia('(min-width: 1000px)');
@@ -562,31 +572,58 @@
   function drawNop() {
     if (!D || !D.success) { $('pNop').innerHTML = '<div class="card mut">Chưa tải được sổ nộp tiền.</div>'; return; }
     const tot = D.pots.reduce((a, p) => a + p.total, 0);
-    let html = `<div class="card"><div class="h">Đã nộp · ${esc(monLbl(D.month))}</div><div class="big">${money(tot)}</div>
-      <div class="pots" style="margin-top:10px">${D.pots.map((p) => `<div class="pot"><div style="font-weight:800">${esc(p.name)}</div>
-        <div class="mut" style="font-size:12px">${esc(p.sub)}</div><div class="v">${money(p.total)}</div><div class="mut">${p.count} lần nộp</div></div>`).join('')}</div>
+    // Owner Dec 3: "chung quá … muốn bấm vào để xem chi tiết hơn, riêng biệt hơn" → tap a pot = that pot ALONE
+    // (its own figures vs last month, its own list, its own 6 months). Tap it again / "Tất cả" = everything.
+    if (NOP && !D.pots.some((p) => p.key === NOP)) NOP = '';
+    const pm = (D.months || []).find((m) => m.month < D.month) || {}, pmL = pm.month ? 'T' + +pm.month.slice(5, 7) : 'tháng trước';
+    const sel = D.pots.find((p) => p.key === NOP);
+    let html = `<div class="card"><div class="h">Đã nộp · ${esc(monLbl(D.month))}${sel ? ' · ' + esc(sel.name) : ''}</div><div class="big">${money(sel ? sel.total : tot)}</div>
+      <div class="pots" style="margin-top:10px">${D.pots.map((p) => `<button class="pot${NOP === p.key ? ' on' : NOP ? ' off' : ''}" onclick="Chi.nopPot('${esc(p.key)}')"><div style="font-weight:800">${esc(p.name)}</div>
+        <div class="mut" style="font-size:12px">${esc(p.sub)}</div><div class="v">${money(p.total)}</div><div class="mut">${p.count} lần nộp · ${pmL}: ${money(pm[p.key])}</div>
+        <div class="go">${NOP === p.key ? '✓ Đang xem riêng · bấm để bỏ' : 'Xem riêng ›'}</div></button>`).join('')}</div>
+      ${NOP ? '<button class="tag" style="margin-top:10px" onclick="Chi.nopPot(\'\')">← Xem tất cả</button>' : ''}
       ${RO ? '' : '<div class="mut" style="margin-top:10px">Ghi thêm: trang chính → tab Thu tiền → 📒 Sổ nộp tiền.</div>'}</div>`;
+    if (sel) {
+      const rs = D.rows.filter((r) => r.pot === NOP), days = new Set(rs.map((r) => r.day));
+      const big = rs.reduce((m, r) => r.amount > m.amount ? r : m, { amount: 0 }), prev = pm[NOP] || 0;
+      const d = sel.total - prev;
+      html += `<div class="card"><div class="h">📒 ${esc(sel.name)} · chi tiết ${esc(monLbl(D.month).toLowerCase())}</div><div class="kv">
+        <div><span>Tổng tháng này</span><b>${money(sel.total)}</b></div>
+        <div><span>${esc(pmL)} (tháng trước)</span><b>${money(prev)}</b></div>
+        <div><span>Chênh với ${esc(pmL)}</span><b style="color:${d < 0 ? '#B91C1C' : d > 0 ? '#15803D' : 'inherit'}">${d > 0 ? '+' : d < 0 ? '−' : ''}${money(Math.abs(d))}</b></div>
+        <div><span>Số lần nộp</span><b>${rs.length} lần · ${days.size} ngày</b></div>
+        <div><span>Trung bình / lần</span><b>${money(rs.length ? Math.round(sel.total / rs.length) : 0)}</b></div>
+        <div><span>Lần lớn nhất</span><b>${money(big.amount)}</b>${big.day ? `<span>${esc(dayLbl(big.day))}</span>` : ''}</div>
+        <div><span>Lần gần nhất</span><b>${rs[0] ? money(rs[0].amount) : '—'}</b>${rs[0] ? `<span>${esc(dayLbl(rs[0].day))} ${esc(rs[0].at.split(' ')[0])}</span>` : ''}</div>
+        <div><span>Phần của tổng</span><b>${tot ? Math.round(sel.total * 100 / tot) : 0}%</b></div></div></div>`;
+    }
     const name = Object.fromEntries(D.pots.map((p) => [p.key, p.name]));
     const edited = new Set((D.log || []).filter((l) => l.action === 'sua').map((l) => l.deposit_id));
-    if (D.rows.length) {
+    const ROWS = NOP ? D.rows.filter((r) => r.pot === NOP) : D.rows;
+    if (ROWS.length) {
       const sumDay = {};
-      for (const r of D.rows) sumDay[r.day] = (sumDay[r.day] || 0) + r.amount;
+      for (const r of ROWS) sumDay[r.day] = (sumDay[r.day] || 0) + r.amount;
       let day = '';
-      html += '<div class="card">';
-      for (const r of D.rows) {
+      html += `<div class="card">${sel ? `<div class="h">Từng lần nộp · ${esc(sel.name)}</div>` : ''}`;
+      for (const r of ROWS) {
         if (r.day !== day) { day = r.day; html += `<div class="day"><span>${esc(dayLbl(day))}</span><span class="num">${money(sumDay[day])}</span></div>`; }
         html += `<div class="it" style="align-items:center"><div class="ico" style="height:44px">📒</div><div class="bd"><div class="r1"><div class="ttl">Nộp ${esc(name[r.pot] || r.pot)}</div>
           <div class="amt num">${money(r.amount)}</div></div>${r.note ? `<div class="sub">${esc(r.note)}</div>` : ''}<div class="mut">${esc(r.at.split(' ')[0])}${edited.has(r.id) ? ' · <b style="color:#B45309">đã sửa</b>' : ''}</div></div>${RO ? '' : `<button class="tag ed" style="flex:none" onclick="Chi.nopEdit(${r.id})">✏️ Sửa</button>`}</div>`;
       }
       html += '</div>';
-    } else html += '<div class="card mut">Tháng này chưa có lần nộp nào.</div>';
+    } else html += `<div class="card mut">Tháng này chưa có lần nộp nào${sel ? ' vào ' + esc(sel.name) : ''}.</div>`;
     // 📝 Lịch sử sửa / xóa — kept for good, newest first (owner Nov 27)
-    if ((D.log || []).length) html += `<div class="card"><div class="h">📝 Lịch sử sửa / xóa</div>` + D.log.map((l) => {
+    if (!NOP && (D.log || []).length) html += `<div class="card"><div class="h">📝 Lịch sử sửa / xóa</div>` + D.log.map((l) => {
       const ch = l.action === 'xoa' ? `<b style="color:#B91C1C">Đã xóa</b> ${esc(l.old_pot)} ${money(l.old_amount)}`
         : `${l.old_pot !== l.new_pot ? esc(l.old_pot) + ' → ' + esc(l.new_pot) + ' · ' : esc(l.new_pot) + ' · '}${l.old_amount !== l.new_amount ? `<s>${money(l.old_amount)}</s> → <b>${money(l.new_amount)}</b>` : money(l.new_amount)}${l.old_note !== l.new_note ? ' · ghi chú: “' + esc(l.old_note) + '” → “' + esc(l.new_note) + '”' : ''}`;
       return `<div style="padding:8px 0;border-top:1px solid #F1F5F9;font-size:13px"><div>${ch}</div><div class="mut" style="font-size:12px">Lần nộp ${esc(l.of)} · ${l.action === 'xoa' ? 'xóa' : 'sửa'} lúc ${esc(l.at)}</div></div>`; }).join('') + '</div>';
     const hist = D.months.filter((m) => D.pots.some((p) => m[p.key]));
-    if (hist.length) html += `<div class="card"><div class="h">6 tháng gần đây</div><table class="hist"><tr><th>Tháng</th>${D.pots.map((p) => `<th>${esc(p.name)}</th>`).join('')}<th>Tổng</th></tr>`
+    if (sel && hist.length) {      // one pot: its own months, with the change from the month before
+      const hs = D.months;
+      html += `<div class="card"><div class="h">${esc(sel.name)} · 6 tháng gần đây</div><table class="hist"><tr><th>Tháng</th><th>Đã nộp</th><th>So với tháng trước</th></tr>`
+        + hs.filter((m) => m[NOP] || hs.some((x) => x.month < m.month && x[NOP])).map((m, i, a) => { const b = (hs[hs.indexOf(m) + 1] || {})[NOP] || 0, c = m[NOP] - b;
+          return `<tr${m.month === D.month ? ' style="font-weight:800"' : ''}><td>${esc(monLbl(m.month))}</td><td>${money(m[NOP])}</td><td style="color:${c < 0 ? '#B91C1C' : c > 0 ? '#15803D' : '#64748B'}">${b ? (c > 0 ? '+' : c < 0 ? '−' : '') + money(Math.abs(c)) : '—'}</td></tr>`; }).join('') + '</table></div>';
+    } else if (hist.length) html += `<div class="card"><div class="h">6 tháng gần đây</div><table class="hist"><tr><th>Tháng</th>${D.pots.map((p) => `<th>${esc(p.name)}</th>`).join('')}<th>Tổng</th></tr>`
       + hist.map((m) => `<tr><td>${esc(monLbl(m.month))}</td>${D.pots.map((p) => `<td>${money(m[p.key])}</td>`).join('')}<td>${money(D.pots.reduce((a, p) => a + m[p.key], 0))}</td></tr>`).join('') + '</table></div>';
     $('pNop').innerHTML = html;
   }
@@ -1005,6 +1042,7 @@
   }
   window.Chi = {
     load, pick, share, tab, edit, add, nopEdit,
+    nopPot: (k) => { NOP = NOP === k ? '' : k; drawNop(); window.scrollTo({ top: $('pNop').offsetTop - 70, behavior: 'smooth' }); },
     filt: (key, v) => { if (!key) F = { ...F, apt: null, payer: null, cat: null }; else F[key] = F[key] === v ? null : v; draw(); },
     cat: (c) => { F.cat = F.cat === c ? null : c; draw(); },
     book: (b) => { BOOK = BOOK === b ? null : b; F = { ...F, apt: null, payer: null, cat: null, day: null, todo: false }; S = { kind: 'chi', cat: null, q: S.q }; SEL = null; draw(); drawStat(); },
