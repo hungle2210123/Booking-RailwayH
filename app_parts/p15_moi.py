@@ -1244,6 +1244,8 @@ def moi_deposits():
                                  {'p': d['pot'], 'a': amount, 'n': str(d.get('note') or '').strip()[:200], 't': at}).scalar()
         _xdb.session.commit()
         return jsonify({'success': True, 'id': i})
+    if request.args.get('ck'):          # 💳 only the transfers, whole history (static/js/ck_history.js)
+        return jsonify({'success': True, 'ck_rows': _dep_ck_rows(_xdb)})
     month = request.args.get('month') or now.strftime('%Y-%m')
     try:
         start = datetime.strptime(month[:7] + '-01', '%Y-%m-%d')
@@ -1306,24 +1308,31 @@ def _dep_book(_xdb):
     if not out:
         return out
     first = min(r['month'] for r in out) + '-01'
-    apt = {'1': '118 Hàng Bạc', '2': '18 Hàng Bè', '506': '25 Hội Vũ', '877': '19 Thọ Nhuộm'}
-    for r in _xdb.session.execute(text("""
-            SELECT COALESCE(g.full_name, b.guest_name), b.checkin_date, COALESCE(b.actual_apartment, ''), b.collected_amount, b.room_no
-            FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id
-            WHERE b.collector = 'THAO LE' AND b.collected_amount > 0 AND b.checkin_date >= :s
-              AND COALESCE(b.booking_status, '') NOT IN ('cancelled', 'deleted')"""), {'s': datetime.strptime(first, '%Y-%m-%d').date()}):
-        day = r[1].strftime('%Y-%m-%d')
-        out.append({'id': None, 'pot': 'tn' if r[2] == '877' else 'chung', 'amount': int(r[3]), 'ck': True, 'month': day[:7], 'day': day,
-                    'note': f"💳 {r[0] or 'Khách'} · {apt.get(r[2], 'Chưa xếp căn')}{f' P{r[4]}' if r[4] else ''}",
-                    'at': 'CK    ' + r[1].strftime('%d/%m'),      # same width as 'HH:MM ' — the pages cut it at 5 / 6
-                    '_s': day})
-        if r[2] == '877':       # Thảo Lê only holds the money of the 3 căn chung → a Thọ Nhuộm guest's transfer is taken off that pot
-            out.append({**out[-1], 'pot': 'chung', 'amount': -int(r[3]), 'off': True,
-                        'note': f"➖ Trừ: {r[0] or 'Khách'} (khách Thọ Nhuộm chuyển vào Thảo Lê)"})
+    for r in _dep_ck_rows(_xdb, first):
+        out.append({'id': None, 'pot': r['pot'], 'amount': r['amount'], 'ck': True, 'month': r['day'][:7], 'day': r['day'],
+                    'note': f"💳 {r['guest']} · {r['place']}",
+                    'at': f"CK    {r['day'][8:]}/{r['day'][5:7]}",      # same width as 'HH:MM ' — the pages cut it at 5 / 6
+                    '_s': r['day']})
+        if r['pot'] == 'tn':    # Thảo Lê only holds the money of the 3 căn chung → a Thọ Nhuộm guest's transfer is taken off that pot
+            out.append({**out[-1], 'pot': 'chung', 'amount': -r['amount'], 'off': True,
+                        'note': f"➖ Trừ: {r['guest']} (khách Thọ Nhuộm chuyển vào Thảo Lê)"})
     out.sort(key=lambda r: r['_s'], reverse=True)
     for r in out:
         del r['_s']
     return out
+
+
+def _dep_ck_rows(_xdb, since='2000-01-01'):
+    """💳 Guests paid into Thảo Lê's account (collector THAO LE), check-in from `since`, newest first."""
+    apt = {'1': '118 Hàng Bạc', '2': '18 Hàng Bè', '506': '25 Hội Vũ', '877': '19 Thọ Nhuộm'}
+    return [{'guest': r[0] or 'Khách', 'day': r[1].strftime('%Y-%m-%d'), 'pot': 'tn' if r[2] == '877' else 'chung', 'amount': int(r[3]),
+             'place': apt.get(r[2], 'Chưa xếp căn') + (f' P{r[4]}' if r[4] else '')}
+            for r in _xdb.session.execute(text("""
+                SELECT COALESCE(g.full_name, b.guest_name), b.checkin_date, COALESCE(b.actual_apartment, ''), b.collected_amount, b.room_no
+                FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id
+                WHERE b.collector = 'THAO LE' AND b.collected_amount > 0 AND b.checkin_date >= :s
+                  AND COALESCE(b.booking_status, '') NOT IN ('cancelled', 'deleted')
+                ORDER BY b.checkin_date DESC, b.booking_id"""), {'s': datetime.strptime(since, '%Y-%m-%d').date()})]
 
 
 def _dep_log(_xdb, did, action, now):

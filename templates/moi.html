@@ -279,6 +279,7 @@ button.info.on{border-color:#0E1525;background:#fff}
 <div id="sheet"></div>
 <script src="{{ asset('js/journey.js') }}"></script>
 <script src="{{ asset('js/photo_import.js') }}"></script>
+<script src="{{ asset('js/ck_history.js') }}"></script>
 <script>
 (function () {
   const $ = (s) => document.querySelector(s);
@@ -869,8 +870,8 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.depOpen = (pot) => { S.sel = null; S.depBook = false; S.depPot = pot; renderSheet(); setTimeout(() => { const i = $('#depAmt'); if (i) i.focus(); }, 60); };
   M.depBookOpen = () => { S.sel = null; S.depPot = null; S.depF = ''; S.depBook = true; renderSheet(); };
   M.depF = (k) => { S.depF = S.depF === k ? '' : k; renderSheet(); };
-  M.depAll = (on) => { S.depAll = on; const s = $('.sh'); renderSheet(); const n = $('.sh'); if (n) n.scrollTop = 0; };
-  M.depGo = (m) => { S.depAll = false; M.depLoad(m); };
+  M.depAll = (on) => { S.depAll = on; S.depCkv = on === 'ck'; const s = $('.sh'); renderSheet(); const n = $('.sh'); if (n) n.scrollTop = 0; };
+  M.depGo = (m) => { S.depAll = S.depCkv = false; M.depLoad(m); };
   M.depAF = (k) => { S.depAF = S.depAF === k ? '' : k; const s = $('.sh'), y = s ? s.scrollTop : 0; renderSheet(); const n = $('.sh'); if (n) n.scrollTop = y; };
   M.depChip = (v) => { const i = $('#depAmt'); if (i) i.value = v; M.depTyped(); };
   M.depTyped = () => { const v = money(($('#depAmt') || {}).value), n = $('#depNote2'); if (n) n.textContent = v > 0 ? '= ' + fmt(v) : ''; };
@@ -1921,13 +1922,15 @@ button.info.on{border-color:#0E1525;background:#fff}
       else {
         if (S.depF && !d.pots.some((p) => p.key === S.depF)) S.depF = '';
         const F = S.depF, sel = d.pots.find((p) => p.key === F), last = d.month >= d.today.slice(0, 7);
-        const seg = `<div class="seg" style="margin-top:12px"><button class="${S.depAll ? '' : 'on'}" onclick="M.depAll(false)">Theo tháng</button><button class="${S.depAll ? 'on' : ''}" onclick="M.depAll(true)">Tất cả tháng</button></div>`;
+        const seg = `<div class="seg" style="margin-top:12px"><button class="${S.depAll ? '' : 'on'}" onclick="M.depAll(false)">Theo tháng</button><button class="${S.depAll && !S.depCkv ? 'on' : ''}" onclick="M.depAll(true)">Tất cả tháng</button><button class="${S.depCkv ? 'on' : ''}" onclick="M.depAll('ck')">Chuyển khoản</button></div>`;
         const pm = (d.months || []).find((m) => m.month < d.month) || {}, pmL = pm.month ? 'T' + +pm.month.slice(5, 7) : 'tháng trước';
         const tot = d.pots.reduce((t, p) => t + p.total, 0), cur = sel ? sel.total : tot;
         const prevT = sel ? (pm[F] || 0) : d.pots.reduce((t, p) => t + (pm[p.key] || 0), 0), dl = dpPct(cur, prevT);
         const rows = F ? d.rows.filter((r) => r.pot === F) : d.rows, days = new Set(rows.map((r) => r.day));
         const big = rows.reduce((m, r) => r.amount > m.amount ? r : m, { amount: 0 });
-        if (S.depAll) h = depAllView(d, seg); else
+        if (S.depCkv) h = `<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div class="kick">SỔ NỘP TIỀN</div><b style="font-size:19px">Lịch sử chuyển khoản</b></div>
+          <button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>${seg}<div id="ckH"></div>`;
+        else if (S.depAll) h = depAllView(d, seg); else
         h = `<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div class="kick">SỔ NỘP TIỀN</div>
             <div style="display:flex;align-items:center;gap:8px;margin-top:4px"><button class="dp-nav" onclick="M.depMonth(-1)" aria-label="Tháng trước">‹</button>
               <b style="font-size:19px">${monLbl(d.month)}</b><button class="dp-nav" onclick="M.depMonth(1)" ${last ? 'disabled' : ''} aria-label="Tháng sau">›</button></div></div>
@@ -1953,6 +1956,7 @@ button.info.on{border-color:#0E1525;background:#fff}
           <div class="dp-leg" style="color:#64748B;margin:8px 4px 0">${d.pots.map((p) => `<span><i class="dp-dot" style="background:${dpc(p.key)}"></i>${esc(p.name)}</span>`).join('')}</div>`;
       }
       el.innerHTML = `<div class="ov" onclick="if(event.target===this)M.close()"><div class="sh"><div class="handle"></div>${h}<div style="height:16px"></div></div></div>`;
+      if (S.depCkv && $('#ckH')) CkHist.mount($('#ckH'), '/api/moi/deposits?ck=1');
       return;
     }
     if (S.collect && byId[S.collect]) {

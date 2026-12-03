@@ -205,7 +205,7 @@ _p12_sync_crawl_duplicates — sync services, crawl admin bookings, bulk save, d
 - app_parts/p13_misc_railway.py:1087 `extract_meter_data_with_openrouter` — Extract electricity meter data using various free models via OpenRouter API
 - app_parts/p13_misc_railway.py:1198 `extract_meter_data_with_multi_api` — Extract electricity meter data using multiple APIs with automatic fallback
 
-## app_parts/p15_moi.py (1343 lines)
+## app_parts/p15_moi.py (1352 lines)
 _p15_moi — /moi: the new phone-first app (owner, Oct 26), built from the approved mockup. Runs NEXT TO the old pages_
 - app_parts/p15_moi.py:12 `_moi_ensure` — bookings.room_no (room 1..N inside the placed apartment) — added once per process.
 - app_parts/p15_moi.py:37 `_moi_apartments` — Active apartments with short name, colour (index among ALL apartments, like the calendar) and room count.
@@ -252,9 +252,10 @@ _p15_moi — /moi: the new phone-first app (owner, Oct 26), built from the appro
 - app_parts/p15_moi.py:1133 `moi_pay_msg` ← `/api/moi/pay_msg/<booking_id>` GET,POST — GET → {wa, ask, remind} filled in for this guest. POST {kind} → remember that the message was opened (journey 
 - app_parts/p15_moi.py:1174 `_dep_ensure`
 - app_parts/p15_moi.py:1193 `moi_deposits` ← `/api/moi/deposits` GET,POST — GET ?month=YYYY-MM → that month's rows + total per pot + the last 6 months' totals.
-- app_parts/p15_moi.py:1297 `_dep_book` — 📒 Every entry of the book, newest first = cash deposits + 💳 guests who paid into Thảo Lê's account (collector
-- app_parts/p15_moi.py:1329 `_dep_log` — Copy the row as it is NOW into cash_deposit_log before it is changed / deleted (same transaction).
-- app_parts/p15_moi.py:1336 `_dep_log_list`
+- app_parts/p15_moi.py:1299 `_dep_book` — 📒 Every entry of the book, newest first = cash deposits + 💳 guests who paid into Thảo Lê's account (collector
+- app_parts/p15_moi.py:1325 `_dep_ck_rows` — 💳 Guests paid into Thảo Lê's account (collector THAO LE), check-in from `since`, newest first.
+- app_parts/p15_moi.py:1338 `_dep_log` — Copy the row as it is NOW into cash_deposit_log before it is changed / deleted (same transaction).
+- app_parts/p15_moi.py:1345 `_dep_log_list`
 
 ## app_parts/p16_staff.py (1018 lines)
 _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bot (p15_moi zbot_*) in plain words._
@@ -648,6 +649,9 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 ## static/js/booking_card.js
 - static/js/booking_card.js: 21 `roundRect` · 28 `wrap` · 45 `paint` · 118 `draw` · 128 `ensureCss` · 153 `getImage` · 168 `toPng` · 184 `open`
 
+## static/js/ck_history.js
+- static/js/ck_history.js: 17 `draw`
+
 ## static/js/journey.js
 - static/js/journey.js: 11 `css` · 115 `toast` · 123 `copyNow` · 135 `copyText` · 145 `fetchGuest` · 159 `open` · 180 `sheetOpened` · 192 `close`
 - static/js/journey.js: 208 `render` · 239 `drawTabs` · 255 `renderStep` · 269 `imagesOnly` · 315 `toPng` · 325 `editor` · 379 `refreshLinks` · 450 `renderFav`
@@ -679,13 +683,13 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 
 # Templates (inline JS functions)
 
-## templates/chi.html (1271 lines)
-- templates/chi.html: 427 `desk` · 468 `det` · 491 `catColor` · 496 `sumBy` · 501 `donut` · 513 `legend` · 517 `dayChart` · 559 `groups`
-- templates/chi.html: 569 `drawGroups` · 594 `drawStat` · 633 `tab` · 645 `nopCkAll` · 654 `nopEvery` · 671 `nopStrip` · 675 `nopAllView` · 714 `drawNop`
-- templates/chi.html: 807 `view` · 814 `breakdown` · 827 `drawBooks` · 844 `ledger` · 855 `draw` · 911 `load` · 938 `photoField` · 948 `usePhoto`
-- templates/chi.html: 954 `pasteClip` · 971 `photoWire` · 979 `shrink` · 989 `form` · 994 `bookField` · 999 `bookWire` · 1006 `kindField` · 1012 `catField`
-- templates/chi.html: 1017 `kindWire` · 1027 `add` · 1067 `nopEdit` · 1090 `edit` · 1127 `pick` · 1143 `save` · 1150 `pinSheet` · 1185 `share`
-- templates/chi.html: 1198 `copy` · 1202 `drawBot` · 1217 `post`
+## templates/chi.html (1276 lines)
+- templates/chi.html: 429 `desk` · 470 `det` · 493 `catColor` · 498 `sumBy` · 503 `donut` · 515 `legend` · 519 `dayChart` · 561 `groups`
+- templates/chi.html: 571 `drawGroups` · 596 `drawStat` · 635 `tab` · 647 `nopCkAll` · 656 `nopEvery` · 673 `nopStrip` · 677 `nopAllView` · 716 `drawNop`
+- templates/chi.html: 810 `view` · 817 `breakdown` · 830 `drawBooks` · 847 `ledger` · 858 `draw` · 914 `load` · 942 `photoField` · 952 `usePhoto`
+- templates/chi.html: 958 `pasteClip` · 975 `photoWire` · 983 `shrink` · 993 `form` · 998 `bookField` · 1003 `bookWire` · 1010 `kindField` · 1016 `catField`
+- templates/chi.html: 1021 `kindWire` · 1031 `add` · 1071 `nopEdit` · 1094 `edit` · 1131 `pick` · 1147 `save` · 1154 `pinSheet` · 1189 `share`
+- templates/chi.html: 1202 `copy` · 1206 `drawBot` · 1221 `post`
 
 ## templates/desk.html (1473 lines)
 - templates/desk.html: 339 `load` · 352 `loadRev` · 365 `needRev` · 383 `D.tab` · 384 `D.set` · 385 `D.q` · 386 `D.reload` · 388 `D.shift`
@@ -702,25 +706,25 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`
 
-## templates/moi.html (2051 lines)
-- templates/moi.html: 312 `roomKind` · 338 `M_staffBadge` · 342 `load` · 425 `M.reload` · 426 `M.tab` · 427 `M.set` · 428 `M.day` · 429 `M.open`
-- templates/moi.html: 430 `M.close` · 431 `M.add` · 434 `M.addDates` · 435 `M.addPick` · 441 `M.addRooms` · 454 `M.addSave` · 474 `M.place` · 479 `M.unplace`
-- templates/moi.html: 485 `M.room` · 492 `M.confirm` · 526 `M.cleanLink` · 529 `M.staffLoad` · 531 `M.staffOpen` · 533 `M.logOpen` · 535 `M.logSet` · 536 `M.staffRe`
-- templates/moi.html: 537 `M.calOpen` · 538 `M.stfSet` · 541 `M.st` · 558 `M.cleanSetup` · 560 `M.zbotLoad` · 562 `M.zbTokSet` · 563 `M.zbotSave` · 564 `M.zbot`
-- templates/moi.html: 575 `M.zbotResend` · 582 `M.cleanDone` · 587 `M.cleanPrio` · 595 `M.stayClean` · 612 `M.stayClose` · 613 `M.stayAsk` · 621 `M.cleanCopy` · 622 `M.cancel`
-- templates/moi.html: 630 `M.quickCancel` · 640 `M.undoCancel` · 648 `M.cxList` · 665 `M.dueRestore` · 673 `M.cxTog` · 674 `M.cxClose` · 675 `M.cxRestore` · 681 `M.mark`
-- templates/moi.html: 685 `M.status` · 687 `M.dayuse` · 695 `M.payMsgLoad` · 703 `M.payMsgTap` · 706 `M.payMsgCopy` · 710 `M.payImgs` · 716 `M.copyPhone` · 717 `M.unreach`
-- templates/moi.html: 718 `M.renameRoom` · 726 `M.calDone` · 727 `M.remind` · 729 `M.eta` · 730 `M.remPreset` · 733 `M.remSave` · 742 `M.remDone` · 745 `M.etaSave`
-- templates/moi.html: 768 `M.phone` · 775 `M.send` · 776 `M.pickApt` · 777 `M.quick` · 779 `M.photo` · 780 `M.chatPhone` · 787 `M.edit` · 789 `M.extN`
-- templates/moi.html: 793 `M.splitApt` · 799 `M.extTyped` · 800 `M.editCalc` · 828 `M.editSave` · 865 `M.depLoad` · 869 `M.depOpen` · 870 `M.depBookOpen` · 871 `M.depF`
-- templates/moi.html: 872 `M.depAll` · 873 `M.depGo` · 874 `M.depAF` · 875 `M.depChip` · 876 `M.depTyped` · 877 `M.depSave` · 885 `M.depDel` · 887 `M.depMonth`
-- templates/moi.html: 889 `M.payOpen` · 890 `M.collect` · 898 `M.partial` · 900 `M.undoPay` · 903 `M.claim` · 906 `M.payCycle` · 911 `M.pickG` · 912 `M.auto`
-- templates/moi.html: 927 `render` · 942 `renderNav` · 951 `renderFloat` · 968 `viewDay` · 1112 `viewCal` · 1248 `M.cal` · 1252 `msgCard` · 1292 `M.outLoad`
-- templates/moi.html: 1308 `M.outGo` · 1312 `M.outSrc` · 1316 `M.outFind` · 1319 `M.outWa` · 1323 `M.outCopy` · 1324 `M.outSent` · 1330 `M.outPhone` · 1339 `M.askWa`
-- templates/moi.html: 1348 `M.findOpen` · 1354 `M.findRun` · 1384 `M.findTplGet` · 1389 `M.findWaOne` · 1396 `M.findWa` · 1405 `M.findWaDraw` · 1415 `M.findWaPick` · 1427 `M.findWaGo`
-- templates/moi.html: 1428 `M.findBack` · 1430 `M.outPick` · 1437 `M.outPickDraw` · 1446 `M.outChoose` · 1447 `outRow` · 1464 `viewOut` · 1501 `viewMsg` · 1538 `M.aptSheetOpen`
-- templates/moi.html: 1551 `viewPay` · 1593 `depAllView` · 1630 `depCkAll` · 1641 `depEvery` · 1658 `depCard` · 1679 `depLedger` · 1693 `depBars` · 1705 `payMsgBox`
-- templates/moi.html: 1724 `renderSheet` · 2035 `S_set` · 2036 `renderSheetPub` · 2037 `S_put`
+## templates/moi.html (2055 lines)
+- templates/moi.html: 313 `roomKind` · 339 `M_staffBadge` · 343 `load` · 426 `M.reload` · 427 `M.tab` · 428 `M.set` · 429 `M.day` · 430 `M.open`
+- templates/moi.html: 431 `M.close` · 432 `M.add` · 435 `M.addDates` · 436 `M.addPick` · 442 `M.addRooms` · 455 `M.addSave` · 475 `M.place` · 480 `M.unplace`
+- templates/moi.html: 486 `M.room` · 493 `M.confirm` · 527 `M.cleanLink` · 530 `M.staffLoad` · 532 `M.staffOpen` · 534 `M.logOpen` · 536 `M.logSet` · 537 `M.staffRe`
+- templates/moi.html: 538 `M.calOpen` · 539 `M.stfSet` · 542 `M.st` · 559 `M.cleanSetup` · 561 `M.zbotLoad` · 563 `M.zbTokSet` · 564 `M.zbotSave` · 565 `M.zbot`
+- templates/moi.html: 576 `M.zbotResend` · 583 `M.cleanDone` · 588 `M.cleanPrio` · 596 `M.stayClean` · 613 `M.stayClose` · 614 `M.stayAsk` · 622 `M.cleanCopy` · 623 `M.cancel`
+- templates/moi.html: 631 `M.quickCancel` · 641 `M.undoCancel` · 649 `M.cxList` · 666 `M.dueRestore` · 674 `M.cxTog` · 675 `M.cxClose` · 676 `M.cxRestore` · 682 `M.mark`
+- templates/moi.html: 686 `M.status` · 688 `M.dayuse` · 696 `M.payMsgLoad` · 704 `M.payMsgTap` · 707 `M.payMsgCopy` · 711 `M.payImgs` · 717 `M.copyPhone` · 718 `M.unreach`
+- templates/moi.html: 719 `M.renameRoom` · 727 `M.calDone` · 728 `M.remind` · 730 `M.eta` · 731 `M.remPreset` · 734 `M.remSave` · 743 `M.remDone` · 746 `M.etaSave`
+- templates/moi.html: 769 `M.phone` · 776 `M.send` · 777 `M.pickApt` · 778 `M.quick` · 780 `M.photo` · 781 `M.chatPhone` · 788 `M.edit` · 790 `M.extN`
+- templates/moi.html: 794 `M.splitApt` · 800 `M.extTyped` · 801 `M.editCalc` · 829 `M.editSave` · 866 `M.depLoad` · 870 `M.depOpen` · 871 `M.depBookOpen` · 872 `M.depF`
+- templates/moi.html: 873 `M.depAll` · 874 `M.depGo` · 875 `M.depAF` · 876 `M.depChip` · 877 `M.depTyped` · 878 `M.depSave` · 886 `M.depDel` · 888 `M.depMonth`
+- templates/moi.html: 890 `M.payOpen` · 891 `M.collect` · 899 `M.partial` · 901 `M.undoPay` · 904 `M.claim` · 907 `M.payCycle` · 912 `M.pickG` · 913 `M.auto`
+- templates/moi.html: 928 `render` · 943 `renderNav` · 952 `renderFloat` · 969 `viewDay` · 1113 `viewCal` · 1249 `M.cal` · 1253 `msgCard` · 1293 `M.outLoad`
+- templates/moi.html: 1309 `M.outGo` · 1313 `M.outSrc` · 1317 `M.outFind` · 1320 `M.outWa` · 1324 `M.outCopy` · 1325 `M.outSent` · 1331 `M.outPhone` · 1340 `M.askWa`
+- templates/moi.html: 1349 `M.findOpen` · 1355 `M.findRun` · 1385 `M.findTplGet` · 1390 `M.findWaOne` · 1397 `M.findWa` · 1406 `M.findWaDraw` · 1416 `M.findWaPick` · 1428 `M.findWaGo`
+- templates/moi.html: 1429 `M.findBack` · 1431 `M.outPick` · 1438 `M.outPickDraw` · 1447 `M.outChoose` · 1448 `outRow` · 1465 `viewOut` · 1502 `viewMsg` · 1539 `M.aptSheetOpen`
+- templates/moi.html: 1552 `viewPay` · 1594 `depAllView` · 1631 `depCkAll` · 1642 `depEvery` · 1659 `depCard` · 1680 `depLedger` · 1694 `depBars` · 1706 `payMsgBox`
+- templates/moi.html: 1725 `renderSheet` · 2039 `S_set` · 2040 `renderSheetPub` · 2041 `S_put`
 
 ## templates/quick.html (357 lines)
 - templates/quick.html: 158 `toast` · 163 `go` · 171 `copyNow` · 179 `sendText` · 184 `copyText` · 185 `sendImgs` · 196 `setIn` · 218 `takeOut`

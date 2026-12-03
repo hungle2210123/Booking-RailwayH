@@ -1288,6 +1288,17 @@ def test_deposit_book_every_deposit(client):
     assert 'nopEvery' in client.get('/chi-tieu').get_data(as_text=True)
 
 
+def test_transfer_history_view(client):
+    """Owner Dec 3: a view with ONLY the transfers (whole history), phone + computer, same totals as the month table."""
+    ck = client.get('/api/moi/deposits?ck=1').get_json()['ck_rows']
+    tm = client.get('/api/moi/deposits').get_json()['transfer_months']
+    assert ck and sum(r['amount'] for r in ck) == sum(m['tn'] + m['chung'] for m in tm.values())
+    assert [r['day'] for r in ck] == sorted((r['day'] for r in ck), reverse=True)
+    for page in ('/moi', '/chi-tieu'):
+        h = client.get(page).get_data(as_text=True)
+        assert 'js/ck_history.js' in h and 'CkHist.mount(' in h
+
+
 def test_deposit_book_transfers(client):
     """💳 owner Dec 3: guests paid into Thảo Lê's account are ADDED to the deposit book (pot of their apartment), once."""
     d = client.get('/api/moi/deposits?month=2026-11').get_json()
