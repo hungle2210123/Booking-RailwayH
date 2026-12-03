@@ -320,3 +320,4 @@ if unplaced, opens the card to message). Open state kept across reloads (`M.cxTo
 are real cancellations (Hàng Bè had 10).
 
 - Việc hằng ngày (owner Dec 3 "lộn xộn, rối mắt"): settings-style list rows (icon · name · status dot · ›) for Tin dọn phòng / Bot Zalo / Nhân viên / Lịch iPhone / Thư Booking; 📤 Gửi lại tin dọn + 🧽 Dọn khách ở side by side; "Dọn phòng hôm nay" with x/y xong + progress bar, room rows with number/✓ circle and a small ⚡ Sớm button.
+- 📒 Sổ nộp tiền sheet (owner Dec 3 "chán, lỗi thời → quy mô, bao quát"): ‹ month › header, dark `.dp-hero` (total, ▲▼% vs last month, split bar + legend), `.dp-list` pot rows (tap = filter `S.depF`, ＋ = `M.depOpen`), 4 KPIs (`.dp-stats`), `depLedger` (day strips), `depBars` 6-month stacked bars (tap = that month). Thu tiền tab `depCard` matches. /chi-tieu Nộp tab got 'Tổng quan' KPIs + 'Biểu đồ 6 tháng' (`.nbars`, tap = Chi.load(month)).

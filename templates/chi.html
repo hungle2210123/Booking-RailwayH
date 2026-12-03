@@ -127,6 +127,17 @@
   .ib { flex:none; display:inline-flex; align-items:center; gap:5px; height:34px; padding:0 9px; border-radius:9px; border:1px solid transparent;
     background:none; color:#94A3B8; font-size:12.5px; font-weight:700; }
   .ib:hover { background:#F1F5F9; color:var(--ink); }
+  .nbars { display:flex; gap:10px; height:190px; margin-top:6px; }
+  .nbar { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:5px; border:0; background:none; padding:0; color:var(--ink); }
+  .nbar .v { font-size:12px; font-weight:700; color:var(--mut); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .nbar .col { flex:1; position:relative; width:100%; max-width:46px; border-radius:8px; overflow:hidden; background:#F1F3F6; }
+  .nbar .col i { position:absolute; left:0; right:0; display:block; }
+  .nbar .m { font-size:12px; font-weight:700; color:var(--soft); }
+  .nbar:not(.on) .col i { opacity:.5; }
+  .nbar.on .v, .nbar.on .m { color:var(--ink); font-weight:800; }
+  .nleg { display:flex; gap:16px; margin-top:10px; font-size:12.5px; color:var(--mut); font-weight:600; }
+  .nleg span { display:inline-flex; align-items:center; gap:6px; }
+  @media (max-width:480px) { .nbars { gap:6px; height:160px; } .nbar .v { font-size:10.5px; } }
   @media (max-width:480px) { .ib span { display:none; } .ib { padding:0 8px; } .lr { gap:9px; } .lr .tm { width:38px; font-size:12.5px; } .lr .nm b { white-space:nowrap; } }
   .kv { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; margin-top:10px; }
   .kv > div { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
@@ -638,6 +649,14 @@
         <div><span>Lần gần nhất</span><b>${rs[0] ? money(rs[0].amount) : '—'}</b>${rs[0] ? `<span>${esc(dayLbl(rs[0].day))} ${esc(rs[0].at.split(' ')[0])}</span>` : ''}</div>
         <div><span>Phần của tổng</span><b>${tot ? Math.round(sel.total * 100 / tot) : 0}%</b></div></div></div>`;
     }
+    if (!sel) {
+      const rs = D.rows, big = rs.reduce((m, r) => r.amount > m.amount ? r : m, { amount: 0 });
+      html += `<div class="card"><div class="h">Tổng quan ${esc(monLbl(D.month).toLowerCase())}</div><div class="kv">
+        <div><span>Số lần nộp</span><b>${rs.length} lần · ${new Set(rs.map((r) => r.day)).size} ngày</b></div>
+        <div><span>Trung bình / lần</span><b>${money(rs.length ? Math.round(tot / rs.length) : 0)}</b></div>
+        <div><span>Lần lớn nhất</span><b>${money(big.amount)}</b>${big.day ? `<span>${esc(dayLbl(big.day))}</span>` : ''}</div>
+        <div><span>Lần gần nhất</span><b>${rs[0] ? money(rs[0].amount) : '—'}</b>${rs[0] ? `<span>${esc(dayLbl(rs[0].day))} ${esc(rs[0].at.split(' ')[0])}</span>` : ''}</div></div></div>`;
+    }
     const name = Object.fromEntries(D.pots.map((p) => [p.key, p.name]));
     const edited = new Set((D.log || []).filter((l) => l.action === 'sua').map((l) => l.deposit_id));
     const ROWS = NOP ? D.rows.filter((r) => r.pot === NOP) : D.rows;
@@ -660,6 +679,16 @@
         : `${l.old_pot !== l.new_pot ? esc(l.old_pot) + ' → ' + esc(l.new_pot) + ' · ' : esc(l.new_pot) + ' · '}${l.old_amount !== l.new_amount ? `<s>${money(l.old_amount)}</s> → <b>${money(l.new_amount)}</b>` : money(l.new_amount)}${l.old_note !== l.new_note ? ' · ghi chú: “' + esc(l.old_note) + '” → “' + esc(l.new_note) + '”' : ''}`;
       return `<div style="padding:8px 0;border-top:1px solid #F1F5F9;font-size:13px"><div>${ch}</div><div class="mut" style="font-size:12px">Lần nộp ${esc(l.of)} · ${l.action === 'xoa' ? 'xóa' : 'sửa'} lúc ${esc(l.at)}</div></div>`; }).join('') + '</div>';
     const hist = D.months.filter((m) => D.pots.some((p) => m[p.key]));
+    { // 6 months, stacked by pot (one pot when "Xem riêng"); tap a bar = that month
+      const ms = (D.months || []).slice().reverse(), ks = sel ? [sel.key] : D.pots.map((p) => p.key);
+      const tt = (m) => ks.reduce((t, k) => t + (m[k] || 0), 0), mx = Math.max(1, ...ms.map(tt));
+      const sh = (v) => !v ? '—' : v < 1e6 ? Math.round(v / 1000) + 'k' : (v / 1e6).toFixed(1).replace('.', ',') + 'tr';
+      if (ms.some(tt)) html += `<div class="card"><div class="h">Biểu đồ 6 tháng${sel ? ' · ' + esc(sel.name) : ''}</div><div class="nbars">${ms.map((m) => { let b = 0;
+        return `<button class="nbar${m.month === D.month ? ' on' : ''}"${SHARE ? '' : ` onclick="Chi.load('${m.month}')"`} title="${esc(monLbl(m.month))}"><span class="v">${sh(tt(m))}</span>
+          <span class="col">${ks.map((k) => { const hh = (m[k] || 0) * 100 / mx, o = `<i style="${potVar(k)};background:var(--pc);bottom:${b}%;height:${hh}%;${b ? 'border-top:2px solid #fff' : ''}"></i>`; b += hh; return o; }).join('')}</span>
+          <span class="m">T${+m.month.slice(5, 7)}</span></button>`; }).join('')}</div>
+        <div class="nleg">${D.pots.filter((p) => ks.includes(p.key)).map((p) => `<span style="${potVar(p.key)}"><i class="dot"></i>${esc(p.name)}</span>`).join('')}</div></div>`;
+    }
     if (sel && hist.length) {      // one pot: its own months, with the change from the month before
       const hs = D.months;
       html += `<div class="card"><div class="h">${esc(sel.name)} · 6 tháng gần đây</div><table class="hist"><tr><th>Tháng</th><th>Đã nộp</th><th>So với tháng trước</th></tr>`

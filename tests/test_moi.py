@@ -1253,3 +1253,12 @@ def test_chi_nop_pot_detail(client):
     h = client.get('/chi-tieu').get_data(as_text=True)
     assert 'nopPot' in h and 'Xem riêng' in h and 'chi tiết' in h and 'So với tháng trước' in h
     test_page_scripts_parse(client, '/chi-tieu')
+
+
+def test_deposit_book_redesign(client):
+    """Owner Dec 3: Sổ nộp tiền "chán, lỗi thời" → hero + pot list (filter, ＋ nộp) + KPIs + ledger + 6-month bars,
+    phone (/moi) and computer (/chi-tieu)."""
+    m = client.get('/moi').get_data(as_text=True)
+    assert all(k in m for k in ('dp-hero', 'depLedger', 'depBars', 'M.depF', 'Lần lớn nhất'))
+    c = client.get('/chi-tieu').get_data(as_text=True)
+    assert 'Biểu đồ 6 tháng' in c and 'Tổng quan' in c and 'nbars' in c

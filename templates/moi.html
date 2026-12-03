@@ -215,6 +215,60 @@ button.info.on{border-color:#0E1525;background:#fff}
 .big{width:100%;min-height:54px;border-radius:16px;border:none;font-size:15px;font-weight:800}
 .lbl{font-size:11px;font-weight:800;letter-spacing:.6px;color:#64748B;margin:14px 0 6px;text-transform:uppercase}
 .old{color:#94A3B8;font-size:12px;font-weight:700;text-decoration:none;border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:6px 10px}
+/* 📒 Sổ nộp tiền, owner Dec 3 "chán, lỗi thời → quy mô, bao quát, quản lý tốt hơn": bank-card hero (total, % vs last
+   month, split bar) · pot list (tap = filter, ＋ = nộp) · 4 KPIs · day-grouped ledger · 6-month stacked bars (tap = that month). */
+.dp-nav{width:34px;height:34px;border-radius:10px;border:1px solid #E2E5EB;background:#fff;font-size:18px;font-weight:700;color:#0E1525;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.dp-nav:disabled{opacity:.3}
+.dp-hero{margin-top:12px;border-radius:18px;padding:16px;background:linear-gradient(135deg,#0E1525 0%,#1E293B 100%);color:#fff}
+.dp-hero .l{font-size:12px;font-weight:600;color:#A7B0C0;letter-spacing:.2px}
+.dp-hero .tot{font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin-top:2px}
+.dp-hero .sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:#A7B0C0;font-weight:600}
+.dp-pill{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-size:11.5px;font-weight:700}
+.dp-split{display:flex;gap:3px;height:6px;margin-top:14px}
+.dp-split i{display:block;min-width:4px;border-radius:3px}
+.dp-leg{display:flex;gap:14px;margin-top:8px;font-size:11.5px;font-weight:600;color:#CBD5E1}
+.dp-leg span{display:inline-flex;align-items:center;gap:6px}
+.dp-dot{flex:none;width:9px;height:9px;border-radius:50%;display:inline-block}
+.dp-list{margin-top:12px;border:1px solid #E7E9EE;border-radius:16px;overflow:hidden;background:#fff}
+.dp-pot{display:flex;align-items:stretch}
+.dp-pot+.dp-pot{border-top:1px solid #EEF0F4}
+.dp-pot .main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:12px 12px;border:0;background:none;text-align:left;color:#0E1525}
+.dp-pot.on .main{background:#F4F6F9}
+.dp-pot.off .main{opacity:.45}
+.dp-pot .n{flex:1;min-width:0}
+.dp-pot .n b{display:block;font-size:14.5px;font-weight:700}
+.dp-pot small{display:block;font-size:11.5px;color:#64748B;font-weight:600}
+.dp-pot .a{text-align:right}
+.dp-pot .a b{display:block;font-size:15.5px;font-weight:800}
+.dp-pot .add{flex:none;width:52px;border:0;border-left:1px solid #EEF0F4;background:#fff;font-size:22px;font-weight:500;color:#0E1525}
+.dp-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.dp-stats>div{border:1px solid #E7E9EE;border-radius:14px;padding:10px 12px;background:#fff;min-width:0}
+.dp-stats span{display:block;font-size:11px;font-weight:700;color:#64748B}
+.dp-stats b{display:block;font-size:16px;font-weight:800;margin-top:1px}
+.dp-stats small{display:block;font-size:11px;color:#94A3B8;font-weight:600}
+.dp-h{display:flex;align-items:baseline;justify-content:space-between;margin:18px 2px 8px}
+.dp-h b{font-size:13px;font-weight:800;letter-spacing:.6px;color:#64748B;text-transform:uppercase}
+.dp-h button{border:0;background:none;font-size:12px;font-weight:700;color:#0E1525;text-decoration:underline;padding:0}
+.dp-led{border:1px solid #E7E9EE;border-radius:16px;overflow:hidden;background:#fff}
+.dp-day{display:flex;justify-content:space-between;padding:8px 12px;background:#F8FAFC;font-size:12px;font-weight:700;color:#64748B}
+.dp-day~.dp-day{border-top:1px solid #EEF0F4}
+.dp-r{display:flex;align-items:center;gap:10px;padding:10px 8px 10px 12px;border-top:1px solid #F1F3F6}
+.dp-day+.dp-r{border-top:1px solid #EEF0F4}
+.dp-r .t{flex:none;width:40px;font-size:12.5px;color:#64748B}
+.dp-r .n{flex:1;min-width:0}
+.dp-r .n b{display:block;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dp-r .n small{display:block;font-size:11.5px;color:#64748B;font-weight:600;overflow-wrap:anywhere}
+.dp-r .a{font-size:15px;font-weight:800}
+.dp-x{flex:none;width:36px;height:36px;border-radius:10px;border:0;background:none;color:#B8C0CC;font-size:15px;font-weight:700}
+.dp-bars{display:flex;gap:6px;height:168px;padding:12px 10px 8px;border:1px solid #E7E9EE;border-radius:16px;background:#fff}
+.dp-bar{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;padding:0;color:#0E1525}
+.dp-bar .v{font-size:10.5px;font-weight:700;color:#64748B;white-space:nowrap}
+.dp-bar .col{flex:1;position:relative;width:100%;max-width:30px;border-radius:7px;overflow:hidden;background:#F1F3F6}
+.dp-bar .col i{position:absolute;left:0;right:0;display:block}
+.dp-bar .m{font-size:11px;font-weight:700;color:#94A3B8}
+.dp-bar:not(.on) .col i{opacity:.5}
+.dp-bar.on .v{color:#0E1525}
+.dp-bar.on .m{color:#0E1525;font-weight:800}
 </style>
 </head>
 <body>
@@ -813,7 +867,8 @@ button.info.on{border-color:#0E1525;background:#fff}
     S.depBusy = false; if (j.success) S.dep = j; else if (!S.dep) S.dep = { err: true };
     if (S.tab === 'pay') render(); if (S.depPot || S.depBook) renderSheet(); };
   M.depOpen = (pot) => { S.sel = null; S.depBook = false; S.depPot = pot; renderSheet(); setTimeout(() => { const i = $('#depAmt'); if (i) i.focus(); }, 60); };
-  M.depBookOpen = () => { S.sel = null; S.depPot = null; S.depBook = true; renderSheet(); };
+  M.depBookOpen = () => { S.sel = null; S.depPot = null; S.depF = ''; S.depBook = true; renderSheet(); };
+  M.depF = (k) => { S.depF = S.depF === k ? '' : k; renderSheet(); };
   M.depChip = (v) => { const i = $('#depAmt'); if (i) i.value = v; M.depTyped(); };
   M.depTyped = () => { const v = money(($('#depAmt') || {}).value), n = $('#depNote2'); if (n) n.textContent = v > 0 ? '= ' + fmt(v) : ''; };
   M.depSave = async () => { const pot = S.depPot, amt = money(($('#depAmt') || {}).value);
@@ -1534,24 +1589,42 @@ button.info.on{border-color:#0E1525;background:#fff}
   function depCard() {
     const d = S.dep; if (!d && !S.depBusy) setTimeout(() => M.depLoad(), 0);
     if (!d || d.err) return `<div class="card" style="margin-top:12px;padding:12px;font-size:13px;font-weight:700;color:#64748B">📒 Sổ nộp tiền — ${d && d.err ? 'chưa tải được, bấm Tải lại' : 'đang tải…'}</div>`;
-    const tot = d.pots.reduce((t, p) => t + p.total, 0);
-    return `<div class="card" style="margin-top:12px;padding:12px">
-      <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:800">📒 Sổ nộp tiền</div><div class="num" style="font-size:11.5px;color:#64748B;font-weight:700">${monLbl(d.month)} · tổng ${fmt(tot)}</div></div>
-        <button onclick="M.depBookOpen()" style="min-height:40px;padding:0 12px;border-radius:12px;border:1.5px solid #E2E5EB;background:#fff;font-size:13px;font-weight:800">Xem sổ ›</button></div>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px">${d.pots.map((p) => `<button onclick="M.depOpen('${p.key}')" style="text-align:left;min-height:84px;border-radius:14px;border:none;background:#0E1525;color:#fff;padding:10px 12px">
-        <div style="font-size:13px;font-weight:800">＋ Nộp ${esc(p.name)}</div><div class="num" style="font-size:18px;font-weight:800;margin-top:3px">${fmt(p.total)}</div>
-        <div style="font-size:10.5px;font-weight:600;color:#A7B0C0">${p.count} lần · tháng này</div></button>`).join('')}</div></div>`;
+    const tot = d.pots.reduce((t, p) => t + p.total, 0), pm = (d.months || [])[1] || {};
+    const pT = d.pots.reduce((t, p) => t + (pm[p.key] || 0), 0), dl = dpPct(tot, pT);
+    return `<div class="card" style="margin-top:12px;padding:14px">
+      <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div class="kick">SỔ NỘP TIỀN · ${monLbl(d.month).toUpperCase()}</div>
+        <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><b class="num" style="font-size:24px;letter-spacing:-.02em">${fmt(tot)}</b>${dl !== null ? `<span class="num" style="font-size:12px;font-weight:700;color:#64748B">${dl < 0 ? '▼' : '▲'} ${Math.abs(dl)}% so với T${+(pm.month || '00-00').slice(5, 7)}</span>` : ''}</div></div>
+        <button onclick="M.depBookOpen()" style="min-height:40px;padding:0 12px;border-radius:12px;border:1px solid #E2E5EB;background:#fff;font-size:13px;font-weight:800">Xem sổ ›</button></div>
+      <div class="dp-split" style="margin-top:10px">${d.pots.map((p) => `<i style="flex:${p.total || 0.001};background:${dpc(p.key)}"></i>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">${d.pots.map((p) => `<button onclick="M.depOpen('${p.key}')" style="text-align:left;min-height:76px;border-radius:14px;border:1px solid #E7E9EE;background:#fff;color:#0E1525;padding:10px 12px">
+        <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#475569"><i class="dp-dot" style="background:${dpc(p.key)}"></i>${esc(p.name)}</div>
+        <div class="num" style="font-size:17px;font-weight:800;margin-top:3px">${fmt(p.total)}</div>
+        <div style="font-size:12px;font-weight:800;color:#0E1525;margin-top:2px">＋ Nộp tiền</div></button>`).join('')}</div></div>`;
   }
-  function depRows(rows, showPot) {
+  const DPC = { tn: '#2563EB', chung: '#8B5CF6' }, dpc = (k) => DPC[k] || '#64748B';
+  const dpDay = (k) => { const [y, m, dd] = k.split('-').map(Number); return WDF[new Date(y, m - 1, dd).getDay()] + ', ' + dd + '/' + m; };
+  const dpPct = (a, b) => b ? Math.round((a - b) * 100 / b) : null;
+  // the day-grouped ledger: time · pot dot · pot (+ note) · amount · ✕
+  function depLedger(rows, del) {
     const pn = {}; ((S.dep && S.dep.pots) || []).forEach((p) => { pn[p.key] = p.name; });
-    if (!rows.length) return '<div style="padding:18px 0;text-align:center;color:#64748B;font-weight:700;font-size:13px">Chưa có lần nộp nào trong tháng.</div>';
-    // same pot colours as /chi-tieu (owner Dec 3): blue = Thọ Nhuộm, violet = 3 căn chung
-    const PC = { tn: ['#1D4ED8', '#EFF4FF', 'TN'], chung: ['#7C3AED', '#F5F0FF', '3C'] };
-    return rows.map((r) => { const c = PC[r.pot] || ['#475569', '#F7F8FA', '•']; return `<div style="display:flex;align-items:center;gap:10px;background:${c[1]};border-left:5px solid ${c[0]};border-radius:12px;padding:9px 10px;margin-top:6px">
-      <div style="flex:none;width:38px;height:38px;border-radius:10px;background:${c[0]};color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center">${c[2]}</div>
-      <div style="flex:1;min-width:0"><div class="num" style="font-size:15px;font-weight:800">${fmt(r.amount)}</div>
-        <div style="font-size:11.5px;color:#475569;font-weight:700">${esc(r.at)}${showPot ? ` · <b style="color:${c[0]}">${esc(pn[r.pot] || r.pot)}</b>` : ''}${r.note ? ' · ' + esc(r.note) : ''}</div></div>
-      <button onclick="M.depDel(${r.id},${r.amount})" aria-label="Xóa" style="min-width:40px;min-height:40px;border-radius:10px;border:1px solid #E2E5EB;background:#fff;color:#94A3B8;font-weight:800">✕</button></div>`; }).join('');
+    if (!rows.length) return '<div class="dp-led" style="padding:22px 0;text-align:center;color:#94A3B8;font-weight:700;font-size:13px">Chưa có lần nộp nào.</div>';
+    const sum = {}; rows.forEach((r) => { sum[r.day] = (sum[r.day] || 0) + r.amount; });
+    let day = '', h = '<div class="dp-led">';
+    for (const r of rows) {
+      if (r.day !== day) { day = r.day; h += `<div class="dp-day"><span>${dpDay(day)}</span><span class="num">${fmt(sum[day])}</span></div>`; }
+      h += `<div class="dp-r"><span class="t num">${esc(r.at.slice(0, 5))}</span><i class="dp-dot" style="background:${dpc(r.pot)}"></i>
+        <span class="n"><b>${esc(pn[r.pot] || r.pot)}</b>${r.note ? `<small>${esc(r.note)}</small>` : ''}</span><b class="a num">${fmt(r.amount)}</b>
+        ${del ? `<button class="dp-x" onclick="M.depDel(${r.id},${r.amount})" aria-label="Xóa lần nộp">✕</button>` : ''}</div>`;
+    }
+    return h + '</div>';
+  }
+  // 6 months, stacked by pot, oldest → newest; tap a bar = open that month
+  function depBars(d) {
+    const ms = (d.months || []).slice().reverse(), tt = (m) => d.pots.reduce((t, p) => t + (m[p.key] || 0), 0);
+    const mx = Math.max(1, ...ms.map(tt));
+    return `<div class="dp-bars">${ms.map((m) => `<button class="dp-bar${m.month === d.month ? ' on' : ''}" onclick="M.depLoad('${m.month}')" aria-label="Xem ${monLbl(m.month)}">
+      <span class="v num">${tt(m) ? short(tt(m)) : '—'}</span><span class="col">${(() => { let b = 0; return d.pots.map((p) => { const hh = (m[p.key] || 0) * 100 / mx, o = `<i style="bottom:${b}%;height:${hh}%;background:${dpc(p.key)};${b ? 'border-top:2px solid #fff' : ''}"></i>`; b += hh; return o; }).join(''); })()}</span>
+      <span class="m">T${+m.month.slice(5, 7)}</span></button>`).join('')}</div>`;
   }
 
   // ═════ SHEETS ═════
@@ -1767,37 +1840,46 @@ button.info.on{border-color:#0E1525;background:#fff}
           <label class="fld"><span>Ghi chú (không bắt buộc)</span><input id="depNote" maxlength="200" placeholder="vd tiền 3 khách"></label></div>
         <button onclick="M.depSave()" style="width:100%;margin-top:12px;min-height:54px;border-radius:14px;border:none;background:#15803D;color:#fff;font-size:16px;font-weight:800">Ghi vào sổ</button>
         <div class="lbl">Đã nộp ${monLbl(S.dep.month).toLowerCase()} · ${fmt(p.total || 0)}</div>
-        ${depRows(S.dep.rows.filter((r) => r.pot === S.depPot), false)}<div style="height:10px"></div></div></div>`;
+        ${depLedger(S.dep.rows.filter((r) => r.pot === S.depPot), false)}<div style="height:10px"></div></div></div>`;
       return;
     }
-    // Owner Dec 2: this month next to LAST month (one column each) — see both at a glance. d.months[1] = the month before.
-    const depCompare = (d, tot) => {
-      const pm = (d.months || [])[1] || {}, pTot = d.pots.reduce((t, p) => t + (pm[p.key] || 0), 0);
-      const ml = (k) => k ? 'T' + (+k.slice(5, 7)) : '';
-      const diff = (a, b) => (!b || a === b) ? '' : `<div class="num" style="font-size:10.5px;font-weight:700;color:#64748B">${a > b ? '▲' : '▼'} ${short(Math.abs(a - b))}</div>`;
-      const row = (name, sub, a, b, dark) => `<div style="display:flex;align-items:center;gap:6px;padding:10px 12px;${dark ? 'background:#0E1525;color:#fff;border-radius:12px;margin-top:6px' : 'border-bottom:1px solid #E7E9EE'}">
-          <div style="flex:1.1;min-width:0"><div style="font-size:12.5px;font-weight:800">${name}</div>${sub ? `<div style="font-size:10.5px;color:#64748B;font-weight:700">${sub}</div>` : ''}</div>
-          <div style="flex:1.3;text-align:right"><div class="num" style="font-size:${dark ? 16 : 15}px;font-weight:800">${fmt(a)}</div>${dark ? '' : diff(a, b)}</div>
-          <div class="num" style="flex:1.2;text-align:right;font-size:13px;font-weight:700;color:${dark ? '#A7B0C0' : '#64748B'}">${fmt(b)}</div></div>`;
-      return `<div style="background:#F7F8FA;border-radius:14px;padding:4px;margin-top:10px">
-        <div style="display:flex;gap:6px;padding:6px 12px 2px;font-size:10.5px;color:#64748B;font-weight:800"><span style="flex:1.1"></span><span style="flex:1.3;text-align:right;color:#0E1525">Tháng ${+d.month.slice(5, 7)}</span><span style="flex:1.2;text-align:right">${pm.month ? "Tháng " + (+pm.month.slice(5, 7)) + " (trước)" : ""}</span></div>
-        ${d.pots.map((p) => row(esc(p.name), p.count + ' lần nộp', p.total, pm[p.key] || 0)).join('')}
-        ${row('Tổng', '', tot, pTot, true)}</div>`;
-    };
     if (S.depBook) {
       const d = S.dep;
-      let h = `<div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><div class="kick" style="color:#64748B">SỔ NỘP TIỀN</div><div style="font-size:20px;font-weight:800">${d && d.month ? monLbl(d.month) : ''}</div></div><button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>`;
-      if (!d || !d.pots) h += '<div style="padding:30px 0;text-align:center;color:#64748B;font-weight:700">Đang tải…</div>';
+      let h = '';
+      if (!d || !d.pots) h = `<div style="display:flex;align-items:center"><div class="kick" style="flex:1">SỔ NỘP TIỀN</div><button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div><div style="padding:30px 0;text-align:center;color:#64748B;font-weight:700">Đang tải…</div>`;
       else {
-        const tot = d.pots.reduce((t, p) => t + p.total, 0), last = d.month >= d.today.slice(0, 7);
-        h += `<div style="display:flex;gap:8px;margin-top:10px"><button onclick="M.depMonth(-1)" style="flex:1;min-height:42px;border-radius:12px;border:1.5px solid #E2E5EB;background:#fff;font-size:13px;font-weight:800">‹ Tháng trước</button>
-            <button onclick="M.depMonth(1)" ${last ? 'disabled' : ''} style="flex:1;min-height:42px;border-radius:12px;border:1.5px solid #E2E5EB;background:#fff;font-size:13px;font-weight:800;${last ? 'opacity:.4' : ''}">Tháng sau ›</button></div>
-          ${depCompare(d, tot)}
-          <div class="lbl">Từng lần nộp</div>${depRows(d.rows, true)}
-          <div class="lbl">6 tháng gần đây</div>
-          <div style="background:#F7F8FA;border-radius:14px;padding:4px 12px"><div style="display:flex;gap:8px;padding:6px 0;font-size:10.5px;color:#64748B;font-weight:800"><span style="width:64px">tháng</span>${d.pots.map((p) => `<span style="flex:1;text-align:right">${esc(p.name)}</span>`).join('')}<span style="flex:1;text-align:right">tổng</span></div>${d.months.map((m) => `<div style="display:flex;gap:8px;padding:8px 0;border-bottom:1px solid #E7E9EE;font-size:12.5px"><b style="width:64px">${+m.month.slice(5, 7)}/${m.month.slice(2, 4)}</b>${d.pots.map((p) => `<span class="num" style="flex:1;text-align:right;color:#475569;font-weight:700">${short(m[p.key])}</span>`).join('')}<b class="num" style="flex:1;text-align:right">${short(d.pots.reduce((t, p) => t + (m[p.key] || 0), 0))}</b></div>`).join('')}</div>`;
+        if (S.depF && !d.pots.some((p) => p.key === S.depF)) S.depF = '';
+        const F = S.depF, sel = d.pots.find((p) => p.key === F), last = d.month >= d.today.slice(0, 7);
+        const pm = (d.months || []).find((m) => m.month < d.month) || {}, pmL = pm.month ? 'T' + +pm.month.slice(5, 7) : 'tháng trước';
+        const tot = d.pots.reduce((t, p) => t + p.total, 0), cur = sel ? sel.total : tot;
+        const prevT = sel ? (pm[F] || 0) : d.pots.reduce((t, p) => t + (pm[p.key] || 0), 0), dl = dpPct(cur, prevT);
+        const rows = F ? d.rows.filter((r) => r.pot === F) : d.rows, days = new Set(rows.map((r) => r.day));
+        const big = rows.reduce((m, r) => r.amount > m.amount ? r : m, { amount: 0 });
+        h = `<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div class="kick">SỔ NỘP TIỀN</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:4px"><button class="dp-nav" onclick="M.depMonth(-1)" aria-label="Tháng trước">‹</button>
+              <b style="font-size:19px">${monLbl(d.month)}</b><button class="dp-nav" onclick="M.depMonth(1)" ${last ? 'disabled' : ''} aria-label="Tháng sau">›</button></div></div>
+            <button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>
+          <div class="dp-hero"><div class="l">${sel ? 'Đã nộp · ' + esc(sel.name) : 'Đã nộp · cả 2 sổ'}</div><div class="tot num">${fmt(cur)}</div>
+            <div class="sub">${dl !== null ? `<span class="dp-pill num">${dl < 0 ? '▼' : '▲'} ${Math.abs(dl)}%</span>` : ''}<span class="num">${pmL}: ${fmt(prevT)}</span></div>
+            <div class="dp-split">${d.pots.map((p) => `<i style="flex:${p.total || 0.001};background:${dpc(p.key)}${F && F !== p.key ? ';opacity:.25' : ''}"></i>`).join('')}</div>
+            <div class="dp-leg">${d.pots.map((p) => `<span><i class="dp-dot" style="background:${dpc(p.key)}"></i>${esc(p.name)} ${tot ? Math.round(p.total * 100 / tot) : 0}%</span>`).join('')}</div></div>
+          <div class="dp-list">${d.pots.map((p) => { const pd = dpPct(p.total, pm[p.key] || 0);
+            return `<div class="dp-pot${F === p.key ? ' on' : F ? ' off' : ''}"><button class="main" onclick="M.depF('${p.key}')"><i class="dp-dot" style="background:${dpc(p.key)}"></i>
+              <span class="n"><b>${esc(p.name)}</b><small>${p.count} lần · ${pmL} ${short(pm[p.key])}</small></span>
+              <span class="a"><b class="num">${fmt(p.total)}</b><small class="num">${pd !== null ? (pd < 0 ? '▼ ' : '▲ ') + Math.abs(pd) + '%' : F === p.key ? 'đang lọc' : 'chạm để lọc'}</small></span></button>
+              <button class="add" onclick="M.depOpen('${p.key}')" aria-label="Nộp ${esc(p.name)}">＋</button></div>`; }).join('')}</div>
+          <div class="dp-stats">
+            <div><span>Số lần nộp</span><b class="num">${rows.length}</b><small>${days.size} ngày có nộp</small></div>
+            <div><span>Trung bình / lần</span><b class="num">${rows.length ? short(Math.round(cur / rows.length)) : '—'}</b><small>${sel ? esc(sel.name) : 'cả 2 sổ'}</small></div>
+            <div><span>Lần lớn nhất</span><b class="num">${big.amount ? short(big.amount) : '—'}</b><small>${big.day ? dpDay(big.day) : '&nbsp;'}</small></div>
+            <div><span>Lần gần nhất</span><b class="num">${rows[0] ? short(rows[0].amount) : '—'}</b><small>${rows[0] ? esc(rows[0].at) : '&nbsp;'}</small></div></div>
+          <div class="dp-h"><b>Từng lần nộp${sel ? ' · ' + esc(sel.name) : ''}</b>${F ? `<button onclick="M.depF('')">Xem cả 2 sổ</button>` : `<span style="font-size:12px;color:#94A3B8;font-weight:600">${rows.length} lần</span>`}</div>
+          ${depLedger(rows, true)}
+          <div class="dp-h"><b>6 tháng gần đây</b><span style="font-size:12px;color:#94A3B8;font-weight:600">chạm cột = xem tháng</span></div>
+          ${depBars(d)}
+          <div class="dp-leg" style="color:#64748B;margin:8px 4px 0">${d.pots.map((p) => `<span><i class="dp-dot" style="background:${dpc(p.key)}"></i>${esc(p.name)}</span>`).join('')}</div>`;
       }
-      el.innerHTML = `<div class="ov" onclick="if(event.target===this)M.close()"><div class="sh"><div class="handle"></div>${h}<div style="height:12px"></div></div></div>`;
+      el.innerHTML = `<div class="ov" onclick="if(event.target===this)M.close()"><div class="sh"><div class="handle"></div>${h}<div style="height:16px"></div></div></div>`;
       return;
     }
     if (S.collect && byId[S.collect]) {
