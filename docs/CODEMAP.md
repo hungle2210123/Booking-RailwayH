@@ -678,12 +678,12 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 
 # Templates (inline JS functions)
 
-## templates/chi.html (1101 lines)
-- templates/chi.html: 368 `desk` · 409 `det` · 432 `catColor` · 437 `sumBy` · 442 `donut` · 454 `legend` · 458 `dayChart` · 500 `groups`
-- templates/chi.html: 510 `drawGroups` · 535 `drawStat` · 574 `tab` · 582 `drawNop` · 641 `view` · 648 `breakdown` · 661 `drawBooks` · 678 `ledger`
-- templates/chi.html: 689 `draw` · 745 `load` · 771 `photoField` · 781 `usePhoto` · 787 `pasteClip` · 804 `photoWire` · 812 `shrink` · 822 `form`
-- templates/chi.html: 827 `bookField` · 832 `bookWire` · 839 `kindField` · 845 `catField` · 850 `kindWire` · 860 `add` · 900 `nopEdit` · 923 `edit`
-- templates/chi.html: 960 `pick` · 976 `save` · 983 `pinSheet` · 1018 `share` · 1031 `copy` · 1035 `drawBot` · 1050 `post`
+## templates/chi.html (1133 lines)
+- templates/chi.html: 396 `desk` · 437 `det` · 460 `catColor` · 465 `sumBy` · 470 `donut` · 482 `legend` · 486 `dayChart` · 528 `groups`
+- templates/chi.html: 538 `drawGroups` · 563 `drawStat` · 602 `tab` · 610 `drawNop` · 673 `view` · 680 `breakdown` · 693 `drawBooks` · 710 `ledger`
+- templates/chi.html: 721 `draw` · 777 `load` · 803 `photoField` · 813 `usePhoto` · 819 `pasteClip` · 836 `photoWire` · 844 `shrink` · 854 `form`
+- templates/chi.html: 859 `bookField` · 864 `bookWire` · 871 `kindField` · 877 `catField` · 882 `kindWire` · 892 `add` · 932 `nopEdit` · 955 `edit`
+- templates/chi.html: 992 `pick` · 1008 `save` · 1015 `pinSheet` · 1050 `share` · 1063 `copy` · 1067 `drawBot` · 1082 `post`
 
 ## templates/desk.html (1473 lines)
 - templates/desk.html: 339 `load` · 352 `loadRev` · 365 `needRev` · 383 `D.tab` · 384 `D.set` · 385 `D.q` · 386 `D.reload` · 388 `D.shift`
@@ -700,7 +700,7 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`
 
-## templates/moi.html (1885 lines)
+## templates/moi.html (1896 lines)
 - templates/moi.html: 258 `roomKind` · 284 `M_staffBadge` · 288 `load` · 371 `M.reload` · 372 `M.tab` · 373 `M.set` · 374 `M.day` · 375 `M.open`
 - templates/moi.html: 376 `M.close` · 377 `M.add` · 380 `M.addDates` · 381 `M.addPick` · 387 `M.addRooms` · 400 `M.addSave` · 420 `M.place` · 425 `M.unplace`
 - templates/moi.html: 431 `M.room` · 438 `M.confirm` · 472 `M.cleanLink` · 475 `M.staffLoad` · 477 `M.staffOpen` · 479 `M.logOpen` · 481 `M.logSet` · 482 `M.staffRe`
@@ -713,11 +713,11 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - templates/moi.html: 739 `M.splitApt` · 745 `M.extTyped` · 746 `M.editCalc` · 774 `M.editSave` · 811 `M.depLoad` · 815 `M.depOpen` · 816 `M.depBookOpen` · 817 `M.depChip`
 - templates/moi.html: 818 `M.depTyped` · 819 `M.depSave` · 827 `M.depDel` · 829 `M.depMonth` · 831 `M.payOpen` · 832 `M.collect` · 840 `M.partial` · 842 `M.undoPay`
 - templates/moi.html: 845 `M.claim` · 848 `M.payCycle` · 853 `M.pickG` · 854 `M.auto` · 869 `render` · 884 `renderNav` · 893 `renderFloat` · 910 `viewDay`
-- templates/moi.html: 1043 `viewCal` · 1179 `M.cal` · 1183 `msgCard` · 1223 `M.outLoad` · 1239 `M.outGo` · 1243 `M.outSrc` · 1247 `M.outFind` · 1250 `M.outWa`
-- templates/moi.html: 1254 `M.outCopy` · 1255 `M.outSent` · 1261 `M.outPhone` · 1270 `M.askWa` · 1279 `M.findOpen` · 1285 `M.findRun` · 1315 `M.findTplGet` · 1320 `M.findWaOne`
-- templates/moi.html: 1327 `M.findWa` · 1336 `M.findWaDraw` · 1346 `M.findWaPick` · 1358 `M.findWaGo` · 1359 `M.findBack` · 1361 `M.outPick` · 1368 `M.outPickDraw` · 1377 `M.outChoose`
-- templates/moi.html: 1378 `outRow` · 1395 `viewOut` · 1432 `viewMsg` · 1469 `M.aptSheetOpen` · 1482 `viewPay` · 1523 `depCard` · 1534 `depRows` · 1550 `payMsgBox`
-- templates/moi.html: 1569 `renderSheet` · 1869 `S_set` · 1870 `renderSheetPub` · 1871 `S_put`
+- templates/moi.html: 1054 `viewCal` · 1190 `M.cal` · 1194 `msgCard` · 1234 `M.outLoad` · 1250 `M.outGo` · 1254 `M.outSrc` · 1258 `M.outFind` · 1261 `M.outWa`
+- templates/moi.html: 1265 `M.outCopy` · 1266 `M.outSent` · 1272 `M.outPhone` · 1281 `M.askWa` · 1290 `M.findOpen` · 1296 `M.findRun` · 1326 `M.findTplGet` · 1331 `M.findWaOne`
+- templates/moi.html: 1338 `M.findWa` · 1347 `M.findWaDraw` · 1357 `M.findWaPick` · 1369 `M.findWaGo` · 1370 `M.findBack` · 1372 `M.outPick` · 1379 `M.outPickDraw` · 1388 `M.outChoose`
+- templates/moi.html: 1389 `outRow` · 1406 `viewOut` · 1443 `viewMsg` · 1480 `M.aptSheetOpen` · 1493 `viewPay` · 1534 `depCard` · 1545 `depRows` · 1561 `payMsgBox`
+- templates/moi.html: 1580 `renderSheet` · 1880 `S_set` · 1881 `renderSheetPub` · 1882 `S_put`
 
 ## templates/quick.html (357 lines)
 - templates/quick.html: 158 `toast` · 163 `go` · 171 `copyNow` · 179 `sendText` · 184 `copyText` · 185 `sendImgs` · 196 `setIn` · 218 `takeOut`

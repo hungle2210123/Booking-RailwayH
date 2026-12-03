@@ -318,3 +318,5 @@ today, checkout ≥ 10 days ago, placed in the apartment OR its name — number 
 Open → each guest crossed-out price + "↩ Khôi phục" (`M.dueRestore`: clears Báo hủy, places the guest in that apartment
 if unplaced, opens the card to message). Open state kept across reloads (`M.cxTog`, `S.cxOpen`). Folded because most
 are real cancellations (Hàng Bè had 10).
+
+- Việc hằng ngày (owner Dec 3 "lộn xộn, rối mắt"): settings-style list rows (icon · name · status dot · ›) for Tin dọn phòng / Bot Zalo / Nhân viên / Lịch iPhone / Thư Booking; 📤 Gửi lại tin dọn + 🧽 Dọn khách ở side by side; "Dọn phòng hôm nay" with x/y xong + progress bar, room rows with number/✓ circle and a small ⚡ Sớm button.

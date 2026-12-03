@@ -545,7 +545,7 @@ button.info.on{border-color:#0E1525;background:#fff}
     el.innerHTML = `<div class="cxl-in"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
         <div><div class="kick">HÔM NAY · ${dm(0)}</div><div class="h1" style="margin:2px 0 0;font-size:22px">🧽 Dọn phòng khách đang ở</div></div>
         <button class="x" style="width:44px;height:44px" onclick="M.stayClose()" aria-label="Đóng">✕</button></div>
-      <div style="font-size:12.5px;color:#64748B;margin:0 2px 10px">Chạm "Yêu cầu dọn" → bot Zalo báo ngay cô phụ trách phòng đó. Phòng vào danh sách "Dọn xong hôm nay", cô nhắn số khi xong.</div>
+      <div style="font-size:12.5px;color:#64748B;margin:0 2px 10px">Chạm "Yêu cầu dọn" → bot Zalo báo ngay cô phụ trách phòng đó. Phòng vào danh sách "Dọn phòng hôm nay", cô nhắn số khi xong.</div>
       ${L.length ? L.map((b) => { const k = b.apt + ':' + b.room_no, x = on[k], a = aptById[b.apt] || {};
         return `<div style="border:1.5px solid ${x && x.stay ? '#67E8F9' : '#E7E9EE'};border-radius:14px;padding:12px;margin-bottom:8px;background:${x && x.stay ? '#ECFEFF' : '#fff'};display:flex;gap:10px;align-items:center">
           <span class="dot" style="width:12px;height:12px;flex:none;background:${a.color || '#94A3B8'}"></span>
@@ -957,28 +957,39 @@ button.info.on{border-color:#0E1525;background:#fff}
     // Zalo bot 8:00, staff (nghỉ / chờ duyệt), iPhone calendar. Other days: only the cleaning message.
     {
       const outs = B.filter((b) => b.apt && b.coO === d && b.confirmed).length, zb = S.zbot, si = S.stInfo, calOk = LS.get('calOk', false);
-      const tile = (icon, title, state, col, act) => `<button onclick="${act}" style="text-align:left;border:1.5px solid #E7E9EE;background:#fff;border-radius:14px;padding:10px 11px;min-height:76px;display:flex;flex-direction:column;justify-content:space-between;gap:4px">
-          <span style="display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:800;color:#0E1525"><span style="font-size:17px">${icon}</span>${title}</span>
-          <span style="font-size:11.5px;font-weight:800;color:${col};line-height:1.3">${state}</span></button>`;
-      const cleanT = tile('🧹', 'Tin dọn phòng', outs ? `Copy tin ${dm(d)} · ${outs} phòng trả` : `Copy tin ${dm(d)} · không phòng trả`, '#475569', `M.cleanCopy(${d})`);
-      if (d !== 0) h += `<div style="margin-bottom:10px">${cleanT}</div>`;
+      // Owner Dec 3 "lộn xộn, rối mắt → gọn, chuyên nghiệp": one settings-style list (icon · name · status dot · ›),
+      // two action buttons side by side, then the cleaning board with a progress bar and compact room rows.
+      const row = (icon, title, state, col, act, last) => `<button onclick="${act}" style="display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px 4px;border:0;${last ? '' : 'border-bottom:1px solid #EEF0F4;'}background:none;text-align:left;color:#0E1525">
+          <span style="flex:none;width:32px;height:32px;border-radius:9px;background:#F2F4F7;display:flex;align-items:center;justify-content:center;font-size:16px">${icon}</span>
+          <span style="flex:1;min-width:0;font-size:14.5px;font-weight:700">${title}</span>
+          <span style="flex:none;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:${col === '#475569' ? '#64748B' : col}">${col === '#475569' ? '' : `<i style="width:7px;height:7px;border-radius:50%;background:${col}"></i>`}${state}</span>
+          <span style="flex:none;color:#C0C6D0;font-size:18px;font-weight:700">›</span></button>`;
+      const cleanR = (last) => row('🧹', 'Tin dọn phòng', outs ? `${outs} phòng trả · Copy` : 'Không phòng trả', '#475569', `M.cleanCopy(${d})`, last);
+      if (d !== 0) h += `<div class="card" style="padding:4px 12px">${cleanR(true)}</div>`;
       else {
         const sentToday = zb && zb.sent_day === S.data.today;
-        const botT = tile('🤖', 'Bot Zalo 8:00', !zb ? 'Đang xem…' : sentToday ? '✓ Sáng nay đã gửi' : zb.connected ? '✓ Đang bật' : 'Chưa cài — chạm để cài', !zb ? '#94A3B8' : sentToday || zb.connected ? '#15803D' : '#B45309', `M.cleanSetup('bot')`);
-        const stT = tile('👥', 'Nhân viên', !si ? 'Nghỉ & bồi dưỡng' : si.pend ? `${si.pend} chờ duyệt` : si.off.length ? `Hôm nay ${esc(si.off.join(', '))} nghỉ` : '✓ Hôm nay đủ người', !si ? '#475569' : si.pend ? '#DC2626' : si.off.length ? '#B45309' : '#15803D', 'M.staffOpen()');
-        const calT = tile('📅', 'Lịch iPhone', calOk ? '✓ Đã kết nối' : 'Chưa bật — chạm để bật', calOk ? '#15803D' : '#B45309', 'M.calOpen()');
-        h += `<div class="card" style="padding:12px 12px 12px"><div style="display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 8px"><b style="font-size:14px">Việc hằng ngày</b><span style="font-size:11px;color:#64748B;font-weight:700">dọn phòng · nhân viên · nhắc việc</span></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${cleanT}${botT}${stT}${calT}</div>
-          <button onclick="MailAlerts.list()" style="margin-top:8px;width:100%;min-height:44px;border-radius:12px;border:1.5px solid #E7E9EE;background:#fff;color:#0E1525;font-size:14px;font-weight:800">📧 Thư đặt phòng Booking (phút chót)</button>
-          ${zb && zb.connected ? `<button onclick="M.zbotResend()" style="margin-top:8px;width:100%;min-height:44px;border-radius:12px;border:0;background:#0E1525;color:#fff;font-size:14px;font-weight:800">📤 Gửi lại tin dọn cho các cô</button>
-          <button onclick="M.stayClean()" style="margin-top:8px;width:100%;min-height:44px;border-radius:12px;border:1.5px solid #0E1525;background:#fff;color:#0E1525;font-size:14px;font-weight:800">🧽 Dọn phòng khách đang ở${(zb.clean || []).some((x) => x.stay) ? ' · ' + zb.clean.filter((x) => x.stay).length + ' phòng đã báo' : ''}</button>` : ''}
-          ${zb && zb.clean && zb.clean.length ? `<div style="margin-top:10px;border-top:1px solid #EEF0F4;padding-top:8px"><div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;color:#475569;margin:0 2px 6px"><span>🧹 Dọn xong hôm nay</span><span style="color:${zb.clean.every((x) => x.done) ? '#15803D' : '#B45309'}">${zb.clean.filter((x) => x.done).length}/${zb.clean.length} phòng</span></div>
-            ${zb.clean.map((x, i) => `${i === 0 || zb.clean[i - 1].who !== x.who ? `<div style="font-size:12px;font-weight:800;color:#64748B;margin:8px 2px 2px">${esc(x.who || 'Chưa chia cho ai')}</div>` : ''}<div style="display:flex;gap:6px;margin-top:4px">
-              <button onclick="M.cleanDone('${x.key}',${x.done ? 'false' : 'true'})" style="flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 10px;border-radius:10px;border:1.5px solid ${x.done ? '#BBF7D0' : x.prio ? '#FCD34D' : '#E7E9EE'};background:${x.done ? '#F0FDF4' : x.prio ? '#FFFBEB' : '#fff'};text-align:left;font-size:14px;color:#0E1525">
-                <b style="width:20px;color:#64748B">${x.n || '•'}</b><span style="flex:1;font-weight:700">${esc(x.label)}${x.stay ? '<small style="display:block;font-size:11px;font-weight:700;color:#0E7490">🧽 khách đang ở</small>' : ''}</span>
-                <span style="font-size:12.5px;font-weight:800;color:${x.done ? '#15803D' : '#94A3B8'}">${x.done ? '✓ ' + esc(x.done.at || '') + (x.done.by && x.done.by !== 'app' ? ' · ' + esc(x.done.by.split(' ').slice(-1)[0]) : '') : 'chưa xong'}</span></button>
-              ${x.done ? '' : `<button onclick="M.cleanPrio('${x.key}',${x.prio ? 'false' : 'true'},'${esc(x.label)}')" style="flex:none;min-width:86px;min-height:44px;border-radius:10px;font-size:12.5px;font-weight:800;border:1.5px solid ${x.prio ? '#B45309' : '#E7E9EE'};background:${x.prio ? '#B45309' : '#fff'};color:${x.prio ? '#fff' : '#475569'}">⚡ ${x.prio ? 'Đang ưu tiên' : 'Dọn sớm'}</button>`}</div>`).join('')}
-            <div style="font-size:11.5px;color:#64748B;margin:6px 2px 0">Chạm ⚡ Dọn sớm → bot báo các cô dọn phòng đó trước.</div></div>` : ''}</div>`;
+        const botR = row('🤖', 'Bot Zalo 8:00', !zb ? 'Đang xem…' : sentToday ? 'Sáng nay đã gửi' : zb.connected ? 'Đang bật' : 'Chưa cài', !zb ? '#94A3B8' : sentToday || zb.connected ? '#15803D' : '#B45309', `M.cleanSetup('bot')`);
+        const stR = row('👥', 'Nhân viên', !si ? 'Nghỉ & bồi dưỡng' : si.pend ? `${si.pend} chờ duyệt` : si.off.length ? `${esc(si.off.join(', '))} nghỉ` : 'Đủ người', !si ? '#475569' : si.pend ? '#DC2626' : si.off.length ? '#B45309' : '#15803D', 'M.staffOpen()');
+        const calR = row('📅', 'Lịch iPhone', calOk ? 'Đã kết nối' : 'Chưa bật', calOk ? '#15803D' : '#B45309', 'M.calOpen()');
+        const mailR = row('📧', 'Thư Booking phút chót', 'Xem', '#475569', 'MailAlerts.list()', true);
+        const nStay = zb && (zb.clean || []).filter((x) => x.stay).length;
+        h += `<div class="card" style="padding:12px 12px 12px"><b style="display:block;font-size:15px;margin:0 2px 2px">Việc hằng ngày</b>
+          <div>${cleanR()}${botR}${stR}${calR}${mailR}</div>
+          ${zb && zb.connected ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+            <button onclick="M.zbotResend()" style="min-height:46px;border-radius:12px;border:0;background:#0E1525;color:#fff;font-size:13.5px;font-weight:800">📤 Gửi lại tin dọn</button>
+            <button onclick="M.stayClean()" style="min-height:46px;border-radius:12px;border:1.5px solid #D5DAE1;background:#fff;color:#0E1525;font-size:13.5px;font-weight:800">🧽 Dọn khách ở${nStay ? ' · ' + nStay : ''}</button></div>` : ''}
+          ${zb && zb.clean && zb.clean.length ? (() => {
+            const nd = zb.clean.filter((x) => x.done).length, all = nd === zb.clean.length;
+            return `<div style="margin-top:12px;border-top:1px solid #EEF0F4;padding-top:10px">
+            <div style="display:flex;align-items:baseline;justify-content:space-between;margin:0 2px"><b style="font-size:14px">Dọn phòng hôm nay</b><span class="num" style="font-size:13px;font-weight:800;color:${all ? '#15803D' : '#0E1525'}">${nd}/${zb.clean.length} xong</span></div>
+            <div style="height:6px;border-radius:3px;background:#EEF0F4;margin:6px 2px 2px;overflow:hidden"><div style="height:100%;width:${Math.round(nd * 100 / zb.clean.length)}%;background:#15803D;border-radius:3px"></div></div>
+            ${zb.clean.map((x, i) => `${i === 0 || zb.clean[i - 1].who !== x.who ? `<div style="font-size:11.5px;font-weight:800;color:#64748B;letter-spacing:.4px;text-transform:uppercase;margin:10px 2px 4px">${esc(x.who || 'Chưa chia cho ai')}</div>` : ''}<div style="display:flex;align-items:center;gap:6px;margin-top:4px">
+              <button onclick="M.cleanDone('${x.key}',${x.done ? 'false' : 'true'})" style="flex:1;min-width:0;display:flex;align-items:center;gap:9px;min-height:44px;padding:5px 10px;border-radius:10px;border:1px solid ${x.done ? '#BBF7D0' : x.prio ? '#FCD34D' : '#E7E9EE'};background:${x.done ? '#F0FDF4' : x.prio ? '#FFFBEB' : '#FAFBFC'};text-align:left;font-size:14px;color:#0E1525">
+                <span class="num" style="flex:none;width:24px;height:24px;border-radius:50%;background:${x.done ? '#15803D' : '#E7E9EE'};color:${x.done ? '#fff' : '#475569'};font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center">${x.done ? '✓' : x.n || '•'}</span>
+                <span style="flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.label)}${x.stay ? '<small style="display:block;font-size:11px;font-weight:700;color:#0E7490">🧽 khách đang ở</small>' : ''}</span>
+                <span style="flex:none;font-size:12px;font-weight:700;color:${x.done ? '#15803D' : x.prio ? '#B45309' : '#94A3B8'}">${x.done ? esc(x.done.at || 'xong') + (x.done.by && x.done.by !== 'app' ? ' · ' + esc(x.done.by.split(' ').slice(-1)[0]) : '') : x.prio ? 'ưu tiên' : 'chưa xong'}</span></button>
+              ${x.done ? '' : `<button onclick="M.cleanPrio('${x.key}',${x.prio ? 'false' : 'true'},'${esc(x.label)}')" aria-label="Dọn sớm" style="flex:none;width:52px;min-height:44px;border-radius:10px;font-size:10.5px;font-weight:800;line-height:1.1;border:1px solid ${x.prio ? '#B45309' : '#E7E9EE'};background:${x.prio ? '#B45309' : '#fff'};color:${x.prio ? '#fff' : '#64748B'}">⚡<br>${x.prio ? 'Bỏ' : 'Sớm'}</button>`}</div>`).join('')}
+            <div style="font-size:11.5px;color:#94A3B8;margin:8px 2px 0">Chạm phòng = đánh dấu xong · ⚡ Sớm = bot báo cô dọn trước.</div></div>`; })() : ''}</div>`;
       }
     }
     h += `<div class="seg"><button class="${S.seg === 'pair' ? 'on' : ''}" onclick="M.set('seg','pair')">Trả ↔ Đến</button><button class="${S.seg === 'stay' ? 'on' : ''}" onclick="M.set('seg','stay')">Đang ở · ${stays.length}</button></div>`;

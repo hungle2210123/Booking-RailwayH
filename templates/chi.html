@@ -88,20 +88,48 @@
   .pots { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .pot { padding:12px; border-radius:12px; background:#F7F8FA; }
   .pot .v { font-size:19px; font-weight:800; font-variant-numeric:tabular-nums; margin-top:2px; }
-  /* Owner Dec 3 "màu sắc dễ nhìn, một phát là phân biệt được": each pot its own colour (blue = Thọ Nhuộm, violet = 3 căn
-     chung) — a coloured bar + badge on every row, the same colour on its card. Not red/amber/green (those mean act/soon/done). */
-  .it.nr { border-top:none; border-left:5px solid var(--pc); border-radius:10px; background:var(--pb); padding:10px; margin:6px 0; }
-  .nr .ttl { color:var(--pc); }
-  .pbadge { flex:none; width:44px; height:44px; border-radius:12px; background:var(--pc); color:#fff; font-weight:800; font-size:13px;
-    display:flex; align-items:center; justify-content:center; letter-spacing:.3px; }
-  .pot { border-top:5px solid var(--pc, transparent) !important; }
-  .pot .pn { color:var(--pc); }
-  button.pot { border:2px solid transparent; text-align:left; font:inherit; color:inherit; cursor:pointer; width:100%; }
-  button.pot.on { border-color:#0E1525; background:#fff; }
-  button.pot.off { opacity:.55; }
-  .pot .go { font-size:12px; font-weight:800; color:#0E1525; margin-top:6px; }
+  /* Nộp tab, owner Dec 3 "nhìn không chuyên nghiệp, cũ": fintech-style — big total + change pill + split bar, a pot
+     list (dot · name · amount · %), a clean ledger (day strip, time · pot · amount · ghost edit). Pot colour only as a
+     dot / bar segment (blue = Thọ Nhuộm, violet = 3 căn chung), never as big tinted blocks. */
+  .nsum .lab { font-size:13px; color:var(--mut); font-weight:600; }
+  .nsum .tot { font-size:34px; font-weight:750; letter-spacing:-.025em; font-variant-numeric:tabular-nums; line-height:1.15; }
+  .delta { display:inline-flex; align-items:center; gap:3px; margin-left:8px; padding:3px 9px; border-radius:999px; background:#F1F5F9;
+    color:#475569; font-size:12px; font-weight:700; vertical-align:6px; white-space:nowrap; }
+  .split { display:flex; gap:3px; height:8px; margin:14px 0 4px; }
+  .split i { display:block; min-width:4px; border-radius:4px; background:var(--pc); transition:opacity .15s; }
+  .prow { display:flex; align-items:center; gap:12px; width:calc(100% + 20px); margin:2px -10px 0; padding:11px 10px; border:0;
+    border-radius:12px; background:none; text-align:left; color:var(--ink); }
+  .prow:hover { background:#F8FAFC; }
+  .prow.on { background:#F1F5F9; }
+  .prow.off { opacity:.45; }
+  .dot { flex:none; width:10px; height:10px; border-radius:50%; background:var(--pc); }
+  .prow .nm { flex:1; min-width:0; }
+  .prow .nm b { display:block; font-size:15px; font-weight:650; }
+  .prow .nm small, .prow .rv small { display:block; font-size:12.5px; color:var(--mut); font-variant-numeric:tabular-nums; }
+  .prow .rv { text-align:right; }
+  .prow .rv b { display:block; font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .chev { flex:none; width:18px; text-align:center; color:#CBD5E1; font-size:18px; font-weight:600; }
+  .prow.on .chev { color:var(--ink); }
+  .hint { margin-top:8px; font-size:12.5px; color:var(--soft); }
+  .hint button { border:0; background:none; padding:0; color:var(--ink); font-weight:700; font-size:12.5px; text-decoration:underline; }
+  .ledger { padding-top:0; overflow:hidden; }
+  .ledger .h { margin-top:14px; }
+  .dh { display:flex; justify-content:space-between; margin:0 -14px; padding:9px 14px; background:#F8FAFC; border-bottom:1px solid var(--line);
+    font-size:12.5px; font-weight:700; color:var(--mut); }
+  .dh ~ .dh { border-top:1px solid var(--line); margin-top:4px; }
+  .lr { display:flex; align-items:center; gap:12px; min-height:58px; padding:8px 0; }
+  .lr + .lr { border-top:1px solid #F1F3F6; }
+  .lr .tm { flex:none; width:42px; font-size:13px; color:var(--mut); font-variant-numeric:tabular-nums; }
+  .lr .nm { flex:1; min-width:0; display:flex; align-items:center; gap:9px; }
+  .lr .nm b { display:block; font-size:14.5px; font-weight:650; }
+  .lr .nm small { display:block; font-size:12.5px; color:var(--mut); overflow-wrap:anywhere; }
+  .lr .am { font-size:15.5px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .ib { flex:none; display:inline-flex; align-items:center; gap:5px; height:34px; padding:0 9px; border-radius:9px; border:1px solid transparent;
+    background:none; color:#94A3B8; font-size:12.5px; font-weight:700; }
+  .ib:hover { background:#F1F5F9; color:var(--ink); }
+  @media (max-width:480px) { .ib span { display:none; } .ib { padding:0 8px; } .lr { gap:9px; } .lr .tm { width:38px; font-size:12.5px; } .lr .nm b { white-space:nowrap; } }
   .kv { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; margin-top:10px; }
-  .kv > div { background:#F7F8FA; border-radius:10px; padding:8px 10px; }
+  .kv > div { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
   .kv span { display:block; font-size:11.5px; color:#64748B; font-weight:700; }
   .kv b { font-size:15px; font-variant-numeric:tabular-nums; }
   @media (min-width: 700px) { .kv { grid-template-columns:repeat(4, 1fr); } }
@@ -339,7 +367,7 @@
   // the bank's automatic transfer text ("X chuyen khoan nhanh qua Zalo", "… chuyen tien QR") says nothing about the expense
   const AUTO_NOTE = /chuyen (khoan|tien)( nhanh)?( qua zalo| qr)?\s*$/i;
   let month = '', J = null, D = null, F = { apt: null, payer: null, kind: null, day: null, todo: false, q: '', cat: null };
-  const POTC = { tn: ['#1D4ED8', '#EFF4FF', 'TN'], chung: ['#7C3AED', '#F5F0FF', '3C'] };
+  const POTC = { tn: ['#2563EB', '#EFF4FF', 'TN'], chung: ['#8B5CF6', '#F5F0FF', '3C'] };
   const potVar = (k) => { const c = POTC[k] || ['#475569', '#F7F8FA', '•']; return `--pc:${c[0]};--pb:${c[1]}`; };
   let NOP = '';                // Nộp tiền tab: '' = all pots, else that pot alone
   let TAB = location.hash === '#nop' ? 'nop' : location.hash === '#thong-ke' ? 'stat' : 'chi';
@@ -587,12 +615,15 @@
     if (NOP && !D.pots.some((p) => p.key === NOP)) NOP = '';
     const pm = (D.months || []).find((m) => m.month < D.month) || {}, pmL = pm.month ? 'T' + +pm.month.slice(5, 7) : 'tháng trước';
     const sel = D.pots.find((p) => p.key === NOP);
-    let html = `<div class="card"><div class="h">Đã nộp · ${esc(monLbl(D.month))}${sel ? ' · ' + esc(sel.name) : ''}</div><div class="big">${money(sel ? sel.total : tot)}</div>
-      <div class="pots" style="margin-top:10px">${D.pots.map((p) => `<button class="pot${NOP === p.key ? ' on' : NOP ? ' off' : ''}" style="${potVar(p.key)}" onclick="Chi.nopPot('${esc(p.key)}')"><div class="pn" style="font-weight:800">● ${esc(p.name)}</div>
-        <div class="mut" style="font-size:12px">${esc(p.sub)}</div><div class="v">${money(p.total)}</div><div class="mut">${p.count} lần nộp · ${pmL}: ${money(pm[p.key])}</div>
-        <div class="go">${NOP === p.key ? '✓ Đang xem riêng · bấm để bỏ' : 'Xem riêng ›'}</div></button>`).join('')}</div>
-      ${NOP ? '<button class="tag" style="margin-top:10px" onclick="Chi.nopPot(\'\')">← Xem tất cả</button>' : ''}
-      ${RO ? '' : '<div class="mut" style="margin-top:10px">Ghi thêm: trang chính → tab Thu tiền → 📒 Sổ nộp tiền.</div>'}</div>`;
+    const cur = sel ? sel.total : tot, prevT = sel ? (pm[NOP] || 0) : D.pots.reduce((a, p) => a + (pm[p.key] || 0), 0);
+    const dl = prevT ? Math.round((cur - prevT) * 100 / prevT) : null;
+    let html = `<div class="card nsum"><div class="lab">Đã nộp · ${esc(monLbl(D.month))}${sel ? ' · ' + esc(sel.name) : ''}</div>
+      <div><span class="tot">${money(cur)}</span>${dl !== null ? `<span class="delta">${dl < 0 ? '▼' : '▲'} ${Math.abs(dl)}% so với ${esc(pmL)}</span>` : ''}</div>
+      <div class="split">${D.pots.map((p) => `<i style="${potVar(p.key)};flex:${p.total || 0.001}${NOP && NOP !== p.key ? ';opacity:.2' : ''}"></i>`).join('')}</div>
+      ${D.pots.map((p) => `<button class="prow${NOP === p.key ? ' on' : NOP ? ' off' : ''}" style="${potVar(p.key)}" onclick="Chi.nopPot('${esc(p.key)}')" aria-label="Xem riêng ${esc(p.name)}">
+        <span class="dot"></span><span class="nm"><b>${esc(p.name)}</b><small>${p.count} lần · ${esc(pmL)} ${money(pm[p.key])}</small></span>
+        <span class="rv"><b>${money(p.total)}</b><small>${tot ? Math.round(p.total * 100 / tot) : 0}%</small></span><span class="chev">${NOP === p.key ? '✕' : '›'}</span></button>`).join('')}
+      <div class="hint">${NOP ? `Đang xem riêng ${esc(sel.name)} · <button onclick="Chi.nopPot('')">Xem tất cả</button>` : 'Chạm một căn để Xem riêng chi tiết.'}${RO ? '' : ' Ghi thêm ở trang chính → Thu tiền → Sổ nộp tiền.'}</div></div>`;
     if (sel) {
       const rs = D.rows.filter((r) => r.pot === NOP), days = new Set(rs.map((r) => r.day));
       const big = rs.reduce((m, r) => r.amount > m.amount ? r : m, { amount: 0 }), prev = pm[NOP] || 0;
@@ -614,11 +645,12 @@
       const sumDay = {};
       for (const r of ROWS) sumDay[r.day] = (sumDay[r.day] || 0) + r.amount;
       let day = '';
-      html += `<div class="card">${sel ? `<div class="h">Từng lần nộp · ${esc(sel.name)}</div>` : ''}`;
+      const PEN = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+      html += `<div class="card ledger">${sel ? `<div class="h">Từng lần nộp · ${esc(sel.name)}</div>` : ''}`;
       for (const r of ROWS) {
-        if (r.day !== day) { day = r.day; html += `<div class="day"><span>${esc(dayLbl(day))}</span><span class="num">${money(sumDay[day])}</span></div>`; }
-        html += `<div class="it nr" style="align-items:center;${potVar(r.pot)}"><div class="pbadge">${(POTC[r.pot] || [])[2] || '•'}</div><div class="bd"><div class="r1"><div class="ttl">${esc(name[r.pot] || r.pot)}</div>
-          <div class="amt num">${money(r.amount)}</div></div>${r.note ? `<div class="sub">${esc(r.note)}</div>` : ''}<div class="mut">${esc(r.at.split(' ')[0])}${edited.has(r.id) ? ' · <b style="color:#B45309">đã sửa</b>' : ''}</div></div>${RO ? '' : `<button class="tag ed" style="flex:none" onclick="Chi.nopEdit(${r.id})">✏️ Sửa</button>`}</div>`;
+        if (r.day !== day) { day = r.day; html += `<div class="dh"><span>${esc(dayLbl(day))}</span><span class="num">${money(sumDay[day])}</span></div>`; }
+        html += `<div class="lr"><span class="tm">${esc(r.at.split(' ')[0])}</span><span class="nm" style="${potVar(r.pot)}"><span class="dot"></span><span style="min-width:0"><b>${esc(name[r.pot] || r.pot)}</b>${r.note ? `<small>${esc(r.note)}</small>` : ''}${edited.has(r.id) ? '<small style="color:#B45309">đã sửa</small>' : ''}</span></span>
+          <span class="am">${money(r.amount)}</span>${RO ? '' : `<button class="ib" onclick="Chi.nopEdit(${r.id})" aria-label="Sửa">${PEN}<span>Sửa</span></button>`}</div>`;
       }
       html += '</div>';
     } else html += `<div class="card mut">Tháng này chưa có lần nộp nào${sel ? ' vào ' + esc(sel.name) : ''}.</div>`;
