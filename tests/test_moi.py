@@ -1286,3 +1286,17 @@ def test_deposit_book_every_deposit(client):
         assert sum(x['amount'] for x in j['all_rows']) == sum(m[p['key']] for m in j['all'] for p in j['pots'])
     assert 'depEvery' in client.get('/moi').get_data(as_text=True)
     assert 'nopEvery' in client.get('/chi-tieu').get_data(as_text=True)
+
+
+def test_deposit_book_transfers(client):
+    """💳 owner Dec 3: guests paid by transfer (collector THAO LE) listed beside the cash deposits, month + all months."""
+    d = client.get('/api/moi/deposits?month=2026-11').get_json()
+    assert isinstance(d['transfers'], list) and isinstance(d['transfer_months'], dict)
+    for x in d['transfers']:
+        assert x['pot'] in ('tn', 'chung') and x['amount'] > 0 and x['day'].startswith('2026-11')
+    nov = d['transfer_months'].get('2026-11')
+    if nov:
+        assert nov['tn'] + nov['chung'] == sum(x['amount'] for x in d['transfers']) and nov['n'] == len(d['transfers'])
+    import pathlib
+    assert 'function depCk(' in pathlib.Path('templates/moi.html').read_text(encoding='utf-8')
+    assert 'function nopCk(' in pathlib.Path('templates/chi.html').read_text(encoding='utf-8')
