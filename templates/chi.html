@@ -88,6 +88,14 @@
   .pots { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .pot { padding:12px; border-radius:12px; background:#F7F8FA; }
   .pot .v { font-size:19px; font-weight:800; font-variant-numeric:tabular-nums; margin-top:2px; }
+  /* Owner Dec 3 "màu sắc dễ nhìn, một phát là phân biệt được": each pot its own colour (blue = Thọ Nhuộm, violet = 3 căn
+     chung) — a coloured bar + badge on every row, the same colour on its card. Not red/amber/green (those mean act/soon/done). */
+  .it.nr { border-top:none; border-left:5px solid var(--pc); border-radius:10px; background:var(--pb); padding:10px; margin:6px 0; }
+  .nr .ttl { color:var(--pc); }
+  .pbadge { flex:none; width:44px; height:44px; border-radius:12px; background:var(--pc); color:#fff; font-weight:800; font-size:13px;
+    display:flex; align-items:center; justify-content:center; letter-spacing:.3px; }
+  .pot { border-top:5px solid var(--pc, transparent) !important; }
+  .pot .pn { color:var(--pc); }
   button.pot { border:2px solid transparent; text-align:left; font:inherit; color:inherit; cursor:pointer; width:100%; }
   button.pot.on { border-color:#0E1525; background:#fff; }
   button.pot.off { opacity:.55; }
@@ -331,6 +339,8 @@
   // the bank's automatic transfer text ("X chuyen khoan nhanh qua Zalo", "… chuyen tien QR") says nothing about the expense
   const AUTO_NOTE = /chuyen (khoan|tien)( nhanh)?( qua zalo| qr)?\s*$/i;
   let month = '', J = null, D = null, F = { apt: null, payer: null, kind: null, day: null, todo: false, q: '', cat: null };
+  const POTC = { tn: ['#1D4ED8', '#EFF4FF', 'TN'], chung: ['#7C3AED', '#F5F0FF', '3C'] };
+  const potVar = (k) => { const c = POTC[k] || ['#475569', '#F7F8FA', '•']; return `--pc:${c[0]};--pb:${c[1]}`; };
   let NOP = '';                // Nộp tiền tab: '' = all pots, else that pot alone
   let TAB = location.hash === '#nop' ? 'nop' : location.hash === '#thong-ke' ? 'stat' : 'chi';
   // 🖥️ computer (owner Nov 24 "Nộp & Chi trên máy tính"): ≥1000px → 2 columns, the list as a table
@@ -578,7 +588,7 @@
     const pm = (D.months || []).find((m) => m.month < D.month) || {}, pmL = pm.month ? 'T' + +pm.month.slice(5, 7) : 'tháng trước';
     const sel = D.pots.find((p) => p.key === NOP);
     let html = `<div class="card"><div class="h">Đã nộp · ${esc(monLbl(D.month))}${sel ? ' · ' + esc(sel.name) : ''}</div><div class="big">${money(sel ? sel.total : tot)}</div>
-      <div class="pots" style="margin-top:10px">${D.pots.map((p) => `<button class="pot${NOP === p.key ? ' on' : NOP ? ' off' : ''}" onclick="Chi.nopPot('${esc(p.key)}')"><div style="font-weight:800">${esc(p.name)}</div>
+      <div class="pots" style="margin-top:10px">${D.pots.map((p) => `<button class="pot${NOP === p.key ? ' on' : NOP ? ' off' : ''}" style="${potVar(p.key)}" onclick="Chi.nopPot('${esc(p.key)}')"><div class="pn" style="font-weight:800">● ${esc(p.name)}</div>
         <div class="mut" style="font-size:12px">${esc(p.sub)}</div><div class="v">${money(p.total)}</div><div class="mut">${p.count} lần nộp · ${pmL}: ${money(pm[p.key])}</div>
         <div class="go">${NOP === p.key ? '✓ Đang xem riêng · bấm để bỏ' : 'Xem riêng ›'}</div></button>`).join('')}</div>
       ${NOP ? '<button class="tag" style="margin-top:10px" onclick="Chi.nopPot(\'\')">← Xem tất cả</button>' : ''}
@@ -607,7 +617,7 @@
       html += `<div class="card">${sel ? `<div class="h">Từng lần nộp · ${esc(sel.name)}</div>` : ''}`;
       for (const r of ROWS) {
         if (r.day !== day) { day = r.day; html += `<div class="day"><span>${esc(dayLbl(day))}</span><span class="num">${money(sumDay[day])}</span></div>`; }
-        html += `<div class="it" style="align-items:center"><div class="ico" style="height:44px">📒</div><div class="bd"><div class="r1"><div class="ttl">Nộp ${esc(name[r.pot] || r.pot)}</div>
+        html += `<div class="it nr" style="align-items:center;${potVar(r.pot)}"><div class="pbadge">${(POTC[r.pot] || [])[2] || '•'}</div><div class="bd"><div class="r1"><div class="ttl">${esc(name[r.pot] || r.pot)}</div>
           <div class="amt num">${money(r.amount)}</div></div>${r.note ? `<div class="sub">${esc(r.note)}</div>` : ''}<div class="mut">${esc(r.at.split(' ')[0])}${edited.has(r.id) ? ' · <b style="color:#B45309">đã sửa</b>' : ''}</div></div>${RO ? '' : `<button class="tag ed" style="flex:none" onclick="Chi.nopEdit(${r.id})">✏️ Sửa</button>`}</div>`;
       }
       html += '</div>';

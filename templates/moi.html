@@ -1534,10 +1534,13 @@ button.info.on{border-color:#0E1525;background:#fff}
   function depRows(rows, showPot) {
     const pn = {}; ((S.dep && S.dep.pots) || []).forEach((p) => { pn[p.key] = p.name; });
     if (!rows.length) return '<div style="padding:18px 0;text-align:center;color:#64748B;font-weight:700;font-size:13px">Chưa có lần nộp nào trong tháng.</div>';
-    return rows.map((r) => `<div style="display:flex;align-items:center;gap:10px;background:#F7F8FA;border-radius:12px;padding:9px 10px;margin-top:6px">
+    // same pot colours as /chi-tieu (owner Dec 3): blue = Thọ Nhuộm, violet = 3 căn chung
+    const PC = { tn: ['#1D4ED8', '#EFF4FF', 'TN'], chung: ['#7C3AED', '#F5F0FF', '3C'] };
+    return rows.map((r) => { const c = PC[r.pot] || ['#475569', '#F7F8FA', '•']; return `<div style="display:flex;align-items:center;gap:10px;background:${c[1]};border-left:5px solid ${c[0]};border-radius:12px;padding:9px 10px;margin-top:6px">
+      <div style="flex:none;width:38px;height:38px;border-radius:10px;background:${c[0]};color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center">${c[2]}</div>
       <div style="flex:1;min-width:0"><div class="num" style="font-size:15px;font-weight:800">${fmt(r.amount)}</div>
-        <div style="font-size:11.5px;color:#475569;font-weight:700">${esc(r.at)}${showPot ? ' · ' + esc(pn[r.pot] || r.pot) : ''}${r.note ? ' · ' + esc(r.note) : ''}</div></div>
-      <button onclick="M.depDel(${r.id},${r.amount})" aria-label="Xóa" style="min-width:40px;min-height:40px;border-radius:10px;border:1px solid #E2E5EB;background:#fff;color:#94A3B8;font-weight:800">✕</button></div>`).join('');
+        <div style="font-size:11.5px;color:#475569;font-weight:700">${esc(r.at)}${showPot ? ` · <b style="color:${c[0]}">${esc(pn[r.pot] || r.pot)}</b>` : ''}${r.note ? ' · ' + esc(r.note) : ''}</div></div>
+      <button onclick="M.depDel(${r.id},${r.amount})" aria-label="Xóa" style="min-width:40px;min-height:40px;border-radius:10px;border:1px solid #E2E5EB;background:#fff;color:#94A3B8;font-weight:800">✕</button></div>`; }).join('');
   }
 
   // ═════ SHEETS ═════
