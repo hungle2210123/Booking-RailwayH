@@ -1289,14 +1289,12 @@ def test_deposit_book_every_deposit(client):
 
 
 def test_deposit_book_transfers(client):
-    """💳 owner Dec 3: guests paid by transfer (collector THAO LE) listed beside the cash deposits, month + all months."""
+    """💳 owner Dec 3: guests paid into Thảo Lê's account are ADDED to the deposit book (pot of their apartment), once."""
     d = client.get('/api/moi/deposits?month=2026-11').get_json()
-    assert isinstance(d['transfers'], list) and isinstance(d['transfer_months'], dict)
-    for x in d['transfers']:
-        assert x['pot'] in ('tn', 'chung') and x['amount'] > 0 and x['day'].startswith('2026-11')
-    nov = d['transfer_months'].get('2026-11')
-    if nov:
-        assert nov['tn'] + nov['chung'] == sum(x['amount'] for x in d['transfers']) and nov['n'] == len(d['transfers'])
-    import pathlib
-    assert 'function depCk(' in pathlib.Path('templates/moi.html').read_text(encoding='utf-8')
-    assert 'function nopCk(' in pathlib.Path('templates/chi.html').read_text(encoding='utf-8')
+    ck = [r for r in d['rows'] if r['ck']]
+    assert ck and all(r['id'] is None and r['pot'] in ('tn', 'chung') and r['amount'] > 0 for r in ck)
+    for p in d['pots']:
+        assert p['total'] == sum(r['amount'] for r in d['rows'] if r['pot'] == p['key'])
+        assert d['transfer_months']['2026-11'][p['key']] == sum(r['amount'] for r in ck if r['pot'] == p['key'])
+    # the hand-made "Chuyển sổ T12" pair must not count those 2 guests twice
+    assert not any(r['note'].startswith('Chuyển sổ T12') for r in d['all_rows'])

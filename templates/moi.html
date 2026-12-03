@@ -869,7 +869,6 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.depOpen = (pot) => { S.sel = null; S.depBook = false; S.depPot = pot; renderSheet(); setTimeout(() => { const i = $('#depAmt'); if (i) i.focus(); }, 60); };
   M.depBookOpen = () => { S.sel = null; S.depPot = null; S.depF = ''; S.depBook = true; renderSheet(); };
   M.depF = (k) => { S.depF = S.depF === k ? '' : k; renderSheet(); };
-  M.depCk = () => { S.depCk = !S.depCk; const s = $('.sh'), y = s ? s.scrollTop : 0; renderSheet(); const n = $('.sh'); if (n) n.scrollTop = y; };
   M.depAll = (on) => { S.depAll = on; const s = $('.sh'); renderSheet(); const n = $('.sh'); if (n) n.scrollTop = 0; };
   M.depGo = (m) => { S.depAll = false; M.depLoad(m); };
   M.depAF = (k) => { S.depAF = S.depAF === k ? '' : k; const s = $('.sh'), y = s ? s.scrollTop : 0; renderSheet(); const n = $('.sh'); if (n) n.scrollTop = y; };
@@ -1675,22 +1674,7 @@ button.info.on{border-color:#0E1525;background:#fff}
   const dpDay = (k) => { const [y, m, dd] = k.split('-').map(Number); return WDF[new Date(y, m - 1, dd).getDay()] + ', ' + dd + '/' + m; };
   const dpPct = (a, b) => b ? Math.round((a - b) * 100 / b) : null;
   // the day-grouped ledger: time · pot dot · pot (+ note) · amount · ✕
-  // 💳 Khách chuyển khoản (owner Dec 3): guests marked collector THAO LE paid by transfer — not cash, so never in the
-  // deposits. Shown beside them so the month's revenue is complete. Closed by default (a month can have 40 guests).
-  function depCk(d, F) {
-    const L = (d.transfers || []).filter((x) => !F || x.pot === F);
-    if (!L.length) return '';
-    const T = L.reduce((t, x) => t + x.amount, 0), pt = (k) => L.filter((x) => x.pot === k).reduce((t, x) => t + x.amount, 0);
-    const dm = (s) => s.slice(8, 10) + '/' + s.slice(5, 7);
-    let h = `<div class="dp-h"><b>💳 Khách chuyển khoản</b><span style="font-size:12px;color:#94A3B8;font-weight:600">Thảo Lê nhận</span></div>
-      <div class="dp-led"><button onclick="M.depCk()" style="display:flex;align-items:center;gap:10px;width:100%;padding:12px;border:0;background:#F8FAFC;text-align:left;color:#0E1525">
-        <span style="flex:1;min-width:0"><b style="font-size:14px">${L.length} khách chuyển khoản</b>
-        <small style="display:block;font-size:11.5px;color:#64748B;font-weight:600;margin-top:2px">${d.pots.filter((p) => !F || p.key === F).map((p) => esc(p.name) + ' ' + short(pt(p.key))).join(' · ')} · theo ngày nhận phòng</small></span>
-        <b class="num" style="font-size:15px">${fmt(T)}</b><span style="color:#94A3B8;font-size:13px">${S.depCk ? '▲' : '▼'}</span></button>`;
-    if (S.depCk) h += L.map((x) => `<div class="dp-r"><span class="t num">${dm(x.day)}</span><i class="dp-dot" style="background:${dpc(x.pot)}"></i>
-        <span class="n" style="min-width:0;overflow:hidden"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.guest)}</b><small>${esc(x.apt)}${x.room ? ' · P' + esc(x.room) : ''}</small></span><b class="a num">${fmt(x.amount)}</b></div>`).join('');
-    return h + '</div>';
-  }
+  // 💳 guests paid into Thảo Lê's account (rows with ck) are part of the book (owner Dec 3) — read-only, no ✕
   function depLedger(rows, del) {
     const pn = {}; ((S.dep && S.dep.pots) || []).forEach((p) => { pn[p.key] = p.name; });
     if (!rows.length) return '<div class="dp-led" style="padding:22px 0;text-align:center;color:#94A3B8;font-weight:700;font-size:13px">Chưa có lần nộp nào.</div>';
@@ -1700,7 +1684,7 @@ button.info.on{border-color:#0E1525;background:#fff}
       if (r.day !== day) { day = r.day; h += `<div class="dp-day"><span>${dpDay(day)}</span><span class="num">${fmt(sum[day])}</span></div>`; }
       h += `<div class="dp-r"><span class="t num">${esc(r.at.slice(0, 5))}</span><i class="dp-dot" style="background:${dpc(r.pot)}"></i>
         <span class="n"><b>${esc(pn[r.pot] || r.pot)}</b>${r.note ? `<small>${esc(r.note)}</small>` : ''}</span><b class="a num">${fmt(r.amount)}</b>
-        ${del ? `<button class="dp-x" onclick="M.depDel(${r.id},${r.amount})" aria-label="Xóa lần nộp">✕</button>` : ''}</div>`;
+        ${del && !r.ck ? `<button class="dp-x" onclick="M.depDel(${r.id},${r.amount})" aria-label="Xóa lần nộp">✕</button>` : ''}</div>`;
     }
     return h + '</div>';
   }
@@ -1963,7 +1947,6 @@ button.info.on{border-color:#0E1525;background:#fff}
             <div><span>Lần gần nhất</span><b class="num">${rows[0] ? short(rows[0].amount) : '—'}</b><small>${rows[0] ? esc(rows[0].at) : '&nbsp;'}</small></div></div>
           <div class="dp-h"><b>Từng lần nộp${sel ? ' · ' + esc(sel.name) : ''}</b>${F ? `<button onclick="M.depF('')">Xem cả 2 sổ</button>` : `<span style="font-size:12px;color:#94A3B8;font-weight:600">${rows.length} lần</span>`}</div>
           ${depLedger(rows, true)}
-          ${depCk(d, F)}
           <div class="dp-h"><b>6 tháng gần đây</b><span style="font-size:12px;color:#94A3B8;font-weight:600">chạm cột = xem tháng</span></div>
           ${depBars(d)}
           <div class="dp-leg" style="color:#64748B;margin:8px 4px 0">${d.pots.map((p) => `<span><i class="dp-dot" style="background:${dpc(p.key)}"></i>${esc(p.name)}</span>`).join('')}</div>`;

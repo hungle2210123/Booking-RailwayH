@@ -1250,37 +1250,30 @@ def moi_deposits():
     except ValueError:
         start = now.replace(day=1, hour=0, minute=0, second=0)
     end = (start + timedelta(days=32)).replace(day=1)
-    rows = _xdb.session.execute(text("""SELECT id, pot, amount, note, deposited_at FROM cash_deposits
-                                         WHERE deposited_at >= :s AND deposited_at < :e ORDER BY deposited_at DESC, id DESC"""),
-                                {'s': start, 'e': end}).fetchall()
-    first6 = start
-    for _ in range(5):
-        first6 = (first6 - timedelta(days=1)).replace(day=1)
-    hist = _xdb.session.execute(text("""SELECT to_char(deposited_at, 'YYYY-MM') m, pot, SUM(amount), COUNT(*) FROM cash_deposits
-                                         WHERE deposited_at >= :s AND deposited_at < :e GROUP BY 1, 2"""), {'s': first6, 'e': end}).fetchall()
-    months, m = [], first6
-    while m < end:
-        k = m.strftime('%Y-%m')
-        months.append({'month': k, **{p: int(sum(r[2] for r in hist if r[0] == k and r[1] == p)) for p in pots}})
-        m = (m + timedelta(days=32)).replace(day=1)
-    # 'all' = EVERY month from the first deposit to this month (owner Dec 3: "tất cả các tháng, nhìn bao quát nhất"),
-    # newest first: per pot amount + count (n_<pot>).
-    ah = _xdb.session.execute(text("""SELECT to_char(deposited_at, 'YYYY-MM') m, pot, SUM(amount), COUNT(*) FROM cash_deposits
-                                       GROUP BY 1, 2""")).fetchall()
+    book = _dep_book(_xdb)
+    k0 = start.strftime('%Y-%m')
+    rows = [r for r in book if r['month'] == k0]
+    per = {}                            # {month: {pot: amount, n_<pot>: count}}
+    for r in book:
+        x = per.setdefault(r['month'], {})
+        x[r['pot']] = x.get(r['pot'], 0) + r['amount']
+        x['n_' + r['pot']] = x.get('n_' + r['pot'], 0) + 1
+
+    def mon(k):
+        x = per.get(k, {})
+        return {'month': k, **{p: x.get(p, 0) for p in pots}, **{'n_' + p: x.get('n_' + p, 0) for p in pots}}
+    months, m = [], start
+    for _ in range(6):                  # this month and the 5 before, newest first
+        months.append(mon(m.strftime('%Y-%m')))
+        m = (m - timedelta(days=1)).replace(day=1)
+    # 'all' = EVERY month from the first deposit to this month (owner Dec 3: "tất cả các tháng, nhìn bao quát nhất"), newest first
     allm = []
-    if ah:
-        m, last_m = datetime.strptime(min(r[0] for r in ah) + '-01', '%Y-%m-%d'), max(now.strftime('%Y-%m'), max(r[0] for r in ah))
+    if book:
+        m, last_m = datetime.strptime(min(per) + '-01', '%Y-%m-%d'), max(now.strftime('%Y-%m'), max(per))
         while m.strftime('%Y-%m') <= last_m:
-            k = m.strftime('%Y-%m')
-            allm.append({'month': k, **{p: int(sum(r[2] for r in ah if r[0] == k and r[1] == p)) for p in pots},
-                         **{'n_' + p: int(sum(r[3] for r in ah if r[0] == k and r[1] == p)) for p in pots}})
+            allm.append(mon(m.strftime('%Y-%m')))
             m = (m + timedelta(days=32)).replace(day=1)
-    every = _xdb.session.execute(text("""SELECT id, pot, amount, note, deposited_at FROM cash_deposits
-                                         ORDER BY deposited_at DESC, id DESC LIMIT 3000""")).fetchall()
-    # 💳 guests who paid by bank TRANSFER are marked collector 'THAO LE' (owner Dec 3: "khách chuyển khoản thì tôi bấm
-    # người nộp tiền là Thảo Lê … ghi chú vô đó") — that money never comes as cash, so the book shows it beside the
-    # deposits: this month's list (by check-in date) + a total per month. Pot: 877 = Thọ Nhuộm, the rest = 3 căn chung.
-    ck = _dep_transfers(_xdb, start, end)
+    # 💳 guests paid by TRANSFER per month (check-in date), every month since the app started — the table under the book
     cka = _xdb.session.execute(text("""SELECT to_char(checkin_date, 'YYYY-MM'), COALESCE(actual_apartment, '') = '877',
                                            SUM(collected_amount), COUNT(*) FROM bookings WHERE collector = 'THAO LE' AND collected_amount > 0
                                            AND COALESCE(booking_status, '') NOT IN ('cancelled', 'deleted') GROUP BY 1, 2""")).fetchall()
@@ -1289,33 +1282,43 @@ def moi_deposits():
         x = ck_months.setdefault(mm, {'tn': 0, 'chung': 0, 'n': 0})
         x['tn' if is_tn else 'chung'] += int(amt or 0); x['n'] += int(n)
     return jsonify({'success': True, 'month': start.strftime('%Y-%m'), 'today': now.strftime('%Y-%m-%d'), 'all': allm[::-1],
-                    'all_rows': [{'id': r[0], 'pot': r[1], 'amount': int(r[2]), 'note': r[3] or '', 'month': r[4].strftime('%Y-%m'),
-                                  'day': r[4].strftime('%Y-%m-%d'), 'at': r[4].strftime('%H:%M %d/%m')} for r in every],
-                    'pots': [{'key': k, 'name': n, 'sub': s, 'total': int(sum(r[2] for r in rows if r[1] == k)),
-                              'count': sum(1 for r in rows if r[1] == k)} for k, n, s in DEPOSIT_POTS],
-                    'rows': [{'id': r[0], 'pot': r[1], 'amount': int(r[2]), 'note': r[3] or '',
-                              'day': r[4].strftime('%Y-%m-%d'), 'at': r[4].strftime('%H:%M %d/%m')} for r in rows],
-                    'transfers': ck, 'transfer_months': ck_months,
-                    'months': months[::-1], 'log': _dep_log_list(_xdb, pots_names={k: n for k, n, _ in DEPOSIT_POTS})})
+                    'all_rows': book[:3000],
+                    'pots': [{'key': k, 'name': n, 'sub': s, 'total': sum(r['amount'] for r in rows if r['pot'] == k),
+                              'count': sum(1 for r in rows if r['pot'] == k)} for k, n, s in DEPOSIT_POTS],
+                    'rows': rows,
+                    'transfer_months': ck_months, 'months': months, 'log': _dep_log_list(_xdb, pots_names={k: n for k, n, _ in DEPOSIT_POTS})})
 
 
-def _dep_transfers(_xdb, start, end):
-    """💳 bookings paid by transfer (collector THAO LE) with check-in in [start, end), newest first."""
-    rs = _xdb.session.execute(text("""
-        SELECT b.booking_id, COALESCE(g.full_name, b.guest_name), b.checkin_date, b.checkout_date, b.actual_apartment,
-               b.collected_amount, b.room_amount, b.room_no, pm.log
-        FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id LEFT JOIN payment_marks pm ON pm.booking_id = b.booking_id
-        WHERE b.collector = 'THAO LE' AND b.collected_amount > 0 AND b.checkin_date >= :s AND b.checkin_date < :e
-          AND COALESCE(b.booking_status, '') NOT IN ('cancelled', 'deleted')
-        ORDER BY b.checkin_date DESC, b.booking_id"""), {'s': start.date(), 'e': end.date()}).fetchall()
+# The one hand-made "Chuyển sổ T12" pair (owner Dec 3: Linh Mai + Nguyen Lean moved from 3 căn chung to Thọ Nhuộm). Their
+# transfers are now counted in Thọ Nhuộm by themselves → the pair stays in the table but is not counted a second time.
+DEP_MOVED_NOTE = 'Chuyển sổ T12: khách Thọ Nhuộm CK vào Thảo Lê'
+
+
+def _dep_book(_xdb):
+    """📒 Every entry of the book, newest first = cash deposits + 💳 guests who paid into Thảo Lê's account (collector
+    THAO LE; owner Dec 3: "phải cộng vào sổ nộp tiền luôn"). A transfer has ck=True, id=None (read-only), the check-in
+    date, and the pot of its apartment (877 = Thọ Nhuộm, the rest = 3 căn chung). Counted from the month the book began."""
+    out = [{'id': r[0], 'pot': r[1], 'amount': int(r[2]), 'note': r[3] or '', 'ck': False, 'month': r[4].strftime('%Y-%m'),
+            'day': r[4].strftime('%Y-%m-%d'), 'at': r[4].strftime('%H:%M %d/%m'), '_s': r[4].strftime('%Y-%m-%d %H:%M:%S')}
+           for r in _xdb.session.execute(text("""SELECT id, pot, amount, note, deposited_at FROM cash_deposits
+                                                  WHERE note NOT LIKE :mv"""), {'mv': DEP_MOVED_NOTE + '%'})]
+    if not out:
+        return out
+    first = min(r['month'] for r in out) + '-01'
     apt = {'1': '118 Hàng Bạc', '2': '18 Hàng Bè', '506': '25 Hội Vũ', '877': '19 Thọ Nhuộm'}
-    out = []
-    for r in rs:
-        last = [l for l in (r[8] or '').split('\n') if 'THAO LE' in l]   # last mark line: "HH:MM dd/mm · 💰 X đ · THAO LE · Chuyển khoản"
-        out.append({'id': r[0], 'guest': r[1] or '', 'day': r[2].strftime('%Y-%m-%d'), 'out': r[3].strftime('%Y-%m-%d') if r[3] else '',
-                    'pot': 'tn' if str(r[4] or '') == '877' else 'chung', 'apt': apt.get(str(r[4] or ''), 'Chưa xếp căn'),
-                    'room': r[7] or '', 'amount': int(r[5] or 0), 'room_amount': int(r[6] or 0),
-                    'mark': last[-1].split(' · ')[0] if last else ''})
+    for r in _xdb.session.execute(text("""
+            SELECT COALESCE(g.full_name, b.guest_name), b.checkin_date, COALESCE(b.actual_apartment, ''), b.collected_amount, b.room_no
+            FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id
+            WHERE b.collector = 'THAO LE' AND b.collected_amount > 0 AND b.checkin_date >= :s
+              AND COALESCE(b.booking_status, '') NOT IN ('cancelled', 'deleted')"""), {'s': datetime.strptime(first, '%Y-%m-%d').date()}):
+        day = r[1].strftime('%Y-%m-%d')
+        out.append({'id': None, 'pot': 'tn' if r[2] == '877' else 'chung', 'amount': int(r[3]), 'ck': True, 'month': day[:7], 'day': day,
+                    'note': f"💳 {r[0] or 'Khách'} · {apt.get(r[2], 'Chưa xếp căn')}{f' P{r[4]}' if r[4] else ''}",
+                    'at': 'CK    ' + r[1].strftime('%d/%m'),      # same width as 'HH:MM ' — the pages cut it at 5 / 6
+                    '_s': day})
+    out.sort(key=lambda r: r['_s'], reverse=True)
+    for r in out:
+        del r['_s']
     return out
 
 
