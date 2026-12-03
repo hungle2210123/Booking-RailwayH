@@ -1263,7 +1263,19 @@ def moi_deposits():
         k = m.strftime('%Y-%m')
         months.append({'month': k, **{p: int(sum(r[2] for r in hist if r[0] == k and r[1] == p)) for p in pots}})
         m = (m + timedelta(days=32)).replace(day=1)
-    return jsonify({'success': True, 'month': start.strftime('%Y-%m'), 'today': now.strftime('%Y-%m-%d'),
+    # 'all' = EVERY month from the first deposit to this month (owner Dec 3: "tất cả các tháng, nhìn bao quát nhất"),
+    # newest first: per pot amount + count (n_<pot>).
+    ah = _xdb.session.execute(text("""SELECT to_char(deposited_at, 'YYYY-MM') m, pot, SUM(amount), COUNT(*) FROM cash_deposits
+                                       GROUP BY 1, 2""")).fetchall()
+    allm = []
+    if ah:
+        m, last_m = datetime.strptime(min(r[0] for r in ah) + '-01', '%Y-%m-%d'), max(now.strftime('%Y-%m'), max(r[0] for r in ah))
+        while m.strftime('%Y-%m') <= last_m:
+            k = m.strftime('%Y-%m')
+            allm.append({'month': k, **{p: int(sum(r[2] for r in ah if r[0] == k and r[1] == p)) for p in pots},
+                         **{'n_' + p: int(sum(r[3] for r in ah if r[0] == k and r[1] == p)) for p in pots}})
+            m = (m + timedelta(days=32)).replace(day=1)
+    return jsonify({'success': True, 'month': start.strftime('%Y-%m'), 'today': now.strftime('%Y-%m-%d'), 'all': allm[::-1],
                     'pots': [{'key': k, 'name': n, 'sub': s, 'total': int(sum(r[2] for r in rows if r[1] == k)),
                               'count': sum(1 for r in rows if r[1] == k)} for k, n, s in DEPOSIT_POTS],
                     'rows': [{'id': r[0], 'pot': r[1], 'amount': int(r[2]), 'note': r[3] or '',

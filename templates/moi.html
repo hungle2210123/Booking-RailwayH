@@ -869,6 +869,8 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.depOpen = (pot) => { S.sel = null; S.depBook = false; S.depPot = pot; renderSheet(); setTimeout(() => { const i = $('#depAmt'); if (i) i.focus(); }, 60); };
   M.depBookOpen = () => { S.sel = null; S.depPot = null; S.depF = ''; S.depBook = true; renderSheet(); };
   M.depF = (k) => { S.depF = S.depF === k ? '' : k; renderSheet(); };
+  M.depAll = (on) => { S.depAll = on; const s = $('.sh'); renderSheet(); const n = $('.sh'); if (n) n.scrollTop = 0; };
+  M.depGo = (m) => { S.depAll = false; M.depLoad(m); };
   M.depChip = (v) => { const i = $('#depAmt'); if (i) i.value = v; M.depTyped(); };
   M.depTyped = () => { const v = money(($('#depAmt') || {}).value), n = $('#depNote2'); if (n) n.textContent = v > 0 ? '= ' + fmt(v) : ''; };
   M.depSave = async () => { const pot = S.depPot, amt = money(($('#depAmt') || {}).value);
@@ -1586,6 +1588,40 @@ button.info.on{border-color:#0E1525;background:#fff}
         <div style="height:20px"></div></div>`;
   }
 
+  // 📒 "Tất cả tháng" (owner Dec 3): every month since the first deposit — grand total, per pot, KPIs, all bars, a table.
+  function depAllView(d, seg) {
+    const A = d.all || [], tt = (m) => d.pots.reduce((t, p) => t + (m[p.key] || 0), 0);
+    const head = `<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div class="kick">SỔ NỘP TIỀN</div><b style="font-size:19px">Tất cả các tháng</b></div>
+      <button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>${seg}`;
+    if (!A.length) return head + '<div style="padding:30px 0;text-align:center;color:#94A3B8;font-weight:700">Chưa có lần nộp nào.</div>';
+    const G = A.reduce((t, m) => t + tt(m), 0), had = A.filter(tt), N = A.reduce((t, m) => t + d.pots.reduce((u, p) => u + (m['n_' + p.key] || 0), 0), 0);
+    const best = had.reduce((b, m) => tt(m) > tt(b) ? m : b, had[0] || A[0]), done = had.filter((m) => m.month < d.today.slice(0, 7)), low = done.reduce((b, m) => tt(m) < tt(b) ? m : b, done[0]);   // the running month is not 'lowest'
+    const first = A[A.length - 1].month, ml = (k) => 'T' + +k.slice(5, 7) + '/' + k.slice(2, 4);
+    const pt = (k) => A.reduce((t, m) => t + (m[k] || 0), 0);
+    return head + `<div class="dp-hero"><div class="l">Tổng đã nộp · ${ml(first)} → nay</div><div class="tot num">${fmt(G)}</div>
+        <div class="sub"><span class="dp-pill">${had.length} tháng</span><span class="num">TB ${fmt(had.length ? Math.round(G / had.length) : 0)} / tháng</span></div>
+        <div class="dp-split">${d.pots.map((p) => `<i style="flex:${pt(p.key) || 0.001};background:${dpc(p.key)}"></i>`).join('')}</div>
+        <div class="dp-leg">${d.pots.map((p) => `<span><i class="dp-dot" style="background:${dpc(p.key)}"></i>${esc(p.name)} ${G ? Math.round(pt(p.key) * 100 / G) : 0}%</span>`).join('')}</div></div>
+      <div class="dp-list">${d.pots.map((p) => `<div class="dp-pot"><div class="main"><i class="dp-dot" style="background:${dpc(p.key)}"></i>
+        <span class="n"><b>${esc(p.name)}</b><small>${A.reduce((t, m) => t + (m['n_' + p.key] || 0), 0)} lần · TB ${short(had.length ? Math.round(pt(p.key) / had.length) : 0)}/tháng</small></span>
+        <span class="a"><b class="num">${fmt(pt(p.key))}</b><small class="num">${G ? Math.round(pt(p.key) * 100 / G) : 0}% tổng</small></span></div></div>`).join('')}</div>
+      <div class="dp-stats">
+        <div><span>Tháng cao nhất</span><b class="num">${short(tt(best))}</b><small>${monLbl(best.month)}</small></div>
+        <div><span>Tháng thấp nhất</span><b class="num">${low ? short(tt(low)) : '—'}</b><small>${low ? monLbl(low.month) : 'chưa có tháng trọn'}</small></div>
+        <div><span>Tổng số lần nộp</span><b class="num">${N}</b><small>TB ${short(N ? Math.round(G / N) : 0)} / lần</small></div>
+        <div><span>Trung bình / tháng</span><b class="num">${short(had.length ? Math.round(G / had.length) : 0)}</b><small>${had.length} tháng có nộp</small></div></div>
+      <div class="dp-h"><b>Biểu đồ các tháng</b><span style="font-size:12px;color:#94A3B8;font-weight:600">chạm cột = xem tháng</span></div>
+      ${depBars(d, A)}
+      <div class="dp-h"><b>Bảng từng tháng</b><span style="font-size:12px;color:#94A3B8;font-weight:600">chạm dòng = xem tháng</span></div>
+      <div class="dp-led">
+        <div class="dp-day"><span style="flex:1">Tháng</span>${d.pots.map((p) => `<span style="width:62px;text-align:right">${esc(p.name)}</span>`).join('')}<span style="width:70px;text-align:right">Tổng</span></div>
+        ${A.map((m, i) => { const pv = A[i + 1] ? tt(A[i + 1]) : 0, c = dpPct(tt(m), pv);
+          return `<button onclick="M.depGo('${m.month}')" style="display:flex;align-items:center;width:100%;padding:10px 12px;border:0;border-top:1px solid #F1F3F6;background:none;text-align:left;color:#0E1525">
+            <span style="flex:1;min-width:0"><b style="font-size:14px">${ml(m.month)}</b>${c !== null ? `<small class="num" style="display:block;font-size:11px;font-weight:700;color:${c < 0 ? '#B91C1C' : '#15803D'}">${c < 0 ? '▼' : '▲'} ${Math.abs(c)}%</small>` : ''}</span>
+            ${d.pots.map((p) => `<span class="num" style="width:62px;text-align:right;font-size:12.5px;font-weight:600;color:#475569">${short(m[p.key])}</span>`).join('')}
+            <b class="num" style="width:70px;text-align:right;font-size:14px">${short(tt(m))}</b></button>`; }).join('')}
+        <div style="display:flex;align-items:center;padding:11px 12px;background:#0E1525;color:#fff"><b style="flex:1;font-size:13px">Tổng cộng</b>${d.pots.map((p) => `<span class="num" style="width:62px;text-align:right;font-size:12.5px;font-weight:700;color:#CBD5E1">${short(pt(p.key))}</span>`).join('')}<b class="num" style="width:70px;text-align:right;font-size:14px">${short(G)}</b></div></div>`;
+  }
   function depCard() {
     const d = S.dep; if (!d && !S.depBusy) setTimeout(() => M.depLoad(), 0);
     if (!d || d.err) return `<div class="card" style="margin-top:12px;padding:12px;font-size:13px;font-weight:700;color:#64748B">📒 Sổ nộp tiền — ${d && d.err ? 'chưa tải được, bấm Tải lại' : 'đang tải…'}</div>`;
@@ -1618,11 +1654,11 @@ button.info.on{border-color:#0E1525;background:#fff}
     }
     return h + '</div>';
   }
-  // 6 months, stacked by pot, oldest → newest; tap a bar = open that month
-  function depBars(d) {
-    const ms = (d.months || []).slice().reverse(), tt = (m) => d.pots.reduce((t, p) => t + (m[p.key] || 0), 0);
+  // bars stacked by pot, oldest → newest; tap a bar = open that month (ms = the months to draw, default the last 6)
+  function depBars(d, list) {
+    const ms = (list || d.months || []).slice().reverse(), tt = (m) => d.pots.reduce((t, p) => t + (m[p.key] || 0), 0);
     const mx = Math.max(1, ...ms.map(tt));
-    return `<div class="dp-bars">${ms.map((m) => `<button class="dp-bar${m.month === d.month ? ' on' : ''}" onclick="M.depLoad('${m.month}')" aria-label="Xem ${monLbl(m.month)}">
+    return `<div class="dp-bars"${ms.length > 8 ? ' style="overflow-x:auto"' : ''}>${ms.map((m) => `<button class="dp-bar${list || m.month === d.month ? ' on' : ''}"${ms.length > 8 ? ' style="flex:0 0 34px"' : ''} onclick="M.depGo('${m.month}')" aria-label="Xem ${monLbl(m.month)}">
       <span class="v num">${tt(m) ? short(tt(m)) : '—'}</span><span class="col">${(() => { let b = 0; return d.pots.map((p) => { const hh = (m[p.key] || 0) * 100 / mx, o = `<i style="bottom:${b}%;height:${hh}%;background:${dpc(p.key)};${b ? 'border-top:2px solid #fff' : ''}"></i>`; b += hh; return o; }).join(''); })()}</span>
       <span class="m">T${+m.month.slice(5, 7)}</span></button>`).join('')}</div>`;
   }
@@ -1850,15 +1886,17 @@ button.info.on{border-color:#0E1525;background:#fff}
       else {
         if (S.depF && !d.pots.some((p) => p.key === S.depF)) S.depF = '';
         const F = S.depF, sel = d.pots.find((p) => p.key === F), last = d.month >= d.today.slice(0, 7);
+        const seg = `<div class="seg" style="margin-top:12px"><button class="${S.depAll ? '' : 'on'}" onclick="M.depAll(false)">Theo tháng</button><button class="${S.depAll ? 'on' : ''}" onclick="M.depAll(true)">Tất cả tháng</button></div>`;
         const pm = (d.months || []).find((m) => m.month < d.month) || {}, pmL = pm.month ? 'T' + +pm.month.slice(5, 7) : 'tháng trước';
         const tot = d.pots.reduce((t, p) => t + p.total, 0), cur = sel ? sel.total : tot;
         const prevT = sel ? (pm[F] || 0) : d.pots.reduce((t, p) => t + (pm[p.key] || 0), 0), dl = dpPct(cur, prevT);
         const rows = F ? d.rows.filter((r) => r.pot === F) : d.rows, days = new Set(rows.map((r) => r.day));
         const big = rows.reduce((m, r) => r.amount > m.amount ? r : m, { amount: 0 });
+        if (S.depAll) h = depAllView(d, seg); else
         h = `<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div class="kick">SỔ NỘP TIỀN</div>
             <div style="display:flex;align-items:center;gap:8px;margin-top:4px"><button class="dp-nav" onclick="M.depMonth(-1)" aria-label="Tháng trước">‹</button>
               <b style="font-size:19px">${monLbl(d.month)}</b><button class="dp-nav" onclick="M.depMonth(1)" ${last ? 'disabled' : ''} aria-label="Tháng sau">›</button></div></div>
-            <button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>
+            <button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>${seg}
           <div class="dp-hero"><div class="l">${sel ? 'Đã nộp · ' + esc(sel.name) : 'Đã nộp · cả 2 sổ'}</div><div class="tot num">${fmt(cur)}</div>
             <div class="sub">${dl !== null ? `<span class="dp-pill num">${dl < 0 ? '▼' : '▲'} ${Math.abs(dl)}%</span>` : ''}<span class="num">${pmL}: ${fmt(prevT)}</span></div>
             <div class="dp-split">${d.pots.map((p) => `<i style="flex:${p.total || 0.001};background:${dpc(p.key)}${F && F !== p.key ? ';opacity:.25' : ''}"></i>`).join('')}</div>

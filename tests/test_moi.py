@@ -1262,3 +1262,15 @@ def test_deposit_book_redesign(client):
     assert all(k in m for k in ('dp-hero', 'depLedger', 'depBars', 'M.depF', 'Lần lớn nhất'))
     c = client.get('/chi-tieu').get_data(as_text=True)
     assert 'Biểu đồ 6 tháng' in c and 'Tổng quan' in c and 'nbars' in c
+
+
+def test_deposit_book_all_months(client):
+    """Owner Dec 3: Sổ nộp tiền needs a view of ALL months (whole history) on the phone and the computer."""
+    j = client.get('/api/moi/deposits').get_json()
+    assert j['success'] and isinstance(j['all'], list)
+    if j['all']:
+        ms = [m['month'] for m in j['all']]
+        assert ms == sorted(ms, reverse=True) and ms[0] >= j['today'][:7]
+        assert all(('n_' + p['key']) in j['all'][0] for p in j['pots'])
+    assert 'depAllView' in client.get('/moi').get_data(as_text=True)
+    assert 'nopAllView' in client.get('/chi-tieu').get_data(as_text=True)
