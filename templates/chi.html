@@ -138,6 +138,26 @@
   .nleg { display:flex; gap:16px; margin-top:10px; font-size:12.5px; color:var(--mut); font-weight:600; }
   .nleg span { display:inline-flex; align-items:center; gap:6px; }
   @media (max-width:480px) { .nbars { gap:6px; height:160px; } .nbar .v { font-size:10.5px; } }
+  .nstrip { display:none; }
+  .nst { background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px 18px; min-width:0; }
+  .nst .l { font-size:11.5px; font-weight:800; color:var(--mut); text-transform:uppercase; letter-spacing:.05em; display:flex; align-items:center; gap:7px; }
+  .nst b { display:block; font-size:25px; font-weight:800; margin-top:8px; font-variant-numeric:tabular-nums; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .nst small { display:block; font-size:12.5px; color:var(--mut); margin-top:5px; font-weight:600; }
+  .nst .bar { height:5px; border-radius:3px; background:#EEF1F5; margin-top:10px; overflow:hidden; } .nst .bar i { display:block; height:100%; background:var(--pc, #0E1525); border-radius:3px; }
+  .nst.dark { background:linear-gradient(135deg, #0E1525, #23304A); color:#fff; border:0; } .nst.dark .l, .nst.dark small { color:#B8C2D3; }
+  .nst.pot { border-top:4px solid var(--pc); }
+  .nst .up { color:#15803D; } .nst .dn { color:#B91C1C; } .nst.dark .up { color:#4ADE80; } .nst.dark .dn { color:#FCA5A5; }
+  @media (min-width: 1000px) {
+    .nstrip { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:14px; margin:14px 0 4px; }
+    #pNop .kseg { max-width:420px; }
+    .nopG { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); grid-template-areas:"a b" "c b"; grid-template-rows:auto 1fr; gap:0 20px; align-items:start; }
+    .ga { grid-area:a; min-width:0; } .gb { grid-area:b; min-width:0; } .gc { grid-area:c; min-width:0; }
+    #pNop .nsum .tot { font-size:34px; }
+    .nopG .kv { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1500px) {
+    .nopG { grid-template-columns:minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr); grid-template-areas:"a b c"; grid-template-rows:auto; }
+  }
   @media (max-width:480px) { .ib span { display:none; } .ib { padding:0 8px; } .lr { gap:9px; } .lr .tm { width:38px; font-size:12.5px; } .lr .nm b { white-space:nowrap; } }
   .kv { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; margin-top:10px; }
   .kv > div { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
@@ -187,7 +207,7 @@
     #pChi .main #list { margin-top:4px; padding:0; background:none; border:0; }
     .tabs { max-width:360px; }
     .pots { grid-template-columns:repeat(4, 1fr); }
-    #pNop { max-width:900px; }
+    #pNop { max-width:none; }
     #sh { align-items:center; }
     #sh .in { max-width:520px; border-radius:18px; max-height:92vh; overflow:auto; }
     .thumb { cursor:zoom-in; }
@@ -659,6 +679,11 @@
     }
     return h + '</div>';
   }
+  // 🖥️ the big number strip across the top on a computer (hidden on a phone — the summary card says the same)
+  function nopStrip(tiles) {
+    return '<div class="nstrip">' + tiles.map((t) => `<div class="nst${t.cls ? ' ' + t.cls : ''}"${t.k ? ` style="${potVar(t.k)}"` : ''}>
+      <div class="l">${t.k ? '<span class="dot"></span>' : ''}${t.l}</div><b>${t.v}</b><small>${t.s || '&nbsp;'}</small>${t.p !== undefined ? `<div class="bar"><i style="width:${Math.max(0, Math.min(100, t.p))}%"></i></div>` : ''}</div>`).join('') + '</div>';
+  }
   function nopAllView() {
     const A = D.all || [], tt = (m) => D.pots.reduce((t, p) => t + (m[p.key] || 0), 0);
     if (!A.length) return '<div class="card mut">Chưa có lần nộp nào.</div>';
@@ -668,7 +693,14 @@
     const best = had.reduce((b, m) => tt(m) > tt(b) ? m : b, had[0] || A[0]), done = had.filter((m) => m.month < D.today.slice(0, 7)), low = done.reduce((b, m) => tt(m) < tt(b) ? m : b, done[0]);   // the running month is not 'lowest'
     const ms = A.slice().reverse(), mx = Math.max(1, ...ms.map(tt)), go = (m) => SHARE ? '' : ` onclick="Chi.nopGo('${m}')"`;
     const fm = innerWidth < 600 ? sh : money;   // phone width: short amounts so the table fits
-    return `<div class="card nsum"><div class="lab">Tổng đã nộp · ${esc(monLbl(A[A.length - 1].month))} → nay</div>
+    const F0 = A[A.length - 1].month, tmv = Object.entries(D.transfer_months || {}).filter(([k]) => k >= F0).map(([, x]) => x);   // same months as the book
+    const CK = tmv.reduce((t, x) => t + x.tn + x.chung, 0), CN = tmv.reduce((t, x) => t + x.n, 0);
+    const strip = nopStrip([
+      { cls: 'dark', l: 'Tổng đã nộp', v: money(G), s: `${had.length} tháng · từ ${esc(monLbl(A[A.length - 1].month))}` },
+      ...D.pots.map((p) => ({ cls: 'pot', k: p.key, l: esc(p.name), v: money(pt(p.key)), s: `${A.reduce((t, m) => t + (m['n_' + p.key] || 0), 0)} lần nộp · ${G ? Math.round(pt(p.key) * 100 / G) : 0}% tổng`, p: G ? pt(p.key) * 100 / G : 0 })),
+      { l: '💳 Chuyển khoản', v: money(CK), s: `${CN} khách · từ ${esc(monLbl(F0))}` },
+      { l: 'Trung bình / tháng', v: money(had.length ? Math.round(G / had.length) : 0), s: `${N} lần nộp · TB ${sh(N ? Math.round(G / N) : 0)}/lần` }]);
+    return strip + `<div class="nopG"><div class="ga"><div class="card nsum"><div class="lab">Tổng đã nộp · ${esc(monLbl(A[A.length - 1].month))} → nay</div>
         <div><span class="tot">${money(G)}</span><span class="delta">${had.length} tháng · TB ${sh(had.length ? Math.round(G / had.length) : 0)}/tháng</span></div>
         <div class="split">${D.pots.map((p) => `<i style="${potVar(p.key)};flex:${pt(p.key) || 0.001}"></i>`).join('')}</div>
         ${D.pots.map((p) => `<button class="prow${NAF === p.key ? ' on' : NAF ? ' off' : ''}" style="${potVar(p.key)}" onclick="Chi.nopAF('${p.key}')"><span class="dot"></span><span class="nm"><b>${esc(p.name)}</b><small>${A.reduce((t, m) => t + (m['n_' + p.key] || 0), 0)} lần nộp · TB ${sh(had.length ? Math.round(pt(p.key) / had.length) : 0)}/tháng</small></span>
@@ -678,7 +710,8 @@
         <div><span>Tháng cao nhất</span><b>${money(tt(best))}</b><span>${esc(monLbl(best.month))}</span></div>
         <div><span>Tháng thấp nhất (đã hết tháng)</span><b>${low ? money(tt(low)) : '—'}</b><span>${low ? esc(monLbl(low.month)) : 'chưa có tháng nào trọn'}</span></div>
         <div><span>Tổng số lần nộp</span><b>${N} lần</b><span>TB ${money(N ? Math.round(G / N) : 0)} / lần</span></div>
-        <div><span>Trung bình / tháng</span><b>${money(had.length ? Math.round(G / had.length) : 0)}</b><span>${had.length} tháng có nộp</span></div></div></div>
+        <div><span>Trung bình / tháng</span><b>${money(had.length ? Math.round(G / had.length) : 0)}</b><span>${had.length} tháng có nộp</span></div></div></div></div>
+      <div class="gb">${nopEvery()}</div><div class="gc">
       <div class="card"><div class="h">Biểu đồ các tháng</div><div class="nbars"${ms.length > 10 ? ' style="overflow-x:auto"' : ''}>${ms.map((m) => { let b = 0;
         return `<button class="nbar on"${ms.length > 10 ? ' style="flex:0 0 48px"' : ''}${go(m.month)} title="${esc(monLbl(m.month))}"><span class="v">${sh(tt(m))}</span>
           <span class="col">${D.pots.map((p) => { const hh = (m[p.key] || 0) * 100 / mx, o = `<i style="${potVar(p.key)};background:var(--pc);bottom:${b}%;height:${hh}%;${b ? 'border-top:2px solid #fff' : ''}"></i>`; b += hh; return o; }).join('')}</span>
@@ -689,7 +722,7 @@
           return `<tr${go(m.month)} style="cursor:pointer"><td>T${+m.month.slice(5, 7)}/${m.month.slice(2, 4)}</td>${D.pots.map((p) => `<td>${fm(m[p.key])}</td>`).join('')}<td><b>${fm(tt(m))}</b></td>
             <td class="hm" style="color:${!pv ? '#94A3B8' : c < 0 ? '#B91C1C' : '#15803D'}">${pv ? (innerWidth < 600 ? '' : (c < 0 ? '−' : '+') + money(Math.abs(c)) + ' ') + (c < 0 ? '▼' : '▲') + Math.abs(Math.round(c * 100 / pv)) + '%' : '—'}</td>
             <td class="hm">${D.pots.reduce((u, p) => u + (m['n_' + p.key] || 0), 0)}</td></tr>`; }).join('')
-        + `<tr style="background:#0E1525;color:#fff"><td style="padding-left:8px"><b>Tổng</b></td>${D.pots.map((p) => `<td>${fm(pt(p.key))}</td>`).join('')}<td><b>${fm(G)}</b></td><td class="hm"></td><td class="hm" style="padding-right:8px">${N}</td></tr></table></div>${SHARE ? '' : '<div class="hint">Chạm một tháng = mở sổ tháng đó.</div>'}</div>` + nopCkAll() + nopEvery();
+        + `<tr style="background:#0E1525;color:#fff"><td style="padding-left:8px"><b>Tổng</b></td>${D.pots.map((p) => `<td>${fm(pt(p.key))}</td>`).join('')}<td><b>${fm(G)}</b></td><td class="hm"></td><td class="hm" style="padding-right:8px">${N}</td></tr></table></div>${SHARE ? '' : '<div class="hint">Chạm một tháng = mở sổ tháng đó.</div>'}</div>` + nopCkAll() + '</div></div>';
   }
   function drawNop() {
     if (!D || !D.success) { $('pNop').innerHTML = '<div class="card mut">Chưa tải được sổ nộp tiền.</div>'; return; }
@@ -703,7 +736,14 @@
     const sel = D.pots.find((p) => p.key === NOP);
     const cur = sel ? sel.total : tot, prevT = sel ? (pm[NOP] || 0) : D.pots.reduce((a, p) => a + (pm[p.key] || 0), 0);
     const dl = prevT ? Math.round((cur - prevT) * 100 / prevT) : null;
-    let html = seg + `<div class="card nsum"><div class="lab">Đã nộp · ${esc(monLbl(D.month))}${sel ? ' · ' + esc(sel.name) : ''}</div>
+    const TR = (D.transfers || []), CK = TR.reduce((t, x) => t + x.amount, 0), pmT = D.pots.reduce((a, p) => a + (pm[p.key] || 0), 0);
+    const pc = (a, b) => b ? Math.round((a - b) * 100 / b) : null, dlt = (v) => v === null ? '' : `<span class="${v < 0 ? 'dn' : 'up'}">${v < 0 ? '▼' : '▲'} ${Math.abs(v)}%</span> so với ${esc(pmL)}`;
+    const strip = nopStrip([
+      { cls: 'dark', l: 'Đã nộp · ' + esc(monLbl(D.month)), v: money(tot), s: dlt(pc(tot, pmT)) || `${D.rows.length} lần nộp` },
+      ...D.pots.map((p) => ({ cls: 'pot', k: p.key, l: esc(p.name), v: money(p.total), s: `${p.count} lần · ${dlt(pc(p.total, pm[p.key] || 0)) || esc(pmL) + ' ' + money(pm[p.key])}`, p: tot ? p.total * 100 / tot : 0 })),
+      { l: '💳 Chuyển khoản', v: money(CK), s: `${TR.length} khách · Thảo Lê nhận` },
+      { l: 'Nộp + chuyển khoản', v: money(tot + CK), s: 'tiền mặt đã nộp + khách chuyển khoản' }]);
+    let html = `<div class="card nsum"><div class="lab">Đã nộp · ${esc(monLbl(D.month))}${sel ? ' · ' + esc(sel.name) : ''}</div>
       <div><span class="tot">${money(cur)}</span>${dl !== null ? `<span class="delta">${dl < 0 ? '▼' : '▲'} ${Math.abs(dl)}% so với ${esc(pmL)}</span>` : ''}</div>
       <div class="split">${D.pots.map((p) => `<i style="${potVar(p.key)};flex:${p.total || 0.001}${NOP && NOP !== p.key ? ';opacity:.2' : ''}"></i>`).join('')}</div>
       ${D.pots.map((p) => `<button class="prow${NOP === p.key ? ' on' : NOP ? ' off' : ''}" style="${potVar(p.key)}" onclick="Chi.nopPot('${esc(p.key)}')" aria-label="Xem riêng ${esc(p.name)}">
@@ -732,6 +772,7 @@
         <div><span>Lần lớn nhất</span><b>${money(big.amount)}</b>${big.day ? `<span>${esc(dayLbl(big.day))}</span>` : ''}</div>
         <div><span>Lần gần nhất</span><b>${rs[0] ? money(rs[0].amount) : '—'}</b>${rs[0] ? `<span>${esc(dayLbl(rs[0].day))} ${esc(rs[0].at.split(' ')[0])}</span>` : ''}</div></div></div>`;
     }
+    const colA = html; html = '';
     const name = Object.fromEntries(D.pots.map((p) => [p.key, p.name]));
     const edited = new Set((D.log || []).filter((l) => l.action === 'sua').map((l) => l.deposit_id));
     const ROWS = NOP ? D.rows.filter((r) => r.pot === NOP) : D.rows;
@@ -749,8 +790,10 @@
       html += '</div>';
     } else html += `<div class="card mut">Tháng này chưa có lần nộp nào${sel ? ' vào ' + esc(sel.name) : ''}.</div>`;
     html += nopCk(sel);
-    // 📝 Lịch sử sửa / xóa — kept for good, newest first (owner Nov 27)
-    if (!NOP && (D.log || []).length) html += `<div class="card"><div class="h">📝 Lịch sử sửa / xóa</div>` + D.log.map((l) => {
+    const colB = html; html = '';
+    // 📝 Lịch sử sửa / xóa — kept for good, newest first (owner Nov 27) — last in the 3rd column
+    let logH = '';
+    if (!NOP && (D.log || []).length) logH = `<div class="card"><div class="h">📝 Lịch sử sửa / xóa</div>` + D.log.map((l) => {
       const ch = l.action === 'xoa' ? `<b style="color:#B91C1C">Đã xóa</b> ${esc(l.old_pot)} ${money(l.old_amount)}`
         : `${l.old_pot !== l.new_pot ? esc(l.old_pot) + ' → ' + esc(l.new_pot) + ' · ' : esc(l.new_pot) + ' · '}${l.old_amount !== l.new_amount ? `<s>${money(l.old_amount)}</s> → <b>${money(l.new_amount)}</b>` : money(l.new_amount)}${l.old_note !== l.new_note ? ' · ghi chú: “' + esc(l.old_note) + '” → “' + esc(l.new_note) + '”' : ''}`;
       return `<div style="padding:8px 0;border-top:1px solid #F1F5F9;font-size:13px"><div>${ch}</div><div class="mut" style="font-size:12px">Lần nộp ${esc(l.of)} · ${l.action === 'xoa' ? 'xóa' : 'sửa'} lúc ${esc(l.at)}</div></div>`; }).join('') + '</div>';
@@ -772,7 +815,7 @@
           return `<tr${m.month === D.month ? ' style="font-weight:800"' : ''}><td>${esc(monLbl(m.month))}</td><td>${money(m[NOP])}</td><td style="color:${c < 0 ? '#B91C1C' : c > 0 ? '#15803D' : '#64748B'}">${b ? (c > 0 ? '+' : c < 0 ? '−' : '') + money(Math.abs(c)) : '—'}</td></tr>`; }).join('') + '</table></div>';
     } else if (hist.length) html += `<div class="card"><div class="h">6 tháng gần đây</div><table class="hist"><tr><th>Tháng</th>${D.pots.map((p) => `<th>${esc(p.name)}</th>`).join('')}<th>Tổng</th></tr>`
       + hist.map((m) => `<tr><td>${esc(monLbl(m.month))}</td>${D.pots.map((p) => `<td>${money(m[p.key])}</td>`).join('')}<td>${money(D.pots.reduce((a, p) => a + m[p.key], 0))}</td></tr>`).join('') + '</table></div>';
-    $('pNop').innerHTML = html;
+    $('pNop').innerHTML = seg + strip + `<div class="nopG"><div class="ga">${colA}</div><div class="gb">${colB}</div><div class="gc">${html}${logH}</div></div>`;
   }
 
   function view(r) {          // one item → title / details / the words said

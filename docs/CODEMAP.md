@@ -679,13 +679,13 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 
 # Templates (inline JS functions)
 
-## templates/chi.html (1243 lines)
-- templates/chi.html: 407 `desk` · 448 `det` · 471 `catColor` · 476 `sumBy` · 481 `donut` · 493 `legend` · 497 `dayChart` · 539 `groups`
-- templates/chi.html: 549 `drawGroups` · 574 `drawStat` · 613 `tab` · 625 `nopCk` · 637 `nopCkAll` · 646 `nopEvery` · 662 `nopAllView` · 694 `drawNop`
-- templates/chi.html: 778 `view` · 785 `breakdown` · 798 `drawBooks` · 815 `ledger` · 826 `draw` · 882 `load` · 909 `photoField` · 919 `usePhoto`
-- templates/chi.html: 925 `pasteClip` · 942 `photoWire` · 950 `shrink` · 960 `form` · 965 `bookField` · 970 `bookWire` · 977 `kindField` · 983 `catField`
-- templates/chi.html: 988 `kindWire` · 998 `add` · 1038 `nopEdit` · 1061 `edit` · 1098 `pick` · 1114 `save` · 1121 `pinSheet` · 1156 `share`
-- templates/chi.html: 1169 `copy` · 1173 `drawBot` · 1188 `post`
+## templates/chi.html (1286 lines)
+- templates/chi.html: 427 `desk` · 468 `det` · 491 `catColor` · 496 `sumBy` · 501 `donut` · 513 `legend` · 517 `dayChart` · 559 `groups`
+- templates/chi.html: 569 `drawGroups` · 594 `drawStat` · 633 `tab` · 645 `nopCk` · 657 `nopCkAll` · 666 `nopEvery` · 683 `nopStrip` · 687 `nopAllView`
+- templates/chi.html: 727 `drawNop` · 821 `view` · 828 `breakdown` · 841 `drawBooks` · 858 `ledger` · 869 `draw` · 925 `load` · 952 `photoField`
+- templates/chi.html: 962 `usePhoto` · 968 `pasteClip` · 985 `photoWire` · 993 `shrink` · 1003 `form` · 1008 `bookField` · 1013 `bookWire` · 1020 `kindField`
+- templates/chi.html: 1026 `catField` · 1031 `kindWire` · 1041 `add` · 1081 `nopEdit` · 1104 `edit` · 1141 `pick` · 1157 `save` · 1164 `pinSheet`
+- templates/chi.html: 1199 `share` · 1212 `copy` · 1216 `drawBot` · 1231 `post`
 
 ## templates/desk.html (1473 lines)
 - templates/desk.html: 339 `load` · 352 `loadRev` · 365 `needRev` · 383 `D.tab` · 384 `D.set` · 385 `D.q` · 386 `D.reload` · 388 `D.shift`
