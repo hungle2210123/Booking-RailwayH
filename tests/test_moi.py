@@ -1274,3 +1274,15 @@ def test_deposit_book_all_months(client):
         assert all(('n_' + p['key']) in j['all'][0] for p in j['pots'])
     assert 'depAllView' in client.get('/moi').get_data(as_text=True)
     assert 'nopAllView' in client.get('/chi-tieu').get_data(as_text=True)
+
+
+def test_deposit_book_every_deposit(client):
+    """Owner Dec 3: the all-months view must list EVERY single deposit, filterable per pot."""
+    j = client.get('/api/moi/deposits').get_json()
+    assert isinstance(j['all_rows'], list)
+    if j['all_rows']:
+        r = j['all_rows'][0]
+        assert {'id', 'pot', 'amount', 'month', 'day', 'at'} <= set(r)
+        assert sum(x['amount'] for x in j['all_rows']) == sum(m[p['key']] for m in j['all'] for p in j['pots'])
+    assert 'depEvery' in client.get('/moi').get_data(as_text=True)
+    assert 'nopEvery' in client.get('/chi-tieu').get_data(as_text=True)

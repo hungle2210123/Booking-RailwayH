@@ -871,6 +871,7 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.depF = (k) => { S.depF = S.depF === k ? '' : k; renderSheet(); };
   M.depAll = (on) => { S.depAll = on; const s = $('.sh'); renderSheet(); const n = $('.sh'); if (n) n.scrollTop = 0; };
   M.depGo = (m) => { S.depAll = false; M.depLoad(m); };
+  M.depAF = (k) => { S.depAF = S.depAF === k ? '' : k; const s = $('.sh'), y = s ? s.scrollTop : 0; renderSheet(); const n = $('.sh'); if (n) n.scrollTop = y; };
   M.depChip = (v) => { const i = $('#depAmt'); if (i) i.value = v; M.depTyped(); };
   M.depTyped = () => { const v = money(($('#depAmt') || {}).value), n = $('#depNote2'); if (n) n.textContent = v > 0 ? '= ' + fmt(v) : ''; };
   M.depSave = async () => { const pot = S.depPot, amt = money(($('#depAmt') || {}).value);
@@ -1602,9 +1603,9 @@ button.info.on{border-color:#0E1525;background:#fff}
         <div class="sub"><span class="dp-pill">${had.length} tháng</span><span class="num">TB ${fmt(had.length ? Math.round(G / had.length) : 0)} / tháng</span></div>
         <div class="dp-split">${d.pots.map((p) => `<i style="flex:${pt(p.key) || 0.001};background:${dpc(p.key)}"></i>`).join('')}</div>
         <div class="dp-leg">${d.pots.map((p) => `<span><i class="dp-dot" style="background:${dpc(p.key)}"></i>${esc(p.name)} ${G ? Math.round(pt(p.key) * 100 / G) : 0}%</span>`).join('')}</div></div>
-      <div class="dp-list">${d.pots.map((p) => `<div class="dp-pot"><div class="main"><i class="dp-dot" style="background:${dpc(p.key)}"></i>
+      <div class="dp-list">${d.pots.map((p) => `<div class="dp-pot${S.depAF === p.key ? ' on' : S.depAF ? ' off' : ''}"><button class="main" onclick="M.depAF('${p.key}')"><i class="dp-dot" style="background:${dpc(p.key)}"></i>
         <span class="n"><b>${esc(p.name)}</b><small>${A.reduce((t, m) => t + (m['n_' + p.key] || 0), 0)} lần · TB ${short(had.length ? Math.round(pt(p.key) / had.length) : 0)}/tháng</small></span>
-        <span class="a"><b class="num">${fmt(pt(p.key))}</b><small class="num">${G ? Math.round(pt(p.key) * 100 / G) : 0}% tổng</small></span></div></div>`).join('')}</div>
+        <span class="a"><b class="num">${fmt(pt(p.key))}</b><small class="num">${G ? Math.round(pt(p.key) * 100 / G) : 0}% tổng</small></span></button></div>`).join('')}</div>
       <div class="dp-stats">
         <div><span>Tháng cao nhất</span><b class="num">${short(tt(best))}</b><small>${monLbl(best.month)}</small></div>
         <div><span>Tháng thấp nhất</span><b class="num">${low ? short(tt(low)) : '—'}</b><small>${low ? monLbl(low.month) : 'chưa có tháng trọn'}</small></div>
@@ -1620,7 +1621,26 @@ button.info.on{border-color:#0E1525;background:#fff}
             <span style="flex:1;min-width:0"><b style="font-size:14px">${ml(m.month)}</b>${c !== null ? `<small class="num" style="display:block;font-size:11px;font-weight:700;color:${c < 0 ? '#B91C1C' : '#15803D'}">${c < 0 ? '▼' : '▲'} ${Math.abs(c)}%</small>` : ''}</span>
             ${d.pots.map((p) => `<span class="num" style="width:62px;text-align:right;font-size:12.5px;font-weight:600;color:#475569">${short(m[p.key])}</span>`).join('')}
             <b class="num" style="width:70px;text-align:right;font-size:14px">${short(tt(m))}</b></button>`; }).join('')}
-        <div style="display:flex;align-items:center;padding:11px 12px;background:#0E1525;color:#fff"><b style="flex:1;font-size:13px">Tổng cộng</b>${d.pots.map((p) => `<span class="num" style="width:62px;text-align:right;font-size:12.5px;font-weight:700;color:#CBD5E1">${short(pt(p.key))}</span>`).join('')}<b class="num" style="width:70px;text-align:right;font-size:14px">${short(G)}</b></div></div>`;
+        <div style="display:flex;align-items:center;padding:11px 12px;background:#0E1525;color:#fff"><b style="flex:1;font-size:13px">Tổng cộng</b>${d.pots.map((p) => `<span class="num" style="width:62px;text-align:right;font-size:12.5px;font-weight:700;color:#CBD5E1">${short(pt(p.key))}</span>`).join('')}<b class="num" style="width:70px;text-align:right;font-size:14px">${short(G)}</b></div></div>
+      ${depEvery(d)}`;
+  }
+  // every single deposit since the start, grouped by month, filter by pot (owner Dec 3: "các lần nộp riêng lẻ của từng căn")
+  function depEvery(d) {
+    if (S.depAF && !d.pots.some((p) => p.key === S.depAF)) S.depAF = '';
+    const F = S.depAF, all = d.all_rows || [], rows = F ? all.filter((r) => r.pot === F) : all, pn = {};
+    d.pots.forEach((p) => { pn[p.key] = p.name; });
+    const sum = {}, cnt = {}; rows.forEach((r) => { sum[r.month] = (sum[r.month] || 0) + r.amount; cnt[r.month] = (cnt[r.month] || 0) + 1; });
+    const chip = (k, lbl) => `<button class="tchip${F === k ? ' on' : ''}" style="flex:1;min-height:38px;font-size:12.5px;padding:0 6px;white-space:nowrap" onclick="M.depAF('${k}')">${lbl}</button>`;
+    let h = `<div class="dp-h"><b>Tất cả các lần nộp</b><span class="num" style="font-size:12px;color:#94A3B8;font-weight:600">${rows.length} lần · ${short(rows.reduce((t, r) => t + r.amount, 0))}</span></div>
+      <div style="display:flex;gap:6px;margin-bottom:8px">${chip('', 'Cả 2 sổ')}${d.pots.map((p) => chip(p.key, `<i class="dp-dot" style="background:${dpc(p.key)};margin-right:5px"></i>${esc(p.name)}`)).join('')}</div>`;
+    if (!rows.length) return h + '<div class="dp-led" style="padding:22px 0;text-align:center;color:#94A3B8;font-weight:700;font-size:13px">Chưa có lần nộp nào.</div>';
+    let m = ''; h += '<div class="dp-led">';
+    for (const r of rows) {
+      if (r.month !== m) { m = r.month; h += `<div class="dp-day"><span>${monLbl(m)} · ${cnt[m]} lần</span><span class="num">${fmt(sum[m])}</span></div>`; }
+      h += `<div class="dp-r"><span class="t num" style="width:46px;line-height:1.25"><b style="display:block;font-size:13px;color:#0E1525">${esc(r.at.slice(6))}</b>${esc(r.at.slice(0, 5))}</span><i class="dp-dot" style="background:${dpc(r.pot)}"></i>
+        <span class="n"><b>${esc(pn[r.pot] || r.pot)}</b>${r.note ? `<small>${esc(r.note)}</small>` : ''}</span><b class="a num">${fmt(r.amount)}</b></div>`;
+    }
+    return h + '</div>';
   }
   function depCard() {
     const d = S.dep; if (!d && !S.depBusy) setTimeout(() => M.depLoad(), 0);

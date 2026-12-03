@@ -380,7 +380,7 @@
   let month = '', J = null, D = null, F = { apt: null, payer: null, kind: null, day: null, todo: false, q: '', cat: null };
   const POTC = { tn: ['#2563EB', '#EFF4FF', 'TN'], chung: ['#8B5CF6', '#F5F0FF', '3C'] };
   const potVar = (k) => { const c = POTC[k] || ['#475569', '#F7F8FA', '•']; return `--pc:${c[0]};--pb:${c[1]}`; };
-  let NOP = '', NALL = false;   // NALL = "Tất cả tháng" view of the deposit book (owner Dec 3)                // Nộp tiền tab: '' = all pots, else that pot alone
+  let NOP = '', NALL = false, NAF = '';   // NAF = pot filter of "Tất cả các lần nộp"   // NALL = "Tất cả tháng" view of the deposit book (owner Dec 3)                // Nộp tiền tab: '' = all pots, else that pot alone
   let TAB = location.hash === '#nop' ? 'nop' : location.hash === '#thong-ke' ? 'stat' : 'chi';
   // 🖥️ computer (owner Nov 24 "Nộp & Chi trên máy tính"): ≥1000px → 2 columns, the list as a table
   const WIDE = matchMedia('(min-width: 1000px)');
@@ -619,6 +619,23 @@
   }
   // 📒 Sổ nộp tiền (the Thu tiền tab of /moi writes it; here it is only shown) — owner, Nov 23: "gộp chung cả link nộp tiền và chi tiêu"
   // 📒 Tất cả tháng (owner Dec 3 "hiển thị tất cả các tháng, nhìn bao quát nhất"): every month since the first deposit.
+  // every single deposit since the start, by month, filter by pot (owner Dec 3: "các lần nộp riêng lẻ của từng căn")
+  function nopEvery() {
+    if (NAF && !D.pots.some((p) => p.key === NAF)) NAF = '';
+    const all = D.all_rows || [], rows = NAF ? all.filter((r) => r.pot === NAF) : all, name = Object.fromEntries(D.pots.map((p) => [p.key, p.name]));
+    const sum = {}, cnt = {}; rows.forEach((r) => { sum[r.month] = (sum[r.month] || 0) + r.amount; cnt[r.month] = (cnt[r.month] || 0) + 1; });
+    const chip = (k, lbl, st) => `<button class="chip${NAF === k ? ' on' : ''}" style="${st || ''}" onclick="Chi.nopAF('${k}')">${lbl}</button>`;
+    let h = `<div class="card ledger"><div class="h" style="display:flex;justify-content:space-between;gap:8px"><span>Tất cả các lần nộp${NAF ? ' · ' + esc(name[NAF]) : ''}</span><span class="num">${rows.length} lần · ${money(rows.reduce((t, r) => t + r.amount, 0))}</span></div>
+      <div class="chips" style="margin:0 0 10px">${chip('', 'Cả 2 sổ')}${D.pots.map((p) => chip(p.key, `<span class="dot" style="display:inline-block;margin-right:6px;vertical-align:1px"></span>${esc(p.name)}`, potVar(p.key))).join('')}</div>`;
+    if (!rows.length) return h + '<div class="mut" style="padding:14px 0">Chưa có lần nộp nào.</div></div>';
+    let m = '';
+    for (const r of rows) {
+      if (r.month !== m) { m = r.month; h += `<div class="dh"><span>${esc(monLbl(m))} · ${cnt[m]} lần</span><span class="num">${money(sum[m])}</span></div>`; }
+      h += `<div class="lr"><span class="tm" style="width:50px;line-height:1.25"><b style="display:block;color:var(--ink);font-size:13px">${esc(r.at.slice(6))}</b>${esc(r.at.slice(0, 5))}</span><span class="nm" style="${potVar(r.pot)}"><span class="dot"></span><span style="min-width:0"><b>${esc(name[r.pot] || r.pot)}</b>${r.note ? `<small>${esc(r.note)}</small>` : ''}</span></span>
+        <span class="am">${money(r.amount)}</span></div>`;
+    }
+    return h + '</div>';
+  }
   function nopAllView() {
     const A = D.all || [], tt = (m) => D.pots.reduce((t, p) => t + (m[p.key] || 0), 0);
     if (!A.length) return '<div class="card mut">Chưa có lần nộp nào.</div>';
@@ -627,11 +644,13 @@
     const N = A.reduce((t, m) => t + D.pots.reduce((u, p) => u + (m['n_' + p.key] || 0), 0), 0);
     const best = had.reduce((b, m) => tt(m) > tt(b) ? m : b, had[0] || A[0]), done = had.filter((m) => m.month < D.today.slice(0, 7)), low = done.reduce((b, m) => tt(m) < tt(b) ? m : b, done[0]);   // the running month is not 'lowest'
     const ms = A.slice().reverse(), mx = Math.max(1, ...ms.map(tt)), go = (m) => SHARE ? '' : ` onclick="Chi.nopGo('${m}')"`;
+    const fm = innerWidth < 600 ? sh : money;   // phone width: short amounts so the table fits
     return `<div class="card nsum"><div class="lab">Tổng đã nộp · ${esc(monLbl(A[A.length - 1].month))} → nay</div>
         <div><span class="tot">${money(G)}</span><span class="delta">${had.length} tháng · TB ${sh(had.length ? Math.round(G / had.length) : 0)}/tháng</span></div>
         <div class="split">${D.pots.map((p) => `<i style="${potVar(p.key)};flex:${pt(p.key) || 0.001}"></i>`).join('')}</div>
-        ${D.pots.map((p) => `<div class="prow" style="${potVar(p.key)};cursor:default"><span class="dot"></span><span class="nm"><b>${esc(p.name)}</b><small>${A.reduce((t, m) => t + (m['n_' + p.key] || 0), 0)} lần nộp · TB ${sh(had.length ? Math.round(pt(p.key) / had.length) : 0)}/tháng</small></span>
-          <span class="rv"><b>${money(pt(p.key))}</b><small>${G ? Math.round(pt(p.key) * 100 / G) : 0}%</small></span></div>`).join('')}</div>
+        ${D.pots.map((p) => `<button class="prow${NAF === p.key ? ' on' : NAF ? ' off' : ''}" style="${potVar(p.key)}" onclick="Chi.nopAF('${p.key}')"><span class="dot"></span><span class="nm"><b>${esc(p.name)}</b><small>${A.reduce((t, m) => t + (m['n_' + p.key] || 0), 0)} lần nộp · TB ${sh(had.length ? Math.round(pt(p.key) / had.length) : 0)}/tháng</small></span>
+          <span class="rv"><b>${money(pt(p.key))}</b><small>${G ? Math.round(pt(p.key) * 100 / G) : 0}%</small></span><span class="chev">${NAF === p.key ? '✕' : '›'}</span></button>`).join('')}
+        <div class="hint">Chạm một căn = chỉ xem các lần nộp của căn đó (danh sách cuối trang).</div></div>
       <div class="card"><div class="h">Tổng quan tất cả tháng</div><div class="kv">
         <div><span>Tháng cao nhất</span><b>${money(tt(best))}</b><span>${esc(monLbl(best.month))}</span></div>
         <div><span>Tháng thấp nhất (đã hết tháng)</span><b>${low ? money(tt(low)) : '—'}</b><span>${low ? esc(monLbl(low.month)) : 'chưa có tháng nào trọn'}</span></div>
@@ -642,12 +661,12 @@
           <span class="col">${D.pots.map((p) => { const hh = (m[p.key] || 0) * 100 / mx, o = `<i style="${potVar(p.key)};background:var(--pc);bottom:${b}%;height:${hh}%;${b ? 'border-top:2px solid #fff' : ''}"></i>`; b += hh; return o; }).join('')}</span>
           <span class="m">T${+m.month.slice(5, 7)}/${m.month.slice(2, 4)}</span></button>`; }).join('')}</div>
         <div class="nleg">${D.pots.map((p) => `<span style="${potVar(p.key)}"><i class="dot"></i>${esc(p.name)}</span>`).join('')}</div></div>
-      <div class="card"><div class="h">Bảng từng tháng${SHARE ? '' : ' · chạm dòng = xem tháng'}</div><div style="overflow-x:auto"><table class="hist"><tr><th>Tháng</th>${D.pots.map((p) => `<th>${esc(p.name)}</th>`).join('')}<th>Tổng</th><th>So với tháng trước</th><th class="hm">Số lần</th></tr>`
+      <div class="card"><div class="h">Bảng từng tháng</div><div style="overflow-x:auto"><table class="hist"><tr><th>Tháng</th>${D.pots.map((p) => `<th>${esc(p.name)}</th>`).join('')}<th>Tổng</th><th class="hm">± tháng trước</th><th class="hm">Số lần</th></tr>`
         + A.map((m, i) => { const pv = A[i + 1] ? tt(A[i + 1]) : 0, c = tt(m) - pv;
-          return `<tr${go(m.month)} style="cursor:pointer"><td>${esc(monLbl(m.month))}</td>${D.pots.map((p) => `<td>${money(m[p.key])}</td>`).join('')}<td><b>${money(tt(m))}</b></td>
-            <td style="color:${!pv ? '#94A3B8' : c < 0 ? '#B91C1C' : '#15803D'}">${pv ? (c < 0 ? '−' : '+') + money(Math.abs(c)) + ' (' + (c < 0 ? '▼' : '▲') + Math.abs(Math.round(c * 100 / pv)) + '%)' : '—'}</td>
+          return `<tr${go(m.month)} style="cursor:pointer"><td>T${+m.month.slice(5, 7)}/${m.month.slice(2, 4)}</td>${D.pots.map((p) => `<td>${fm(m[p.key])}</td>`).join('')}<td><b>${fm(tt(m))}</b></td>
+            <td class="hm" style="color:${!pv ? '#94A3B8' : c < 0 ? '#B91C1C' : '#15803D'}">${pv ? (innerWidth < 600 ? '' : (c < 0 ? '−' : '+') + money(Math.abs(c)) + ' ') + (c < 0 ? '▼' : '▲') + Math.abs(Math.round(c * 100 / pv)) + '%' : '—'}</td>
             <td class="hm">${D.pots.reduce((u, p) => u + (m['n_' + p.key] || 0), 0)}</td></tr>`; }).join('')
-        + `<tr style="background:#0E1525;color:#fff"><td style="padding-left:8px"><b>Tổng cộng</b></td>${D.pots.map((p) => `<td>${money(pt(p.key))}</td>`).join('')}<td><b>${money(G)}</b></td><td></td><td class="hm" style="padding-right:8px">${N}</td></tr></table></div></div>`;
+        + `<tr style="background:#0E1525;color:#fff"><td style="padding-left:8px"><b>Tổng</b></td>${D.pots.map((p) => `<td>${fm(pt(p.key))}</td>`).join('')}<td><b>${fm(G)}</b></td><td class="hm"></td><td class="hm" style="padding-right:8px">${N}</td></tr></table></div>${SHARE ? '' : '<div class="hint">Chạm một tháng = mở sổ tháng đó.</div>'}</div>` + nopEvery();
   }
   function drawNop() {
     if (!D || !D.success) { $('pNop').innerHTML = '<div class="card mut">Chưa tải được sổ nộp tiền.</div>'; return; }
@@ -1149,6 +1168,7 @@
     load, pick, share, tab, edit, add, nopEdit,
     nopAll: (on) => { NALL = on; drawNop(); },
     nopGo: (m) => { NALL = false; load(m); },
+    nopAF: (k) => { NAF = NAF === k ? '' : k; const y = window.scrollY; drawNop(); window.scrollTo(0, y); },
     nopPot: (k) => { NOP = NOP === k ? '' : k; drawNop(); window.scrollTo({ top: $('pNop').offsetTop - 70, behavior: 'smooth' }); },
     filt: (key, v) => { if (!key) F = { ...F, apt: null, payer: null, cat: null }; else F[key] = F[key] === v ? null : v; draw(); },
     cat: (c) => { F.cat = F.cat === c ? null : c; draw(); },
