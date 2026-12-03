@@ -1257,7 +1257,7 @@ def moi_deposits():
     for r in book:
         x = per.setdefault(r['month'], {})
         x[r['pot']] = x.get(r['pot'], 0) + r['amount']
-        x['n_' + r['pot']] = x.get('n_' + r['pot'], 0) + 1
+        x['n_' + r['pot']] = x.get('n_' + r['pot'], 0) + (0 if r.get('off') else 1)
 
     def mon(k):
         x = per.get(k, {})
@@ -1284,7 +1284,7 @@ def moi_deposits():
     return jsonify({'success': True, 'month': start.strftime('%Y-%m'), 'today': now.strftime('%Y-%m-%d'), 'all': allm[::-1],
                     'all_rows': book[:3000],
                     'pots': [{'key': k, 'name': n, 'sub': s, 'total': sum(r['amount'] for r in rows if r['pot'] == k),
-                              'count': sum(1 for r in rows if r['pot'] == k)} for k, n, s in DEPOSIT_POTS],
+                              'count': sum(1 for r in rows if r['pot'] == k and not r.get('off'))} for k, n, s in DEPOSIT_POTS],
                     'rows': rows,
                     'transfer_months': ck_months, 'months': months, 'log': _dep_log_list(_xdb, pots_names={k: n for k, n, _ in DEPOSIT_POTS})})
 
@@ -1297,7 +1297,8 @@ DEP_MOVED_NOTE = 'Chuyển sổ T12: khách Thọ Nhuộm CK vào Thảo Lê'
 def _dep_book(_xdb):
     """📒 Every entry of the book, newest first = cash deposits + 💳 guests who paid into Thảo Lê's account (collector
     THAO LE; owner Dec 3: "phải cộng vào sổ nộp tiền luôn"). A transfer has ck=True, id=None (read-only), the check-in
-    date, and the pot of its apartment (877 = Thọ Nhuộm, the rest = 3 căn chung). Counted from the month the book began."""
+    date, and the pot of its apartment (877 = Thọ Nhuộm, the rest = 3 căn chung). Counted from the month the book began.
+    A Thọ Nhuộm guest's transfer also takes the same amount off 3 căn chung (off=True row; owner Dec 3, confirmed, from Nov on)."""
     out = [{'id': r[0], 'pot': r[1], 'amount': int(r[2]), 'note': r[3] or '', 'ck': False, 'month': r[4].strftime('%Y-%m'),
             'day': r[4].strftime('%Y-%m-%d'), 'at': r[4].strftime('%H:%M %d/%m'), '_s': r[4].strftime('%Y-%m-%d %H:%M:%S')}
            for r in _xdb.session.execute(text("""SELECT id, pot, amount, note, deposited_at FROM cash_deposits
@@ -1316,6 +1317,9 @@ def _dep_book(_xdb):
                     'note': f"💳 {r[0] or 'Khách'} · {apt.get(r[2], 'Chưa xếp căn')}{f' P{r[4]}' if r[4] else ''}",
                     'at': 'CK    ' + r[1].strftime('%d/%m'),      # same width as 'HH:MM ' — the pages cut it at 5 / 6
                     '_s': day})
+        if r[2] == '877':       # Thảo Lê only holds the money of the 3 căn chung → a Thọ Nhuộm guest's transfer is taken off that pot
+            out.append({**out[-1], 'pot': 'chung', 'amount': -int(r[3]), 'off': True,
+                        'note': f"➖ Trừ: {r[0] or 'Khách'} (khách Thọ Nhuộm chuyển vào Thảo Lê)"})
     out.sort(key=lambda r: r['_s'], reverse=True)
     for r in out:
         del r['_s']

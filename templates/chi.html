@@ -641,6 +641,7 @@
   // 📒 Tất cả tháng (owner Dec 3 "hiển thị tất cả các tháng, nhìn bao quát nhất"): every month since the first deposit.
   // every single deposit since the start, by month, filter by pot (owner Dec 3: "các lần nộp riêng lẻ của từng căn")
   // 💳 Guests paid into Thảo Lê's account (rows with ck) are part of the book (owner Dec 3) — read-only, no ✏️.
+  const dpn = (L) => L.filter((r) => !r.off).length;   // how many deposits: the ➖ rows (Thọ Nhuộm transfers taken off 3 căn chung) are not deposits
   function nopCkAll() {
     const tm = D.transfer_months || {}, ks = Object.keys(tm).sort().reverse();
     if (!ks.length) return '';
@@ -653,9 +654,9 @@
   function nopEvery() {
     if (NAF && !D.pots.some((p) => p.key === NAF)) NAF = '';
     const all = D.all_rows || [], rows = NAF ? all.filter((r) => r.pot === NAF) : all, name = Object.fromEntries(D.pots.map((p) => [p.key, p.name]));
-    const sum = {}, cnt = {}; rows.forEach((r) => { sum[r.month] = (sum[r.month] || 0) + r.amount; cnt[r.month] = (cnt[r.month] || 0) + 1; });
+    const sum = {}, cnt = {}; rows.forEach((r) => { sum[r.month] = (sum[r.month] || 0) + r.amount; cnt[r.month] = (cnt[r.month] || 0) + (r.off ? 0 : 1); });
     const chip = (k, lbl, st) => `<button class="chip${NAF === k ? ' on' : ''}" style="${st || ''}" onclick="Chi.nopAF('${k}')">${lbl}</button>`;
-    let h = `<div class="card ledger"><div class="h" style="display:flex;justify-content:space-between;gap:8px"><span>Tất cả các lần nộp${NAF ? ' · ' + esc(name[NAF]) : ''}</span><span class="num">${rows.length} lần · ${money(rows.reduce((t, r) => t + r.amount, 0))}</span></div>
+    let h = `<div class="card ledger"><div class="h" style="display:flex;justify-content:space-between;gap:8px"><span>Tất cả các lần nộp${NAF ? ' · ' + esc(name[NAF]) : ''}</span><span class="num">${dpn(rows)} lần · ${money(rows.reduce((t, r) => t + r.amount, 0))}</span></div>
       <div class="chips" style="margin:0 0 10px">${chip('', 'Cả 2 sổ')}${D.pots.map((p) => chip(p.key, `<span class="dot" style="display:inline-block;margin-right:6px;vertical-align:1px"></span>${esc(p.name)}`, potVar(p.key))).join('')}</div>`;
     if (!rows.length) return h + '<div class="mut" style="padding:14px 0">Chưa có lần nộp nào.</div></div>';
     let m = '';
@@ -680,11 +681,11 @@
     const best = had.reduce((b, m) => tt(m) > tt(b) ? m : b, had[0] || A[0]), done = had.filter((m) => m.month < D.today.slice(0, 7)), low = done.reduce((b, m) => tt(m) < tt(b) ? m : b, done[0]);   // the running month is not 'lowest'
     const ms = A.slice().reverse(), mx = Math.max(1, ...ms.map(tt)), go = (m) => SHARE ? '' : ` onclick="Chi.nopGo('${m}')"`;
     const fm = innerWidth < 600 ? sh : money;   // phone width: short amounts so the table fits
-    const TR = (D.all_rows || []).filter((r) => r.ck), CK = TR.reduce((t, r) => t + r.amount, 0);
+    const TR = (D.all_rows || []).filter((r) => r.ck && !r.off), CK = TR.reduce((t, r) => t + r.amount, 0), OFF = (D.all_rows || []).reduce((t, r) => t - (r.off ? r.amount : 0), 0);
     const strip = nopStrip([
-      { cls: 'dark', l: 'Tổng đã nộp', v: money(G), s: `${had.length} tháng · tiền mặt ${money(G - CK)}` },
+      { cls: 'dark', l: 'Tổng đã nộp', v: money(G), s: `${had.length} tháng · tiền mặt ${money(G - CK + OFF)}` },
       ...D.pots.map((p) => ({ cls: 'pot', k: p.key, l: esc(p.name), v: money(pt(p.key)), s: `${A.reduce((t, m) => t + (m['n_' + p.key] || 0), 0)} lần nộp · ${G ? Math.round(pt(p.key) * 100 / G) : 0}% tổng`, p: G ? pt(p.key) * 100 / G : 0 })),
-      { l: '💳 Khách chuyển khoản', v: money(CK), s: `${TR.length} khách · đã cộng trong tổng` },
+      { l: '💳 Khách chuyển khoản', v: money(CK), s: `${TR.length} khách · trừ 3 căn chung ${money(OFF)}` },
       { l: 'Trung bình / tháng', v: money(had.length ? Math.round(G / had.length) : 0), s: `${N} lần nộp · TB ${sh(N ? Math.round(G / N) : 0)}/lần` }]);
     return strip + `<div class="nopG"><div class="ga"><div class="card nsum"><div class="lab">Tổng đã nộp · ${esc(monLbl(A[A.length - 1].month))} → nay</div>
         <div><span class="tot">${money(G)}</span><span class="delta">${had.length} tháng · TB ${sh(had.length ? Math.round(G / had.length) : 0)}/tháng</span></div>
@@ -722,13 +723,13 @@
     const sel = D.pots.find((p) => p.key === NOP);
     const cur = sel ? sel.total : tot, prevT = sel ? (pm[NOP] || 0) : D.pots.reduce((a, p) => a + (pm[p.key] || 0), 0);
     const dl = prevT ? Math.round((cur - prevT) * 100 / prevT) : null;
-    const TR = D.rows.filter((r) => r.ck), CK = TR.reduce((t, x) => t + x.amount, 0), pmT = D.pots.reduce((a, p) => a + (pm[p.key] || 0), 0);
+    const TR = D.rows.filter((r) => r.ck && !r.off), CK = TR.reduce((t, x) => t + x.amount, 0), OFF = D.rows.reduce((t, r) => t - (r.off ? r.amount : 0), 0), pmT = D.pots.reduce((a, p) => a + (pm[p.key] || 0), 0);
     const pc = (a, b) => b ? Math.round((a - b) * 100 / b) : null, dlt = (v) => v === null ? '' : `<span class="${v < 0 ? 'dn' : 'up'}">${v < 0 ? '▼' : '▲'} ${Math.abs(v)}%</span> so với ${esc(pmL)}`;
     const strip = nopStrip([
-      { cls: 'dark', l: 'Đã nộp · ' + esc(monLbl(D.month)), v: money(tot), s: dlt(pc(tot, pmT)) || `${D.rows.length} lần nộp` },
+      { cls: 'dark', l: 'Đã nộp · ' + esc(monLbl(D.month)), v: money(tot), s: dlt(pc(tot, pmT)) || `${dpn(D.rows)} lần nộp` },
       ...D.pots.map((p) => ({ cls: 'pot', k: p.key, l: esc(p.name), v: money(p.total), s: `${p.count} lần · ${dlt(pc(p.total, pm[p.key] || 0)) || esc(pmL) + ' ' + money(pm[p.key])}`, p: tot ? p.total * 100 / tot : 0 })),
-      { l: '💵 Tiền mặt đã nộp', v: money(tot - CK), s: `${D.rows.length - TR.length} lần nộp` },
-      { l: '💳 Khách chuyển khoản', v: money(CK), s: `${TR.length} khách · Thảo Lê nhận · đã cộng trong tổng` }]);
+      { l: '💵 Tiền mặt đã nộp', v: money(tot - CK + OFF), s: `${dpn(D.rows) - TR.length} lần nộp` },
+      { l: '💳 Khách chuyển khoản', v: money(CK), s: `${TR.length} khách · trừ 3 căn chung ${money(OFF)}` }]);
     let html = `<div class="card nsum"><div class="lab">Đã nộp · ${esc(monLbl(D.month))}${sel ? ' · ' + esc(sel.name) : ''}</div>
       <div><span class="tot">${money(cur)}</span>${dl !== null ? `<span class="delta">${dl < 0 ? '▼' : '▲'} ${Math.abs(dl)}% so với ${esc(pmL)}</span>` : ''}</div>
       <div class="split">${D.pots.map((p) => `<i style="${potVar(p.key)};flex:${p.total || 0.001}${NOP && NOP !== p.key ? ';opacity:.2' : ''}"></i>`).join('')}</div>
@@ -744,8 +745,8 @@
         <div><span>Tổng tháng này</span><b>${money(sel.total)}</b></div>
         <div><span>${esc(pmL)} (tháng trước)</span><b>${money(prev)}</b></div>
         <div><span>Chênh với ${esc(pmL)}</span><b style="color:${d < 0 ? '#B91C1C' : d > 0 ? '#15803D' : 'inherit'}">${d > 0 ? '+' : d < 0 ? '−' : ''}${money(Math.abs(d))}</b></div>
-        <div><span>Số lần nộp</span><b>${rs.length} lần · ${days.size} ngày</b></div>
-        <div><span>Trung bình / lần</span><b>${money(rs.length ? Math.round(sel.total / rs.length) : 0)}</b></div>
+        <div><span>Số lần nộp</span><b>${dpn(rs)} lần · ${days.size} ngày</b></div>
+        <div><span>Trung bình / lần</span><b>${money(dpn(rs) ? Math.round(sel.total / dpn(rs)) : 0)}</b></div>
         <div><span>Lần lớn nhất</span><b>${money(big.amount)}</b>${big.day ? `<span>${esc(dayLbl(big.day))}</span>` : ''}</div>
         <div><span>Lần gần nhất</span><b>${rs[0] ? money(rs[0].amount) : '—'}</b>${rs[0] ? `<span>${esc(dayLbl(rs[0].day))} ${esc(rs[0].at.split(' ')[0])}</span>` : ''}</div>
         <div><span>Phần của tổng</span><b>${tot ? Math.round(sel.total * 100 / tot) : 0}%</b></div></div></div>`;
@@ -753,8 +754,8 @@
     if (!sel) {
       const rs = D.rows, big = rs.reduce((m, r) => r.amount > m.amount ? r : m, { amount: 0 });
       html += `<div class="card"><div class="h">Tổng quan ${esc(monLbl(D.month).toLowerCase())}</div><div class="kv">
-        <div><span>Số lần nộp</span><b>${rs.length} lần · ${new Set(rs.map((r) => r.day)).size} ngày</b></div>
-        <div><span>Trung bình / lần</span><b>${money(rs.length ? Math.round(tot / rs.length) : 0)}</b></div>
+        <div><span>Số lần nộp</span><b>${dpn(rs)} lần · ${new Set(rs.map((r) => r.day)).size} ngày</b></div>
+        <div><span>Trung bình / lần</span><b>${money(dpn(rs) ? Math.round(tot / dpn(rs)) : 0)}</b></div>
         <div><span>Lần lớn nhất</span><b>${money(big.amount)}</b>${big.day ? `<span>${esc(dayLbl(big.day))}</span>` : ''}</div>
         <div><span>Lần gần nhất</span><b>${rs[0] ? money(rs[0].amount) : '—'}</b>${rs[0] ? `<span>${esc(dayLbl(rs[0].day))} ${esc(rs[0].at.split(' ')[0])}</span>` : ''}</div></div></div>`;
     }

@@ -1291,10 +1291,13 @@ def test_deposit_book_every_deposit(client):
 def test_deposit_book_transfers(client):
     """💳 owner Dec 3: guests paid into Thảo Lê's account are ADDED to the deposit book (pot of their apartment), once."""
     d = client.get('/api/moi/deposits?month=2026-11').get_json()
-    ck = [r for r in d['rows'] if r['ck']]
+    ck = [r for r in d['rows'] if r['ck'] and not r.get('off')]
     assert ck and all(r['id'] is None and r['pot'] in ('tn', 'chung') and r['amount'] > 0 for r in ck)
     for p in d['pots']:
         assert p['total'] == sum(r['amount'] for r in d['rows'] if r['pot'] == p['key'])
         assert d['transfer_months']['2026-11'][p['key']] == sum(r['amount'] for r in ck if r['pot'] == p['key'])
+    # Thảo Lê holds only the 3 căn chung money → a Thọ Nhuộm guest's transfer is taken off that pot (owner Dec 3)
+    off = [r for r in d['rows'] if r.get('off')]
+    assert all(r['pot'] == 'chung' for r in off) and -sum(r['amount'] for r in off) == d['transfer_months']['2026-11']['tn']
     # the hand-made "Chuyển sổ T12" pair must not count those 2 guests twice
     assert not any(r['note'].startswith('Chuyển sổ T12') for r in d['all_rows'])

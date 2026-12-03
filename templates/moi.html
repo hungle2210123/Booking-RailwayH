@@ -1642,9 +1642,9 @@ button.info.on{border-color:#0E1525;background:#fff}
     if (S.depAF && !d.pots.some((p) => p.key === S.depAF)) S.depAF = '';
     const F = S.depAF, all = d.all_rows || [], rows = F ? all.filter((r) => r.pot === F) : all, pn = {};
     d.pots.forEach((p) => { pn[p.key] = p.name; });
-    const sum = {}, cnt = {}; rows.forEach((r) => { sum[r.month] = (sum[r.month] || 0) + r.amount; cnt[r.month] = (cnt[r.month] || 0) + 1; });
+    const sum = {}, cnt = {}; rows.forEach((r) => { sum[r.month] = (sum[r.month] || 0) + r.amount; cnt[r.month] = (cnt[r.month] || 0) + (r.off ? 0 : 1); });
     const chip = (k, lbl) => `<button class="tchip${F === k ? ' on' : ''}" style="flex:1;min-height:38px;font-size:12.5px;padding:0 6px;white-space:nowrap" onclick="M.depAF('${k}')">${lbl}</button>`;
-    let h = `<div class="dp-h"><b>Tất cả các lần nộp</b><span class="num" style="font-size:12px;color:#94A3B8;font-weight:600">${rows.length} lần · ${short(rows.reduce((t, r) => t + r.amount, 0))}</span></div>
+    let h = `<div class="dp-h"><b>Tất cả các lần nộp</b><span class="num" style="font-size:12px;color:#94A3B8;font-weight:600">${dpn(rows)} lần · ${short(rows.reduce((t, r) => t + r.amount, 0))}</span></div>
       <div style="display:flex;gap:6px;margin-bottom:8px">${chip('', 'Cả 2 sổ')}${d.pots.map((p) => chip(p.key, `<i class="dp-dot" style="background:${dpc(p.key)};margin-right:5px"></i>${esc(p.name)}`)).join('')}</div>`;
     if (!rows.length) return h + '<div class="dp-led" style="padding:22px 0;text-align:center;color:#94A3B8;font-weight:700;font-size:13px">Chưa có lần nộp nào.</div>';
     let m = ''; h += '<div class="dp-led">';
@@ -1675,6 +1675,7 @@ button.info.on{border-color:#0E1525;background:#fff}
   const dpPct = (a, b) => b ? Math.round((a - b) * 100 / b) : null;
   // the day-grouped ledger: time · pot dot · pot (+ note) · amount · ✕
   // 💳 guests paid into Thảo Lê's account (rows with ck) are part of the book (owner Dec 3) — read-only, no ✕
+  const dpn = (L) => L.filter((r) => !r.off).length;   // how many deposits: the ➖ rows (Thọ Nhuộm transfers taken off 3 căn chung) are not deposits
   function depLedger(rows, del) {
     const pn = {}; ((S.dep && S.dep.pots) || []).forEach((p) => { pn[p.key] = p.name; });
     if (!rows.length) return '<div class="dp-led" style="padding:22px 0;text-align:center;color:#94A3B8;font-weight:700;font-size:13px">Chưa có lần nộp nào.</div>';
@@ -1941,11 +1942,11 @@ button.info.on{border-color:#0E1525;background:#fff}
               <span class="a"><b class="num">${fmt(p.total)}</b><small class="num">${pd !== null ? (pd < 0 ? '▼ ' : '▲ ') + Math.abs(pd) + '%' : F === p.key ? 'đang lọc' : 'chạm để lọc'}</small></span></button>
               <button class="add" onclick="M.depOpen('${p.key}')" aria-label="Nộp ${esc(p.name)}">＋</button></div>`; }).join('')}</div>
           <div class="dp-stats">
-            <div><span>Số lần nộp</span><b class="num">${rows.length}</b><small>${days.size} ngày có nộp</small></div>
-            <div><span>Trung bình / lần</span><b class="num">${rows.length ? short(Math.round(cur / rows.length)) : '—'}</b><small>${sel ? esc(sel.name) : 'cả 2 sổ'}</small></div>
+            <div><span>Số lần nộp</span><b class="num">${dpn(rows)}</b><small>${days.size} ngày có nộp</small></div>
+            <div><span>Trung bình / lần</span><b class="num">${dpn(rows) ? short(Math.round(cur / dpn(rows))) : '—'}</b><small>${sel ? esc(sel.name) : 'cả 2 sổ'}</small></div>
             <div><span>Lần lớn nhất</span><b class="num">${big.amount ? short(big.amount) : '—'}</b><small>${big.day ? dpDay(big.day) : '&nbsp;'}</small></div>
             <div><span>Lần gần nhất</span><b class="num">${rows[0] ? short(rows[0].amount) : '—'}</b><small>${rows[0] ? esc(rows[0].at) : '&nbsp;'}</small></div></div>
-          <div class="dp-h"><b>Từng lần nộp${sel ? ' · ' + esc(sel.name) : ''}</b>${F ? `<button onclick="M.depF('')">Xem cả 2 sổ</button>` : `<span style="font-size:12px;color:#94A3B8;font-weight:600">${rows.length} lần</span>`}</div>
+          <div class="dp-h"><b>Từng lần nộp${sel ? ' · ' + esc(sel.name) : ''}</b>${F ? `<button onclick="M.depF('')">Xem cả 2 sổ</button>` : `<span style="font-size:12px;color:#94A3B8;font-weight:600">${dpn(rows)} lần</span>`}</div>
           ${depLedger(rows, true)}
           <div class="dp-h"><b>6 tháng gần đây</b><span style="font-size:12px;color:#94A3B8;font-weight:600">chạm cột = xem tháng</span></div>
           ${depBars(d)}
