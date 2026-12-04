@@ -246,6 +246,7 @@ button.info.on{border-color:#0E1525;background:#fff}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="{{ asset('js/journey.js') }}"></script>
 <script src="{{ asset('js/photo_import.js') }}"></script>
+<script src="{{ asset('js/mai.js') }}"></script>
 <script src="{{ asset('js/proxy_tool.js') }}"></script>
 <script>
 (function () {
@@ -383,6 +384,7 @@ button.info.on{border-color:#0E1525;background:#fff}
   D.tab = (t) => { if (t === 'pay') t = 'cal'; S.tab = t; S.pick = null; LS.set('tab', t); closeDrawer(); render(); window.scrollTo(0, 0); load(true); };
   D.set = (k, v) => { S[k] = v; if (k === 'calN') LS.set(k, v); render(); };
   D.q = (v) => { S.q = v; render(); const i = $('#q'); if (i) { i.focus(); i.setSelectionRange(v.length, v.length); } };
+  Mai.onDone = () => load(true);
   D.reload = async () => { const b = $('#rl'); if (b) b.classList.add('busy'); Object.keys(REV).forEach((k) => { REV[k]._at = 0; }); Object.keys(revTried).forEach((k) => { delete revTried[k]; });
     await load(true); if (b) b.classList.remove('busy'); toast('Đã tải dữ liệu mới nhất'); };
   D.shift = (dir) => {
@@ -767,7 +769,7 @@ button.info.on{border-color:#0E1525;background:#fff}
         <div class="card kpi"><div class="l">Việc cần nhắc</div><div class="v num">${rems.length}</div><div class="s" style="${overN ? 'color:#B91C1C;font-weight:700' : ''}">${overN ? overN + ' việc đã tới giờ' : 'không có việc quá giờ'}</div></div>
       </div>
       <div class="two"><section class="card l"><div class="ch"><div><h3>Trả ↔ Đến theo căn</h3><div class="muted" style="font-size:12.5px;margin-top:2px">trái: khách trả · phải: khách đến · ô màu = phòng có khách đêm đó</div></div>
-          <div style="display:flex;gap:8px;align-items:center"><button class="btn sm" onclick="D.cleanCopy(${d})" title="Copy tin nhắn: các phòng cần dọn hôm đó, theo căn">🧹 Copy tin dọn phòng</button>${d === 0 ? `<button class="btn sm" onclick="D.zbotResend()" title="Bot Zalo gửi lại tin dọn phòng hôm nay (bản mới nhất) cho các cô">📤 Gửi lại cho các cô</button>` : ''}
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${Mai.btn('btn sm', 'text-align:left;line-height:1.25;height:auto')}<button class="btn sm" onclick="D.cleanCopy(${d})" title="Copy tin nhắn: các phòng cần dọn hôm đó, theo căn">🧹 Copy tin dọn phòng</button>${d === 0 ? `<button class="btn sm" onclick="D.zbotResend()" title="Bot Zalo gửi lại tin dọn phòng hôm nay (bản mới nhất) cho các cô">📤 Gửi lại cho các cô</button>` : ''}
           <span class="pill" style="background:#F1F5F9;color:#334155">${wd(d)} ${dm(d)} · ${rel(d).toLowerCase()}</span></div></div>${apts}</section>
         <div class="r">
           <section class="card"><div class="ch"><h3>Việc cần nhắc · ${rems.length}</h3><span class="muted" style="font-size:12.5px">báo cả trên Lịch iPhone</span></div><div style="padding:6px 10px 10px">

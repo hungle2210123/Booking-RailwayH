@@ -334,6 +334,11 @@ when something changed (+ toast "Danh sách nhắn vừa cập nhật").
 `_create_from_page` refused new guests as "vắng mặt". `page_status(lines)`: only a short status line counts (skips
 buttons / policy / questions: `_STATUS_SKIP`, `_STATUS_NOISE`). Test `test_english_page_buttons_and_policy_are_not_a_cancellation`.
 
+### 1.67 (owner Dec 4) — 📥 Lấy khách ngày mai (one button, one day)
+Button on /moi (Hôm nay + Ngày mai) and /may-tinh (Hôm nay, "Trả ↔ Đến" card), `static/js/mai.js` → `/api/moi/mai` (`mai_req`) → offered to each Booking
+account with `/api/ext/chat_jobs` (`mai`) → background `maiCheck`: the month-list job with from = to = tomorrow (`hpMonth.one`) →
+`/api/ext/mai` `list` → guests of that day without phone / picture are opened (`hpFetch.mai`) → `done`. Never by itself.
+
 ### 1.66 (owner Dec 4) — signed out = tries again by itself
 `hpWaitLogin` stopped all fetching until somebody opened Booking (15:33 → 21:14). `loginRetry` (background.js, from the 1-minute
 `pendingCheck`) opens Booking afresh 15 min after the sign-out, then 30 / 60 / 120 min later (4 a day, 6:00–23:00, not while the bot

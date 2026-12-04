@@ -806,7 +806,8 @@ def ext_chat_jobs():
         _xdb.session.execute(text("UPDATE ext_chat_jobs SET status = 'taken', taken_at = :now, tries = tries + 1, pid = :p WHERE id = :i"),
                              {'now': now, 'p': pid, 'i': row[0]})
         _xdb.session.commit()
-    return jsonify({'success': True, 'jobs': [{'job': row[0], 'bid': row[1], 'hotel_id': row[2], 'text': row[3], 'guest': row[4]}] if row else []})
+    return jsonify({'success': True, 'jobs': [{'job': row[0], 'bid': row[1], 'hotel_id': row[2], 'text': row[3], 'guest': row[4]}] if row else [],
+                    'mai': _mai_offer(_xdb, hotels)})
 
 
 @app.route('/api/ext/chat_done', methods=['POST'])
@@ -1083,3 +1084,100 @@ def ext_month_report():
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)})
     return jsonify({'success': True, 'sent': True})
+
+
+# ── 📥 Lấy khách ngày mai (owner, Dec 4: "cho tôi riêng một cái nút để lấy riêng khách ngày mai, chỉ lấy một ngày thôi") ──
+# Button on /moi and /may-tinh → `mai_req` {id, day} → the extension of each Booking account (polls chat_jobs every minute)
+# reads Booking's list for THAT day only (month job with one day), adds the missing guests, then opens those of that day
+# without phone / picture. State per account: `mai_acc_tn` / `mai_acc_chung` {id, st: run → list → done, rows, new, at}.
+MAI_ACC = {'tn': 'Thọ Nhuộm', 'chung': '3 căn chung'}
+
+
+def _mai_acc(_xdb, hotels):
+    """Which Booking account a Chrome profile has: its properties include Thọ Nhuộm's (hotel 17144562) or not."""
+    return 'tn' if '17144562' in {str(h) for h in hotels} else 'chung'
+
+
+def _mai_min(at):
+    """Minutes since 'YYYY-MM-DD HH:MM:SS'."""
+    try:
+        return (_vn_now() - datetime.strptime(str(at), '%Y-%m-%d %H:%M:%S')).total_seconds() / 60
+    except ValueError:
+        return 9999
+
+
+def _mai_offer(_xdb, hotels):
+    """The waiting 'ngày mai' request for this Chrome profile, or None (asked > 3 h ago / this account has it already)."""
+    q = _zbot_get(_xdb, 'mai_req') or {}
+    if not hotels or not q.get('id') or _mai_min(q.get('at')) > 180:
+        return None
+    a = _zbot_get(_xdb, 'mai_acc_' + _mai_acc(_xdb, hotels)) or {}
+    if a.get('id') == q['id'] and not (a.get('st') == 'run' and _mai_min(a.get('at')) > 15 and a.get('n', 1) < 2):
+        return None
+    return {'id': q['id'], 'day': q['day']}
+
+
+@app.route('/api/moi/mai', methods=['GET', 'POST'])
+def moi_mai():
+    """POST = the owner tapped the button · GET = how far each Booking account is."""
+    from core.models import db as _xdb
+    _moi_ensure()
+    now = _vn_now()
+    q = _zbot_get(_xdb, 'mai_req') or {}
+    if request.method == 'POST':
+        q = {'id': now.strftime('%d%H%M%S'), 'day': (now + timedelta(days=1)).strftime('%Y-%m-%d'), 'at': now.strftime('%Y-%m-%d %H:%M:%S')}
+        _zbot_put(_xdb, 'mai_req', q)
+    accs = []
+    for k, name in MAI_ACC.items():
+        a = _zbot_get(_xdb, 'mai_acc_' + k) or {}
+        a = a if q.get('id') and a.get('id') == q['id'] else {}
+        st = a.get('st') or 'wait'
+        if st == 'list' and _mai_min(a.get('at')) > 20:        # the guests are in; opening them for the phone got stuck
+            st = 'done'
+        accs.append({'name': name, 'st': st, 'rows': a.get('rows', 0), 'new': a.get('new', 0)})
+    return jsonify({'success': True, 'day': q.get('day') or '', 'age': round(_mai_min(q.get('at')), 1) if q else 9999, 'accs': accs})
+
+
+@app.route('/api/ext/mai', methods=['POST'])
+def ext_mai():
+    """The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day to open."""
+    err = _ext_auth_error()
+    if err:
+        return err
+    from core.models import db as _xdb
+    d = request.get_json(silent=True) or {}
+    q = _zbot_get(_xdb, 'mai_req') or {}
+    hotels = [str(h) for h in (d.get('hotels') or []) if str(h).isdigit()]
+    st = d.get('st')
+    if not hotels or not q.get('id') or d.get('id') != q['id'] or st not in ('run', 'list', 'done'):
+        return jsonify({'success': False, 'items': []})
+    k = _mai_acc(_xdb, hotels)
+    a = _zbot_get(_xdb, 'mai_acc_' + k) or {}
+    a = a if a.get('id') == q['id'] else {'id': q['id']}
+    a['at'], a['st'], items = _vn_now().strftime('%Y-%m-%d %H:%M:%S'), st, []
+    if st == 'run':
+        a['n'] = a.get('n', 0) + 1
+    if st == 'list':
+        new = [x for x in (d.get('created') or []) if isinstance(x, dict)][:30]
+        a['rows'], a['new'] = int(d.get('rows') or 0), len(new)
+        _ensure_shot_table()
+        seen = set()
+        for r in _xdb.session.execute(text("""SELECT b.booking_id, b.property_name, p.hotel_id FROM bookings b
+                JOIN booking_properties p ON lower(p.name) = lower(b.property_name)
+                LEFT JOIN guests g ON g.guest_id = b.guest_id
+                WHERE b.checkin_date = :d AND p.hotel_id = ANY(:h) AND b.booking_id ~ '^[0-9]{8,12}(-[0-9]+)?$'
+                  AND (b.booking_id NOT LIKE '9990%' OR NOT :live) AND b.via_partner IS NOT TRUE
+                  AND COALESCE(b.booking_status, '') NOT IN ('cancelled', 'deleted')
+                  AND COALESCE(b.checkin_status, '') NOT IN ('cancelling', 'no_show')
+                  AND (COALESCE(g.phone, '') = '' OR NOT EXISTS (SELECT 1 FROM booking_screenshots s WHERE s.booking_id = b.booking_id))
+                ORDER BY b.booking_id"""), {'d': datetime.strptime(q['day'], '%Y-%m-%d').date(), 'h': hotels, 'live': is_railway}):
+            bid = r[0].split('-')[0]
+            if bid not in seen and len(items) < 15:
+                seen.add(bid)
+                items.append({'bid': bid, 'prop': r[1], 'hotel_id': r[2]})
+        if not items:
+            a['st'] = 'done'
+        mail_notify(_xdb, f"📥 Khách ngày mai {q['day'][8:]}/{q['day'][5:7]} · {MAI_ACC[k]}: {a['rows']} khách, {len(new)} khách mới thêm"
+                    + ''.join(f"\n  · {x.get('name')}" for x in new[:15]))
+    _zbot_put(_xdb, 'mai_acc_' + k, a)
+    return jsonify({'success': True, 'items': items})

@@ -175,12 +175,12 @@ async function signedOutAlert() {
 // The owner signed in after the bot's message → start the morning run on the first Booking page that loads
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (info.status !== 'complete' || isSignIn(tab.url)) return;
-  const { hpWaitLogin, hpRunBusy, hpFetch } = await chrome.storage.local.get(['hpWaitLogin', 'hpRunBusy', 'hpFetch']);
+  const { hpWaitLogin, hpRunBusy, hpFetch, hpMonth } = await chrome.storage.local.get(['hpWaitLogin', 'hpRunBusy', 'hpFetch', 'hpMonth']);
   if (!hpWaitLogin) return;
   await chrome.storage.local.remove('hpWaitLogin');
   if (Date.now() > hpWaitLogin) return;
   // 1.36: signed in again in the middle of a run / a new-guest tab → that tab carries on by itself (content.js)
-  if ((hpRunBusy && Date.now() - hpRunBusy < 180000) || hpFetch?.tabId === tabId) return;
+  if ((hpRunBusy && Date.now() - hpRunBusy < 180000) || hpFetch?.tabId === tabId || (hpMonth?.one && hpMonth.tabId === tabId)) return;
   await chrome.storage.local.set({ hpAutoRunUntil: Date.now() + 10 * 60000 });
   const home = GROUP_URL;
   if (/\/hotel\/hoteladmin\/(extranet_ng\/manage\/home|groups\/)/i.test(tab.url)) chrome.tabs.sendMessage(tabId, { type: 'hp-morning-start' }).catch(() => {});
@@ -220,7 +220,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.66.0';
+const BG_VER = '1.67.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -279,6 +279,7 @@ async function pendingCheck() {
     if (m >= h * 60 + mi && m < h * 60 + mi + 240) { await morningRun(true); return; }
   }
   if (await chatCheck(st.hpHotels || [])) return;   // 📩 1.58: a "Hỏi WhatsApp" tapped on the phone comes first
+  if (await maiCheck(st.hpHotels || [])) return;    // 📥 1.67: "Lấy khách ngày mai" tapped on the phone / computer
   if (st.hpLastMorning !== today()) return;
   const hotels = st.hpHotels || [];
   if (!hotels.length) return;
@@ -303,7 +304,9 @@ async function pendingCheck() {
 // number → the server keeps ONE job per tap → the profile whose Booking account has that property opens the reservation
 // (content.js chatJob) in a visible window, types the 'Xin số …' message into Booking's chat box and presses Gửi,
 // reports /api/ext/chat_done (→ Zalo) and the tab closes. One job at a time; a stuck tab is closed after 6 minutes.
+let MAI = null;                                      // 1.67: the 'ngày mai' request that came with the last chat_jobs answer
 async function chatCheck(hotels) {
+  MAI = null;
   const { hpChat } = await chrome.storage.local.get('hpChat');
   if (hpChat) {
     if (Date.now() - hpChat.at < 6 * 60000) { try { await chrome.tabs.get(hpChat.tabId); return true; } catch (e) {} }
@@ -313,6 +316,7 @@ async function chatCheck(hotels) {
   if (!hotels.length) return false;
   let r, { hpPid } = await chrome.storage.local.get('hpPid');
   try { r = await apiCall('/api/ext/chat_jobs', { hotels, pid: hpPid || '' }); } catch (e) { return false; }
+  MAI = r?.mai || null;
   const job = r?.jobs?.[0];
   if (!job) return false;
   stayAwake(10);
@@ -330,6 +334,33 @@ async function chatCheck(hotels) {
 function monthRange() {
   const t = new Date(), tm = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1);
   return { from: today(), to: tm.toLocaleDateString('sv') };
+}
+// 📥 1.67 Lấy khách ngày mai (owner Dec 4: "chỉ lấy một ngày thôi"): the list job above with ONE day; then the guests of that
+// day still without phone / picture are opened like new guests (hpFetch). Only after the owner tapped the button.
+async function maiCheck(hotels) {
+  const { hpMonth, hpClosed } = await chrome.storage.local.get(['hpMonth', 'hpClosed']);
+  if (hpMonth) {
+    let open = true;
+    try { await chrome.tabs.get(hpMonth.tabId); } catch (e) { open = false; }
+    if (open && Date.now() - hpMonth.at < 12 * 60000) return !!hpMonth.one;      // the daily list is running → after it
+    if (hpMonth.one) { try { await chrome.tabs.remove(hpMonth.tabId); } catch (e) {} await chrome.storage.local.remove('hpMonth'); }
+  }
+  if (!MAI || !hotels.length) return false;
+  const r = await apiCall('/api/ext/mai', { id: MAI.id, hotels, st: 'run' }).catch(() => null);
+  if (!r?.success) return false;
+  stayAwake(20);
+  const tab = await openTab(GROUP_URL, false);
+  await chrome.storage.local.set({ hpMonth: { one: MAI.id, day: today(), at: Date.now(), tabId: tab.id, i: 0, from: MAI.day, to: MAI.day,
+    hotels: hotels.filter((id) => !(hpClosed || []).includes(id)), created: [], gone: [], rows: 0, tries: 1 } });
+  setTimeout(() => checkSignedOut(tab.id), 25000);
+  return true;
+}
+async function maiListed(job) {
+  const { hpHotels } = await chrome.storage.local.get('hpHotels');
+  const r = await apiCall('/api/ext/mai', { id: job.one, hotels: hpHotels || [], st: 'list', rows: job.rows, created: job.created }).catch(() => null);
+  if (!r?.items?.length) return;
+  const tab = await openTab(GROUP_URL, false);
+  await chrome.storage.local.set({ hpFetch: { at: Date.now(), tabId: tab.id, items: r.items, mai: job.one } });
 }
 async function monthCheck(hotels) {
   const { hpMonthDay, hpMonth } = await chrome.storage.local.get(['hpMonthDay', 'hpMonth']);
@@ -452,12 +483,23 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   if (msg?.type === 'month-done') {
-    chrome.storage.local.set({ hpMonthDay: today() }).then(() => chrome.storage.local.remove('hpMonth'))
-      .then(() => setTimeout(() => chrome.tabs.remove(sender.tab.id).catch(() => {}), 3000));
+    chrome.storage.local.get('hpMonth').then(async ({ hpMonth }) => {
+      if (hpMonth?.one && hpMonth.tabId === sender.tab?.id) {      // 1.67 one day: the daily list (hpMonthDay) is not touched
+        await chrome.storage.local.remove('hpMonth');
+        setTimeout(() => chrome.tabs.remove(sender.tab.id).catch(() => {}), 3000);
+        return maiListed(hpMonth);
+      }
+      await chrome.storage.local.set({ hpMonthDay: today() });
+      await chrome.storage.local.remove('hpMonth');
+      setTimeout(() => chrome.tabs.remove(sender.tab.id).catch(() => {}), 3000);
+    });
     return false;
   }
   if (msg?.type === 'fetch-done') {
-    chrome.storage.local.remove('hpFetch').then(() => setTimeout(() => chrome.tabs.remove(sender.tab.id).catch(() => {}), 3000));
+    chrome.storage.local.get(['hpFetch', 'hpHotels']).then(({ hpFetch, hpHotels }) => {
+      if (hpFetch?.mai) apiCall('/api/ext/mai', { id: hpFetch.mai, hotels: hpHotels || [], st: 'done' }).catch(() => {});
+      return chrome.storage.local.remove('hpFetch');
+    }).then(() => setTimeout(() => chrome.tabs.remove(sender.tab.id).catch(() => {}), 3000));
     return false;
   }
   if (msg?.type === 'logout-loop') { logoutLoop(sender.tab).then(sendResponse); return true; }

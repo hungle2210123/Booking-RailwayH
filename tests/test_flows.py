@@ -675,6 +675,32 @@ def test_chi_categories_and_stats(client, db, app_module):
         db.session.commit()
 
 
+def test_fetch_tomorrow_button(client, app_module, monkeypatch):
+    """Owner Dec 4: one button = only tomorrow's guests. Settings kept in memory: the real extension must not see the test."""
+    mem, sent = {}, []
+    monkeypatch.setattr(app_module, '_zbot_get', lambda _db, k, default=None: mem.get(k, default))
+    monkeypatch.setattr(app_module, '_zbot_put', lambda _db, k, v: mem.__setitem__(k, v))
+    monkeypatch.setattr(app_module, 'mail_notify', lambda _db, msg: sent.append(msg) or 'bot2')
+    hdr = {'X-Hotel-Token': os.getenv('EXTENSION_TOKEN', '')}
+    ext = lambda **k: client.post('/api/ext/mai', headers=hdr, json=k).get_json()
+    offer = lambda h: client.post('/api/ext/chat_jobs', headers=hdr, json={'hotels': [h], 'take': False}).get_json()['mai']
+    assert offer('17144562') is None                                  # nobody tapped the button
+    j = client.post('/api/moi/mai').get_json()
+    assert j['day'] == (app_module._vn_now() + app_module.timedelta(days=1)).strftime('%Y-%m-%d') and {a['st'] for a in j['accs']} == {'wait'}
+    o = offer('17144562')
+    assert o['day'] == j['day']
+    assert ext(id=o['id'], hotels=['17144562'], st='run')['success']
+    assert offer('17144562') is None and offer('16980252') == o       # taken by Thọ Nhuộm, the other account still has to
+    r = ext(id=o['id'], hotels=['17144562'], st='list', rows=2, created=[{'name': 'ZZ Guest'}])
+    assert r['success'] and isinstance(r['items'], list) and 'ZZ Guest' in sent[0]
+    ext(id=o['id'], hotels=['17144562'], st='done')
+    a = client.get('/api/moi/mai').get_json()['accs'][0]
+    assert a == {'name': 'Thọ Nhuộm', 'st': 'done', 'rows': 2, 'new': 1}
+    assert not ext(id='old', hotels=['17144562'], st='run')['success']
+    for page in ('/moi', '/may-tinh'):
+        assert 'Mai.btn(' in client.get(page).get_data(as_text=True)
+
+
 def test_month_sync_adds_only_new(client, db, app_module, throwaway, monkeypatch):
     # owner Nov 25: "lấy khách ở phần Đặt phòng … Nhận phòng, từ ngày hiện tại đến cuối tháng, tình trạng OK, lấy toàn bộ"
     sent = []

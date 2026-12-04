@@ -1559,7 +1559,7 @@
       if (ses) location.href = monthUrl(hid, ses, job);      // no session yet = sign-in page: Tampermonkey signs in first
       return;
     }
-    toast(`📅 Đang lấy khách hôm nay + ngày mai · chỗ nghỉ ${job.i + 1}/${job.hotels.length} · ${esc(job.from)} → ${esc(job.to)}`, 'ok', 5000);
+    toast(`📅 Đang lấy khách ${job.one ? 'ngày mai' : 'hôm nay + ngày mai'} · chỗ nghỉ ${job.i + 1}/${job.hotels.length} · ${esc(job.from)} → ${esc(job.to)}`, 'ok', 5000);
     const { pages, complete } = await readAllPages(20);
     let r = null;
     try { r = await api('/api/ext/month_sync', { pages, date_from: job.from, date_to: job.to, account: await hpAccount(), complete }); } catch (e) {}
@@ -1569,7 +1569,7 @@
     finishMonth(nx || job);
   }
   async function finishMonth(job) {
-    await Promise.race([api('/api/ext/month_report', { account: await hpAccount(), created: job.created || [], gone: job.gone || [],
+    if (!job.one) await Promise.race([api('/api/ext/month_report', { account: await hpAccount(), created: job.created || [], gone: job.gone || [],
       rows: job.rows || 0, date_from: job.from, date_to: job.to }).catch(() => {}), wait(8000)]);
     chrome.runtime.sendMessage({ type: 'month-done' }).catch(() => {});
   }
@@ -1670,7 +1670,7 @@
       url: `https://admin.booking.com/hotel/hoteladmin/extranet_ng/manage/booking.html?hotel_id=${x.hotel_id}&lang=vi` +
         (ses ? '&ses=' + encodeURIComponent(ses) : '') + `&res_id=${x.bid}&source=homepage` }));
     try { sessionStorage.setItem('hp_fetch', '1'); } catch (e) {}
-    toast(`📥 Khách mới đặt hôm nay: ${items.map(i => esc(i.bid)).join(', ')} — đang mở…`, 'ok', 5000);
+    toast(`📥 Lấy khách: ${items.map(i => esc(i.bid)).join(', ')} — đang mở…`, 'ok', 5000);
     await wait(1500);
     startRun(items);
   }
