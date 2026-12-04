@@ -14,10 +14,19 @@
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const api = body => chrome.runtime.sendMessage({ type: 'api', path: '/api/ext/login_code', body }).catch(() => null);
 
-  const isVerifyPage = () => /yeu cau xac minh|xac minh bo sung|ma xac minh|additional verification|verification code|verify (it'?s )?you/
+  // 1.65 (owner Dec 4: new guests not fetched since 15:33): in ENGLISH Booking's page was not recognised, so nobody asked for
+  // the SMS. Its address is the same in every language: auth.booking.com/u/mfa-phone-challenge → …/u/mfa-sms-challenge
+  const isPick = () => /\/mfa-phone-challenge/i.test(location.pathname);
+  const isVerifyPage = () => /\/mfa-(phone|sms)-challenge/i.test(location.pathname) || /yeu cau xac minh|xac minh bo sung|ma xac minh|additional verification|verification code|verify (it'?s )?you/
     .test(fold(document.body?.innerText || ''));
   const button = re => [...document.querySelectorAll('button, a, [role="button"], input[type="submit"], input[type="button"]')]
     .find(b => vis(b) && txt(b).length < 40 && re.test(fold(txt(b))));
+  const SMS = /^nhan tin cho toi$|^nhan tin$|^text me|^send (me )?(a )?text|^sms$/;
+  // on the "how do you want the code" page: the text-message choice in any wording, never the phone call / back / help ones
+  const smsButton = () => button(SMS) || (isPick() ? [...document.querySelectorAll('button, a, [role="button"], [role="radio"], label, input[type="submit"], input[type="button"]')]
+    .find(b => { const t = fold(txt(b)); return vis(b) && t.length < 60 && /\b(text|sms|message)\b|nhan tin|tin nhan/.test(t) &&
+      !/\b(call|voice|whatsapp|another|other|different|help|trouble|back|cancel|resend)\b|goi|cach khac|quay lai|tro giup|huy/.test(t); }) : null);
+  const t00 = Date.now(); let missSent = false;
   const labelOf = i => [i.labels?.[0] && txt(i.labels[0]), i.placeholder, i.name, i.id, i.getAttribute('aria-label'), i.autocomplete].join(' ');
   // the code box(es): one box, or 6 one-digit boxes; never the grey "XXXXXXXX7322" phone box
   function codeInputs() {
@@ -53,14 +62,25 @@
   let smsDone = false, asking = false;
   async function step() {
     if (!chrome.runtime?.id || !isVerifyPage()) return;
-    const boxes = codeInputs();
+    const boxes = isPick() ? [] : codeInputs();   // that page only shows the (masked) phone number, no code box
     if (!boxes.length) {                          // step 1: choose "Nhắn tin cho tôi"
       if (smsDone) return;
-      const sms = button(/^nhan tin cho toi$|^nhan tin$|^text me|^send (me )?(a )?text|^sms$/);
-      if (!sms) return;
+      const sms = smsButton();
+      if (!sms) {                                 // not found → the words of the buttons (nothing else) go to the server log
+        if (isPick() && !missSent && Date.now() - t00 > 15000) {
+          missSent = true;
+          const words = [...document.querySelectorAll('button, a, [role="button"], label')].filter(vis).map(b => txt(b).slice(0, 50)).filter(Boolean).slice(0, 15);
+          chrome.runtime.sendMessage({ type: 'api', path: '/api/ext/reveal_miss', body: { booking_id: 'mfa', lang: document.documentElement.lang, html: words.join(' | ') } }).catch(() => null);
+        }
+        return;
+      }
       smsDone = true;
       const { hpSmsAt } = await chrome.storage.local.get('hpSmsAt');
-      if (hpSmsAt && Date.now() - hpSmsAt < 180000) { say('đã xin mã SMS cách đây chưa tới 3 phút — chờ mã.'); return; }
+      if (hpSmsAt && Date.now() - hpSmsAt < 180000) {          // asked < 3 min ago → this page asks again when the 3 min are over
+        say('đã xin mã SMS cách đây chưa tới 3 phút — chờ chút rồi xin lại.');
+        setTimeout(() => { smsDone = false; }, 180000 - (Date.now() - hpSmsAt));
+        return;
+      }
       await chrome.storage.local.set({ hpSmsAt: Date.now() });
       say('đang chọn "Nhắn tin cho tôi"…');
       await wait(1200 + Math.random() * 1000);

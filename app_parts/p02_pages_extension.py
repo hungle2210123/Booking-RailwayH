@@ -253,10 +253,10 @@ def ext_login_needed():
     from core.models import db as _xdb
     acc = str((request.get_json(silent=True) or {}).get('account') or '').strip()[:40]
     try:
-        _staff_tell_owners(_xdb, (f'[{acc}] ' if acc else '') +
-                           "🔐 Booking vẫn đang ở trang đăng nhập sau 2 phút nên lượt tự lấy khách buổi sáng chưa chạy.\n"
-                           "Mở máy tính, đăng nhập Booking (hoặc xem script Tự đăng nhập có báo lỗi không). "
-                           "Đăng nhập xong tiện ích tự mở từng khách và lưu số.")
+        # the booking bot (where new bookings are announced), like the SMS-code question
+        mail_notify(_xdb, (f'[{acc}] ' if acc else '') +
+                    "🔐 Booking đã đăng xuất trên máy tính → khách mới CHƯA tự lấy được.\n"
+                    "Mở máy tính, đăng nhập Booking. Đăng nhập xong máy tự lấy các khách còn thiếu.")
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)})
     return jsonify({'success': True})

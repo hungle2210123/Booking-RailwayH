@@ -255,3 +255,10 @@ def test_english_page_buttons_and_policy_are_not_a_cancellation():
     assert page_status(['Chi tiết đặt phòng', 'Đã hủy', 'Nhận phòng']) == 'cancelled'
     assert page_status(['Reservation details', 'Cancelled by guest']) == 'cancelled'
     assert page_status(['Reservation details', 'No-show']) == 'no_show'
+
+
+def test_verify_page_known_by_address_in_any_language():
+    """Dec 4: Booking's phone-check page in English was not recognised → signed out, no new guest fetched for hours."""
+    import os
+    src = open(os.path.join(os.path.dirname(__file__), '..', 'chrome_extension', 'verify.js'), encoding='utf-8').read()
+    assert 'mfa-phone-challenge' in src and r'\b(text|sms|message)\b' in src and '\x08' not in src

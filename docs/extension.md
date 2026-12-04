@@ -334,6 +334,12 @@ when something changed (+ toast "Danh sách nhắn vừa cập nhật").
 `_create_from_page` refused new guests as "vắng mặt". `page_status(lines)`: only a short status line counts (skips
 buttons / policy / questions: `_STATUS_SKIP`, `_STATUS_NOISE`). Test `test_english_page_buttons_and_policy_are_not_a_cancellation`.
 
+### 1.65 (owner Dec 4) — new guests not fetched: English verification page
+Profile NgoTri signed out at 15:33; `auth.booking.com/u/mfa-phone-challenge` was in English, `verify.js` only knew the
+Vietnamese words → no SMS asked, `hpWaitLogin` (8 h) stopped every new-guest fetch. Now the page is known by its ADDRESS
+(any language), the text-message button by many wordings (never call / WhatsApp); not found → button words saved in
+moi_settings `ext_reveal_miss` (booking_id 'mfa'). The "signed out" alert goes to the booking bot.
+
 ### 1.64 (owner Dec 2) — commission visible in the GUEST picture (English page)
 "Estimated commission:" / "Notepad (internal only)" did not start with a `MASK_LABELS` entry → not covered. `isMaskLabel`:
 starts with a label, or a short text (< 50) containing commission / hoa hong / iata / internal only / noi bo.
