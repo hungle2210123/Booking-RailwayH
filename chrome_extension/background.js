@@ -220,7 +220,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.65.2';
+const BG_VER = '1.66.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -241,11 +241,31 @@ async function apiCall(path, body) {
   });
   return res.json();
 }
+// 1.66 (owner Dec 4: signed out at 15:33, the sign-in stuck on the phone page → NOTHING fetched until the owner opened
+// Booking at 21:14, and that fresh page needed the password only): while signed out, open Booking afresh 15 min after the
+// sign-out, then 30 min, 1 h, 2 h later (4 a day at most, 6:00–23:00). Signed in → onUpdated above starts the run.
+const LOGIN_WAITS = [15, 30, 60, 120];
+async function loginRetry(waitUntil) {
+  const { hpLoginTry, hpCodeAskAt, hpSignTab } = await chrome.storage.local.get(['hpLoginTry', 'hpCodeAskAt', 'hpSignTab']);
+  const n = hpLoginTry?.day === today() ? hpLoginTry.n : 0, h = new Date().getHours();
+  const last = Math.max(waitUntil - 8 * 3600000, hpLoginTry?.at || 0);       // hpWaitLogin = the sign-out + 8 h
+  if (n >= LOGIN_WAITS.length || h < 6 || h >= 23 || Date.now() - last < LOGIN_WAITS[n] * 60000) return;
+  if (hpCodeAskAt && Date.now() - hpCodeAskAt < 600000) return;              // the bot is waiting for the SMS code
+  await chrome.storage.local.set({ hpLoginTry: { day: today(), n: n + 1, at: Date.now() } });
+  await chrome.storage.local.remove('hpFetch');                              // the run after the sign-in fetches every guest
+  stayAwake(10);
+  let tab = null;
+  try { if (isSignIn((await chrome.tabs.get(hpSignTab)).url)) tab = await chrome.tabs.update(hpSignTab, { url: GROUP_URL }); } catch (e) {}
+  if (!tab) tab = await openTab(GROUP_URL, false);
+  await chrome.storage.local.set({ hpSignTab: tab.id });
+  chrome.alarms.create('hp-signout', { when: Date.now() + 120000 });         // still signed out → tell the owner again
+}
 async function pendingCheck() {
   const st = await chrome.storage.local.get(['hpLastMorning', 'hpAutoRunUntil', 'hpRunBusy', 'hpFetch', 'hpHotels', 'hpAccount',
     'hpWaitLogin', 'hpResetJob', 'hpMorningGo', 'hpMorningTry', 'hpBlockUntil']);
-  if (st.hpWaitLogin || st.hpResetJob) return;
+  if (st.hpResetJob) return;
   if (st.hpBlockUntil && Date.now() < st.hpBlockUntil) return;     // 1.53 Booking block → no sign-in/out loop
+  if (st.hpWaitLogin) { await loginRetry(st.hpWaitLogin); return; }
   if ((st.hpAutoRunUntil && Date.now() < st.hpAutoRunUntil) || (st.hpRunBusy && Date.now() - st.hpRunBusy < 180000)) return;
   if (st.hpFetch) {
     if (Date.now() - st.hpFetch.at < 12 * 60000) { try { await chrome.tabs.get(st.hpFetch.tabId); return; } catch (e) {} }

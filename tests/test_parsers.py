@@ -262,3 +262,24 @@ def test_verify_page_known_by_address_in_any_language():
     import os
     src = open(os.path.join(os.path.dirname(__file__), '..', 'chrome_extension', 'verify.js'), encoding='utf-8').read()
     assert 'mfa-phone-challenge' in src and r'\b(text|sms|message)\b' in src and '\x08' not in src
+
+
+def test_signed_out_extension_tries_again_by_itself():
+    """Dec 4: one sign-out at 15:33 = no new guest until the owner opened Booking at 21:14. Now Booking is opened afresh
+    15 / 30 / 60 / 120 min later, at most 4 times a day, never at night or while the bot waits for the SMS code."""
+    import os, subprocess
+    src = open(os.path.join(os.path.dirname(__file__), '..', 'chrome_extension', 'background.js'), encoding='utf-8').read()
+    fn = src[src.index('const LOGIN_WAITS'):src.index('async function pendingCheck')]
+    assert 'if (st.hpWaitLogin) { await loginRetry(' in src
+    js = """
+    let T = new Date(2026, 11, 4, 15, 33).getTime(); const R = Date, off = T + 8 * 3600000, opened = [];
+    Date = class extends R { constructor(...a) { a.length ? super(...a) : super(T); } static now() { return T; } };
+    const S = {}, today = () => 'd', GROUP_URL = 'g', stayAwake = () => {}, isSignIn = () => true;
+    const openTab = async () => { opened.push(Math.round((T - off) / 60000) + 480); return { id: 1 }; };
+    const chrome = { storage: { local: { get: async () => ({ ...S }), set: async (o) => Object.assign(S, o), remove: async (k) => { delete S[k]; } } },
+      tabs: { get: async () => { throw 1; } }, alarms: { create() {} } };
+    """ + fn + """
+    (async () => { for (let i = 0; i < 600; i++) { T += 60000; if (i === 40) S.hpCodeAskAt = T; await loginRetry(off); }
+      console.log(opened.join()); })();"""
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True)
+    assert r.stdout.strip() == '15,51,111,231', r.stdout + r.stderr

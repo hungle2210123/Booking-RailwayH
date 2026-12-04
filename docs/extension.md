@@ -334,6 +334,11 @@ when something changed (+ toast "Danh sách nhắn vừa cập nhật").
 `_create_from_page` refused new guests as "vắng mặt". `page_status(lines)`: only a short status line counts (skips
 buttons / policy / questions: `_STATUS_SKIP`, `_STATUS_NOISE`). Test `test_english_page_buttons_and_policy_are_not_a_cancellation`.
 
+### 1.66 (owner Dec 4) — signed out = tries again by itself
+`hpWaitLogin` stopped all fetching until somebody opened Booking (15:33 → 21:14). `loginRetry` (background.js, from the 1-minute
+`pendingCheck`) opens Booking afresh 15 min after the sign-out, then 30 / 60 / 120 min later (4 a day, 6:00–23:00, not while the bot
+waits for the SMS code); the Tampermonkey script signs in, the normal run then fetches every missing guest. Still out → Zalo again.
+
 ### 1.65 (owner Dec 4) — new guests not fetched: English verification page
 Profile NgoTri signed out at 15:33; `auth.booking.com/u/mfa-phone-challenge` was in English, `verify.js` only knew the
 Vietnamese words → no SMS asked, `hpWaitLogin` (8 h) stopped every new-guest fetch. Now the page is known by its ADDRESS
