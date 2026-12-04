@@ -1288,6 +1288,16 @@ def test_deposit_book_every_deposit(client):
     assert 'nopEvery' in client.get('/chi-tieu').get_data(as_text=True)
 
 
+def test_only_money_handed_in_view(client):
+    """Owner Dec 4: "tách nộp tiền với ck ra để xem mỗi số tiền nộp thôi" — the deposits alone, no transfer and no minus row."""
+    nop = client.get('/api/moi/deposits?nop=1').get_json()['ck_rows']
+    book = [r for r in client.get('/api/moi/deposits').get_json()['all_rows'] if not r['ck']]
+    assert nop and sum(r['amount'] for r in nop) == sum(r['amount'] for r in book) and len(nop) == len(book)
+    assert all('💳' not in r['place'] and '➖' not in r['place'] for r in nop)
+    assert "M.depAll('nop')" in client.get('/moi').get_data(as_text=True)
+    assert "Chi.nopCk('nop')" in client.get('/chi-tieu').get_data(as_text=True)
+
+
 def test_transfer_history_view(client):
     """Owner Dec 3: a view with ONLY the transfers (whole history), phone + computer, same totals as the month table."""
     ck = client.get('/api/moi/deposits?ck=1').get_json()['ck_rows']

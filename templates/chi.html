@@ -51,6 +51,7 @@
   .three .in .v { color:#15803D; }
   .kseg { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:4px; }
   .kseg.k3 { grid-template-columns:repeat(3,minmax(0,1fr)); } .kseg.k3 button { font-size:13px; padding:0 4px; white-space:nowrap; }
+  .kseg.k4 { grid-template-columns:1fr .8fr 1fr 1.3fr; gap:6px; } #pNop .kseg.k4 button { font-size:12.5px; padding:0 2px; white-space:nowrap; }
   .kseg button { min-height:44px; border-radius:12px; border:1px solid #DDE1E7; background:#fff; font-weight:800; font-size:14px; color:var(--ink); }
   .kseg button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
   .kseg button.on.kin { background:#15803D; border-color:#15803D; }
@@ -402,7 +403,7 @@
   let month = '', J = null, D = null, F = { apt: null, payer: null, kind: null, day: null, todo: false, q: '', cat: null };
   const POTC = { tn: ['#2563EB', '#EFF4FF', 'TN'], chung: ['#8B5CF6', '#F5F0FF', '3C'] };
   const potVar = (k) => { const c = POTC[k] || ['#475569', '#F7F8FA', '•']; return `--pc:${c[0]};--pb:${c[1]}`; };
-  let NOP = '', NALL = false, NCKV = false, NAF = '';   // NCKV = only the transfers (ck_history.js)   // NAF = pot filter of "Tất cả các lần nộp"   // NALL = "Tất cả tháng" view of the deposit book (owner Dec 3)                // Nộp tiền tab: '' = all pots, else that pot alone
+  let NOP = '', NALL = false, NCKV = '', NAF = '';   // NCKV = 'ck' only the transfers / 'nop' only the money handed in (ck_history.js)   // NAF = pot filter of "Tất cả các lần nộp"   // NALL = "Tất cả tháng" view of the deposit book (owner Dec 3)                // Nộp tiền tab: '' = all pots, else that pot alone
   let TAB = location.hash === '#nop' ? 'nop' : location.hash === '#thong-ke' ? 'stat' : 'chi';
   // 🖥️ computer (owner Nov 24 "Nộp & Chi trên máy tính"): ≥1000px → 2 columns, the list as a table
   const WIDE = matchMedia('(min-width: 1000px)');
@@ -716,8 +717,8 @@
   function drawNop() {
     if (!D || !D.success) { $('pNop').innerHTML = '<div class="card mut">Chưa tải được sổ nộp tiền.</div>'; return; }
     const tot = D.pots.reduce((a, p) => a + p.total, 0);
-    const seg = `<div class="kseg k3" style="margin-top:12px"><button class="${NALL || NCKV ? '' : 'on'}" onclick="Chi.nopAll(false)">Theo tháng</button><button class="${NALL && !NCKV ? 'on' : ''}" onclick="Chi.nopAll(true)">Tất cả tháng</button><button class="${NCKV ? 'on' : ''}" onclick="Chi.nopCk()">Chuyển khoản</button></div>`;
-    if (NCKV) { $('pNop').innerHTML = seg + '<div id="ckH"></div>'; CkHist.mount($('ckH'), SHARE ? '/api/chi/nop?ck=1&t=' + encodeURIComponent(SHARE) : '/api/moi/deposits?ck=1'); return; }
+    const seg = `<div class="kseg k4" style="margin-top:12px"><button class="${NALL || NCKV ? '' : 'on'}" onclick="Chi.nopAll(false)">Theo tháng</button><button class="${NALL && !NCKV ? 'on' : ''}" onclick="Chi.nopAll(true)">Tất cả</button><button class="${NCKV === 'nop' ? 'on' : ''}" onclick="Chi.nopCk('nop')">Nộp tiền</button><button class="${NCKV === 'ck' ? 'on' : ''}" onclick="Chi.nopCk('ck')">Chuyển khoản</button></div>`;
+    if (NCKV) { $('pNop').innerHTML = seg + '<div id="ckH"></div>'; CkHist.mount($('ckH'), (SHARE ? '/api/chi/nop?t=' + encodeURIComponent(SHARE) + '&' : '/api/moi/deposits?') + NCKV + '=1'); return; }
     if (NALL) { $('pNop').innerHTML = seg + nopAllView(); return; }
     // Owner Dec 3: "chung quá … muốn bấm vào để xem chi tiết hơn, riêng biệt hơn" → tap a pot = that pot ALONE
     // (its own figures vs last month, its own list, its own 6 months). Tap it again / "Tất cả" = everything.
@@ -918,7 +919,7 @@
     if (SHARE) q.set('t', SHARE);
     const dq = new URLSearchParams(q);
     if (m === 'all') dq.delete('month');
-    if (m) NCKV = false;
+    if (m) NCKV = '';
     if (m) NALL = m === 'all';           // the deposit book has no "all months" view → this month
     const [a, b] = await Promise.all([
       fetch('/api/chi/list?' + q, { cache: 'no-store' }).then((r) => r.json()).catch(() => ({})),
@@ -1223,8 +1224,8 @@
   }
   window.Chi = {
     load, pick, share, tab, edit, add, nopEdit,
-    nopAll: (on) => { NALL = on; NCKV = false; drawNop(); },
-    nopCk: () => { NCKV = true; drawNop(); },
+    nopAll: (on) => { NALL = on; NCKV = ''; drawNop(); },
+    nopCk: (k) => { NCKV = k; drawNop(); },
     nopGo: (m) => { NALL = false; load(m); },
     nopAF: (k) => { NAF = NAF === k ? '' : k; const y = window.scrollY; drawNop(); window.scrollTo(0, y); },
     nopPot: (k) => { NOP = NOP === k ? '' : k; drawNop(); window.scrollTo({ top: $('pNop').offsetTop - 70, behavior: 'smooth' }); },

@@ -1246,6 +1246,11 @@ def moi_deposits():
         return jsonify({'success': True, 'id': i})
     if request.args.get('ck'):          # 💳 only the transfers, whole history (static/js/ck_history.js)
         return jsonify({'success': True, 'ck_rows': _dep_ck_rows(_xdb)})
+    if request.args.get('nop'):         # 💵 only the money handed in, no transfers (owner Dec 4) — same shape, same view
+        names = {k: n for k, n, _ in DEPOSIT_POTS}
+        return jsonify({'success': True, 'ck_rows': [
+            {'guest': names.get(r['pot'], r['pot']), 'day': r['day'], 'pot': r['pot'], 'amount': r['amount'],
+             'place': r['at'][:5] + (' · ' + r['note'] if r['note'] else '')} for r in _dep_book(_xdb) if not r['ck']]})
     month = request.args.get('month') or now.strftime('%Y-%m')
     try:
         start = datetime.strptime(month[:7] + '-01', '%Y-%m-%d')
