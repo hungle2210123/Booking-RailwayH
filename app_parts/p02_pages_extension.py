@@ -745,6 +745,11 @@ def booking_from_photo_parse():
               AND COALESCE(booking_status, '') NOT IN ('deleted')
               AND (:amt IS NULL OR ABS(COALESCE(room_amount, 0) - :amt) < 1000)"""),
             {'ci': p['checkin_date'], 'co': p['checkout_date'], 'amt': p.get('room_amount')}).fetchall()
+        if len(rows) == 1 and p.get('guest_name'):
+            # same dates + same price can be ANOTHER guest (same room type): one word of the name must agree
+            ex = _ext_existing(rows[0][0])
+            if ex and not _name_shares(p['guest_name'], ex['guest_name']):
+                rows = []
         if len(rows) != 1 and p.get('guest_name'):
             # price on the web differs (edited / collected amount): same dates + same guest name is that booking too.
             # The app header cuts long names ("Maheshwaran S…"), so every word read must START a word of the web name.
@@ -782,6 +787,14 @@ def _name_starts(read, web):
     have = fold(web)
     want = [w for w in fold(read) if len(w) >= 1]
     return bool(want) and len(want[0]) >= 3 and all(any(h.startswith(w) for h in have) for w in want)
+
+
+def _name_shares(read, web):
+    """False only when both names are readable and no word of one starts like a word of the other (3 letters)."""
+    from core.booking_page_parser import _fold
+    heads = lambda s: {w[:3] for w in re.sub(r'[^a-z ]', ' ', _fold(s or '')).split() if len(w) >= 2}
+    a, b = heads(read), heads(web)
+    return not a or not b or bool(a & b)
 
 
 def _photo_booking_by_name(name):

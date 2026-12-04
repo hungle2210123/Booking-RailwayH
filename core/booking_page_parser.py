@@ -14,7 +14,7 @@ extension shows the result for the user to check/fix before anything is saved.
 """
 import re
 import unicodedata
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from urllib.parse import urlparse, parse_qs
 
 
@@ -586,6 +586,43 @@ def parse_pulse_texts(texts):
     return out
 
 
+def _pulse_stay(run):
+    """(check-in, check-out) from the folded text after "Nhận phòng". Dec 2026 app: two columns, the check-out wraps under
+    other text ("T6, 4 thang 122026 CN, 6 thang Chua cho biet thoi gian 12 2026 … 2 dem") → the day of each column,
+    the month / year where they can be read, and the number of nights to complete or confirm the check-out."""
+    run = re.split(r'\d+\s*nguoi lon', run)[0]
+    n = re.search(r'\b(\d{1,2})\s*dem\b', run)
+    nights = int(n.group(1)) if n else None
+    days = [(int(m.group(1)), m.end()) for m in re.finditer(r'(?<!\d)(\d{1,2})\s*th\Sng\b', run)][:2]
+    if not days:
+        return None
+    month_year = re.compile(r'(?<![\d:.])(1[0-2]|0?[1-9])[\s,]*(20[2-9]\d)(?!\d)')
+    near = re.match(r'\s*(1[0-2]|0?[1-9])(?=\D|20[2-9]\d|$)', run[days[0][1]:])
+    pairs = [(int(a), int(b)) for a, b in month_year.findall(run)]
+    year = re.search(r'20[2-9]\d', run)
+    if near:
+        month = int(near.group(1))
+        year = next((y for m, y in pairs if m == month), int(year.group(0)) if year else date.today().year)
+    elif pairs:
+        month, year = pairs[0]
+    else:
+        return None
+    ci = _mk(year, month, days[0][0])
+    if not ci:
+        return None
+    co_day = days[1][0] if len(days) > 1 else None
+    by_nights = ci + timedelta(days=nights) if nights else None
+    if by_nights and (co_day is None or by_nights.day == co_day):
+        return ci, by_nights
+    if co_day:                                  # nights not read: the first such day after the check-in
+        co = _mk(year, month, co_day)
+        if not co or co <= ci:
+            co = _mk(year + month // 12, month % 12 + 1, co_day)
+        if co and co > ci:
+            return ci, co
+    return None
+
+
 def parse_pulse_text(text):
     lines = [re.sub(r'\s+', ' ', l).strip() for l in str(text or '').splitlines()]
     lines = [l for l in lines if l]
@@ -618,7 +655,9 @@ def parse_pulse_text(text):
         if not (2 <= len(n) <= 60) or bad in ('khac', 'tin nhan') or re.search(r'\d{3,}|trang chu|phong trong|dat phong', bad):
             return None
         return n
-    prop = next((i for i, f in enumerate(folded[:12]) if re.search(r'cozy|hanoi|homestay|old quarter|hostel', f)), None)
+    prop = next((i for i, f in enumerate(folded[:12]) if re.search(r'cozy|ha ?noi|homestay|old quarter|hostel', f)), None)
+    if prop is None:                                                # blue bar under the name (Dec 2026 app)
+        prop = next((i for i, f in enumerate(folded[:5]) if re.search(r'apartment|studio|suite', f)), None)
     if prop is not None:
         ptoks = lines[prop].split()
         while ptoks and (len(ptoks[-1]) <= 2 and not ptoks[-1].isalnum() or len(ptoks[-1]) == 1):   # "U)" share icon
@@ -626,6 +665,8 @@ def parse_pulse_text(text):
         out['property_name'] = _property_ok(' '.join(ptoks))
     if prop:
         for j in range(prop - 1, max(-1, prop - 3), -1):
+            if re.match(r'\W*\d{1,2}[:.]\d\d\b', lines[j]):         # the phone's status bar ("14:01 5G")
+                continue
             out['guest_name'] = _name(lines[j])
             if out['guest_name']:
                 break
@@ -650,6 +691,10 @@ def parse_pulse_text(text):
             found.append(dt)
     if len(found) >= 2 and found[1] > found[0]:
         out['checkin_date'], out['checkout_date'] = found[0].isoformat(), found[1].isoformat()
+    else:
+        stay = _pulse_stay(' '.join(folded[start:start + 12]))
+        if stay:
+            out['checkin_date'], out['checkout_date'] = stay[0].isoformat(), stay[1].isoformat()
 
     # Room: the line under "1 phòng" / "2 phòng"
     for i, f in enumerate(folded[:-1]):

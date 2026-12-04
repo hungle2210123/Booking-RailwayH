@@ -112,6 +112,38 @@ def test_pulse_call_dialog_phone(line, want):
     assert parse_pulse_text(line)['phone'] == want
 
 
+PULSE_DEC26 = """14:01 8) 5G GED
+‹ Jana Seppelt (4
+Ha Noi Apartment Thao
+O
+Thông tin của khách  Liên hệ khách. Gửi tin nhắn
+%s
+Ệ*~ 2 đêm Sofa Hoi Vu
+RQ 1 ngudi lớn
+1 phong
+Sofa Hoi Vu
+RQ 1người lớn
+Tổng quan gia
+Tổng gia tién dat phong VND 1.422.023
+Số tién được tinh hoa hồng VND 1.422.023
+Trangchủ Cácđặtphòng Phòngtrống Tin nhắn Khác"""
+
+
+@pytest.mark.parametrize('dates, ci, co', [
+    ('Nhận phòng Trả phòng\nT6, 4tháng 122026 _ CN, 6 thang\nChưa cho biết thời gian 122026', '2026-12-04', '2026-12-06'),
+    ('Nhan phong Tra phong\nT6, 4 thang 122026 _ CN, 6 thang\nChua cho biết thời gian 12 2026', '2026-12-04', '2026-12-06'),
+    ('Nhận phòng Trả phòng\nT5, 31 tháng CN, 2 tháng\n12 2026 1 2027\n14:00 - 15:00', '2026-12-31', '2027-01-02'),
+    ('Nhận phòng Trả phòng\nT2, 14 tháng 12 T4, 16 tháng\n2026 12 2026', '2026-12-14', '2026-12-16'),
+    ('Nhận phòng Trả phòng\nT6, 1 tháng 1 2027 CN, 3 tháng 1\nChưa cho biết thời gian 2027', '2027-01-01', '2027-01-03'),
+])
+def test_pulse_new_app_layout(dates, ci, co):
+    """Owner, Dec 4 2026: the Booking app's new booking screen — name, dates and listing were not read any more."""
+    from core.booking_page_parser import parse_pulse_text
+    p = parse_pulse_text(PULSE_DEC26 % dates)
+    assert (p['guest_name'], p['property_name'], p['listing']) == ('Jana Seppelt', 'Ha Noi Apartment Thao', 'Sofa Hoi Vu')
+    assert (p['checkin_date'], p['checkout_date'], p['room_amount']) == (ci, co, 1422023)
+
+
 def test_extension_alarms_not_restarted_on_every_wake():
     """Nov 22: 1.48 + 1.49 never loaded — background.js re-created its 5-minute self-update alarm at EVERY service
     worker wake (each minute), which restarts it, so it never fired. Repeating alarms go through ensureAlarm only."""

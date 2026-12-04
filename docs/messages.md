@@ -128,7 +128,9 @@ old Gemini image routes don't work), text → `POST /api/booking_from_photo/pars
 core/booking_page_parser.py: name = header line above the property name ("Cozy Studio Hanoi…"), never the bottom tab bar "Tin nhắn Khác"; first two "d tháng m yyyy" dates, room under
 "N phòng", "Tổng giá tiền đặt phòng", booking number after "Mã số đặt phòng" or a lone 10-digit number not starting
 with 0) → editable form (missing fields red) → `POST /api/booking_from_photo/save` = `_ext_save_one` (same rules as
-the extension). The booking number is usually in a second screenshot; when missing, a booking already on the web with the
+the extension). Dec 2026 app (new screen: name, blue bar = listing, two date columns whose check-out wraps, "2 đêm"): `_pulse_stay`.
+The guest's copy of the picture is cut under the total price (commission lines below).
+The booking number is usually in a second screenshot; when missing, a booking already on the web with the
 same dates + price (±1,000đ, exactly one) is taken (`matched`).
 Phone: a screenshot of the app's call dialog ("Gọi +84 90 … bằng", tap Liên hệ) adds the number — together with the
 booking screenshots, or alone later: name over the dialog → the one unfinished booking with that name

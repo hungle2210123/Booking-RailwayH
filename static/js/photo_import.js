@@ -126,7 +126,7 @@
     const o = sheet('THÊM ĐẶT PHÒNG', 'Từ ảnh chụp app Booking', `
       <div class="pi-steps"><div><b>1 · CHỤP</b>Màn hình đặt phòng trong app Booking (có thể 2 ảnh, thấy cả mã đặt phòng)</div>
         <div><b>2 · CHỌN / DÁN</b>Ảnh được đọc ngay trên máy, không gửi đi đâu</div><div><b>3 · KIỂM TRA</b>Xem lại các ô rồi bấm Lưu</div></div>
-      <div class="pi-note">📞 Có số điện thoại? Trong app bấm <b>Liên hệ</b> → chụp khung <b>"Gọi +84 …"</b> rồi thêm ảnh đó cùng lúc — web tự điền số.</div>
+      <div class="pi-note">📞 Có số điện thoại? Trong app bấm <b>Liên hệ khách</b> → chụp khung <b>"Gọi +84 …"</b> rồi thêm ảnh đó cùng lúc — web tự điền số.</div>
       <div class="pi-pick"><label class="pri">🖼 Chọn ảnh<input type="file" accept="image/*" multiple hidden></label><button type="button" class="paste">📋 Dán ảnh</button></div>
       <div class="pi-thumbs"></div><div class="pi-status"></div><div class="pi-form"></div>`);
     const add = async (files) => {
@@ -179,8 +179,11 @@
       if (!pick) return;
       const url = URL.createObjectURL(pick.s.file), img = new Image(); img.src = url; await img.decode();
       const k = Math.min(1, 1000 / img.naturalWidth);
-      const draw = (mask) => { const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-        const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+      // the guest's picture ends under the total price: the commission lines below it are never shown, even when the OCR missed them
+      const total = pick.s.lines.find((l) => /\bgia ti\S*n|^t\S{2,3} gia\b/.test(fold(l.text)) && /\d{3}/.test(l.text) && !/hoa hong|commission/.test(fold(l.text)));
+      const draw = (mask) => { const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k);
+        c.height = Math.round((mask && total ? Math.min(img.naturalHeight, total.bbox.y1 + (total.bbox.y1 - total.bbox.y0) * .5) : img.naturalHeight) * k);
+        const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, Math.round(img.naturalHeight * k));
         if (mask) pick.s.lines.filter((l) => /hoa hong|commission/.test(fold(l.text))).forEach((l) => { const b = l.bbox, px = x.getImageData(2, Math.max(0, Math.round(b.y0 * k)), 1, 1).data;
           x.fillStyle = `rgb(${px[0]},${px[1]},${px[2]})`; x.fillRect(0, b.y0 * k - 6, c.width, (b.y1 - b.y0) * k + 12); });
         return c.toDataURL('image/jpeg', 0.85); };
