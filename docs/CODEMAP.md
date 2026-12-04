@@ -652,7 +652,7 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - static/js/booking_card.js: 21 `roundRect` · 28 `wrap` · 45 `paint` · 118 `draw` · 128 `ensureCss` · 153 `getImage` · 168 `toPng` · 184 `open`
 
 ## static/js/ck_history.js
-- static/js/ck_history.js: 18 `draw`
+- static/js/ck_history.js: 28 `draw`
 
 ## static/js/journey.js
 - static/js/journey.js: 11 `css` · 115 `toast` · 123 `copyNow` · 135 `copyText` · 145 `fetchGuest` · 159 `open` · 180 `sheetOpened` · 192 `close`

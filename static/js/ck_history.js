@@ -11,10 +11,20 @@
   const dot = (p) => `<i style="display:inline-block;flex:none;width:9px;height:9px;border-radius:3px;background:${POT[p][1]}"></i>`;
   const WIDE = matchMedia('(min-width:1000px)');      // computer: months on the left, the open month's guests on the right
   WIDE.addEventListener('change', () => draw());
-  const row = (r) => `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid #F1F3F6;min-width:0">
-            <span style="width:40px;font-size:13px;color:#475569;font-variant-numeric:tabular-nums">${r.day.slice(8)}/${r.day.slice(5, 7)}</span>${dot(r.pot)}
-            <span style="flex:1;min-width:0"><b style="display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.guest)}</b><small style="font-size:12px;color:#64748B">${esc(r.place)}</small></span>
-            <b style="font-size:14px;font-variant-numeric:tabular-nums">${money(r.amount)}</b></div>`;
+  const wd = (d) => ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][new Date(d + 'T00:00:00Z').getUTCDay()];
+  const dm = (d) => d.slice(8) + '/' + d.slice(5, 7);
+  // phone: date (+ hour) | who | amount, one line each
+  const row = (r) => `<div style="display:flex;align-items:center;gap:10px;padding:11px 12px;border-top:1px solid #E7E9EE;min-width:0">
+            <span style="width:46px;flex:none;font-variant-numeric:tabular-nums"><b style="display:block;font-size:15px">${dm(r.day)}</b>${r.time ? `<small style="font-size:13px;color:#475569">${esc(r.time)}</small>` : ''}</span>
+            <span style="flex:1;min-width:0;border-left:1px solid #E7E9EE;padding-left:10px"><span style="display:flex;align-items:center;gap:6px">${dot(r.pot)}<b style="font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.guest)}</b></span>${r.place ? `<small style="font-size:12px;color:#64748B">${esc(r.place)}</small>` : ''}</span>
+            <b style="font-size:16px;font-variant-numeric:tabular-nums">${money(r.amount)}</b></div>`;
+  // computer: a real table, one line each, the amount right after the date + hour (owner Dec 4: side-by-side rows were hard to read)
+  const table = (L) => {
+    const td = 'padding:13px 16px;border-top:1px solid #E7E9EE;', th = 'padding:10px 16px;text-align:left;font-size:13px;font-weight:700;color:#475569;white-space:nowrap;', R = 'text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;';
+    return `<table style="width:100%;border-collapse:collapse;font-size:15px"><tr><th style="${th}">${S.nop ? 'Ngày nộp' : 'Ngày nhận phòng'}</th>${S.nop ? `<th style="${th}">Giờ nộp</th>` : ''}<th style="${th}${R}">Số tiền</th><th style="${th}padding-left:32px;width:55%">${S.nop ? 'Nộp vào sổ' : 'Khách'}</th></tr>`
+      + L.map((r, i) => `<tr style="background:${i % 2 ? '#F8FAFC' : '#fff'}"><td style="${td}white-space:nowrap"><b>${dm(r.day)}</b> <span style="color:#64748B;font-size:13px">${wd(r.day)}</span></td>${S.nop ? `<td style="${td}font-weight:700;font-variant-numeric:tabular-nums">${esc(r.time)}</td>` : ''}
+        <td style="${td}${R}font-size:18px;font-weight:800">${money(r.amount)}</td><td style="${td}padding-left:32px">${dot(r.pot)} <b style="margin-left:4px">${esc(r.guest)}</b>${r.place ? `<span style="color:#64748B;font-size:13px"> · ${esc(r.place)}</span>` : ''}</td></tr>`).join('') + '</table>';
+  };
   function draw() {
     const el = S.el; if (!el || !el.isConnected) return;
     if (!S.rows) { el.innerHTML = `<div style="padding:30px 0;text-align:center;color:#64748B;font-weight:700">${S.err ? 'Chưa tải được — bấm lại nút ' + (S.nop ? 'Nộp tiền.' : 'Chuyển khoản.') : 'Đang tải…'}</div>`; return; }
@@ -35,8 +45,8 @@
           <b style="font-size:15px;font-variant-numeric:tabular-nums">${money(sum(M))}</b><span style="width:14px;color:#64748B;font-size:12px">${W ? '›' : on ? '▲' : '▼'}</span></button>`
           + (on && !W ? M.map(row).join('') : '');
       }).join('') || `<div style="padding:24px;text-align:center;color:#64748B">${S.nop ? 'Chưa có lần nộp nào.' : 'Chưa có khách chuyển khoản.'}</div>`}</div></div>
-      ${W ? `<div style="background:#fff;border:1px solid #E7E9EE;border-radius:16px;overflow:hidden">${O.length ? `<div style="display:flex;justify-content:space-between;padding:14px 12px;background:#F1F4F8;font-size:15px;font-weight:800"><span>Tháng ${+S.open.slice(5)}/${S.open.slice(0, 4)} · ${O.length} ${U}</span><span>${money(sum(O))}</span></div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));column-gap:16px">${O.map(row).join('')}</div>` : `<div style="padding:24px;text-align:center;color:#64748B">Chọn một tháng để xem từng ${U}.</div>`}</div>` : ''}</div>`;
+      ${W ? `<div style="background:#fff;border:1px solid #E7E9EE;border-radius:16px;overflow:hidden">${O.length ? `<div style="display:flex;justify-content:space-between;padding:14px 16px;background:#F1F4F8;font-size:15px;font-weight:800"><span>Tháng ${+S.open.slice(5)}/${S.open.slice(0, 4)} · ${O.length} ${U}</span><span>${money(sum(O))}</span></div>
+        ${table(O)}` : `<div style="padding:24px;text-align:center;color:#64748B">Chọn một tháng để xem từng ${U}.</div>`}</div>` : ''}</div>`;
   }
   window.CkHist = {
     mount(el, url) {          // draws what is known at once, then the fresh list
