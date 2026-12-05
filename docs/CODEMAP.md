@@ -446,7 +446,7 @@ _p19_diem_danh — 📋 Điểm danh lớp học (owner, Dec 5 2026: "file đi�
 - app_parts/p19_diem_danh.py:587 `dd_books_api` ← `/api/sodd` POST — {action: list | create (name, teacher, students[], one_by_one) | rename (id, name, teacher) | newlink (id) |
 - app_parts/p19_diem_danh.py:622 `dd_books_page` ← `/so-diem-danh`
 
-## app_parts/p20_khoa.py (236 lines)
+## app_parts/p20_khoa.py (238 lines)
 _p20_khoa — 🔒 Khóa web quản lý bằng mã PIN (owner, Dec 5 2026: "làm sao để những phần này [trang Điểm danh] không thể nào_
 - app_parts/p20_khoa.py:26 `_hp_lock_on`
 - app_parts/p20_khoa.py:32 `_hp_open_path`
@@ -454,11 +454,11 @@ _p20_khoa — 🔒 Khóa web quản lý bằng mã PIN (owner, Dec 5 2026: "làm
 - app_parts/p20_khoa.py:43 `hp_key_ok`
 - app_parts/p20_khoa.py:51 `_hp_grant`
 - app_parts/p20_khoa.py:65 `_hp_note_denied`
-- app_parts/p20_khoa.py:79 `_hp_safe_next`
-- app_parts/p20_khoa.py:85 `_hp_gate`
-- app_parts/p20_khoa.py:116 `_hp_inject`
-- app_parts/p20_khoa.py:172 `hp_khoa_page` ← `/khoa`
-- app_parts/p20_khoa.py:188 `hp_khoa_api` ← `/api/khoa` POST — {action: open (pin) | forgot | reset (code, pin) | lock | lock_others}.
+- app_parts/p20_khoa.py:81 `_hp_safe_next`
+- app_parts/p20_khoa.py:87 `_hp_gate`
+- app_parts/p20_khoa.py:118 `_hp_inject`
+- app_parts/p20_khoa.py:174 `hp_khoa_page` ← `/khoa`
+- app_parts/p20_khoa.py:190 `hp_khoa_api` ← `/api/khoa` POST — {action: open (pin) | forgot | reset (code, pin) | lock | lock_others}.
 
 ## core/__init__.py (3 lines)
 

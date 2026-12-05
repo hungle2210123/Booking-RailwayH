@@ -78,3 +78,15 @@ def test_lock_is_off_locally_and_by_switch(client, app, app_module, monkeypatch)
     assert not app_module._hp_lock_on()
     monkeypatch.setenv('HP_LOCK', '1')
     assert app_module._hp_lock_on()
+
+
+def test_extension_reset_keeps_the_pin_key():
+    """Owner Dec 6 ("mỗi lần vào đều phải nhập pin à bất tiện"): the extension's sign-out fix clears ALL website data of
+    its Chrome profile — it must keep the hotel web's own data (the hp_key device cookie), or that PC asks for the PIN again."""
+    import pathlib, re, json
+    root = pathlib.Path(__file__).resolve().parents[1] / 'chrome_extension'
+    js = (root / 'background.js').read_text(encoding='utf-8')
+    body = js[js.index('async function cookieReset()'):js.index("chrome.alarms.onAlarm.addListener")]
+    assert 'excludeOrigins: keep' in body and 'new URL((await settings()).server).origin' in body
+    ver = json.loads((root / 'manifest.json').read_text(encoding='utf-8'))['version']
+    assert re.search(r"const BG_VER = '" + re.escape(ver) + "'", js)

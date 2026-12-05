@@ -334,6 +334,11 @@ when something changed (+ toast "Danh sách nhắn vừa cập nhật").
 `_create_from_page` refused new guests as "vắng mặt". `page_status(lines)`: only a short status line counts (skips
 buttons / policy / questions: `_STATUS_SKIP`, `_STATUS_NOISE`). Test `test_english_page_buttons_and_policy_are_not_a_cancellation`.
 
+### 1.69 (owner Dec 6) — the sign-out data clear keeps the hotel web's own data
+The web is PIN-locked since Dec 5 (p20): each browser keeps a device cookie `hp_key`. `cookieReset` (1.54, clears ALL
+website data of the profile after a Booking sign-out loop) now passes `excludeOrigins: [server origin]`, so that Chrome
+profile is not asked for the PIN again after each reset. Booking's data is still cleared completely.
+
 ### 1.68 (owner Dec 5) — 📥 + Khách hôm nay (by hand when the automatic fetch did not get it)
 Two buttons "Khách hôm nay" / "Khách ngày mai" (`Mai.html`, slots `mai_req0` / `mai_req1`); amber line = mails of bookings for today not
 in the app (`_mai_missing`). The buttons also work while `hpWaitLogin` / `hpBlockUntil` stop the automatic fetching.

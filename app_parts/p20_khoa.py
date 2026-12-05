@@ -63,6 +63,8 @@ def _hp_grant(_xdb, resp):
 
 
 def _hp_note_denied(_xdb, p):
+    if app.config.get('HP_LOCK_FORCE') is not None:  # the tests' own 401s are not real visitors
+        return
     now = time.time()
     if now - _HP_DENIED_AT.get(p, 0) < 600:          # one note per path per 10 minutes and worker
         return

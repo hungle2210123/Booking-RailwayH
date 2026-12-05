@@ -220,7 +220,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.68.0';
+const BG_VER = '1.69.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -414,7 +414,11 @@ async function cookieReset() {
     // 1.54 (owner Nov 25: profile NgoTri kept being signed out even after clearing booking.com's cookies; clearing ALL the
     // profile's data fixed it — "cứ xóa toàn bộ cookie là tốt nhất"): every website's data of THIS profile, all time.
     // Only web pages (unprotectedWeb): extensions keep their own storage (Tampermonkey's saved account, this extension).
-    await chrome.browsingData.remove({ since: 0, originTypes: { unprotectedWeb: true } }, {
+    // 1.69 (owner Dec 6: the web is PIN-locked since Dec 5, "mỗi lần vào đều phải nhập pin à bất tiện"): the hotel web's
+    // own data (its 'hp_key' device cookie) is kept — clearing it asked this PC for the PIN again after every reset.
+    let keep = [];
+    try { keep = [new URL((await settings()).server).origin]; } catch (e) {}
+    await chrome.browsingData.remove({ since: 0, originTypes: { unprotectedWeb: true }, ...(keep.length ? { excludeOrigins: keep } : {}) }, {
       cookies: true, localStorage: true, cacheStorage: true, indexedDB: true, cache: true, serviceWorkers: true,
       fileSystems: true, webSQL: true });
   } catch (e) {}
