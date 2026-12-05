@@ -14,6 +14,10 @@ nothing of the hotel is read or shown, own tables, own page.
   then tap the exceptions; Hủy buổi with Hoàn tác; note per lesson) · **Bảng tháng** (grid like the sheet, tap a cell)
   · **Tổng kết** (lessons taught/cancelled, attendance %, "Cần chú ý" = ≥2 vắng or ≥3 muộn, Excel, copy text for Zalo,
   lesson log) · **Lớp học** (add / edit / order classes, paste a list of students, all-time totals per student).
+- ⚡ Quick add (owner Dec 5 "thêm học sinh mới … nhanh gọn nhất"): "＋ Thêm học viên" under every class (Điểm danh AND
+  Lớp học tabs) → type a name → Enter → added, the field stays open + focused for the next name (the card is patched around
+  the field, never re-rendered — iOS would drop the keyboard). A pasted list (one per line, "1." stripped) adds all at once.
+  Same name as a student who left ("Nghỉ") → that student comes back with the history (`/api/dd/student`, `_dd_add_students`).
 - Every change is shown at once and queued in localStorage (`dd_q_*`) → sent in order, retried every 6 s / when online.
 - Excel `/api/dd/excel?m=YYYY-MM` (`dd_excel_bytes`): sheet "Điểm danh" in her old layout + "Tổng kết" + "Nhật ký buổi học".
 - Data copied on Dec 5 from her sheet screenshot (Com 10, V26.24, Com 11, V26.37, DEMO 36; marks 1–5/12).

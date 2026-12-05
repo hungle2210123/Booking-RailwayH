@@ -266,15 +266,49 @@ def dd_class():
             if sn:
                 _xdb.session.execute(text("UPDATE dd_students SET name = :n, archived = :a WHERE id = :s AND class_id = :c"),
                                      {'n': sn, 'a': bool(s.get('archived')), 's': int(s['id']), 'c': cid})
-    nxt = _xdb.session.execute(text("SELECT COALESCE(MAX(sort), 0) FROM dd_students WHERE class_id = :c"), {'c': cid}).scalar()
-    for n in (d.get('add') or [])[:60]:
-        n = re.sub(r'^\s*\d+[.)\-\s]+', '', str(n or '')).strip()[:120]       # "1. Kim Chi" → "Kim Chi"
-        if n:
-            nxt += 1
-            _xdb.session.execute(text("INSERT INTO dd_students (class_id, name, sort) VALUES (:c, :n, :o)"),
-                                 {'c': cid, 'n': n, 'o': nxt})
+    _dd_add_students(_xdb, cid, d.get('add'))
     _xdb.session.commit()
     return jsonify({'success': True, 'id': cid})
+
+
+def _dd_add_students(_xdb, cid, names):
+    """Add students at the end of the class; an archived ("Nghỉ") student of the same name comes back instead of a copy."""
+    nxt = _xdb.session.execute(text("SELECT COALESCE(MAX(sort), 0) FROM dd_students WHERE class_id = :c"), {'c': cid}).scalar()
+    out = []
+    for n in (names or [])[:60]:
+        n = re.sub(r'^\s*\d+[.)\-\s]+', '', str(n or '')).strip()[:120]       # "1. Kim Chi" → "Kim Chi"
+        if not n:
+            continue
+        nxt += 1
+        old = _xdb.session.execute(text("SELECT id FROM dd_students WHERE class_id = :c AND archived AND lower(name) = lower(:n) "
+                                        "ORDER BY id LIMIT 1"), {'c': cid, 'n': n}).scalar()
+        if old:
+            _xdb.session.execute(text("UPDATE dd_students SET archived = FALSE, sort = :o WHERE id = :s"), {'o': nxt, 's': old})
+            out.append((old, True))
+        else:
+            out.append((_xdb.session.execute(text("INSERT INTO dd_students (class_id, name, sort) VALUES (:c, :n, :o) RETURNING id"),
+                                             {'c': cid, 'n': n, 'o': nxt}).scalar(), False))
+    return out
+
+
+@app.route('/api/dd/student', methods=['POST'])
+def dd_student():
+    """⚡ Quick add from a class card (owner Dec 5: "thêm học sinh mới … thao tác nhanh gọn nhất"): {c, add: ['tên', …]}
+    → the students as the page shows them (with their all-time totals — a student who came back keeps the history)."""
+    _xdb, d, err = _dd_req()
+    if err:
+        return err
+    cid = int(d.get('c') or 0)
+    if not _xdb.session.execute(text("SELECT 1 FROM dd_classes WHERE id = :c"), {'c': cid}).fetchone():
+        return jsonify({'success': False, 'error': 'Không thấy lớp này'}), 400
+    added = _dd_add_students(_xdb, cid, d.get('add'))
+    if not added:
+        return jsonify({'success': False, 'error': 'Chưa có tên học viên'}), 400
+    _xdb.session.commit()
+    back = {i for i, b in added if b}
+    k = next(c for c in _dd_classes(_xdb) if c['id'] == cid)
+    ids = [i for i, _b in added]
+    return jsonify({'success': True, 'students': [{**s, 'back': s['id'] in back} for s in k['students'] if s['id'] in ids]})
 
 
 @app.route('/api/dd/order', methods=['POST'])

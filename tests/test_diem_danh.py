@@ -87,6 +87,15 @@ def test_attendance_flow(client, db, tok):
         k = next(c2 for c2 in client.get(f'/api/dd/data?t={tok}').get_json()['classes'] if c2['id'] == cid)
         assert k['archived'] and k['name'] == 'ZZ TEST Com 2' and k['students'][2]['archived'] and k['students'][2]['name'] == 'ZZ Chi 2'
         assert k['students'][0]['all'] == {'P': 1, 'L': 0, 'A': 0}
+        # ⚡ quick add (owner Dec 5 "thêm học sinh mới … nhanh gọn nhất"): names at the end, numbering stripped,
+        # a student who left ("Nghỉ") with the same name comes back with the history instead of a copy
+        q = P('/api/dd/student', c=cid, add=['3. ZZ Dũng', 'zz chi 2'])
+        assert q['success'] and sorted((x['name'], x['back']) for x in q['students']) == [('ZZ Chi 2', True), ('ZZ Dũng', False)]
+        k = next(c2 for c2 in client.get(f'/api/dd/data?t={tok}').get_json()['classes'] if c2['id'] == cid)
+        assert [s['name'] for s in k['students'] if not s['archived']] == ['ZZ An', 'ZZ Bình', 'ZZ Dũng', 'ZZ Chi 2']
+        assert len(k['students']) == 4
+        assert not P('/api/dd/student', c=cid, add=['  '])['success']
+        assert not P('/api/dd/student', c=999999999, add=['ZZ X'])['success']
     finally:
         if cid:
             for t in ('dd_marks', 'dd_sessions', 'dd_students'):

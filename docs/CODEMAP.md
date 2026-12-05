@@ -414,7 +414,7 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - app_parts/p18_chi.py:992 `chi_photo` ← `/api/chi/photo/<int:rid>` POST — ✏️ Sửa → 📎 add / change the transfer picture of one item (multipart 'image'; remove=1 takes it away).
 - app_parts/p18_chi.py:1011 `chi_bot` ← `/api/chi/bot` POST — token (getMe → setWebhook) · open (30 min: new people may connect) · remove a chat · off.
 
-## app_parts/p19_diem_danh.py (451 lines)
+## app_parts/p19_diem_danh.py (485 lines)
 _p19_diem_danh — 📋 Điểm danh lớp học (owner, Dec 5 2026: "file điểm danh [Google Sheet 'Class Attendance_Cô Linh'] quá_
 - app_parts/p19_diem_danh.py:19 `_dd_ensure`
 - app_parts/p19_diem_danh.py:41 `_dd_token`
@@ -433,10 +433,12 @@ _p19_diem_danh — 📋 Điểm danh lớp học (owner, Dec 5 2026: "file đi�
 - app_parts/p19_diem_danh.py:202 `dd_session` ← `/api/dd/session` POST — {c, d, state?: 'ok' | 'huy' | '' (remove), note?} — 'huy' (Hủy buổi) clears that day's marks of the class.
 - app_parts/p19_diem_danh.py:231 `_dd_days_text`
 - app_parts/p19_diem_danh.py:236 `dd_class` ← `/api/dd/class` POST — Add / change a class: {id?, name, course, days: [0=Thứ 2 … 6=CN], time, archived?, delete?,
-- app_parts/p19_diem_danh.py:281 `dd_order` ← `/api/dd/order` POST — {ids: [class ids in the new order]} or {class: id, students: [student ids in order]}.
-- app_parts/p19_diem_danh.py:298 `dd_settings_save` ← `/api/dd/settings` POST — {teacher?, title?} · {new_link: true} → a new secret link (the old one stops working).
-- app_parts/p19_diem_danh.py:319 `dd_excel_bytes`
-- app_parts/p19_diem_danh.py:444 `dd_excel` ← `/api/dd/excel`
+- app_parts/p19_diem_danh.py:274 `_dd_add_students` — Add students at the end of the class; an archived ("Nghỉ") student of the same name comes back instead of a co
+- app_parts/p19_diem_danh.py:295 `dd_student` ← `/api/dd/student` POST — ⚡ Quick add from a class card (owner Dec 5: "thêm học sinh mới … thao tác nhanh gọn nhất"): {c, add: ['tên', …
+- app_parts/p19_diem_danh.py:315 `dd_order` ← `/api/dd/order` POST — {ids: [class ids in the new order]} or {class: id, students: [student ids in order]}.
+- app_parts/p19_diem_danh.py:332 `dd_settings_save` ← `/api/dd/settings` POST — {teacher?, title?} · {new_link: true} → a new secret link (the old one stops working).
+- app_parts/p19_diem_danh.py:353 `dd_excel_bytes`
+- app_parts/p19_diem_danh.py:478 `dd_excel` ← `/api/dd/excel`
 
 ## core/__init__.py (3 lines)
 
@@ -740,13 +742,13 @@ _p19_diem_danh — 📋 Điểm danh lớp học (owner, Dec 5 2026: "file đi�
 - templates/desk.html: 1256 `D.revApt` · 1257 `D.goDay` · 1258 `drawRevCharts` · 1281 `renderDrawer` · 1287 `guestCard` · 1348 `dayPanel` · 1369 `renderModal` · 1459 `D.mset`
 - templates/desk.html: 1460 `D.extOpen`
 
-## templates/diem_danh.html (704 lines)
-- templates/diem_danh.html: 196 `setSync` · 202 `flush` · 220 `studentsOf` · 221 `clearMarks` · 222 `tidy` · 226 `applyOp` · 243 `act` · 249 `load`
-- templates/diem_danh.html: 263 `api` · 269 `reloadAll` · 277 `toast` · 284 `openSheet` · 295 `closeSheet` · 299 `studsFor` · 300 `cardState` · 308 `classesForDay`
-- templates/diem_danh.html: 314 `classesInMonth` · 315 `loading` · 321 `cardHTML` · 351 `daySummary` · 356 `renderToday` · 374 `grow` · 375 `refreshCard` · 382 `saveNote`
-- templates/diem_danh.html: 388 `onToday` · 426 `monthBar` · 429 `gridHTML` · 455 `scrollToToday` · 460 `renderMonth` · 473 `refreshGrid` · 480 `onMonth` · 509 `monthStats`
-- templates/diem_danh.html: 532 `renderReport` · 552 `reportText` · 565 `copyText` · 571 `excel` · 586 `onReport` · 593 `classRow` · 602 `renderClasses` · 614 `classForm`
-- templates/diem_danh.html: 647 `onClasses` · 665 `setTab` · 670 `render`
+## templates/diem_danh.html (766 lines)
+- templates/diem_danh.html: 203 `setSync` · 209 `flush` · 227 `studentsOf` · 228 `clearMarks` · 229 `tidy` · 233 `applyOp` · 250 `act` · 256 `load`
+- templates/diem_danh.html: 270 `api` · 276 `reloadAll` · 284 `toast` · 291 `openSheet` · 302 `closeSheet` · 306 `studsFor` · 307 `cardState` · 315 `classesForDay`
+- templates/diem_danh.html: 321 `classesInMonth` · 322 `loading` · 328 `cardHTML` · 358 `daySummary` · 363 `renderToday` · 381 `grow` · 382 `refreshCard` · 389 `saveNote`
+- templates/diem_danh.html: 395 `onToday` · 433 `monthBar` · 436 `gridHTML` · 462 `scrollToToday` · 467 `renderMonth` · 480 `refreshGrid` · 487 `onMonth` · 516 `monthStats`
+- templates/diem_danh.html: 539 `renderReport` · 559 `reportText` · 572 `copyText` · 578 `excel` · 593 `onReport` · 600 `classRow` · 610 `renderClasses` · 622 `classForm`
+- templates/diem_danh.html: 655 `onClasses` · 673 `addRowHTML` · 679 `swapAddRow` · 680 `patchCard` · 685 `submitAdd` · 708 `onAdd` · 716 `setTab` · 721 `render`
 
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`

@@ -72,6 +72,13 @@ main{max-width:1180px;margin:0 auto;padding:12px 12px calc(92px + var(--sb))}
 .huybox{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--Cbg);border-radius:12px;padding:10px 12px;color:#374151}
 .note{width:100%;margin-top:10px;border:1px dashed #d4d4d0;border-radius:12px;padding:9px 11px;resize:none;background:#fcfcfb;min-height:42px;line-height:1.35}
 .note:focus{outline:none;border-style:solid;border-color:#9ca3af;background:#fff}
+.rows:empty{border:0}
+.addbtn{display:block;width:100%;text-align:left;border:0;background:none;color:var(--mut);font-weight:650;font-size:15px;padding:11px 2px 3px}
+.addbtn:active{color:var(--ink)}
+.addrow{display:flex;gap:6px;align-items:flex-start;padding-top:9px}
+.addrow textarea{flex:1;min-width:0;border:1.5px solid var(--ink);border-radius:11px;padding:9px 11px;resize:none;min-height:42px;line-height:1.35;background:#fff}
+.addrow textarea:focus{outline:none}.addrow .btn{height:42px}.addrow.busy textarea{opacity:.55}
+.addwrap{padding:0 13px 10px}
 .other{margin:16px 2px}.oh{font-size:13.5px;color:var(--mut);margin-bottom:8px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-weight:600;font-size:14.5px}
@@ -142,7 +149,7 @@ details.arch{margin:10px 2px}details.arch summary{color:var(--mut);font-weight:6
 .wdp button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .fs{display:flex;gap:6px;margin:6px 0}.fs input{flex:1;border:1px solid #d4d4d0;border-radius:10px;padding:9px 11px}
 .fs.arc input{color:#9ca3af;text-decoration:line-through}.fs button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 12px;font-size:14px;font-weight:600}
-#toast{position:fixed;left:50%;bottom:calc(84px + var(--sb));transform:translateX(-50%) translateY(20px);background:#111;color:#fff;border-radius:14px;
+#toast{position:fixed;left:50%;top:calc(var(--st) + 70px);transform:translateX(-50%) translateY(-14px);background:#111;color:#fff;border-radius:14px;
  padding:11px 14px;font-size:15px;z-index:60;opacity:0;pointer-events:none;transition:all .18s;display:flex;gap:14px;align-items:center;max-width:92vw}
 #toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}#toast button{border:0;background:none;color:#fbbf24;font-weight:700;padding:0}
 .spin{text-align:center;color:var(--mut);padding:50px 0}
@@ -182,7 +189,7 @@ const dm = s => { const d = parse(s); return d.getDate() + '/' + (d.getMonth() +
 const monthDays = ym => { const p = ym.split('-').map(Number), n = new Date(p[0], p[1], 0).getDate(); return Array.from({length: n}, (_, i) => ym + '-' + pad(i + 1)); };
 const ymLabel = ym => 'Tháng ' + Number(ym.slice(5)) + '/' + ym.slice(0, 4);
 
-const S = {tab: localStorage.getItem('dd_tab') || 'today', day: todayISO(), month: ymOf(todayISO()), filter: 'all', closed: {}, extra: {}};
+const S = {tab: localStorage.getItem('dd_tab') || 'today', day: todayISO(), month: ymOf(todayISO()), filter: 'all', closed: {}, extra: {}, adding: {}};
 let CL = [], SET = {teacher: 'Cô Linh', title: 'Điểm danh lớp'};
 const cache = {};
 
@@ -333,7 +340,7 @@ function cardHTML(k, d, c) {
   if (state === 'huy') {
     body = '<div class="huybox"><span>Buổi học này đã <b>hủy</b>.</span><button class="btn sm" data-act="unhuy">Bỏ hủy</button></div>';
   } else if (!st.length) {
-    body = '<div class="qa"><button class="btn big ' + (s ? 'on-ok' : 'taught') + '" data-act="taught">' + (s ? '✓ Đã dạy buổi này' : 'Đánh dấu đã dạy') + '</button><button class="btn" data-act="huy">Hủy buổi</button></div>';
+    body = '<div class="qa"><button class="btn big ' + (s ? 'on-ok' : 'taught') + '" data-act="taught">' + (s ? '✓ Đã dạy buổi này' : 'Đánh dấu đã dạy') + '</button><button class="btn" data-act="huy">Hủy buổi</button></div><div class="rows"></div>' + addRowHTML(k.id);
   } else {
     body = '<div class="qa">' + (nMarked === st.length ? '<span class="qdone">✓ Đã điểm danh xong</span>' :
       '<button class="btn big allp" data-act="allp">✓ ' + (nMarked ? 'Còn lại có mặt' : 'Cả lớp có mặt') + '</button>') + '<button class="btn" data-act="huy">Hủy buổi</button></div><div class="rows">' +
@@ -341,7 +348,7 @@ function cardHTML(k, d, c) {
         const v = val(x);
         return '<div class="sr v' + v + '" data-s="' + x.id + '"><span class="no">' + (i + 1) + '</span><span class="nm">' + esc(x.name) + '</span><div class="seg">' +
           ['P', 'L', 'A'].map(m => '<button class="b b' + m + (v === m ? ' on' : '') + '" data-act="m" data-v="' + m + '">' + SEG[m] + '</button>').join('') + '</div></div>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' + addRowHTML(k.id);
   }
   const note = s ? s.note : '';
   body += '<textarea class="note" rows="1" placeholder="📝 Ghi chú buổi học: bài đã dạy, bài tập, lý do vắng…">' + esc(note) + '</textarea>';
@@ -597,7 +604,8 @@ function classRow(k, i, n) {
     esc([k.course, sched, k.time, live.length + ' học viên'].filter(Boolean).join(' · ')) + '</div></div>' +
     (i >= 0 ? '<div class="ord"><button data-act="up"' + (i === 0 ? ' disabled' : '') + ' aria-label="Lên">↑</button><button data-act="down"' + (i === n - 1 ? ' disabled' : '') + ' aria-label="Xuống">↓</button></div>' : '') +
     '<button class="btn sm" data-act="edit">Sửa</button></div>' +
-    (live.length ? '<div class="studs">' + live.map(s => '<div class="st"><span>' + esc(s.name) + '</span><span class="tot"><b class="cP">' + s.all.P + '</b> có · <b class="cL">' + s.all.L + '</b> muộn · <b class="cA">' + s.all.A + '</b> vắng</span></div>').join('') + '</div>' : '') + '</section>';
+    '<div class="studs">' + live.map(s => '<div class="st"><span>' + esc(s.name) + '</span><span class="tot"><b class="cP">' + s.all.P + '</b> có · <b class="cL">' + s.all.L + '</b> muộn · <b class="cA">' + s.all.A + '</b> vắng</span></div>').join('') + '</div>' +
+    (k.archived ? '' : '<div class="addwrap">' + addRowHTML(k.id) + '</div>') + '</section>';
 }
 function renderClasses() {
   const c = cache[S.month];
@@ -661,9 +669,52 @@ async function onClasses(a, b) {
   }
 }
 
+// ── ⚡ Thêm học viên nhanh: "+ Thêm học viên" under every class → type a name → Enter → the next one (keyboard stays up) ──
+function addRowHTML(cid) {
+  return S.adding[cid]
+    ? '<div class="addrow"><textarea rows="1" class="addin" enterkeyhint="next" autocapitalize="words" autocomplete="off" spellcheck="false" placeholder="Tên học viên mới…"></textarea>' +
+      '<button class="btn sm pri" data-act="addgo">Thêm</button><button class="btn sm" data-act="addx" aria-label="Đóng">✕</button></div>'
+    : '<button class="addbtn" data-act="addopen">＋ Thêm học viên</button>';
+}
+function swapAddRow(el, cid) { const w = document.createElement('div'); w.innerHTML = addRowHTML(cid); const n = w.firstElementChild; el.replaceWith(n); return n; }
+function patchCard(card, html, sels) {           // replace parts of a card, never the add row (it holds the keyboard)
+  const w = document.createElement('div'); w.innerHTML = html; const nw = w.firstElementChild;
+  sels.forEach(q => { const a = card.querySelector(q), b = nw.querySelector(q); if (a && b) a.replaceWith(b); });
+  card.className = nw.className;
+}
+async function submitAdd(t) {
+  const row = t.closest('.addrow'), card = t.closest('.card[data-c]'), cid = +card.dataset.c, k = CL.find(x => x.id === cid);
+  const names = t.value.split(/[\n;]+/).map(x => x.replace(/^\s*\d+[.)\-\s]+/, '').trim()).filter(Boolean);
+  if (!names.length || row.classList.contains('busy')) { t.focus(); return; }
+  const same = names.filter(n => k.students.some(x => !x.archived && x.name.toLowerCase() === n.toLowerCase()));
+  if (same.length && !confirm('Lớp ' + k.name + ' đã có: ' + same.join(', ') + '.\nVẫn thêm người trùng tên?')) { t.focus(); return; }
+  const keep = t.value; t.value = ''; grow(t); t.focus();
+  row.classList.add('busy');
+  try {
+    const j = await api('/api/dd/student', {c: cid, add: names});
+    j.students.forEach(x => { k.students = k.students.filter(y => y.id !== x.id); k.students.push(x); });
+    k.students.sort((a, b) => (a.archived - b.archived) || (a.sort - b.sort) || (a.id - b.id));
+    if (S.tab === 'today') {
+      patchCard(card, cardHTML(k, S.day, cache[ymOf(S.day)]), ['.ch', '.qa', '.rows']);
+      const sum = document.getElementById('dsum'); if (sum) sum.textContent = daySummary(S.day, cache[ymOf(S.day)]);
+    } else patchCard(card, classRow(k, 0, 1), ['.cm', '.studs']);
+    const back = j.students.filter(x => x.back).map(x => x.name);
+    toast('✓ Đã thêm ' + j.students.map(x => x.name).join(', ') + (back.length ? ' · ' + back.join(', ') + ' học lại (giữ lịch sử cũ)' : ''));
+  } catch (e) {
+    if (!t.value) t.value = keep;
+    toast('⚠ ' + e.message);
+  } finally { row.classList.remove('busy'); }
+}
+function onAdd(a, b) {
+  const card = b.closest('.card[data-c]'), cid = +card.dataset.c;
+  if (a === 'addopen') { S.adding[cid] = true; swapAddRow(b, cid).querySelector('textarea').focus(); }
+  else if (a === 'addx') { S.adding[cid] = false; swapAddRow(b.closest('.addrow'), cid); }
+  else if (a === 'addgo') submitAdd(b.closest('.addrow').querySelector('textarea'));
+}
+
 // ── tabs + events ────────────────────────────────────────────────────────────────────────────────────────────────
 function setTab(t) {
-  S.tab = t; localStorage.setItem('dd_tab', t);
+  S.tab = t; S.adding = {}; localStorage.setItem('dd_tab', t);
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   window.scrollTo(0, 0); render();
 }
@@ -674,13 +725,24 @@ document.getElementById('tabs').addEventListener('click', e => { const b = e.tar
 V.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const a = b.dataset.act;
+  if (a.startsWith('add') && a !== 'addclass') return onAdd(a, b);
   if (S.tab === 'today') onToday(a, b);
   else if (S.tab === 'month') onMonth(a, b);
   else if (S.tab === 'report') onReport(a, b);
   else onClasses(a, b);
 });
+V.addEventListener('keydown', e => {
+  const t = e.target;
+  if (t.matches('textarea.addin') && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submitAdd(t); }
+  else if (t.matches('textarea.addin') && e.key === 'Escape') onAdd('addx', t);
+});
 V.addEventListener('input', e => {
   const t = e.target;
+  if (t.matches('textarea.addin')) {
+    grow(t);
+    if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') submitAdd(t);    // a keyboard whose Enter skips keydown
+    return;
+  }
   if (t.matches('textarea.note')) { grow(t); clearTimeout(t._tm); t._tm = setTimeout(() => saveNote(t), 1200); }
 });
 V.addEventListener('change', e => {
