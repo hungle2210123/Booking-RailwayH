@@ -18,6 +18,8 @@ https://web-production-8f671.up.railway.app — **push straight to main** ("git 
   p03 phone, AI reply, screenshots, journey, Thu tiền, /tin-nhanh · p04-p13 the APIs the new apps / extension still call
   (booking, placement, templates, rooms, translate …) · p15 **/moi** + **/may-tinh** (`docs/moi.md`) · p16 staff (Zalo bot) · p17 Booking mails → alerts (Gmail script) · p18 **/chi-tieu**: receipt pictures sent to a
   3rd Zalo bot "Chi tiêu" → Gemini reads amount/time/receiver → `chi_receipts` + monthly totals (`docs/messages.md`).
+  p19 **/diem-danh/<secret>** = attendance of the owner's girlfriend's PTE classes (Cô Linh) — NOT hotel: own `dd_*` tables,
+  secret link in moi_settings `dd_token`, Excel = her old sheet's layout (`docs/diem_danh.md`).
 - `core/`: `journey.py` (messaging steps), `revenue.py` (ALL revenue numbers), `occupancy.py` (vacancy), `booking_page_parser.py`
   (extension + screenshot parsing), `models.py`, `two_bedroom.py`. Front-end: `templates/*.html` (big, inline JS),
   `static/js/journey.js` (send sheet), `static/js/booking_card.js`, `chrome_extension/` (content.js, background.js).
