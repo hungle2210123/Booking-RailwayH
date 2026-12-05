@@ -18,8 +18,8 @@ https://web-production-8f671.up.railway.app — **push straight to main** ("git 
   p03 phone, AI reply, screenshots, journey, Thu tiền, /tin-nhanh · p04-p13 the APIs the new apps / extension still call
   (booking, placement, templates, rooms, translate …) · p15 **/moi** + **/may-tinh** (`docs/moi.md`) · p16 staff (Zalo bot) · p17 Booking mails → alerts (Gmail script) · p18 **/chi-tieu**: receipt pictures sent to a
   3rd Zalo bot "Chi tiêu" → Gemini reads amount/time/receiver → `chi_receipts` + monthly totals (`docs/messages.md`).
-  p19 **/diem-danh/<secret>** = attendance of the owner's girlfriend's PTE classes (Cô Linh) — NOT hotel: own `dd_*` tables,
-  secret link in moi_settings `dd_token`, Excel = her old sheet's layout (`docs/diem_danh.md`).
+  p19 **/diem-danh/<secret>** = class attendance (Cô Linh's PTE classes + outside teachers) — NOT hotel: own `dd_*` tables,
+  one secret link per book (`dd_books`), owner's list of books /so-diem-danh, Excel = her old sheet's layout (`docs/diem_danh.md`).
 - `core/`: `journey.py` (messaging steps), `revenue.py` (ALL revenue numbers), `occupancy.py` (vacancy), `booking_page_parser.py`
   (extension + screenshot parsing), `models.py`, `two_bedroom.py`. Front-end: `templates/*.html` (big, inline JS),
   `static/js/journey.js` (send sheet), `static/js/booking_card.js`, `chrome_extension/` (content.js, background.js).
@@ -103,6 +103,11 @@ https://web-production-8f671.up.railway.app — **push straight to main** ("git 
 - No bulk WhatsApp sending from a personal account. Partner-company phone numbers (tail `035640799`) are never a guest's phone.
 - The owner creates / rotates API keys and passwords themselves (Gemini key is `GOOGLE_API_KEY` on Railway). Never paste secrets into chat.
 - `/debug/env`, `/debug/local_postgres`, `/debug/db-config` return 404 unless env `DEBUG_ROUTES=1` (they printed DB settings).
+- 🔒 **The whole web is PIN-locked on Railway** (p20 `_hp_gate`, owner Dec 5 2026): pages/APIs need cookie `hp_key`, given at
+  `/khoa` for the "Riêng tôi" PIN (`chi_pin`). Open without it: `HP_OPEN_PREFIX` / `HP_OPEN_EXACT` (extension /api/ext/*, Zalo
+  hooks, mail hook, /cal, /don-phong, shared /chi/xem, /diem-danh + /api/dd, tool downloads, /chay-ngay, /health, /static).
+  **A new route called by a machine / shared link must be added there**, or it gets 401. Off locally + in tests
+  (`HP_LOCK_FORCE` in tests/test_khoa.py); emergency off on Railway: variable `HP_LOCK=0`. Blocked paths: moi_settings `hp_denied`.
 - Cancelled on Booking → `checkin_status='cancelling'` (Báo hủy, undoable), never hide a booking for good.
 - UI: calm colours (black/grey/white; red = act now, amber = soon, green = done), phone-first, Vietnamese labels, few big buttons.
 - Owner likes always-on automation (no on/off toggles) and wants work pushed directly; explain results simply in Vietnamese.

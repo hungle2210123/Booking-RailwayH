@@ -5,10 +5,21 @@ import pytest
 from sqlalchemy import text
 
 
+def _drop_book(db, bid):
+    cls = [r[0] for r in db.session.execute(text("SELECT id FROM dd_classes WHERE book_id = :b"), {'b': bid})]
+    for t in ('dd_marks', 'dd_sessions', 'dd_students'):
+        db.session.execute(text(f"DELETE FROM {t} WHERE class_id = ANY(:c)"), {'c': cls or [0]})
+    db.session.execute(text("DELETE FROM dd_classes WHERE book_id = :b"), {'b': bid})
+    db.session.execute(text("DELETE FROM dd_books WHERE id = :b"), {'b': bid})
+    db.session.commit()
+
+
 @pytest.fixture()
 def tok(app_module, db):
-    app_module._dd_ensure(db)
-    return app_module._dd_token(db)
+    """A throwaway book (its own secret link) — never the real books."""
+    bid, t = app_module._dd_book_new(db, 'ZZ TEST sổ', 'ZZ Cô')
+    yield t
+    _drop_book(db, bid)
 
 
 def test_page_needs_the_secret_link(client, tok):
@@ -97,19 +108,75 @@ def test_attendance_flow(client, db, tok):
         assert not P('/api/dd/student', c=cid, add=['  '])['success']
         assert not P('/api/dd/student', c=999999999, add=['ZZ X'])['success']
     finally:
-        if cid:
-            for t in ('dd_marks', 'dd_sessions', 'dd_students'):
-                db.session.execute(text(f"DELETE FROM {t} WHERE class_id = :c"), {'c': cid})
-            db.session.execute(text("DELETE FROM dd_classes WHERE id = :c"), {'c': cid})
-            db.session.commit()
+        pass
 
 
 @pytest.mark.db_write
 def test_new_link_stops_the_old_one(client, db, app_module, tok):
+    j = client.post('/api/dd/settings', json={'t': tok, 'new_link': True}).get_json()
+    assert j['success'] and j['t'] != tok and j['url'].endswith('/diem-danh/' + j['t'])
+    assert client.get(f'/diem-danh/{tok}').status_code == 404
+    assert client.get(f'/diem-danh/{j["t"]}').status_code == 200
+    assert client.post('/api/dd/settings', json={'t': j['t'], 'teacher': 'ZZ Thầy', 'title': 'ZZ TEST sổ 2'}).get_json()['settings'] == \
+        {'teacher': 'ZZ Thầy', 'title': 'ZZ TEST sổ 2'}
+
+
+@pytest.mark.db_write
+def test_books_never_see_each_other(client, db, app_module):
+    """Owner Dec 5: a second book for outside teachers — "không để link kia có thể biết được và xem được"."""
+    A = app_module
+    a_id, a = A._dd_book_new(db, 'ZZ TEST sổ A')
+    b_id, b = A._dd_book_new(db, 'ZZ TEST sổ B')
     try:
-        j = client.post('/api/dd/settings', json={'t': tok, 'new_link': True}).get_json()
-        assert j['success'] and j['t'] != tok and j['url'].endswith('/diem-danh/' + j['t'])
-        assert client.get(f'/diem-danh/{tok}').status_code == 404
-        assert client.get(f'/diem-danh/{j["t"]}').status_code == 200
+        P = lambda t, path, **kw: client.post(path, json={'t': t, **kw})
+        ca = P(a, '/api/dd/class', name='ZZ lớp A', add=['ZZ An']).get_json()['id']
+        cb = P(b, '/api/dd/class', name='ZZ lớp B', add=['ZZ Bảo']).get_json()['id']
+        ka = client.get(f'/api/dd/data?t={a}').get_json()
+        assert [c['name'] for c in ka['classes']] == ['ZZ lớp A'] and ka['settings']['title'] == 'ZZ TEST sổ A'
+        sa = ka['classes'][0]['students'][0]['id']
+        P(a, '/api/dd/marks', c=ca, d='2026-12-02', items=[{'s': sa, 'v': 'P'}])
+        kb = client.get(f'/api/dd/data?t={b}&m=2026-12').get_json()
+        assert [c['name'] for c in kb['classes']] == ['ZZ lớp B'] and kb['marks'] == [] and kb['sessions'] == []
+        # book B's link cannot write into book A's class, whatever ids it tries
+        for path, body in (('/api/dd/marks', {'c': ca, 'd': '2026-12-03', 'items': [{'s': sa, 'v': 'A'}]}),
+                           ('/api/dd/session', {'c': ca, 'd': '2026-12-02', 'state': 'huy'}),
+                           ('/api/dd/class', {'id': ca, 'name': 'ZZ hack'}),
+                           ('/api/dd/class', {'id': ca, 'delete': True}),
+                           ('/api/dd/student', {'c': ca, 'add': ['ZZ hack']}),
+                           ('/api/dd/order', {'class': ca, 'students': [sa]})):
+            assert P(b, path, **body).status_code == 400, path
+        P(b, '/api/dd/order', ids=[ca, cb])
+        ka2 = client.get(f'/api/dd/data?t={a}&m=2026-12').get_json()
+        assert ka2['classes'][0]['name'] == 'ZZ lớp A' and [m['v'] for m in ka2['marks']] == ['P']
+        assert [s['name'] for s in ka2['classes'][0]['students']] == ['ZZ An']
+        # Excel of B has nothing of A
+        from openpyxl import load_workbook
+        ws = load_workbook(io.BytesIO(client.get(f'/api/dd/excel?t={b}&m=2026-12').data))['Điểm danh']
+        assert 'ZZ An' not in [ws.cell(r, 3).value for r in range(1, ws.max_row + 1)]
+        # a stored book (Cất sổ) → its link stops
+        client.post('/api/sodd', json={'action': 'archive', 'id': b_id})
+        assert client.get(f'/diem-danh/{b}').status_code == 404
     finally:
-        app_module._zbot_put(db, 'dd_token', tok)
+        _drop_book(db, a_id)
+        _drop_book(db, b_id)
+
+
+def test_label_split(app_module):
+    sp = app_module._dd_split_label
+    assert sp('Ms Dung GT') == ('Ms Dung', 'GT') and sp('Mr Nhựt 65+') == ('Mr Nhựt', '65+')
+    assert sp('Phú PTE 42+') == ('Phú', 'PTE 42+') and sp('2. Mrs Thương 36+') == ('Mrs Thương', '36+')
+    assert sp('Kim Chi') == ('Kim Chi', '')
+
+
+@pytest.mark.db_write
+def test_owner_creates_a_book_one_class_per_student(client, db):
+    r = client.post('/api/sodd', json={'action': 'create', 'name': 'ZZ TEST GV ngoài', 'teacher': 'ZZ Thầy',
+                                       'students': ['ZZ Dung GT', 'ZZ Phú PTE 42+'], 'one_by_one': True}).get_json()
+    b = next(x for x in r['books'] if x['name'] == 'ZZ TEST GV ngoài')
+    try:
+        assert b['classes'] == 2 and b['students'] == 2 and '/diem-danh/' in b['url']
+        k = client.get('/api/dd/data?t=' + b['url'].rsplit('/', 1)[1]).get_json()['classes']
+        assert [(c['name'], c['course'], [s['name'] for s in c['students']]) for c in k] == \
+            [('ZZ Dung GT', 'GT', ['ZZ Dung']), ('ZZ Phú PTE 42+', 'PTE 42+', ['ZZ Phú'])]
+    finally:
+        _drop_book(db, b['id'])

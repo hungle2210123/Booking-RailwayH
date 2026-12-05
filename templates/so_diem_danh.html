@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Sổ điểm danh</title>
+<link rel="icon" href="/dd-icon.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4f3;color:#111;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid #e6e6e4;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 12px}
+header b{font-size:20px}header span{display:block;color:#6b7280;font-size:13.5px}
+main{max-width:720px;margin:0 auto;padding:12px 12px 40px}
+.card{background:#fff;border:1px solid #e6e6e4;border-radius:16px;padding:14px;margin-bottom:12px}
+.card.arc{opacity:.6}
+.nm{font-size:19px;font-weight:750}.mt{color:#6b7280;font-size:13.5px;margin:2px 0 10px}
+.lk{display:flex;gap:6px;align-items:center;background:#f4f4f3;border-radius:11px;padding:8px 10px;font-size:13px;word-break:break-all;color:#374151}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.btn{border:1px solid #e6e6e4;background:#fff;border-radius:11px;padding:9px 13px;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;color:#111;text-decoration:none}
+.btn.pri{background:#111;color:#fff;border-color:#111}.btn.red{color:#dc2626}.btn.full{width:100%;padding:13px}
+label{display:block;font-size:13.5px;color:#6b7280;font-weight:600;margin:10px 0 0}
+input,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-size:16px;border:1px solid #d4d4d0;border-radius:11px;padding:10px 12px}
+.opt{display:flex;gap:8px;margin-top:8px}.opt button{flex:1;border:1px solid #e6e6e4;background:#fff;border-radius:11px;padding:10px;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+.opt button.on{background:#111;color:#fff;border-color:#111}
+.hint{font-size:13.5px;color:#6b7280;background:#f4f4f3;border-radius:12px;padding:10px 12px;margin:10px 0 0}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#111;color:#fff;border-radius:12px;padding:10px 14px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header><b>📚 Sổ điểm danh</b><span>Mỗi sổ một link riêng — người có link sổ này không thấy sổ khác, không vào được web quản lý.</span></header>
+<main>
+  <div id="list"><div class="card">Đang tải…</div></div>
+  <button class="btn pri full" id="newBtn">+ Tạo sổ mới</button>
+  <div class="card" id="newForm" style="display:none;margin-top:12px">
+    <div class="nm">Sổ mới</div>
+    <label>Tên sổ<input id="fName" placeholder="VD: Học viên riêng – GV ngoài"></label>
+    <label>Giáo viên (không bắt buộc)<input id="fTeacher" placeholder="VD: Thầy Nam"></label>
+    <label>Học viên — mỗi dòng một người (dán cả danh sách được)<textarea id="fStuds" rows="5" placeholder="Ms Dung GT&#10;Mr Nhựt 65+"></textarea></label>
+    <div class="opt" id="fMode"><button type="button" data-v="1" class="on">Mỗi người một lớp (1 kèm 1)</button><button type="button" data-v="0">Chung một lớp</button></div>
+    <div class="row"><button class="btn pri" id="fSave">Tạo sổ</button><button class="btn" id="fCancel">Đóng</button></div>
+  </div>
+  <div class="hint">🔒 Trang này nằm sau mã PIN như web quản lý. Lỡ gửi nhầm link → bấm <b>Đổi link</b>: link cũ ngừng ngay, gửi link mới cho đúng người.</div>
+</main>
+<div id="toast"></div>
+<script>
+'use strict';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+let T = null;
+function toast(m) { const el = document.getElementById('toast'); el.textContent = m; el.classList.add('show'); clearTimeout(T); T = setTimeout(() => el.classList.remove('show'), 2400); }
+async function call(body) {
+  const r = await fetch('/api/sodd', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!j.success) throw new Error(j.error || 'Không làm được');
+  return j;
+}
+async function copy(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+    const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} a.remove(); return ok;
+  }
+}
+let BOOKS = [];
+function render() {
+  document.getElementById('list').innerHTML = BOOKS.length ? BOOKS.map(b =>
+    '<div class="card' + (b.archived ? ' arc' : '') + '" data-id="' + b.id + '"><div class="nm">' + esc(b.name) + (b.archived ? ' (đã cất)' : '') + '</div>' +
+    '<div class="mt">' + esc([b.teacher || 'chưa ghi giáo viên', b.classes + ' lớp', b.students + ' học viên', b.last ? 'điểm danh gần nhất ' + b.last : 'chưa điểm danh'].join(' · ')) + '</div>' +
+    (b.archived ? '' : '<div class="lk">' + esc(b.url) + '</div>') +
+    '<div class="row">' + (b.archived ? '<button class="btn" data-a="restore">Dùng lại sổ</button>' :
+      '<button class="btn pri" data-a="copy">Chép link</button><a class="btn" href="' + esc(b.url) + '" target="_blank" rel="noopener">Mở</a>' +
+      '<button class="btn" data-a="rename">Sửa tên</button><button class="btn" data-a="newlink">Đổi link</button><button class="btn red" data-a="archive">Cất sổ</button>') + '</div></div>').join('')
+    : '<div class="card">Chưa có sổ nào.</div>';
+}
+async function load(body) { try { BOOKS = (await call(body || {action: 'list'})).books; render(); } catch (e) { toast('⚠ ' + e.message); } }
+document.getElementById('list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const id = +b.closest('[data-id]').dataset.id, bk = BOOKS.find(x => x.id === id), a = b.dataset.a;
+  if (a === 'copy') { toast((await copy(bk.url)) ? '✓ Đã chép link sổ ' + bk.name : '⚠ Không chép được'); return; }
+  if (a === 'rename') {
+    const n = prompt('Tên sổ', bk.name); if (n === null) return;
+    const t = prompt('Giáo viên', bk.teacher || ''); if (t === null) return;
+    return load({action: 'rename', id: id, name: n, teacher: t});
+  }
+  if (a === 'newlink' && !confirm('Đổi link sổ "' + bk.name + '"? Link cũ (kể cả biểu tượng trên màn hình chính) sẽ ngừng ngay.')) return;
+  if (a === 'archive' && !confirm('Cất sổ "' + bk.name + '"? Link của sổ sẽ ngừng hoạt động (dữ liệu vẫn giữ, dùng lại được).')) return;
+  await load({action: a, id: id});
+  if (a === 'newlink') { const nb = BOOKS.find(x => x.id === id); if (nb && await copy(nb.url)) toast('✓ Link mới đã chép — gửi cho đúng người'); }
+});
+document.getElementById('newBtn').onclick = () => { document.getElementById('newForm').style.display = ''; document.getElementById('fName').focus(); };
+document.getElementById('fCancel').onclick = () => { document.getElementById('newForm').style.display = 'none'; };
+document.getElementById('fMode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#fMode button').forEach(x => x.classList.toggle('on', x === b)); });
+document.getElementById('fSave').onclick = async () => {
+  const name = document.getElementById('fName').value.trim();
+  if (!name) { toast('Chưa có tên sổ'); return; }
+  await load({action: 'create', name: name, teacher: document.getElementById('fTeacher').value.trim(),
+    students: document.getElementById('fStuds').value.split('\n').map(s => s.trim()).filter(Boolean),
+    one_by_one: document.querySelector('#fMode .on').dataset.v === '1', class_name: name});
+  document.getElementById('newForm').style.display = 'none';
+  ['fName', 'fTeacher', 'fStuds'].forEach(i => { document.getElementById(i).value = ''; });
+  toast('✓ Đã tạo sổ ' + name + ' — bấm "Chép link" để gửi');
+};
+load();
+</script>
+</body>
+</html>

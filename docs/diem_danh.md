@@ -6,6 +6,14 @@ nothing of the hotel is read or shown, own tables, own page.
 - Page `/diem-danh/<secret>` (`templates/diem_danh.html`, one inline script). The web has no login → the secret is the key
   (`moi_settings.dd_token`; "Đổi link riêng…" in the Lớp học tab makes a new one, the old one 404s). `noindex`.
   Home-screen icon `/dd-icon.png` (drawn by PIL). Give the owner the link by reading `dd_token` from the DB — never commit it.
+- **Books (sổ, Dec 5)**: `dd_books` (name, teacher, token, archived) — each book = its own secret link; every class has
+  `book_id`, every API resolves the book from `t` and checks the class belongs to it (`_dd_own`) → a link never reads /
+  writes another book (test `test_books_never_see_each_other`). Book 1 "Cô Linh" = the first link (migrated from
+  moi_settings dd_token). Book 2 "Học viên GV ngoài" (outside teachers): Ms Dung GT, Ms Vân Anh GT, Mr Nhựt 65+,
+  Mrs Thương 36+, Phú PTE 42+ — one class each (1 kèm 1; class = the label, course = its tail `_dd_split_label`).
+  Owner page **/so-diem-danh** (PIN-locked, links from /moi Thu tiền tab + /may-tinh sidebar): list, copy link, create
+  (one class per student or one class), rename, Đổi link, Cất sổ. Classes may name their own teacher (`dd_classes.teacher`)
+  → Tổng kết "Theo giáo viên" + Excel column. One-student classes hide "Cả lớp có mặt".
 - Tables: `dd_classes` (name, course, days "0..6" = Thứ 2..CN, time_text, sort, archived), `dd_students` (class_id, name,
   sort, archived = "Nghỉ", history kept), `dd_sessions` (class_id, day, state ok|huy, note), `dd_marks` (student_id, day, v P|L|A).
 - Legend = her sheet: P Có mặt · L Đi muộn · A Vắng · C Hủy (= session state 'huy', marks of that day deleted).

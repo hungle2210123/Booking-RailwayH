@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="apple-touch-icon" href="/dd-icon.png">
 <link rel="icon" href="/dd-icon.png">
-<title>Điểm danh lớp</title>
+<title>{{ title }}</title>
 <style>
 :root{--bg:#f4f4f3;--card:#fff;--ink:#111;--mut:#6b7280;--line:#e6e6e4;
  --P:#15803d;--Pbg:#dcfce7;--L:#b45309;--Lbg:#fef3c7;--A:#dc2626;--Abg:#fee2e2;--C:#6b7280;--Cbg:#e5e7eb;
@@ -157,7 +157,7 @@ details.arch{margin:10px 2px}details.arch summary{color:var(--mut);font-weight:6
 </head>
 <body>
 <header class="top">
-  <div class="brand"><b id="hTitle">Điểm danh lớp</b><span id="hSub">&nbsp;</span></div>
+  <div class="brand"><b id="hTitle">{{ title }}</b><span id="hSub">&nbsp;</span></div>
   <div id="sync" class="sync">✓ Đã lưu</div>
 </header>
 <nav class="tabs" id="tabs">
@@ -264,6 +264,7 @@ async function load(ym, force) {
   j.marks.forEach(x => c.marks.set(x.s + '|' + x.d, x.v));
   Q.forEach(op => { if (ymOf(op.body.d || '') === ym) applyOp(op, c); });   // not sent yet → still shown
   cache[ym] = c;
+  document.getElementById('hTitle').textContent = SET.title; document.title = SET.title;
   document.getElementById('hSub').textContent = SET.teacher + (CL.length ? ' · ' + [...new Set(CL.filter(k => !k.archived).map(k => k.course))].join(', ') : '');
   return c;
 }
@@ -334,7 +335,7 @@ function cardHTML(k, d, c) {
   else if (!st.length) badge = s ? '<span class="bd ok">Đã dạy ✓</span>' : '<span class="bd todo">Chưa ghi</span>';
   else if (state === 'todo') badge = '<span class="bd todo">Chưa điểm danh</span>';
   else badge = '<span class="bd ' + (state === 'done' ? 'ok' : 'part') + '">' + (state === 'done' && !nA && !nL ? 'Đủ ' + st.length + '/' + st.length + ' ✓' : nMarked + '/' + st.length + (nA ? ' · ' + nA + ' vắng' : '') + (nL ? ' · ' + nL + ' muộn' : '')) + '</span>';
-  const meta = [k.course, k.time, st.length ? st.length + ' học viên' : 'chưa có học viên'].filter(Boolean).join(' · ');
+  const meta = [k.course, k.teacher, k.time, st.length > 1 ? st.length + ' học viên' : st.length ? '' : 'chưa có học viên'].filter(Boolean).join(' · ');
   const closed = S.closed[k.id + '|' + d];
   let body = '';
   if (state === 'huy') {
@@ -342,7 +343,7 @@ function cardHTML(k, d, c) {
   } else if (!st.length) {
     body = '<div class="qa"><button class="btn big ' + (s ? 'on-ok' : 'taught') + '" data-act="taught">' + (s ? '✓ Đã dạy buổi này' : 'Đánh dấu đã dạy') + '</button><button class="btn" data-act="huy">Hủy buổi</button></div><div class="rows"></div>' + addRowHTML(k.id);
   } else {
-    body = '<div class="qa">' + (nMarked === st.length ? '<span class="qdone">✓ Đã điểm danh xong</span>' :
+    body = '<div class="qa">' + (nMarked === st.length ? '<span class="qdone">✓ Đã điểm danh xong</span>' : st.length === 1 ? '<span class="qdone"></span>' :
       '<button class="btn big allp" data-act="allp">✓ ' + (nMarked ? 'Còn lại có mặt' : 'Cả lớp có mặt') + '</button>') + '<button class="btn" data-act="huy">Hủy buổi</button></div><div class="rows">' +
       st.map((x, i) => {
         const v = val(x);
@@ -546,6 +547,7 @@ function renderReport() {
     '<div class="box"><h3>Theo lớp</h3><table class="rt"><tr><th>Lớp</th><th>Dạy</th><th>Hủy</th><th>Đi học</th><th>Vắng</th><th>Muộn</th></tr>' +
     R.rows.map(r => '<tr><td><b>' + esc(r.k.name) + '</b></td><td>' + r.taught + '</td><td>' + (r.huy || '') + '</td><td>' + pctOf(r.n) + '</td><td class="cA">' + (r.n.A || '') + '</td><td class="cL">' + (r.n.L || '') + '</td></tr>').join('') +
     '<tr><td><b>Tổng</b></td><td><b>' + R.T.taught + '</b></td><td><b>' + (R.T.huy || '') + '</b></td><td><b>' + pctOf(R.T) + '</b></td><td class="cA"><b>' + (R.T.A || '') + '</b></td><td class="cL"><b>' + (R.T.L || '') + '</b></td></tr></table></div>' +
+    teacherBox(R) +
     '<div class="box"><h3>Cần chú ý</h3>' + (R.warn.length ? R.warn.map(w => '<div class="warn"><div class="wn"><b>' + esc(w.s.name) + '</b> · ' + esc(w.k.name) +
       '<div class="wd">' + (w.m.A.length ? '<span class="cA">Vắng ' + w.m.A.length + ' buổi</span>: ' + w.m.A.map(dm).join(', ') : '') + (w.m.A.length && w.m.L.length >= 3 ? ' · ' : '') +
       (w.m.L.length >= 3 ? '<span class="cL">Muộn ' + w.m.L.length + ' buổi</span>: ' + w.m.L.map(dm).join(', ') : '') + '</div></div></div>').join('') :
@@ -556,11 +558,18 @@ function renderReport() {
       (x.s.state === 'huy' ? 'Hủy' : x.n ? (x.P + x.L) + '/' + x.n + ' đi học' + (x.A ? ' · ' + x.A + ' vắng' : '') + (x.L ? ' · ' + x.L + ' muộn' : '') : 'Đã dạy') + '</span></div>' +
       (x.s.note ? '<div class="ln">' + esc(x.s.note) + '</div>' : '') + '</div>').join('') : '<div class="lt" style="color:var(--mut)">Chưa có buổi học nào trong tháng.</div>') + '</div>';
 }
+function teacherBox(R) {
+  if (!R.rows.some(r => r.k.teacher)) return '';
+  const by = {};
+  R.rows.forEach(r => { const t = r.k.teacher || SET.teacher; (by[t] = by[t] || {taught: 0, huy: 0, cls: []}); by[t].taught += r.taught; by[t].huy += r.huy; by[t].cls.push(r.k.name); });
+  return '<div class="box"><h3>Theo giáo viên</h3><table class="rt"><tr><th>Giáo viên</th><th>Buổi dạy</th><th>Hủy</th></tr>' +
+    Object.keys(by).map(t => '<tr><td><b>' + esc(t) + '</b><div style="font-size:12.5px;color:var(--mut)">' + esc(by[t].cls.join(', ')) + '</div></td><td>' + by[t].taught + '</td><td>' + (by[t].huy || '') + '</td></tr>').join('') + '</table></div>';
+}
 function reportText() {
   const ym = S.month, R = monthStats(ym, cache[ym]);
-  const L = ['BÁO CÁO ĐIỂM DANH ' + ymLabel(ym).toUpperCase(), 'Giảng viên: ' + SET.teacher, ''];
+  const L = ['BÁO CÁO ĐIỂM DANH ' + ymLabel(ym).toUpperCase() + ' — ' + SET.title, 'Giảng viên: ' + SET.teacher, ''];
   R.rows.forEach(r => {
-    L.push('• ' + r.k.name + ': ' + r.taught + ' buổi dạy' + (r.huy ? ', ' + r.huy + ' buổi hủy' : '') + (r.st ? ' — đi học ' + pctOf(r.n) : ''));
+    L.push('• ' + r.k.name + (r.k.teacher ? ' (' + r.k.teacher + ')' : '') + ': ' + r.taught + ' buổi dạy' + (r.huy ? ', ' + r.huy + ' buổi hủy' : '') + (r.st ? ' — đi học ' + pctOf(r.n) : ''));
     R.warn.filter(w => w.k === r.k).forEach(w => {
       const p = []; if (w.m.A.length) p.push('vắng ' + w.m.A.map(dm).join(', ')); if (w.m.L.length >= 3) p.push('muộn ' + w.m.L.length + ' buổi');
       L.push('   - ' + w.s.name + ': ' + p.join('; '));
@@ -601,7 +610,7 @@ function classRow(k, i, n) {
   const live = k.students.filter(s => !s.archived);
   const sched = k.days.length ? k.days.map(x => WS[x]).join(', ') : 'chưa đặt lịch';
   return '<section class="card" data-c="' + k.id + '"><div class="ch"><div class="ct"><div class="cn">' + esc(k.name) + '</div><div class="cm">' +
-    esc([k.course, sched, k.time, live.length + ' học viên'].filter(Boolean).join(' · ')) + '</div></div>' +
+    esc([k.course, k.teacher, sched, k.time, live.length + ' học viên'].filter(Boolean).join(' · ')) + '</div></div>' +
     (i >= 0 ? '<div class="ord"><button data-act="up"' + (i === 0 ? ' disabled' : '') + ' aria-label="Lên">↑</button><button data-act="down"' + (i === n - 1 ? ' disabled' : '') + ' aria-label="Xuống">↓</button></div>' : '') +
     '<button class="btn sm" data-act="edit">Sửa</button></div>' +
     '<div class="studs">' + live.map(s => '<div class="st"><span>' + esc(s.name) + '</span><span class="tot"><b class="cP">' + s.all.P + '</b> có · <b class="cL">' + s.all.L + '</b> muộn · <b class="cA">' + s.all.A + '</b> vắng</span></div>').join('') + '</div>' +
@@ -615,18 +624,20 @@ function renderClasses() {
     '<div class="hint">Đặt <b>lịch học</b> cho mỗi lớp → trang Điểm danh chỉ hiện đúng các lớp có buổi hôm đó (lớp khác vẫn bấm thêm được khi học bù). Số bên phải mỗi học viên = tổng từ trước tới nay.</div>' +
     live.map((k, i) => classRow(k, i, live.length)).join('') +
     (arc.length ? '<details class="arch"><summary>Lớp đã kết thúc (' + arc.length + ')</summary>' + arc.map(k => classRow(k, -1, 0)).join('') + '</details>' : '') +
-    '<div class="box" style="margin-top:14px"><h3>Cài đặt</h3><label class="fl">Tên giảng viên (in trên báo cáo)<input id="sTeacher" value="' + esc(SET.teacher) + '"></label>' +
+    '<div class="box" style="margin-top:14px"><h3>Cài đặt</h3><label class="fl">Tên sổ<input id="sTitle" value="' + esc(SET.title) + '"></label>' +
+    '<label class="fl">Tên giảng viên (in trên báo cáo)<input id="sTeacher" value="' + esc(SET.teacher) + '"></label>' +
     '<div class="hint">📱 iPhone: mở link này bằng Safari → nút <b>Chia sẻ</b> → <b>Thêm vào MH chính</b> → có biểu tượng “Điểm danh” mở như ứng dụng.</div>' +
     '<button class="btn" data-act="newlink">Đổi link riêng…</button></div>';
 }
 function classForm(k) {
   const isNew = !k;
-  k = k || {id: 0, name: '', course: (CL[0] && CL[0].course) || 'PTE', days: [], time: '', archived: false, students: []};
+  k = k || {id: 0, name: '', course: (CL[0] && CL[0].course) || 'PTE', days: [], time: '', teacher: '', archived: false, students: []};
   const html = '<h3>' + (isNew ? 'Thêm lớp mới' : 'Sửa lớp ' + esc(k.name)) + '</h3>' +
     '<label class="fl">Tên lớp<input id="fName" value="' + esc(k.name) + '" placeholder="VD: Com 12"></label>' +
     '<label class="fl">Khóa<input id="fCourse" value="' + esc(k.course) + '"></label>' +
     '<div class="fl">Lịch học trong tuần</div><div class="wdp" id="fDays">' + WS.map((w, i) => '<button type="button" data-x="wd" data-i="' + i + '" class="' + (k.days.includes(i) ? 'on' : '') + '">' + w + '</button>').join('') + '</div>' +
     '<label class="fl">Giờ học (không bắt buộc)<input id="fTime" value="' + esc(k.time) + '" placeholder="VD: 18:00 – 19:30"></label>' +
+    '<label class="fl">Giáo viên dạy lớp này (để trống = ' + esc(SET.teacher) + ')<input id="fTeacher" value="' + esc(k.teacher || '') + '"></label>' +
     (k.students.length ? '<div class="fl">Học viên (sửa tên trực tiếp · “Nghỉ” = cất đi, vẫn giữ lịch sử)</div><div id="fStuds">' +
       k.students.map(s => '<div class="fs' + (s.archived ? ' arc' : '') + '" data-id="' + s.id + '" data-arc="' + (s.archived ? 1 : 0) + '"><input value="' + esc(s.name) + '"><button type="button" data-x="arc">' + (s.archived ? 'Học lại' : 'Nghỉ') + '</button></div>').join('') + '</div>' : '') +
     '<label class="fl">Thêm học viên — mỗi dòng một tên (dán cả danh sách được)<textarea id="fAdd" rows="3" placeholder="Nguyễn Văn A&#10;Trần Thị B"></textarea></label>' +
@@ -637,6 +648,7 @@ function classForm(k) {
     if (x === 'arc') { const r = b.closest('.fs'), on = r.dataset.arc !== '1'; r.dataset.arc = on ? 1 : 0; r.classList.toggle('arc', on); b.textContent = on ? 'Học lại' : 'Nghỉ'; return; }
     if (x === 'close') return closeSheet();
     const body = {id: k.id, name: pn.querySelector('#fName').value, course: pn.querySelector('#fCourse').value, time: pn.querySelector('#fTime').value,
+      teacher: pn.querySelector('#fTeacher').value,
       days: [...pn.querySelectorAll('#fDays .on')].map(e => +e.dataset.i), archived: k.archived,
       students: [...pn.querySelectorAll('.fs')].map(r => ({id: +r.dataset.id, name: r.querySelector('input').value, archived: r.dataset.arc === '1'})),
       add: pn.querySelector('#fAdd').value.split('\n').map(s => s.trim()).filter(Boolean)};
@@ -749,7 +761,7 @@ V.addEventListener('change', e => {
   const t = e.target;
   if (t.matches('textarea.note')) saveNote(t);
   else if (t.id === 'dpick' && t.value) { S.day = t.value; renderToday(); }
-  else if (t.id === 'sTeacher' && t.value.trim()) api('/api/dd/settings', {teacher: t.value.trim()}).then(j => { SET = j.settings; toast('✓ Đã lưu'); load(S.month, true); }).catch(er => toast('⚠ ' + er.message));
+  else if ((t.id === 'sTeacher' || t.id === 'sTitle') && t.value.trim()) api('/api/dd/settings', t.id === 'sTitle' ? {title: t.value.trim()} : {teacher: t.value.trim()}).then(j => { SET = j.settings; toast('✓ Đã lưu'); load(S.month, true); }).catch(er => toast('⚠ ' + er.message));
 });
 V.addEventListener('focusout', e => { if (e.target.matches('textarea.note')) saveNote(e.target); });
 document.addEventListener('visibilitychange', () => {

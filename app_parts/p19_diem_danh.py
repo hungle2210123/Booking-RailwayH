@@ -7,6 +7,10 @@
 #  · A lesson (dd_sessions, one per class + day) is 'ok' (taught) or 'huy' (cancelled) and has a note (what was taught…).
 #    A mark creates the 'ok' lesson; clearing the last mark of a lesson without a note removes it again.
 #  · Excel export = the layout of her old sheet (+ totals, a summary sheet and a lesson log) for the language centre.
+#  · Dec 5 (owner: "thêm 01 file riêng khác … cho những giáo viên dạy ngoài mà không để link kia biết được và xem được"):
+#    SỔ (dd_books) — each book has its own secret link, classes, students, marks and teacher name; a link only ever
+#    reads / writes the classes of ITS book (every write checks the class belongs to it). The owner lists / creates books
+#    and their links at /so-diem-danh (behind the web's PIN lock, p20). Classes may name their own teacher (outside teachers).
 import io
 import secrets
 from flask import Response
@@ -32,34 +36,67 @@ def _dd_ensure(_xdb):
            PRIMARY KEY (class_id, day))""",
         """CREATE TABLE IF NOT EXISTS dd_marks (student_id INTEGER NOT NULL, day DATE NOT NULL, class_id INTEGER NOT NULL,
            v CHAR(1) NOT NULL, updated_at TIMESTAMP DEFAULT NOW(), PRIMARY KEY (student_id, day))""",
+        """CREATE TABLE IF NOT EXISTS dd_books (id SERIAL PRIMARY KEY, name VARCHAR(80) NOT NULL,
+           teacher VARCHAR(60) NOT NULL DEFAULT '', token VARCHAR(40) NOT NULL UNIQUE, archived BOOLEAN NOT NULL DEFAULT FALSE,
+           created_at TIMESTAMP DEFAULT NOW())""",
+        "ALTER TABLE dd_classes ADD COLUMN IF NOT EXISTS book_id INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE dd_classes ADD COLUMN IF NOT EXISTS teacher VARCHAR(60) NOT NULL DEFAULT ''",
     ):
         _xdb.session.execute(text(sql))
     _xdb.session.commit()
+    # the first book = the one link of Dec 5 morning (moi_settings dd_token) → same link keeps working, its classes move in
+    old = str(_zbot_get(_xdb, 'dd_token') or '')
+    if old:
+        teacher = (_zbot_get(_xdb, 'dd_settings') or {}).get('teacher') or 'Cô Linh'
+        _xdb.session.execute(text("INSERT INTO dd_books (name, teacher, token) VALUES (:n, :t, :k) ON CONFLICT (token) DO NOTHING"),
+                             {'n': teacher, 't': teacher, 'k': old})
+        _xdb.session.execute(text("UPDATE dd_classes SET book_id = (SELECT id FROM dd_books WHERE token = :k) WHERE book_id = 0"),
+                             {'k': old})
+        _xdb.session.commit()
     DD_READY = True
 
 
-def _dd_token(_xdb):
-    tok = str(_zbot_get(_xdb, 'dd_token') or '')
-    if not tok:
-        tok = secrets.token_urlsafe(12)
-        _zbot_put(_xdb, 'dd_token', tok)
-    return tok
+def _dd_book_new(_xdb, name, teacher=''):
+    """A new book with its own secret link → (id, token)."""
+    _dd_ensure(_xdb)
+    tok = secrets.token_urlsafe(12)
+    bid = _xdb.session.execute(text("INSERT INTO dd_books (name, teacher, token) VALUES (:n, :t, :k) RETURNING id"),
+                               {'n': (str(name or '').strip() or 'Sổ điểm danh')[:80], 't': str(teacher or '').strip()[:60],
+                                'k': tok}).scalar()
+    _xdb.session.commit()
+    return bid, tok
 
 
-def _dd_ok(_xdb, tok):
-    cur = str(_zbot_get(_xdb, 'dd_token') or '')
-    return bool(tok) and bool(cur) and secrets.compare_digest(str(tok), cur)
+def _dd_book(_xdb, tok):
+    """The book of this secret link, or None."""
+    tok = str(tok or '')
+    if not tok or len(tok) > 40:
+        return None
+    r = _xdb.session.execute(text("SELECT id, name, teacher, token FROM dd_books WHERE token = :k AND NOT archived"),
+                             {'k': tok}).fetchone()
+    if not r or not secrets.compare_digest(r[3], tok):
+        return None
+    return {'id': r[0], 'name': r[1], 'teacher': r[2], 'token': r[3]}
 
 
 def _dd_req():
-    """(db, body, error response) — every API call carries the secret as `t` (JSON body or query)."""
+    """(db, body, book, error response) — every API call carries its book's secret as `t` (JSON body or query)."""
     from core.models import db as _xdb
     d = request.get_json(silent=True) or {}
-    tok = d.get('t') or request.args.get('t')
     _dd_ensure(_xdb)
-    if not _dd_ok(_xdb, tok):
-        return _xdb, d, (jsonify({'success': False, 'error': 'Link không còn dùng được'}), 404)
-    return _xdb, d, None
+    B = _dd_book(_xdb, d.get('t') or request.args.get('t'))
+    if not B:
+        return _xdb, d, None, (jsonify({'success': False, 'error': 'Link không còn dùng được'}), 404)
+    return _xdb, d, B, None
+
+
+def _dd_own(_xdb, B, cid):
+    """True when the class belongs to this link's book — a link never touches another book's classes."""
+    return bool(cid) and bool(_xdb.session.execute(text("SELECT 1 FROM dd_classes WHERE id = :c AND book_id = :b"),
+                                                  {'c': int(cid), 'b': B['id']}).fetchone())
+
+
+DD_NOT_MINE = ({'success': False, 'error': 'Không thấy lớp này'}, 400)
 
 
 def _dd_day(v):
@@ -81,34 +118,40 @@ def _dd_month(v):
     return first, nxt
 
 
-def _dd_settings(_xdb):
-    s = _zbot_get(_xdb, 'dd_settings') or {}
-    return {'teacher': s.get('teacher') or 'Cô Linh', 'title': s.get('title') or 'Điểm danh lớp'}
+def _dd_settings(B):
+    return {'teacher': B['teacher'] or 'Giáo viên', 'title': B['name']}
 
 
-def _dd_classes(_xdb):
+def _dd_classes(_xdb, B):
+    p = {'b': B['id']}
     cls = [{'id': r[0], 'name': r[1], 'course': r[2], 'days': [int(x) for x in (r[3] or '').split(',') if x.strip().isdigit()],
-            'time': r[4], 'sort': r[5], 'archived': bool(r[6]), 'students': []}
+            'time': r[4], 'sort': r[5], 'archived': bool(r[6]), 'teacher': r[7] or '', 'students': []}
            for r in _xdb.session.execute(text(
-               "SELECT id, name, course, days, time_text, sort, archived FROM dd_classes ORDER BY archived, sort, id"))]
+               "SELECT id, name, course, days, time_text, sort, archived, teacher FROM dd_classes WHERE book_id = :b "
+               "ORDER BY archived, sort, id"), p)]
     by = {c['id']: c for c in cls}
     tot = {}
-    for sid, v, n in _xdb.session.execute(text("SELECT student_id, v, COUNT(*) FROM dd_marks GROUP BY 1, 2")):
+    for sid, v, n in _xdb.session.execute(text(
+            "SELECT m.student_id, m.v, COUNT(*) FROM dd_marks m JOIN dd_classes c ON c.id = m.class_id "
+            "WHERE c.book_id = :b GROUP BY 1, 2"), p):
         tot.setdefault(sid, {'P': 0, 'L': 0, 'A': 0})[v] = n
     for r in _xdb.session.execute(text(
-            "SELECT id, class_id, name, note, sort, archived FROM dd_students ORDER BY archived, sort, id")):
+            "SELECT s.id, s.class_id, s.name, s.note, s.sort, s.archived FROM dd_students s JOIN dd_classes c ON c.id = s.class_id "
+            "WHERE c.book_id = :b ORDER BY s.archived, s.sort, s.id"), p):
         if r[1] in by:
             by[r[1]]['students'].append({'id': r[0], 'name': r[2], 'note': r[3], 'sort': r[4], 'archived': bool(r[5]),
                                          'all': tot.get(r[0], {'P': 0, 'L': 0, 'A': 0})})
     return cls
 
 
-def _dd_month_rows(_xdb, first, nxt):
-    p = {'a': first, 'b': nxt}
+def _dd_month_rows(_xdb, B, first, nxt):
+    p = {'a': first, 'b': nxt, 'k': B['id']}
     sess = [{'c': r[0], 'd': r[1].isoformat(), 'state': r[2], 'note': r[3]} for r in _xdb.session.execute(text(
-        "SELECT class_id, day, state, note FROM dd_sessions WHERE day >= :a AND day < :b ORDER BY day"), p)]
+        "SELECT s.class_id, s.day, s.state, s.note FROM dd_sessions s JOIN dd_classes c ON c.id = s.class_id "
+        "WHERE c.book_id = :k AND s.day >= :a AND s.day < :b ORDER BY s.day"), p)]
     marks = [{'c': r[0], 's': r[1], 'd': r[2].isoformat(), 'v': r[3]} for r in _xdb.session.execute(text(
-        "SELECT class_id, student_id, day, v FROM dd_marks WHERE day >= :a AND day < :b"), p)]
+        "SELECT m.class_id, m.student_id, m.day, m.v FROM dd_marks m JOIN dd_classes c ON c.id = m.class_id "
+        "WHERE c.book_id = :k AND m.day >= :a AND m.day < :b"), p)]
     return sess, marks
 
 
@@ -117,9 +160,10 @@ def _dd_month_rows(_xdb, first, nxt):
 def dd_page(tok):
     from core.models import db as _xdb
     _dd_ensure(_xdb)
-    if not _dd_ok(_xdb, tok):
+    B = _dd_book(_xdb, tok)
+    if not B:
         return 'Link điểm danh này không còn dùng được — xin link mới.', 404
-    return render_template('diem_danh.html', tok=tok)
+    return render_template('diem_danh.html', tok=tok, title=B['name'])
 
 
 _DD_ICON = None
@@ -146,13 +190,13 @@ def dd_icon():
 @app.route('/api/dd/data')
 def dd_data():
     """?m=YYYY-MM → classes (with students and all-time totals) + the month's lessons and marks."""
-    _xdb, _d, err = _dd_req()
+    _xdb, _d, B, err = _dd_req()
     if err:
         return err
     first, nxt = _dd_month(request.args.get('m'))
-    sess, marks = _dd_month_rows(_xdb, first, nxt)
-    return jsonify({'success': True, 'month': first.strftime('%Y-%m'), 'settings': _dd_settings(_xdb),
-                    'classes': _dd_classes(_xdb), 'sessions': sess, 'marks': marks})
+    sess, marks = _dd_month_rows(_xdb, B, first, nxt)
+    return jsonify({'success': True, 'month': first.strftime('%Y-%m'), 'settings': _dd_settings(B),
+                    'classes': _dd_classes(_xdb, B), 'sessions': sess, 'marks': marks})
 
 
 # ── write ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -167,13 +211,15 @@ def _dd_tidy_session(_xdb, cid, day):
 @app.route('/api/dd/marks', methods=['POST'])
 def dd_marks():
     """{c, d, items: [{s, v}]} — v = P / L / A, '' = clear. Marking makes the lesson 'ok' (a cancelled one too)."""
-    _xdb, d, err = _dd_req()
+    _xdb, d, B, err = _dd_req()
     if err:
         return err
     day, cid = _dd_day(d.get('d')), int(d.get('c') or 0)
     items = [x for x in (d.get('items') or []) if isinstance(x, dict)][:200]
     if not day or not cid or not items:
         return jsonify({'success': False, 'error': 'Thiếu lớp / ngày'}), 400
+    if not _dd_own(_xdb, B, cid):
+        return jsonify(DD_NOT_MINE[0]), DD_NOT_MINE[1]
     own = {r[0] for r in _xdb.session.execute(text("SELECT id FROM dd_students WHERE class_id = :c"), {'c': cid})}
     put = False
     for it in items:
@@ -201,12 +247,14 @@ def dd_marks():
 @app.route('/api/dd/session', methods=['POST'])
 def dd_session():
     """{c, d, state?: 'ok' | 'huy' | '' (remove), note?} — 'huy' (Hủy buổi) clears that day's marks of the class."""
-    _xdb, d, err = _dd_req()
+    _xdb, d, B, err = _dd_req()
     if err:
         return err
     day, cid = _dd_day(d.get('d')), int(d.get('c') or 0)
     if not day or not cid:
         return jsonify({'success': False, 'error': 'Thiếu lớp / ngày'}), 400
+    if not _dd_own(_xdb, B, cid):
+        return jsonify(DD_NOT_MINE[0]), DD_NOT_MINE[1]
     p = {'c': cid, 'd': day}
     if 'state' in d:
         st = str(d.get('state') or '')
@@ -236,10 +284,12 @@ def _dd_days_text(days):
 def dd_class():
     """Add / change a class: {id?, name, course, days: [0=Thứ 2 … 6=CN], time, archived?, delete?,
     students: [{id, name, archived}], add: ['tên', …]}."""
-    _xdb, d, err = _dd_req()
+    _xdb, d, B, err = _dd_req()
     if err:
         return err
     cid = int(d.get('id') or 0)
+    if cid and not _dd_own(_xdb, B, cid):
+        return jsonify(DD_NOT_MINE[0]), DD_NOT_MINE[1]
     if cid and d.get('delete'):
         used = _xdb.session.execute(text("SELECT EXISTS (SELECT 1 FROM dd_sessions WHERE class_id = :c) "
                                          "OR EXISTS (SELECT 1 FROM dd_marks WHERE class_id = :c)"), {'c': cid}).scalar()
@@ -253,13 +303,15 @@ def dd_class():
     if not name:
         return jsonify({'success': False, 'error': 'Chưa có tên lớp'}), 400
     vals = {'n': name, 'co': (str(d.get('course') or '').strip() or 'PTE')[:40], 'dy': _dd_days_text(d.get('days')),
-            't': str(d.get('time') or '').strip()[:40], 'ar': bool(d.get('archived'))}
+            't': str(d.get('time') or '').strip()[:40], 'ar': bool(d.get('archived')),
+            'gv': str(d.get('teacher') or '').strip()[:60], 'b': B['id']}
     if cid:
-        _xdb.session.execute(text("UPDATE dd_classes SET name = :n, course = :co, days = :dy, time_text = :t, archived = :ar "
-                                  "WHERE id = :c"), {**vals, 'c': cid})
+        _xdb.session.execute(text("UPDATE dd_classes SET name = :n, course = :co, days = :dy, time_text = :t, archived = :ar, "
+                                  "teacher = :gv WHERE id = :c AND book_id = :b"), {**vals, 'c': cid})
     else:
-        cid = _xdb.session.execute(text("""INSERT INTO dd_classes (name, course, days, time_text, archived, sort)
-            VALUES (:n, :co, :dy, :t, :ar, (SELECT COALESCE(MAX(sort), 0) + 1 FROM dd_classes)) RETURNING id"""), vals).scalar()
+        cid = _xdb.session.execute(text("""INSERT INTO dd_classes (name, course, days, time_text, archived, teacher, book_id, sort)
+            VALUES (:n, :co, :dy, :t, :ar, :gv, :b, (SELECT COALESCE(MAX(sort), 0) + 1 FROM dd_classes WHERE book_id = :b))
+            RETURNING id"""), vals).scalar()
     for s in (d.get('students') or []):
         if isinstance(s, dict) and int(s.get('id') or 0):
             sn = str(s.get('name') or '').strip()[:120]
@@ -295,18 +347,18 @@ def _dd_add_students(_xdb, cid, names):
 def dd_student():
     """⚡ Quick add from a class card (owner Dec 5: "thêm học sinh mới … thao tác nhanh gọn nhất"): {c, add: ['tên', …]}
     → the students as the page shows them (with their all-time totals — a student who came back keeps the history)."""
-    _xdb, d, err = _dd_req()
+    _xdb, d, B, err = _dd_req()
     if err:
         return err
     cid = int(d.get('c') or 0)
-    if not _xdb.session.execute(text("SELECT 1 FROM dd_classes WHERE id = :c"), {'c': cid}).fetchone():
-        return jsonify({'success': False, 'error': 'Không thấy lớp này'}), 400
+    if not _dd_own(_xdb, B, cid):
+        return jsonify(DD_NOT_MINE[0]), DD_NOT_MINE[1]
     added = _dd_add_students(_xdb, cid, d.get('add'))
     if not added:
         return jsonify({'success': False, 'error': 'Chưa có tên học viên'}), 400
     _xdb.session.commit()
     back = {i for i, b in added if b}
-    k = next(c for c in _dd_classes(_xdb) if c['id'] == cid)
+    k = next(c for c in _dd_classes(_xdb, B) if c['id'] == cid)
     ids = [i for i, _b in added]
     return jsonify({'success': True, 'students': [{**s, 'back': s['id'] in back} for s in k['students'] if s['id'] in ids]})
 
@@ -314,16 +366,19 @@ def dd_student():
 @app.route('/api/dd/order', methods=['POST'])
 def dd_order():
     """{ids: [class ids in the new order]} or {class: id, students: [student ids in order]}."""
-    _xdb, d, err = _dd_req()
+    _xdb, d, B, err = _dd_req()
     if err:
         return err
     if d.get('class'):
+        if not _dd_own(_xdb, B, d['class']):
+            return jsonify(DD_NOT_MINE[0]), DD_NOT_MINE[1]
         for i, sid in enumerate(d.get('students') or [], 1):
             _xdb.session.execute(text("UPDATE dd_students SET sort = :o WHERE id = :s AND class_id = :c"),
                                  {'o': i, 's': int(sid), 'c': int(d['class'])})
     else:
         for i, cid in enumerate(d.get('ids') or [], 1):
-            _xdb.session.execute(text("UPDATE dd_classes SET sort = :o WHERE id = :c"), {'o': i, 'c': int(cid)})
+            _xdb.session.execute(text("UPDATE dd_classes SET sort = :o WHERE id = :c AND book_id = :b"),
+                                 {'o': i, 'c': int(cid), 'b': B['id']})
     _xdb.session.commit()
     return jsonify({'success': True})
 
@@ -331,36 +386,43 @@ def dd_order():
 @app.route('/api/dd/settings', methods=['POST'])
 def dd_settings_save():
     """{teacher?, title?} · {new_link: true} → a new secret link (the old one stops working)."""
-    _xdb, d, err = _dd_req()
+    _xdb, d, B, err = _dd_req()
     if err:
         return err
     if d.get('new_link'):
-        tok = secrets.token_urlsafe(12)
-        _zbot_put(_xdb, 'dd_token', tok)
+        tok = _dd_new_link(_xdb, B['id'])
         return jsonify({'success': True, 't': tok, 'url': request.host_url.rstrip('/') + f'/diem-danh/{tok}'})
-    cur = _dd_settings(_xdb)
-    for k in ('teacher', 'title'):
-        if k in d:
-            cur[k] = str(d.get(k) or '').strip()[:60] or cur[k]
-    _zbot_put(_xdb, 'dd_settings', cur)
-    return jsonify({'success': True, 'settings': cur})
+    if str(d.get('teacher') or '').strip():
+        _xdb.session.execute(text("UPDATE dd_books SET teacher = :t WHERE id = :b"),
+                             {'t': str(d['teacher']).strip()[:60], 'b': B['id']})
+    if str(d.get('title') or '').strip():
+        _xdb.session.execute(text("UPDATE dd_books SET name = :t WHERE id = :b"), {'t': str(d['title']).strip()[:80], 'b': B['id']})
+    _xdb.session.commit()
+    return jsonify({'success': True, 'settings': _dd_settings(_dd_book(_xdb, B['token']))})
+
+
+def _dd_new_link(_xdb, bid):
+    tok = secrets.token_urlsafe(12)
+    _xdb.session.execute(text("UPDATE dd_books SET token = :k WHERE id = :b"), {'k': tok, 'b': bid})
+    _xdb.session.commit()
+    return tok
 
 
 # ── Excel (the layout of her old Google Sheet) ───────────────────────────────────────────────────────────────────────
 DD_WD = ('Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN')
 
 
-def dd_excel_bytes(_xdb, first, nxt):
+def dd_excel_bytes(_xdb, B, first, nxt):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter as L
-    st = _dd_settings(_xdb)
-    sess, marks = _dd_month_rows(_xdb, first, nxt)
+    st = _dd_settings(B)
+    sess, marks = _dd_month_rows(_xdb, B, first, nxt)
     S = {(x['c'], x['d']): x for x in sess}
     M = {(x['s'], x['d']): x['v'] for x in marks}
     days = [first.fromordinal(o) for o in range(first.toordinal(), nxt.toordinal())]
     used = {x['c'] for x in sess}
-    cls = [c for c in _dd_classes(_xdb) if not c['archived'] or c['id'] in used]
+    cls = [c for c in _dd_classes(_xdb, B) if not c['archived'] or c['id'] in used]
     courses = ', '.join(sorted({c['course'] for c in cls})) or 'PTE'
     fill = lambda h: PatternFill('solid', start_color=h, end_color=h)
     F = {'P': fill('D9EAD3'), 'L': fill('FFF2CC'), 'A': fill('F4CCCC'), 'C': fill('E0E0E0')}
@@ -430,7 +492,7 @@ def dd_excel_bytes(_xdb, first, nxt):
         ws.row_dimensions[r].height = 6
         r += 1
         tot = cp + cl + ca
-        summary.append((c['name'], c['course'], len(taught), len(huy), ', '.join(f'{x.day}/{x.month}' for x in taught),
+        summary.append((c['name'], c['course'], c['teacher'] or st['teacher'], len(taught), len(huy), ', '.join(f'{x.day}/{x.month}' for x in taught),
                         f'{round(100 * (cp + cl) / tot)}%' if tot else '', ca, cl))
     ws.column_dimensions['A'].width, ws.column_dimensions['B'].width, ws.column_dimensions['C'].width = 13, 5, 24
     for i in range(len(days)):
@@ -443,16 +505,16 @@ def dd_excel_bytes(_xdb, first, nxt):
     w2.append([f'TỔNG KẾT THÁNG {first.month}/{first.year} — {st["teacher"]}'])
     w2['A1'].font = Font(bold=True, size=13)
     w2.append([])
-    w2.append(['Lớp', 'Khóa', 'Buổi đã dạy', 'Buổi hủy', 'Ngày dạy', 'Tỉ lệ đi học', 'Lượt vắng', 'Lượt muộn'])
+    w2.append(['Lớp', 'Khóa', 'Giáo viên', 'Buổi đã dạy', 'Buổi hủy', 'Ngày dạy', 'Tỉ lệ đi học', 'Lượt vắng', 'Lượt muộn'])
     for c in w2[3]:
         c.font, c.fill, c.border = Font(bold=True), fill('D9D9D9'), box
     for row in summary:
         w2.append(list(row))
-    w2.append(['Tổng', '', sum(x[2] for x in summary), sum(x[3] for x in summary), '', '',
-               sum(x[6] for x in summary), sum(x[7] for x in summary)])
+    w2.append(['Tổng', '', '', sum(x[3] for x in summary), sum(x[4] for x in summary), '', '',
+               sum(x[7] for x in summary), sum(x[8] for x in summary)])
     for c in w2[w2.max_row]:
         c.font = Font(bold=True)
-    for col, w in zip('ABCDEFGH', (14, 8, 12, 10, 40, 12, 10, 10)):
+    for col, w in zip('ABCDEFGHI', (16, 10, 14, 12, 10, 40, 12, 10, 10)):
         w2.column_dimensions[col].width = w
     # sheet 3 — lesson log (notes)
     w3 = wb.create_sheet('Nhật ký buổi học')
@@ -476,10 +538,86 @@ def dd_excel_bytes(_xdb, first, nxt):
 
 @app.route('/api/dd/excel')
 def dd_excel():
-    _xdb, _d, err = _dd_req()
+    _xdb, _d, B, err = _dd_req()
     if err:
         return err
     first, nxt = _dd_month(request.args.get('m'))
-    data = dd_excel_bytes(_xdb, first, nxt)
+    data = dd_excel_bytes(_xdb, B, first, nxt)
     return Response(data, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                     headers={'Content-Disposition': f'attachment; filename="Diem-danh-{first.strftime("%Y-%m")}.xlsx"'})
+
+
+# ── 📚 Sổ điểm danh — the owner's list of books and their links (behind the web's PIN lock, p20) ─────────────────────
+_DD_LABEL_TAIL = re.compile(r'^(PTE|GT|IELTS|TOEIC|VSTEP|KIDS|\d{1,3}\+?)$', re.I)
+
+
+def _dd_split_label(line):
+    """'Mr Nhựt 65+' → ('Mr Nhựt', '65+') · 'Phú PTE 42+' → ('Phú', 'PTE 42+') · 'Ms Dung GT' → ('Ms Dung', 'GT')."""
+    words = re.sub(r'^\s*\d+[.)\-\s]+', '', str(line or '')).split()
+    tail = []
+    while len(words) > 1 and _DD_LABEL_TAIL.match(words[-1]):
+        tail.insert(0, words.pop())
+    return ' '.join(words), ' '.join(tail)
+
+
+def dd_make_classes(_xdb, bid, lines, one_by_one=True, class_name=''):
+    """Students typed one per line → one class each ('học 1 kèm 1', class = the line as typed, course = its tail)
+    or all in one class."""
+    lines = [l.strip() for l in (lines or []) if str(l or '').strip()][:60]
+    made = []
+    if one_by_one:
+        for l in lines:
+            who, course = _dd_split_label(l)
+            cid = _xdb.session.execute(text("""INSERT INTO dd_classes (name, course, book_id, sort)
+                VALUES (:n, :co, :b, (SELECT COALESCE(MAX(sort), 0) + 1 FROM dd_classes WHERE book_id = :b)) RETURNING id"""),
+                {'n': re.sub(r'^\s*\d+[.)\-\s]+', '', l)[:80], 'co': course[:40] or '', 'b': bid}).scalar()
+            _dd_add_students(_xdb, cid, [who])
+            made.append(cid)
+    elif lines:
+        cid = _xdb.session.execute(text("""INSERT INTO dd_classes (name, course, book_id, sort)
+            VALUES (:n, 'PTE', :b, (SELECT COALESCE(MAX(sort), 0) + 1 FROM dd_classes WHERE book_id = :b)) RETURNING id"""),
+            {'n': (class_name or 'Lớp 1')[:80], 'b': bid}).scalar()
+        _dd_add_students(_xdb, cid, lines)
+        made.append(cid)
+    _xdb.session.commit()
+    return made
+
+
+@app.route('/api/sodd', methods=['POST'])
+def dd_books_api():
+    """{action: list | create (name, teacher, students[], one_by_one) | rename (id, name, teacher) | newlink (id) |
+    archive (id) | restore (id)}. Locked by the PIN (p20) on Railway — the links are only shown here."""
+    from core.models import db as _xdb
+    _moi_ensure()
+    _dd_ensure(_xdb)
+    d = request.get_json(silent=True) or {}
+    act, bid = d.get('action'), int(d.get('id') or 0)
+    if act == 'create':
+        bid, _tok = _dd_book_new(_xdb, d.get('name'), d.get('teacher'))
+        dd_make_classes(_xdb, bid, d.get('students') or [], bool(d.get('one_by_one', True)), d.get('class_name') or '')
+    elif act == 'rename' and bid:
+        _xdb.session.execute(text("UPDATE dd_books SET name = COALESCE(NULLIF(:n, ''), name), teacher = :t WHERE id = :b"),
+                             {'n': str(d.get('name') or '').strip()[:80], 't': str(d.get('teacher') or '').strip()[:60], 'b': bid})
+        _xdb.session.commit()
+    elif act == 'newlink' and bid:
+        _dd_new_link(_xdb, bid)
+    elif act in ('archive', 'restore') and bid:
+        _xdb.session.execute(text("UPDATE dd_books SET archived = :a WHERE id = :b"), {'a': act == 'archive', 'b': bid})
+        _xdb.session.commit()
+    host = request.host_url.rstrip('/')
+    rows = _xdb.session.execute(text("""
+        SELECT b.id, b.name, b.teacher, b.token, b.archived,
+               (SELECT COUNT(*) FROM dd_classes c WHERE c.book_id = b.id AND NOT c.archived),
+               (SELECT COUNT(*) FROM dd_students s JOIN dd_classes c ON c.id = s.class_id
+                 WHERE c.book_id = b.id AND NOT s.archived AND NOT c.archived),
+               (SELECT MAX(m.updated_at) FROM dd_marks m JOIN dd_classes c ON c.id = m.class_id WHERE c.book_id = b.id)
+        FROM dd_books b ORDER BY b.archived, b.id""")).fetchall()
+    return jsonify({'success': True, 'books': [
+        {'id': r[0], 'name': r[1], 'teacher': r[2], 'url': f'{host}/diem-danh/{r[3]}', 'archived': bool(r[4]),
+         'classes': r[5], 'students': r[6], 'last': (r[7] + timedelta(hours=7)).strftime('%H:%M %d/%m') if r[7] else ''}
+        for r in rows]})
+
+
+@app.route('/so-diem-danh')
+def dd_books_page():
+    return render_template('so_diem_danh.html')

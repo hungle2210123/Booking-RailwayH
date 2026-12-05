@@ -414,31 +414,51 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - app_parts/p18_chi.py:992 `chi_photo` ← `/api/chi/photo/<int:rid>` POST — ✏️ Sửa → 📎 add / change the transfer picture of one item (multipart 'image'; remove=1 takes it away).
 - app_parts/p18_chi.py:1011 `chi_bot` ← `/api/chi/bot` POST — token (getMe → setWebhook) · open (30 min: new people may connect) · remove a chat · off.
 
-## app_parts/p19_diem_danh.py (485 lines)
+## app_parts/p19_diem_danh.py (623 lines)
 _p19_diem_danh — 📋 Điểm danh lớp học (owner, Dec 5 2026: "file điểm danh [Google Sheet 'Class Attendance_Cô Linh'] quá_
-- app_parts/p19_diem_danh.py:19 `_dd_ensure`
-- app_parts/p19_diem_danh.py:41 `_dd_token`
-- app_parts/p19_diem_danh.py:49 `_dd_ok`
-- app_parts/p19_diem_danh.py:54 `_dd_req` — (db, body, error response) — every API call carries the secret as `t` (JSON body or query).
-- app_parts/p19_diem_danh.py:65 `_dd_day`
-- app_parts/p19_diem_danh.py:72 `_dd_month` — 'YYYY-MM' → (first day, first day of next month); default = this month in Vietnam.
-- app_parts/p19_diem_danh.py:84 `_dd_settings`
-- app_parts/p19_diem_danh.py:89 `_dd_classes`
-- app_parts/p19_diem_danh.py:106 `_dd_month_rows`
-- app_parts/p19_diem_danh.py:117 `dd_page` ← `/diem-danh/<tok>`
-- app_parts/p19_diem_danh.py:129 `dd_icon` ← `/dd-icon.png` — Home-screen icon (iPhone 'Thêm vào MH chính'): a white tick on a dark square, drawn once.
-- app_parts/p19_diem_danh.py:147 `dd_data` ← `/api/dd/data` — ?m=YYYY-MM → classes (with students and all-time totals) + the month's lessons and marks.
-- app_parts/p19_diem_danh.py:159 `_dd_tidy_session` — A lesson with no mark and no note left (marks cleared by mistake) is removed — classes with students only.
-- app_parts/p19_diem_danh.py:168 `dd_marks` ← `/api/dd/marks` POST — {c, d, items: [{s, v}]} — v = P / L / A, '' = clear. Marking makes the lesson 'ok' (a cancelled one too).
-- app_parts/p19_diem_danh.py:202 `dd_session` ← `/api/dd/session` POST — {c, d, state?: 'ok' | 'huy' | '' (remove), note?} — 'huy' (Hủy buổi) clears that day's marks of the class.
-- app_parts/p19_diem_danh.py:231 `_dd_days_text`
-- app_parts/p19_diem_danh.py:236 `dd_class` ← `/api/dd/class` POST — Add / change a class: {id?, name, course, days: [0=Thứ 2 … 6=CN], time, archived?, delete?,
-- app_parts/p19_diem_danh.py:274 `_dd_add_students` — Add students at the end of the class; an archived ("Nghỉ") student of the same name comes back instead of a co
-- app_parts/p19_diem_danh.py:295 `dd_student` ← `/api/dd/student` POST — ⚡ Quick add from a class card (owner Dec 5: "thêm học sinh mới … thao tác nhanh gọn nhất"): {c, add: ['tên', …
-- app_parts/p19_diem_danh.py:315 `dd_order` ← `/api/dd/order` POST — {ids: [class ids in the new order]} or {class: id, students: [student ids in order]}.
-- app_parts/p19_diem_danh.py:332 `dd_settings_save` ← `/api/dd/settings` POST — {teacher?, title?} · {new_link: true} → a new secret link (the old one stops working).
-- app_parts/p19_diem_danh.py:353 `dd_excel_bytes`
-- app_parts/p19_diem_danh.py:478 `dd_excel` ← `/api/dd/excel`
+- app_parts/p19_diem_danh.py:23 `_dd_ensure`
+- app_parts/p19_diem_danh.py:59 `_dd_book_new` — A new book with its own secret link → (id, token).
+- app_parts/p19_diem_danh.py:70 `_dd_book` — The book of this secret link, or None.
+- app_parts/p19_diem_danh.py:82 `_dd_req` — (db, body, book, error response) — every API call carries its book's secret as `t` (JSON body or query).
+- app_parts/p19_diem_danh.py:93 `_dd_own` — True when the class belongs to this link's book — a link never touches another book's classes.
+- app_parts/p19_diem_danh.py:102 `_dd_day`
+- app_parts/p19_diem_danh.py:109 `_dd_month` — 'YYYY-MM' → (first day, first day of next month); default = this month in Vietnam.
+- app_parts/p19_diem_danh.py:121 `_dd_settings`
+- app_parts/p19_diem_danh.py:125 `_dd_classes`
+- app_parts/p19_diem_danh.py:147 `_dd_month_rows`
+- app_parts/p19_diem_danh.py:160 `dd_page` ← `/diem-danh/<tok>`
+- app_parts/p19_diem_danh.py:173 `dd_icon` ← `/dd-icon.png` — Home-screen icon (iPhone 'Thêm vào MH chính'): a white tick on a dark square, drawn once.
+- app_parts/p19_diem_danh.py:191 `dd_data` ← `/api/dd/data` — ?m=YYYY-MM → classes (with students and all-time totals) + the month's lessons and marks.
+- app_parts/p19_diem_danh.py:203 `_dd_tidy_session` — A lesson with no mark and no note left (marks cleared by mistake) is removed — classes with students only.
+- app_parts/p19_diem_danh.py:212 `dd_marks` ← `/api/dd/marks` POST — {c, d, items: [{s, v}]} — v = P / L / A, '' = clear. Marking makes the lesson 'ok' (a cancelled one too).
+- app_parts/p19_diem_danh.py:248 `dd_session` ← `/api/dd/session` POST — {c, d, state?: 'ok' | 'huy' | '' (remove), note?} — 'huy' (Hủy buổi) clears that day's marks of the class.
+- app_parts/p19_diem_danh.py:279 `_dd_days_text`
+- app_parts/p19_diem_danh.py:284 `dd_class` ← `/api/dd/class` POST — Add / change a class: {id?, name, course, days: [0=Thứ 2 … 6=CN], time, archived?, delete?,
+- app_parts/p19_diem_danh.py:326 `_dd_add_students` — Add students at the end of the class; an archived ("Nghỉ") student of the same name comes back instead of a co
+- app_parts/p19_diem_danh.py:347 `dd_student` ← `/api/dd/student` POST — ⚡ Quick add from a class card (owner Dec 5: "thêm học sinh mới … thao tác nhanh gọn nhất"): {c, add: ['tên', …
+- app_parts/p19_diem_danh.py:367 `dd_order` ← `/api/dd/order` POST — {ids: [class ids in the new order]} or {class: id, students: [student ids in order]}.
+- app_parts/p19_diem_danh.py:387 `dd_settings_save` ← `/api/dd/settings` POST — {teacher?, title?} · {new_link: true} → a new secret link (the old one stops working).
+- app_parts/p19_diem_danh.py:404 `_dd_new_link`
+- app_parts/p19_diem_danh.py:415 `dd_excel_bytes`
+- app_parts/p19_diem_danh.py:540 `dd_excel` ← `/api/dd/excel`
+- app_parts/p19_diem_danh.py:554 `_dd_split_label` — 'Mr Nhựt 65+' → ('Mr Nhựt', '65+') · 'Phú PTE 42+' → ('Phú', 'PTE 42+') · 'Ms Dung GT' → ('Ms Dung', 'GT').
+- app_parts/p19_diem_danh.py:563 `dd_make_classes` — Students typed one per line → one class each ('học 1 kèm 1', class = the line as typed, course = its tail)
+- app_parts/p19_diem_danh.py:587 `dd_books_api` ← `/api/sodd` POST — {action: list | create (name, teacher, students[], one_by_one) | rename (id, name, teacher) | newlink (id) |
+- app_parts/p19_diem_danh.py:622 `dd_books_page` ← `/so-diem-danh`
+
+## app_parts/p20_khoa.py (236 lines)
+_p20_khoa — 🔒 Khóa web quản lý bằng mã PIN (owner, Dec 5 2026: "làm sao để những phần này [trang Điểm danh] không thể nào_
+- app_parts/p20_khoa.py:26 `_hp_lock_on`
+- app_parts/p20_khoa.py:32 `_hp_open_path`
+- app_parts/p20_khoa.py:36 `_hp_keys`
+- app_parts/p20_khoa.py:43 `hp_key_ok`
+- app_parts/p20_khoa.py:51 `_hp_grant`
+- app_parts/p20_khoa.py:65 `_hp_note_denied`
+- app_parts/p20_khoa.py:79 `_hp_safe_next`
+- app_parts/p20_khoa.py:85 `_hp_gate`
+- app_parts/p20_khoa.py:116 `_hp_inject`
+- app_parts/p20_khoa.py:172 `hp_khoa_page` ← `/khoa`
+- app_parts/p20_khoa.py:188 `hp_khoa_api` ← `/api/khoa` POST — {action: open (pin) | forgot | reset (code, pin) | lock | lock_others}.
 
 ## core/__init__.py (3 lines)
 
@@ -742,13 +762,14 @@ _p19_diem_danh — 📋 Điểm danh lớp học (owner, Dec 5 2026: "file đi�
 - templates/desk.html: 1256 `D.revApt` · 1257 `D.goDay` · 1258 `drawRevCharts` · 1281 `renderDrawer` · 1287 `guestCard` · 1348 `dayPanel` · 1369 `renderModal` · 1459 `D.mset`
 - templates/desk.html: 1460 `D.extOpen`
 
-## templates/diem_danh.html (766 lines)
+## templates/diem_danh.html (778 lines)
 - templates/diem_danh.html: 203 `setSync` · 209 `flush` · 227 `studentsOf` · 228 `clearMarks` · 229 `tidy` · 233 `applyOp` · 250 `act` · 256 `load`
-- templates/diem_danh.html: 270 `api` · 276 `reloadAll` · 284 `toast` · 291 `openSheet` · 302 `closeSheet` · 306 `studsFor` · 307 `cardState` · 315 `classesForDay`
-- templates/diem_danh.html: 321 `classesInMonth` · 322 `loading` · 328 `cardHTML` · 358 `daySummary` · 363 `renderToday` · 381 `grow` · 382 `refreshCard` · 389 `saveNote`
-- templates/diem_danh.html: 395 `onToday` · 433 `monthBar` · 436 `gridHTML` · 462 `scrollToToday` · 467 `renderMonth` · 480 `refreshGrid` · 487 `onMonth` · 516 `monthStats`
-- templates/diem_danh.html: 539 `renderReport` · 559 `reportText` · 572 `copyText` · 578 `excel` · 593 `onReport` · 600 `classRow` · 610 `renderClasses` · 622 `classForm`
-- templates/diem_danh.html: 655 `onClasses` · 673 `addRowHTML` · 679 `swapAddRow` · 680 `patchCard` · 685 `submitAdd` · 708 `onAdd` · 716 `setTab` · 721 `render`
+- templates/diem_danh.html: 271 `api` · 277 `reloadAll` · 285 `toast` · 292 `openSheet` · 303 `closeSheet` · 307 `studsFor` · 308 `cardState` · 316 `classesForDay`
+- templates/diem_danh.html: 322 `classesInMonth` · 323 `loading` · 329 `cardHTML` · 359 `daySummary` · 364 `renderToday` · 382 `grow` · 383 `refreshCard` · 390 `saveNote`
+- templates/diem_danh.html: 396 `onToday` · 434 `monthBar` · 437 `gridHTML` · 463 `scrollToToday` · 468 `renderMonth` · 481 `refreshGrid` · 488 `onMonth` · 517 `monthStats`
+- templates/diem_danh.html: 540 `renderReport` · 561 `teacherBox` · 568 `reportText` · 581 `copyText` · 587 `excel` · 602 `onReport` · 609 `classRow` · 619 `renderClasses`
+- templates/diem_danh.html: 632 `classForm` · 667 `onClasses` · 685 `addRowHTML` · 691 `swapAddRow` · 692 `patchCard` · 697 `submitAdd` · 720 `onAdd` · 728 `setTab`
+- templates/diem_danh.html: 733 `render`
 
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`
@@ -777,4 +798,7 @@ _p19_diem_danh — 📋 Điểm danh lớp học (owner, Dec 5 2026: "file đi�
 - templates/quick.html: 158 `toast` · 163 `go` · 171 `copyNow` · 179 `sendText` · 184 `copyText` · 185 `sendImgs` · 196 `setIn` · 218 `takeOut`
 - templates/quick.html: 222 `openPicker` · 233 `closePicker` · 234 `drawPicker` · 253 `openNew` · 262 `renameIt` · 269 `openEdit` · 285 `closeEdit` · 286 `saveEdit`
 - templates/quick.html: 325 `addGroup` · 333 `renameGroup` · 340 `deleteGroup`
+
+## templates/so_diem_danh.html (105 lines)
+- templates/so_diem_danh.html: 50 `toast` · 51 `call` · 57 `copy` · 64 `render` · 74 `load`
 
