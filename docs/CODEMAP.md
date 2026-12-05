@@ -693,13 +693,13 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 
 # Templates (inline JS functions)
 
-## templates/chi.html (1277 lines)
+## templates/chi.html (1303 lines)
 - templates/chi.html: 430 `desk` · 471 `det` · 494 `catColor` · 499 `sumBy` · 504 `donut` · 516 `legend` · 520 `dayChart` · 562 `groups`
 - templates/chi.html: 572 `drawGroups` · 597 `drawStat` · 636 `tab` · 648 `nopCkAll` · 657 `nopEvery` · 674 `nopStrip` · 678 `nopAllView` · 717 `drawNop`
 - templates/chi.html: 811 `view` · 818 `breakdown` · 831 `drawBooks` · 848 `ledger` · 859 `draw` · 915 `load` · 943 `photoField` · 953 `usePhoto`
-- templates/chi.html: 959 `pasteClip` · 976 `photoWire` · 984 `shrink` · 994 `form` · 999 `bookField` · 1004 `bookWire` · 1011 `kindField` · 1017 `catField`
-- templates/chi.html: 1022 `kindWire` · 1032 `add` · 1072 `nopEdit` · 1095 `edit` · 1132 `pick` · 1148 `save` · 1155 `pinSheet` · 1190 `share`
-- templates/chi.html: 1203 `copy` · 1207 `drawBot` · 1222 `post`
+- templates/chi.html: 959 `pasteClip` · 976 `photoWire` · 984 `shrink` · 994 `form` · 999 `bookField` · 1006 `pinInline` · 1027 `bookWire` · 1036 `kindField`
+- templates/chi.html: 1042 `catField` · 1047 `kindWire` · 1057 `add` · 1097 `nopEdit` · 1120 `edit` · 1157 `pick` · 1174 `save` · 1181 `pinSheet`
+- templates/chi.html: 1216 `share` · 1229 `copy` · 1233 `drawBot` · 1248 `post`
 
 ## templates/desk.html (1475 lines)
 - templates/desk.html: 340 `load` · 353 `loadRev` · 366 `needRev` · 384 `D.tab` · 385 `D.set` · 386 `D.q` · 387 `Mai.onDone` · 388 `D.reload`

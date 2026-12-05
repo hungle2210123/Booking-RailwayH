@@ -675,6 +675,12 @@ def test_chi_categories_and_stats(client, db, app_module):
         db.session.commit()
 
 
+def test_private_book_always_choosable(client):
+    """Owner Dec 5: on a locked device 'Riêng tôi' was missing from Sửa khoản → always shown, the PIN is asked there."""
+    h = client.get('/chi-tieu').get_data(as_text=True)
+    assert "['nha', 'ps', 'rieng']" in h and "pinInline($('eBook')" in h and "...(privOpen()" not in h
+
+
 def test_fetch_tomorrow_button(client, app_module, monkeypatch):
     """Owner Dec 4: one button = only tomorrow's guests. Settings kept in memory: the real extension must not see the test."""
     mem, sent = {}, []

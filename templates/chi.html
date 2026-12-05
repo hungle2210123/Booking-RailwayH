@@ -998,11 +998,36 @@
   let BOOKF = 'ps';               // 📚 the book chosen in the sheet
   function bookField(b) {
     BOOKF = b;
-    return `<div class="fl">Sổ</div><div class="kseg" id="eBook" style="grid-template-columns:repeat(${privOpen() ? 3 : 2}, 1fr)">${['nha', 'ps', ...(privOpen() ? ['rieng'] : [])]
+    return `<div class="fl">Sổ</div><div class="kseg" id="eBook" style="grid-template-columns:repeat(3, 1fr)">${['nha', 'ps', 'rieng']
       .map((k) => `<button type="button" data-b="${k}" class="${k === b ? 'on' : ''}">${bookLbl(k)}</button>`).join('')}</div>`;
+  }
+  // 🔒 the 'Riêng tôi' choice is always there (owner, Dec 5: "tại sao không chọn được mục riêng tôi nữa?" — it was hidden on a
+  // locked device); locked → the PIN is asked right under it, what was typed in the sheet stays. then() = once it is open.
+  function pinInline(after, then) {
+    if (!(J.priv && J.priv.set)) return pinSheet();          // no PIN yet → set one first
+    if ($('piBox')) return $('piA').focus();
+    after.insertAdjacentHTML('afterend', `<div id="piBox" style="margin-top:8px;padding:10px;border:1px solid #DDE1E7;border-radius:12px;background:#F8FAFC">
+      <div style="font-size:13px;font-weight:700">🔒 Máy này đang khóa phần Riêng tôi. Gõ mã PIN để chọn:</div>
+      <div style="display:flex;gap:8px;margin-top:8px"><input id="piA" class="pinIn" style="flex:1;min-width:0;margin:0" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Mã PIN"><button type="button" class="btn dark" id="piGo">Mở</button></div>
+      <div id="piMsg" style="font-size:13px;font-weight:700;color:#B91C1C;margin-top:6px"></div></div>`);
+    $('piGo').onclick = async () => {
+      const pin = $('piA').value.replace(/\D/g, '');
+      if (pin.length < 4) { $('piMsg').textContent = 'Mã PIN gồm 4 đến 8 chữ số'; return; }
+      $('piGo').disabled = true;
+      const j = await post('/api/chi/pin', { action: 'open', pin });
+      if (j.success) await load(month);                      // the page now knows the private book and its hạng mục
+      if (!$('piBox')) return;
+      $('piGo').disabled = false;
+      if (!j.success) { $('piMsg').textContent = j.error || 'Lỗi mạng'; return; }
+      $('piBox').remove(); then();
+    };
+    $('piA').onkeydown = (e) => { if (e.key === 'Enter') $('piGo').click(); };
+    $('piA').focus();
   }
   function bookWire() {
     $('eBook').querySelectorAll('button').forEach((b) => { b.onclick = () => {
+      if (b.dataset.b === 'rieng' && !privOpen()) return pinInline($('eBook'), () => b.click());
+      if ($('piBox')) $('piBox').remove();
       BOOKF = b.dataset.b;
       $('eBook').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
       const c = $('eCat'); if (c) c.parentElement.outerHTML = catField(KIND, '');
@@ -1131,17 +1156,18 @@
   }
   function pick(id, key) {
     const r = J.items.find((x) => x.id === id); if (!r) return;
-    const opts = key === 'apt' ? J.apts : key === 'cat' ? catsFor(r.book, r.kind) : key === 'book' ? ['nha', 'ps', ...(privOpen() ? ['rieng'] : [])] : J.payers;
+    const opts = key === 'apt' ? J.apts : key === 'cat' ? catsFor(r.book, r.kind) : key === 'book' ? ['nha', 'ps', 'rieng'] : J.payers;
     const lab = (o) => (key === 'book' ? bookLbl(o) : o);
     const ttl = key === 'apt' ? '🏠 Khoản ' + money(r.amount) + ' chi cho căn nào?' : key === 'cat'
       ? '🏷 Khoản ' + money(r.amount) + ' thuộc hạng mục nào?' : key === 'book' ? '📚 Khoản ' + money(r.amount) + ' thuộc sổ nào?' : '👤 Ai bỏ tiền ra ' + money(r.amount) + '?';
     $('shIn').innerHTML = `<div style="font-size:16px;font-weight:800">${ttl}</div><div class="mut" style="margin-top:2px">${esc(view(r).title)} · ${esc(r.day.slice(8, 10) + '/' + r.day.slice(5, 7))}</div>
       <div class="opts">${opts.map((o) => `<button class="btn${r[key] === o ? ' on' : ''}" data-v="${esc(o)}">${esc(lab(o))}</button>`).join('')}
         ${key === 'book' ? '' : `<button class="btn" data-v="">${key === 'payer' ? 'Chưa rõ' : 'Bỏ chọn'}</button>`}</div>
-      ${key === 'book' ? '<div class="mut" style="margin-top:8px;line-height:1.5">🏠 Tiền nhà = thuê nhà, cọc nhà, môi giới, tiền khách thuê đóng / cọc, gia đình góp tiền nhà · 🔨 Phát sinh = mọi thứ còn lại' + (privOpen() ? ' · 🔒 Riêng tôi = chỉ bạn thấy' : '') + '</div>' : ''}
+      ${key === 'book' ? '<div class="mut" style="margin-top:8px;line-height:1.5">🏠 Tiền nhà = thuê nhà, cọc nhà, môi giới, tiền khách thuê đóng / cọc, gia đình góp tiền nhà · 🔨 Phát sinh = mọi thứ còn lại · 🔒 Riêng tôi = chỉ bạn thấy</div>' : ''}
       ${key === 'cat' ? '<input id="shName" placeholder="Hoặc gõ hạng mục khác" autocomplete="off"><div style="display:flex;margin-top:8px"><button class="btn dark" id="shSave">Lưu hạng mục này</button></div>' : ''}
       ${key === 'payer' ? '<input id="shName" placeholder="Hoặc gõ tên người khác" autocomplete="off"><div style="display:flex;margin-top:8px"><button class="btn dark" id="shSave">Lưu tên này</button></div>' : ''}`;
-    $('shIn').querySelectorAll('.opts .btn').forEach((b) => { b.onclick = () => save(id, key, b.dataset.v); });
+    $('shIn').querySelectorAll('.opts .btn').forEach((b) => { b.onclick = () => key === 'book' && b.dataset.v === 'rieng' && !privOpen()
+      ? pinInline($('shIn').querySelector('.opts'), () => save(id, key, 'rieng')) : save(id, key, b.dataset.v); });
     if ($('shSave')) $('shSave').onclick = () => { const v = $('shName').value.trim(); if (v) save(id, key, v); };
     $('sh').style.display = 'flex';
   }
