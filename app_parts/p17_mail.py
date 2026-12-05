@@ -597,9 +597,25 @@ def mail_fetched(bid):
         _xdb.session.execute(text("UPDATE mail_alerts SET fetched_at = NOW() WHERE booking_id = :b AND fetched_at IS NULL"),
                              {'b': str(bid)})
         _xdb.session.commit()
+        _property_from_mail(_xdb, bid)
     except Exception as e:
         _xdb.session.rollback()
         print(f'⚠️ mail_fetched: {e}')
+
+
+def _property_from_mail(_xdb, bid):
+    """Owner Dec 5 (Guia Gill 6083139863, 'Hỏi WhatsApp qua Booking' → "Chưa biết chỗ nghỉ Booking"): a guest saved
+    without the listing name — the Booking mail of that booking names it → fill bookings.property_name (empty only)."""
+    _ensure_property_column()
+    base = str(bid or '').split('-')[0]
+    if not base:
+        return
+    _xdb.session.execute(text("""
+        UPDATE bookings b SET property_name = m.prop
+        FROM (SELECT MAX(prop) AS prop FROM mail_alerts WHERE booking_id = :b AND COALESCE(prop, '') <> '') m
+        WHERE (b.booking_id = :b OR b.booking_id LIKE :b || '-%') AND COALESCE(b.property_name, '') = ''
+          AND m.prop IS NOT NULL"""), {'b': base})
+    _xdb.session.commit()
 
 
 @app.route('/api/ext/pending', methods=['POST'])
@@ -702,6 +718,12 @@ def _ask_wa_text(_xdb, bid):
     """(job fields, error) for the 'ask for a number' Booking-chat message of this booking."""
     _ensure_partner_column()
     _ensure_property_column()
+    try:
+        _mail_ensure(_xdb)
+        _property_from_mail(_xdb, bid)       # saved without the listing name → take it from the Booking mail
+    except Exception as e:
+        _xdb.session.rollback()
+        print(f'⚠️ property from mail: {e}')
     r = _xdb.session.execute(text("""
         SELECT COALESCE(g.full_name, b.guest_name), b.checkin_date, b.checkout_date, b.accommodation_name,
                b.property_name, b.booking_status, p.hotel_id

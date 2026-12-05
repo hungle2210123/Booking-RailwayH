@@ -1132,9 +1132,19 @@ def test_ask_whatsapp_from_phone(client, db, booking, app_module):
         assert client.post('/api/ext/chat_done', json={'job': j2['id'], 'ok': False, 'clicked': True, 'why': 'x'}).get_json()['status'] == 'fail'
         assert '⚠️' in told[-1]
         assert not client.post('/api/moi/ask_wa', json={'booking_id': 'PHOTO_X'}).get_json()['success']
+        # owner Dec 5 (Guia Gill): saved WITHOUT the listing name → "Chưa biết chỗ nghỉ Booking"; the Booking mail names it
+        bid2 = booking(guest_name='Zed Nolisting')
+        A._mail_ensure(db)
+        db.session.execute(text("INSERT INTO mail_alerts (at, kind, booking_id, prop, day, subject) "
+                                "VALUES (NOW(), 'last', :b, :p, CURRENT_DATE, 'ZZ TEST')"), {'b': bid2, 'p': hid[1]})
+        db.session.commit()
+        r2 = client.post('/api/moi/ask_wa', json={'booking_id': bid2}).get_json()
+        assert r2['success'], r2
+        assert db.session.execute(text("SELECT property_name FROM bookings WHERE booking_id = :b"), {'b': bid2}).scalar() == hid[1]
     finally:
         A.mail_notify = real
-        db.session.execute(text("DELETE FROM ext_chat_jobs WHERE booking_id = :b"), {'b': bid})
+        db.session.execute(text("DELETE FROM ext_chat_jobs WHERE booking_id LIKE '9990%'"))
+        db.session.execute(text("DELETE FROM mail_alerts WHERE booking_id LIKE '9990%' AND subject = 'ZZ TEST'"))
         db.session.commit()
 
 
