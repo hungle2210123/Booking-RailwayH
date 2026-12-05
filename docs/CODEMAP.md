@@ -313,7 +313,7 @@ _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bo
 - app_parts/p16_staff.py:936 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
 - app_parts/p16_staff.py:1007 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
 
-## app_parts/p17_mail.py (1183 lines)
+## app_parts/p17_mail.py (1203 lines)
 _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận được mail thì hệ thống tự cập nhật trên app là đang có_
 - app_parts/p17_mail.py:21 `_mail_ensure`
 - app_parts/p17_mail.py:37 `_mail_token`
@@ -354,11 +354,12 @@ _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận �
 - app_parts/p17_mail.py:983 `_month_range_ok`
 - app_parts/p17_mail.py:989 `ext_month_sync` ← `/api/ext/month_sync` POST
 - app_parts/p17_mail.py:1057 `ext_month_report` ← `/api/ext/month_report` POST — One Zalo line after the whole month run (all properties of this profile) — only when something is new / gone.
-- app_parts/p17_mail.py:1096 `_mai_acc` — Which Booking account a Chrome profile has: its properties include Thọ Nhuộm's (hotel 17144562) or not.
-- app_parts/p17_mail.py:1101 `_mai_min` — Minutes since 'YYYY-MM-DD HH:MM:SS'.
-- app_parts/p17_mail.py:1109 `_mai_offer` — The waiting 'ngày mai' request for this Chrome profile, or None (asked > 3 h ago / this account has it already
-- app_parts/p17_mail.py:1121 `moi_mai` ← `/api/moi/mai` GET,POST — POST = the owner tapped the button · GET = how far each Booking account is.
-- app_parts/p17_mail.py:1142 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
+- app_parts/p17_mail.py:1098 `_mai_acc` — Which Booking account a Chrome profile has: its properties include Thọ Nhuộm's (hotel 17144562) or not.
+- app_parts/p17_mail.py:1103 `_mai_min` — Minutes since 'YYYY-MM-DD HH:MM:SS'.
+- app_parts/p17_mail.py:1111 `_mai_offer` — The waiting request for this Chrome profile (today's first), or None (asked > 3 h ago / this account has it al
+- app_parts/p17_mail.py:1123 `_mai_missing` — Bookings for TODAY whose mail came > 5 min ago but that are not in the app (the automatic fetch did not get th
+- app_parts/p17_mail.py:1137 `moi_mai` ← `/api/moi/mai` GET,POST — POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is.
+- app_parts/p17_mail.py:1161 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
 
 ## app_parts/p18_chi.py (1056 lines)
 _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zalo "Chi tiêu" (owner, Nov 22 2026:_
@@ -666,7 +667,7 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - static/js/journey.js: 661 `setApartment` · 677 `zoom` · 710 `quick` · 726 `renderQuick` · 753 `pickTemplate`
 
 ## static/js/mai.js
-- static/js/mai.js: 9 `label` · 19 `ask`
+- static/js/mai.js: 13 `inner` · 24 `ask`
 
 ## static/js/mail_alerts.js
 - static/js/mail_alerts.js: 14 `box` · 16 `drawBar` · 29 `drawList` · 39 `load`
@@ -688,8 +689,8 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 
 ## chrome_extension/background.js
 - chrome_extension/background.js: 6 `settings` · 30 `shoot` · 78 `cdpShot` · 102 `morningTime` · 107 `scheduleMorning` · 116 `stayAwake` · 125 `openTab` · 132 `morningRun`
-- chrome_extension/background.js: 149 `checkSignedOut` · 160 `signedOutAlert` · 201 `selfUpdate` · 216 `ensureAlarm` · 235 `apiCall` · 248 `loginRetry` · 263 `pendingCheck` · 308 `chatCheck`
-- chrome_extension/background.js: 334 `monthRange` · 340 `maiCheck` · 358 `maiListed` · 365 `monthCheck` · 387 `logoutLoop` · 402 `cookieReset`
+- chrome_extension/background.js: 149 `checkSignedOut` · 160 `signedOutAlert` · 201 `selfUpdate` · 216 `ensureAlarm` · 235 `apiCall` · 248 `loginRetry` · 263 `pendingCheck` · 314 `chatCheck`
+- chrome_extension/background.js: 340 `monthRange` · 346 `maiCheck` · 364 `maiListed` · 371 `monthCheck` · 393 `logoutLoop` · 408 `cookieReset`
 
 # Templates (inline JS functions)
 
@@ -701,7 +702,7 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - templates/chi.html: 1042 `catField` · 1047 `kindWire` · 1057 `add` · 1097 `nopEdit` · 1120 `edit` · 1157 `pick` · 1174 `save` · 1181 `pinSheet`
 - templates/chi.html: 1216 `share` · 1229 `copy` · 1233 `drawBot` · 1248 `post`
 
-## templates/desk.html (1475 lines)
+## templates/desk.html (1476 lines)
 - templates/desk.html: 340 `load` · 353 `loadRev` · 366 `needRev` · 384 `D.tab` · 385 `D.set` · 386 `D.q` · 387 `Mai.onDone` · 388 `D.reload`
 - templates/desk.html: 390 `D.shift` · 396 `D.toToday` · 397 `D.open` · 398 `D.openDay` · 399 `D.close` · 400 `closeDrawer` · 401 `D.closeModal` · 404 `D.place`
 - templates/desk.html: 409 `D.unplace` · 415 `D.room` · 422 `D.confirm` · 455 `D.zbotResend` · 462 `D.cleanCopy` · 463 `D.cancel` · 469 `D.mark` · 473 `D.status`
@@ -709,10 +710,10 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - templates/desk.html: 494 `D.chatPhone` · 495 `D.renameRoom` · 503 `D.pickG` · 504 `D.auto` · 519 `D.payOpen` · 520 `D.collect` · 529 `D.partial` · 531 `D.undoPay`
 - templates/desk.html: 535 `D.claim` · 538 `D.payCycle` · 548 `D.edit` · 550 `D.extN` · 554 `D.splitApt` · 560 `D.extTyped` · 561 `D.editCalc` · 588 `D.editSave`
 - templates/desk.html: 623 `D.remind` · 624 `D.remPreset` · 627 `D.remSet` · 628 `D.remSave` · 635 `D.remDone` · 639 `D.add` · 640 `D.addSave` · 655 `render`
-- templates/desk.html: 664 `renderSide` · 686 `renderTop` · 715 `viewToday` · 796 `dayCard` · 828 `viewDay` · 885 `D.uncancel` · 894 `viewCal` · 1048 `renderPick`
-- templates/desk.html: 1056 `viewMsg` · 1096 `viewPay` · 1136 `D.payQuick` · 1143 `aptCards` · 1160 `aptTable` · 1168 `viewRev` · 1253 `D.revMonth` · 1254 `D.revDay`
-- templates/desk.html: 1255 `D.revApt` · 1256 `D.goDay` · 1257 `drawRevCharts` · 1280 `renderDrawer` · 1286 `guestCard` · 1347 `dayPanel` · 1368 `renderModal` · 1458 `D.mset`
-- templates/desk.html: 1459 `D.extOpen`
+- templates/desk.html: 664 `renderSide` · 686 `renderTop` · 715 `viewToday` · 797 `dayCard` · 829 `viewDay` · 886 `D.uncancel` · 895 `viewCal` · 1049 `renderPick`
+- templates/desk.html: 1057 `viewMsg` · 1097 `viewPay` · 1137 `D.payQuick` · 1144 `aptCards` · 1161 `aptTable` · 1169 `viewRev` · 1254 `D.revMonth` · 1255 `D.revDay`
+- templates/desk.html: 1256 `D.revApt` · 1257 `D.goDay` · 1258 `drawRevCharts` · 1281 `renderDrawer` · 1287 `guestCard` · 1348 `dayPanel` · 1369 `renderModal` · 1459 `D.mset`
+- templates/desk.html: 1460 `D.extOpen`
 
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`

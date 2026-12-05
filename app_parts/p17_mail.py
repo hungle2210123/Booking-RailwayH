@@ -1087,9 +1087,11 @@ def ext_month_report():
 
 
 # ── 📥 Lấy khách ngày mai (owner, Dec 4: "cho tôi riêng một cái nút để lấy riêng khách ngày mai, chỉ lấy một ngày thôi") ──
-# Button on /moi and /may-tinh → `mai_req` {id, day} → the extension of each Booking account (polls chat_jobs every minute)
+# Dec 5: + the same for TODAY ("khi hệ thống tự động không lấy được thì có một nút để tự bấm"); both also work while the
+# automatic fetching is stopped (signed out / Booking block). Slots: `mai_req0` today, `mai_req1` tomorrow.
+# Button on /moi and /may-tinh → `mai_req<d>` {id, day} → the extension of each Booking account (polls chat_jobs every minute)
 # reads Booking's list for THAT day only (month job with one day), adds the missing guests, then opens those of that day
-# without phone / picture. State per account: `mai_acc_tn` / `mai_acc_chung` {id, st: run → list → done, rows, new, at}.
+# without phone / picture. State per account: `mai_acc<d>_tn` / `mai_acc<d>_chung` {id, st: run → list → done, rows, new, at}.
 MAI_ACC = {'tn': 'Thọ Nhuộm', 'chung': '3 căn chung'}
 
 
@@ -1107,35 +1109,52 @@ def _mai_min(at):
 
 
 def _mai_offer(_xdb, hotels):
-    """The waiting 'ngày mai' request for this Chrome profile, or None (asked > 3 h ago / this account has it already)."""
-    q = _zbot_get(_xdb, 'mai_req') or {}
-    if not hotels or not q.get('id') or _mai_min(q.get('at')) > 180:
-        return None
-    a = _zbot_get(_xdb, 'mai_acc_' + _mai_acc(_xdb, hotels)) or {}
-    if a.get('id') == q['id'] and not (a.get('st') == 'run' and _mai_min(a.get('at')) > 15 and a.get('n', 1) < 2):
-        return None
-    return {'id': q['id'], 'day': q['day']}
+    """The waiting request for this Chrome profile (today's first), or None (asked > 3 h ago / this account has it already)."""
+    for d in (0, 1) if hotels else ():
+        q = _zbot_get(_xdb, f'mai_req{d}') or {}
+        if not q.get('id') or _mai_min(q.get('at')) > 180:
+            continue
+        a = _zbot_get(_xdb, f'mai_acc{d}_' + _mai_acc(_xdb, hotels)) or {}
+        if a.get('id') != q['id'] or (a.get('st') == 'run' and _mai_min(a.get('at')) > 15 and a.get('n', 1) < 2):
+            return {'id': q['id'], 'day': q['day']}
+    return None
+
+
+def _mai_missing(_xdb):
+    """Bookings for TODAY whose mail came > 5 min ago but that are not in the app (the automatic fetch did not get them)."""
+    _mail_ensure(_xdb)
+    now = _vn_now()
+    apt = {'1': 'Hàng Bạc', '2': 'Hàng Bè', '506': 'Hội Vũ', '877': 'Thọ Nhuộm'}
+    return [{'bid': r[0], 'apt': apt.get(str(r[1] or ''), '')} for r in _xdb.session.execute(text("""
+        SELECT m.booking_id, MAX(m.apt::text) FROM mail_alerts m
+        WHERE m.kind IN ('last', 'new') AND m.day = :d AND m.booking_id <> '' AND m.booking_id NOT LIKE '9990%' AND m.at < :t
+          AND NOT EXISTS (SELECT 1 FROM mail_alerts c WHERE c.kind = 'cancel' AND c.booking_id = m.booking_id)
+          AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.booking_id = m.booking_id OR b.booking_id LIKE m.booking_id || '-%')
+        GROUP BY 1 ORDER BY 1"""), {'d': now.date(), 't': now - timedelta(minutes=5)})]
 
 
 @app.route('/api/moi/mai', methods=['GET', 'POST'])
 def moi_mai():
-    """POST = the owner tapped the button · GET = how far each Booking account is."""
+    """POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is."""
     from core.models import db as _xdb
     _moi_ensure()
     now = _vn_now()
-    q = _zbot_get(_xdb, 'mai_req') or {}
     if request.method == 'POST':
-        q = {'id': now.strftime('%d%H%M%S'), 'day': (now + timedelta(days=1)).strftime('%Y-%m-%d'), 'at': now.strftime('%Y-%m-%d %H:%M:%S')}
-        _zbot_put(_xdb, 'mai_req', q)
-    accs = []
-    for k, name in MAI_ACC.items():
-        a = _zbot_get(_xdb, 'mai_acc_' + k) or {}
-        a = a if q.get('id') and a.get('id') == q['id'] else {}
-        st = a.get('st') or 'wait'
-        if st == 'list' and _mai_min(a.get('at')) > 20:        # the guests are in; opening them for the phone got stuck
-            st = 'done'
-        accs.append({'name': name, 'st': st, 'rows': a.get('rows', 0), 'new': a.get('new', 0)})
-    return jsonify({'success': True, 'day': q.get('day') or '', 'age': round(_mai_min(q.get('at')), 1) if q else 9999, 'accs': accs})
+        d = 0 if (request.get_json(silent=True) or {}).get('d') == 0 else 1
+        _zbot_put(_xdb, f'mai_req{d}', {'id': now.strftime('%d%H%M%S') + str(d), 'day': (now + timedelta(days=d)).strftime('%Y-%m-%d'),
+                                        'at': now.strftime('%Y-%m-%d %H:%M:%S')})
+    reqs = []
+    for d in (0, 1):
+        q, accs = _zbot_get(_xdb, f'mai_req{d}') or {}, []
+        for k, name in MAI_ACC.items():
+            a = _zbot_get(_xdb, f'mai_acc{d}_{k}') or {}
+            a = a if q.get('id') and a.get('id') == q['id'] else {}
+            st = a.get('st') or 'wait'
+            if st == 'list' and _mai_min(a.get('at')) > 20:    # the guests are in; opening them for the phone got stuck
+                st = 'done'
+            accs.append({'name': name, 'st': st, 'rows': a.get('rows', 0), 'new': a.get('new', 0)})
+        reqs.append({'day': q.get('day') or '', 'age': round(_mai_min(q.get('at')), 1) if q else 9999, 'accs': accs})
+    return jsonify({'success': True, 'reqs': reqs, 'missing': _mai_missing(_xdb)})
 
 
 @app.route('/api/ext/mai', methods=['POST'])
@@ -1146,13 +1165,14 @@ def ext_mai():
         return err
     from core.models import db as _xdb
     d = request.get_json(silent=True) or {}
-    q = _zbot_get(_xdb, 'mai_req') or {}
+    rd = 0 if str(d.get('id') or '').endswith('0') else 1         # which button (last digit of the id)
+    q = _zbot_get(_xdb, f'mai_req{rd}') or {}
     hotels = [str(h) for h in (d.get('hotels') or []) if str(h).isdigit()]
     st = d.get('st')
     if not hotels or not q.get('id') or d.get('id') != q['id'] or st not in ('run', 'list', 'done'):
         return jsonify({'success': False, 'items': []})
     k = _mai_acc(_xdb, hotels)
-    a = _zbot_get(_xdb, 'mai_acc_' + k) or {}
+    a = _zbot_get(_xdb, f'mai_acc{rd}_{k}') or {}
     a = a if a.get('id') == q['id'] else {'id': q['id']}
     a['at'], a['st'], items = _vn_now().strftime('%Y-%m-%d %H:%M:%S'), st, []
     if st == 'run':
@@ -1177,7 +1197,7 @@ def ext_mai():
                 items.append({'bid': bid, 'prop': r[1], 'hotel_id': r[2]})
         if not items:
             a['st'] = 'done'
-        mail_notify(_xdb, f"📥 Khách ngày mai {q['day'][8:]}/{q['day'][5:7]} · {MAI_ACC[k]}: {a['rows']} khách, {len(new)} khách mới thêm"
+        mail_notify(_xdb, f"📥 Khách {'ngày mai' if rd else 'hôm nay'} {q['day'][8:]}/{q['day'][5:7]} · {MAI_ACC[k]}: {a['rows']} khách, {len(new)} khách mới thêm"
                     + ''.join(f"\n  · {x.get('name')}" for x in new[:15]))
-    _zbot_put(_xdb, 'mai_acc_' + k, a)
+    _zbot_put(_xdb, f'mai_acc{rd}_{k}', a)
     return jsonify({'success': True, 'items': items})

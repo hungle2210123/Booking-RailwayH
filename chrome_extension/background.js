@@ -220,7 +220,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.67.0';
+const BG_VER = '1.68.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -264,6 +264,12 @@ async function pendingCheck() {
   const st = await chrome.storage.local.get(['hpLastMorning', 'hpAutoRunUntil', 'hpRunBusy', 'hpFetch', 'hpHotels', 'hpAccount',
     'hpWaitLogin', 'hpResetJob', 'hpMorningGo', 'hpMorningTry', 'hpBlockUntil']);
   if (st.hpResetJob) return;
+  // 1.68 (owner Dec 5): "Lấy khách hôm nay / ngày mai" tapped by hand works also while the automatic fetching is stopped
+  // (signed out / Booking block): Booking is opened at once, the sign-in script signs in, the list is read
+  if (st.hpWaitLogin || (st.hpBlockUntil && Date.now() < st.hpBlockUntil)) {
+    try { MAI = (await apiCall('/api/ext/chat_jobs', { hotels: st.hpHotels || [], take: false }))?.mai || null; } catch (e) { MAI = null; }
+    if (await maiCheck(st.hpHotels || [])) return;
+  }
   if (st.hpBlockUntil && Date.now() < st.hpBlockUntil) return;     // 1.53 Booking block → no sign-in/out loop
   if (st.hpWaitLogin) { await loginRetry(st.hpWaitLogin); return; }
   if ((st.hpAutoRunUntil && Date.now() < st.hpAutoRunUntil) || (st.hpRunBusy && Date.now() - st.hpRunBusy < 180000)) return;

@@ -691,7 +691,11 @@ def test_fetch_tomorrow_button(client, app_module, monkeypatch):
     ext = lambda **k: client.post('/api/ext/mai', headers=hdr, json=k).get_json()
     offer = lambda h: client.post('/api/ext/chat_jobs', headers=hdr, json={'hotels': [h], 'take': False}).get_json()['mai']
     assert offer('17144562') is None                                  # nobody tapped the button
-    j = client.post('/api/moi/mai').get_json()
+    assert client.post('/api/moi/mai', json={'d': 0}).get_json()['reqs'][0]['day'] == app_module._vn_now().strftime('%Y-%m-%d')
+    o0 = offer('17144562')
+    assert ext(id=o0['id'], hotels=['17144562'], st='run')['success'] and offer('17144562') is None      # today = its own slot
+    mem.clear()
+    j = client.post('/api/moi/mai', json={'d': 1}).get_json()['reqs'][1]
     assert j['day'] == (app_module._vn_now() + app_module.timedelta(days=1)).strftime('%Y-%m-%d') and {a['st'] for a in j['accs']} == {'wait'}
     o = offer('17144562')
     assert o['day'] == j['day']
@@ -700,11 +704,11 @@ def test_fetch_tomorrow_button(client, app_module, monkeypatch):
     r = ext(id=o['id'], hotels=['17144562'], st='list', rows=2, created=[{'name': 'ZZ Guest'}])
     assert r['success'] and isinstance(r['items'], list) and 'ZZ Guest' in sent[0]
     ext(id=o['id'], hotels=['17144562'], st='done')
-    a = client.get('/api/moi/mai').get_json()['accs'][0]
+    a = client.get('/api/moi/mai').get_json()['reqs'][1]['accs'][0]
     assert a == {'name': 'Thọ Nhuộm', 'st': 'done', 'rows': 2, 'new': 1}
     assert not ext(id='old', hotels=['17144562'], st='run')['success']
     for page in ('/moi', '/may-tinh'):
-        assert 'Mai.btn(' in client.get(page).get_data(as_text=True)
+        assert 'Mai.html(' in client.get(page).get_data(as_text=True)
 
 
 def test_month_sync_adds_only_new(client, db, app_module, throwaway, monkeypatch):

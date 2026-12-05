@@ -1001,7 +1001,7 @@ button.info.on{border-color:#0E1525;background:#fff}
             <div><small>Chưa thu (khách đêm này)</small><b class="num" style="font-size:17px">${fmt(due)}</b></div>
             <button onclick="M.tab('pay')" style="border:none;background:#fff;color:#0E1525;border-radius:11px;padding:0 16px;min-height:44px;font-size:13px;font-weight:800">Thu</button></div></div></div></div>
       <div class="wrap pull">`;
-    if (d === 0 || d === 1) h += Mai.btn('', 'display:flex;align-items:center;justify-content:center;text-align:center;width:100%;min-height:50px;padding:8px 12px;margin-bottom:12px;border-radius:14px;border:1px solid #D5DAE1;background:#fff;color:#0E1525;font-size:15px;font-weight:800');
+    if (d === 0 || d === 1) h += '<div class="card" style="padding:12px">' + Mai.html() + '</div>';
     const un = B.filter((b) => !b.apt && inHouse(b, d));
     if (un.length) {
       h += `<div class="card unc"><h4>${svg('warn', 18, 2.2)}${un.length} khách chưa xếp căn — chạm căn để xếp</h4>` + un.map((b) =>

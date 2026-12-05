@@ -334,6 +334,10 @@ when something changed (+ toast "Danh sách nhắn vừa cập nhật").
 `_create_from_page` refused new guests as "vắng mặt". `page_status(lines)`: only a short status line counts (skips
 buttons / policy / questions: `_STATUS_SKIP`, `_STATUS_NOISE`). Test `test_english_page_buttons_and_policy_are_not_a_cancellation`.
 
+### 1.68 (owner Dec 5) — 📥 + Khách hôm nay (by hand when the automatic fetch did not get it)
+Two buttons "Khách hôm nay" / "Khách ngày mai" (`Mai.html`, slots `mai_req0` / `mai_req1`); amber line = mails of bookings for today not
+in the app (`_mai_missing`). The buttons also work while `hpWaitLogin` / `hpBlockUntil` stop the automatic fetching.
+
 ### 1.67 (owner Dec 4) — 📥 Lấy khách ngày mai (one button, one day)
 Button on /moi (Hôm nay + Ngày mai) and /may-tinh (Hôm nay, "Trả ↔ Đến" card), `static/js/mai.js` → `/api/moi/mai` (`mai_req`) → offered to each Booking
 account with `/api/ext/chat_jobs` (`mai`) → background `maiCheck`: the month-list job with from = to = tomorrow (`hpMonth.one`) →
