@@ -334,6 +334,15 @@ when something changed (+ toast "Danh sách nhắn vừa cập nhật").
 `_create_from_page` refused new guests as "vắng mặt". `page_status(lines)`: only a short status line counts (skips
 buttons / policy / questions: `_STATUS_SKIP`, `_STATUS_NOISE`). Test `test_english_page_buttons_and_policy_are_not_a_cancellation`.
 
+### 1.70 (owner Dec 6) — Booking's English "Further verification required" page at another address
+Screenshot: "Further verification required · We'll text or call you with a code at: XXXXXXXX7322 · Text me · Call me ·
+Try another way" — not at /mfa-phone-challenge and its title was not in the word list → verify.js did nothing, the
+profile stayed signed out. verify.js now knows the pick page by its words ("text or call you") or by its two buttons
+(text me + call me) whatever the address, and the verification page by "further verification / verification required".
+A page WITH a code box is always the code step (its "Text me again / Call me" links never make it the pick page); the
+masked phone box is never the code box (placeholder XXX too). Tests run verify.js on fake pages
+(`test_verify_english_page_at_another_address`, `test_verify_code_page_is_not_taken_for_the_pick_page`).
+
 ### 1.69 (owner Dec 6) — the sign-out data clear keeps the hotel web's own data
 The web is PIN-locked since Dec 5 (p20): each browser keeps a device cookie `hp_key`. `cookieReset` (1.54, clears ALL
 website data of the profile after a Booking sign-out loop) now passes `excludeOrigins: [server origin]`, so that Chrome

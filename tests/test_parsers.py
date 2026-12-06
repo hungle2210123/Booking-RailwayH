@@ -283,3 +283,52 @@ def test_signed_out_extension_tries_again_by_itself():
       console.log(opened.join()); })();"""
     r = subprocess.run(['node', '-e', js], capture_output=True, text=True)
     assert r.stdout.strip() == '15,51,111,231', r.stdout + r.stderr
+
+
+_VERIFY_HARNESS = r"""
+const clicks = [], sent = [];
+function el(text, extra) { return Object.assign({ innerText: text, offsetParent: {}, labels: [], getAttribute: () => '',
+  getBoundingClientRect: () => ({ width: 80 }), click() { clicks.push(text); } }, extra || {}); }
+const P = JSON.parse(process.argv[1]);
+global.location = { hostname: 'account.booking.com', pathname: P.path, href: 'https://account.booking.com' + P.path };
+const BUTTONS = P.buttons.map(t => el(t));
+const INPUTS = P.inputs.map(i => el('', Object.assign({ type: 'text', value: '', placeholder: '', disabled: false, readOnly: false,
+  maxLength: -1, autocomplete: '', inputMode: '' }, i)));
+global.window = global;
+global.document = { body: { innerText: P.text }, documentElement: { lang: 'en', appendChild() {} }, createElement: () => ({ style: {} }),
+  querySelectorAll: sel => sel === 'input' ? INPUTS : BUTTONS };
+global.chrome = { runtime: { id: 'x', sendMessage: async m => { sent.push((m.body && m.body.action) || m.path); return { success: true }; } },
+  storage: { local: { get: async () => ({}), set: async () => {} } } };
+if (!global.crypto) global.crypto = require('crypto').webcrypto;
+""" 
+
+
+def _run_verify(page):
+    import json, os, shutil, subprocess
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('node not installed')
+    src = open(os.path.join(os.path.dirname(__file__), '..', 'chrome_extension', 'verify.js'), encoding='utf-8').read()
+    js = _VERIFY_HARNESS + src + "\nsetTimeout(() => { console.log(JSON.stringify({ clicks, sent })); process.exit(0); }, 5000);"
+    r = subprocess.run([node, '-e', js, json.dumps(page)], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    return json.loads(r.stdout.strip().splitlines()[-1]) if r.stdout.strip() else {'err': r.stderr[:400]}
+
+
+def test_verify_english_page_at_another_address():
+    """Owner Dec 6 (screenshot): "Further verification required · We'll text or call you with a code at: XXXXXXXX7322 ·
+    Text me · Call me · Try another way" at an address that was not mfa-phone-challenge → nothing happened, could not
+    sign in. Now the page is known by its words / its two buttons: "Text me" is clicked, the masked phone box is never
+    taken for the code box (no Zalo question before an SMS was asked for)."""
+    out = _run_verify({'path': '/sign-in/further-verification', 'buttons': ['Text me', 'Call me', 'Try another way'],
+                       'inputs': [{'placeholder': 'XXXXXXXX7322'}],
+                       'text': "Further verification required\nWe'll text or call you with a code at:\nText me\nCall me\nTry another way"})
+    assert out.get('clicks') == ['Text me'] and 'ask' not in out.get('sent', []), out
+
+
+def test_verify_code_page_is_not_taken_for_the_pick_page():
+    """The code page may also show "Text me again" / "Call me": with a code box it is the code step → the Zalo bot is
+    asked for the code, nothing is clicked."""
+    out = _run_verify({'path': '/sign-in/further-verification', 'buttons': ['Verify', 'Text me again', 'Call me'],
+                       'inputs': [{'maxLength': 6, 'inputMode': 'numeric'}],
+                       'text': 'Further verification required\nEnter the verification code we sent to XXXXXXXX7322'})
+    assert out.get('clicks') == [] and out.get('sent', [])[:1] == ['ask'], out

@@ -16,12 +16,21 @@
 
   // 1.65 (owner Dec 4: new guests not fetched since 15:33): in ENGLISH Booking's page was not recognised, so nobody asked for
   // the SMS. Its address is the same in every language: auth.booking.com/u/mfa-phone-challenge → …/u/mfa-sms-challenge
-  const isPick = () => /\/mfa-phone-challenge/i.test(location.pathname);
-  const isVerifyPage = () => /\/mfa-(phone|sms)-challenge/i.test(location.pathname) || /yeu cau xac minh|xac minh bo sung|ma xac minh|additional verification|verification code|verify (it'?s )?you/
-    .test(fold(document.body?.innerText || ''));
+  // 1.70 (owner Dec 6, screenshot "Further verification required · We'll text or call you with a code at: XXXXXXXX7322 ·
+  // Text me · Call me"): that page came at ANOTHER address and its title was not in the list → nothing happened. The page
+  // is now also known by its words and by its two buttons (text me + call me), whatever the address.
+  const pageText = () => fold(document.body?.innerText || '');
   const button = re => [...document.querySelectorAll('button, a, [role="button"], input[type="submit"], input[type="button"]')]
     .find(b => vis(b) && txt(b).length < 40 && re.test(fold(txt(b))));
   const SMS = /^nhan tin cho toi$|^nhan tin$|^text me|^send (me )?(a )?text|^sms$/;
+  const CALL = /^goi cho toi$|^goi dien|^call me|^phone call|^voice call/;
+  const onPickAddress = () => /\/mfa-phone-challenge/i.test(location.pathname);
+  // a page WITH a code box is never the "how do you want the code" page (its "Text me again / Call me" links included)
+  const isPick = () => onPickAddress() || (!codeInputs().length &&
+    (/text or call you|nhan tin hoac goi|goi hoac nhan tin/.test(pageText()) || (!!button(SMS) && !!button(CALL))));
+  const isVerifyPage = () => /\/mfa-(phone|sms)-challenge/i.test(location.pathname) || isPick() ||
+    /yeu cau xac minh|xac minh bo sung|ma xac minh|additional verification|further verification|verification (is )?required|verification code|verify (it'?s )?you/
+    .test(pageText());
   // on the "how do you want the code" page: the text-message choice in any wording, never the phone call / back / help ones
   const smsButton = () => button(SMS) || (isPick() ? [...document.querySelectorAll('button, a, [role="button"], [role="radio"], label, input[type="submit"], input[type="button"]')]
     .find(b => { const t = fold(txt(b)); return vis(b) && t.length < 60 && /\b(text|sms|message)\b|nhan tin|tin nhan/.test(t) &&
@@ -31,7 +40,7 @@
   // the code box(es): one box, or 6 one-digit boxes; never the grey "XXXXXXXX7322" phone box
   function codeInputs() {
     const ins = [...document.querySelectorAll('input')].filter(i => vis(i) && !i.disabled && !i.readOnly &&
-      !/hidden|password|email|checkbox|radio|submit|button/.test(i.type) && !/x{3,}/i.test(i.value || ''));
+      !/hidden|password|email|checkbox|radio|submit|button/.test(i.type) && !/x{3,}/i.test((i.value || '') + ' ' + (i.placeholder || '')));
     const boxes = ins.filter(i => i.maxLength === 1);
     if (boxes.length >= 4) return boxes;
     const one = ins.find(i => i.maxLength >= 4 && i.maxLength <= 8) ||
@@ -62,7 +71,7 @@
   let smsDone = false, asking = false;
   async function step() {
     if (!chrome.runtime?.id || !isVerifyPage()) return;
-    const boxes = isPick() ? [] : codeInputs();   // that page only shows the (masked) phone number, no code box
+    const boxes = onPickAddress() ? [] : codeInputs();   // the pick page only shows the (masked) phone number, no code box
     if (!boxes.length) {                          // step 1: choose "Nhắn tin cho tôi"
       if (smsDone) return;
       const sms = smsButton();
@@ -108,7 +117,7 @@
       else g.code.split('').slice(0, now.length).forEach((c, k) => setVal(now[k], c));
       say('đã điền mã ' + g.code + ', đang bấm Gửi…', '#15803d');
       await wait(500 + Math.random() * 500);
-      const send = button(/^gui$|^submit$|^verify$|^xac minh$|^xac nhan$|^tiep tuc$|^tiep theo$|^continue$|^dang nhap$/);
+      const send = button(/^gui$|^submit$|^verify( code)?$|^xac minh$|^xac nhan$|^tiep tuc$|^tiep theo$|^continue$|^dang nhap$|^confirm$|^next$|^sign in$/);
       if (send) send.click(); else now[0].form?.requestSubmit?.();
       return;
     }
