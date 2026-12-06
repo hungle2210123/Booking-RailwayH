@@ -41,6 +41,8 @@ def test_hotel_locked_machines_open(client, db, locked):
     assert client.post('/api/sodd', json={'action': 'list'}).status_code == 401
     assert client.get('/so-mua-do').headers['Location'].startswith('/khoa')           # 🛒 Sổ mua đồ: owner only
     assert client.get('/api/somua').status_code == 401 and client.get('/api/somua/pic/x').status_code == 401
+    assert client.get('/so-tien').headers['Location'].startswith('/khoa')             # 💼 Lãi lỗ & chia tiền: owner only
+    assert client.get('/api/sotien').status_code == 401
     # the shared Nộp & Chi page: its 3 APIs with ITS secret only
     share = str(A._zbot_get(db, 'chi_share') or '')
     if share:

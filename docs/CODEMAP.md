@@ -471,6 +471,19 @@ _p21_so_mua — 🛒 Sổ mua đồ homestay (owner Dec 6 2026: "thêm cái sổ
 - app_parts/p21_so_mua.py:118 `so_mua_pic_up` ← `/api/somua/pic` POST — A picture (product, bill, warranty, business card) — the page shrinks it to ≤1600px JPEG first.
 - app_parts/p21_so_mua.py:136 `so_mua_pic` ← `/api/somua/pic/<pid>`
 
+## app_parts/p22_so_tien.py (269 lines)
+_p22_so_tien — 💼 Lãi lỗ & chia tiền, part of 📒 Sổ nộp tiền (owner Dec 6 2026: "trong phần nộp tiền làm thêm phần trả tiền_
+- app_parts/p22_so_tien.py:31 `_st_ensure`
+- app_parts/p22_so_tien.py:48 `st_unit_of_apt`
+- app_parts/p22_so_tien.py:57 `st_receipt_type` — What a Thu chi row is in this book: thu / chi / nha / von, or None (a loan, a tenant's deposit … not income).
+- app_parts/p22_so_tien.py:67 `_st_month_add`
+- app_parts/p22_so_tien.py:72 `st_spread` — {month: part} — rent paid for n months from `start` (YYYY-MM), whole đồng, the last month takes the rest.
+- app_parts/p22_so_tien.py:81 `st_compute` — The whole book, pure (tests feed it rows). dep_rows = p15 _dep_book rows; receipts = (id, kind, cat, amount, a
+- app_parts/p22_so_tien.py:173 `so_tien_data`
+- app_parts/p22_so_tien.py:196 `_st_month_ok`
+- app_parts/p22_so_tien.py:201 `so_tien_page` ← `/so-tien`
+- app_parts/p22_so_tien.py:206 `so_tien_api` ← `/api/sotien` GET,POST — GET → the whole book. POST {action: add (unit, typ, amount, cat, who, note, day, cover_from, cover_n) | del (i
+
 ## core/__init__.py (3 lines)
 
 ## core/ai_duplicate_detector.py (255 lines)
@@ -785,7 +798,7 @@ _p21_so_mua — 🛒 Sổ mua đồ homestay (owner Dec 6 2026: "thêm cái sổ
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`
 
-## templates/moi.html (2059 lines)
+## templates/moi.html (2062 lines)
 - templates/moi.html: 315 `roomKind` · 341 `M_staffBadge` · 345 `load` · 428 `Mai.onDone` · 429 `M.reload` · 430 `M.tab` · 431 `M.set` · 432 `M.day`
 - templates/moi.html: 433 `M.open` · 434 `M.close` · 435 `M.add` · 438 `M.addDates` · 439 `M.addPick` · 445 `M.addRooms` · 458 `M.addSave` · 478 `M.place`
 - templates/moi.html: 483 `M.unplace` · 489 `M.room` · 496 `M.confirm` · 530 `M.cleanLink` · 533 `M.staffLoad` · 535 `M.staffOpen` · 537 `M.logOpen` · 539 `M.logSet`
@@ -802,8 +815,8 @@ _p21_so_mua — 🛒 Sổ mua đồ homestay (owner Dec 6 2026: "thêm cái sổ
 - templates/moi.html: 1297 `M.outLoad` · 1313 `M.outGo` · 1317 `M.outSrc` · 1321 `M.outFind` · 1324 `M.outWa` · 1328 `M.outCopy` · 1329 `M.outSent` · 1335 `M.outPhone`
 - templates/moi.html: 1344 `M.askWa` · 1353 `M.findOpen` · 1359 `M.findRun` · 1389 `M.findTplGet` · 1394 `M.findWaOne` · 1401 `M.findWa` · 1410 `M.findWaDraw` · 1420 `M.findWaPick`
 - templates/moi.html: 1432 `M.findWaGo` · 1433 `M.findBack` · 1435 `M.outPick` · 1442 `M.outPickDraw` · 1451 `M.outChoose` · 1452 `outRow` · 1469 `viewOut` · 1506 `viewMsg`
-- templates/moi.html: 1543 `M.aptSheetOpen` · 1556 `viewPay` · 1598 `depAllView` · 1635 `depCkAll` · 1646 `depEvery` · 1663 `depCard` · 1684 `depLedger` · 1698 `depBars`
-- templates/moi.html: 1710 `payMsgBox` · 1729 `renderSheet` · 2043 `S_set` · 2044 `renderSheetPub` · 2045 `S_put`
+- templates/moi.html: 1543 `M.aptSheetOpen` · 1556 `viewPay` · 1598 `depAllView` · 1635 `depCkAll` · 1646 `depEvery` · 1663 `depCard` · 1687 `depLedger` · 1701 `depBars`
+- templates/moi.html: 1713 `payMsgBox` · 1732 `renderSheet` · 2046 `S_set` · 2047 `renderSheetPub` · 2048 `S_put`
 
 ## templates/quick.html (357 lines)
 - templates/quick.html: 158 `toast` · 163 `go` · 171 `copyNow` · 179 `sendText` · 184 `copyText` · 185 `sendImgs` · 196 `setIn` · 218 `takeOut`
@@ -818,4 +831,8 @@ _p21_so_mua — 🛒 Sổ mua đồ homestay (owner Dec 6 2026: "thêm cái sổ
 - templates/so_mua_do.html: 207 `renderSellers` · 212 `render` · 215 `open` · 221 `close` · 222 `picsHtml` · 223 `drawForm` · 249 `readForm` · 255 `calc`
 - templates/so_mua_do.html: 256 `save` · 267 `fail` · 268 `del` · 272 `shrink` · 275 `upload` · 280 `tick` · 286 `newProject` · 292 `saveProject`
 - templates/so_mua_do.html: 302 `listText` · 306 `exportCsv` · 348 `boot`
+
+## templates/so_tien.html (309 lines)
+- templates/so_tien.html: 102 `toast` · 103 `api` · 107 `load` · 117 `rentStatus` · 125 `render` · 135 `allView` · 150 `unitView` · 211 `sheet`
+- templates/so_tien.html: 214 `addOpen` · 220 `drawForm` · 236 `readForm` · 241 `save` · 249 `coverOpen` · 254 `drawCover` · 262 `pctOpen`
 

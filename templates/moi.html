@@ -1673,7 +1673,10 @@ button.info.on{border-color:#0E1525;background:#fff}
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">${d.pots.map((p) => `<button onclick="M.depOpen('${p.key}')" style="text-align:left;min-height:76px;border-radius:14px;border:1px solid #E7E9EE;background:#fff;color:#0E1525;padding:10px 12px">
         <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#475569"><i class="dp-dot" style="background:${dpc(p.key)}"></i>${esc(p.name)}</div>
         <div class="num" style="font-size:17px;font-weight:800;margin-top:3px">${fmt(p.total)}</div>
-        <div style="font-size:12px;font-weight:800;color:#0E1525;margin-top:2px">＋ Nộp tiền</div></button>`).join('')}</div></div>`;
+        <div style="font-size:12px;font-weight:800;color:#0E1525;margin-top:2px">＋ Nộp tiền</div></button>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px">
+        <a href="/so-tien#nha" style="display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;border:1px solid #E2E5EB;background:#fff;color:#0E1525;font-size:13.5px;font-weight:800;text-decoration:none">🏠 Trả tiền nhà</a>
+        <a href="/so-tien" style="display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;background:#0E1525;color:#fff;font-size:13.5px;font-weight:800;text-decoration:none">💼 Lãi lỗ · chia tiền ›</a></div></div>`;
   }
   const DPC = { tn: '#2563EB', chung: '#8B5CF6' }, dpc = (k) => DPC[k] || '#64748B';
   const dpDay = (k) => { const [y, m, dd] = k.split('-').map(Number); return WDF[new Date(y, m - 1, dd).getDay()] + ', ' + dd + '/' + m; };

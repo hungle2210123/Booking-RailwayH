@@ -1,0 +1,269 @@
+# p22_so_tien — 💼 Lãi lỗ & chia tiền, part of 📒 Sổ nộp tiền (owner Dec 6 2026: "trong phần nộp tiền làm thêm phần trả tiền
+# nhà … thu chi riêng cho Thọ Nhuộm, Hàng Muối, 3 căn chung … ghi chép các khoản thu chi hàng tháng … chia % lợi nhuận sau
+# khi trừ hết chi thu, chia 6 và 4 cho tôi và A Tí" + "mọi thứ bao quát hết ở phần nộp tiền về tiền bạc").
+# Owner's answers (Dec 6): 6/4 for Thọ Nhuộm + Hàng Muối (3 căn chung = his alone) · the money put in first (sửa nhà, mua đồ,
+# cọc nhà) is PAID BACK before any split · income = only money really received (no computed room revenue).
+#  · Three places (ST_UNITS). Per month: VÀO = 💵 cash handed in + 💳 guests' transfers (the Sổ nộp tiền pots, p15 `_dep_book`)
+#    + ➕ other income · RA = 🏠 rent (spread evenly over the months it pays for) + ➖ costs → LÃI = vào − ra.
+#  · Entries typed here = table so_tien (typ thu / chi / nha / von / rut). Deleting keeps the row (deleted_at) — history.
+#  · The Thu chi book (p18 chi_receipts, not 🔒 riêng) is read in too: its căn picks the place (Thọ Nhuộm → tn; Hàng Bạc /
+#    Hàng Bè / Hội Vũ / 3 căn chung → chung; Hàng Muối, Chung or no căn → hm — that book was Hàng Muối's project). Its hạng
+#    mục says what it is: Thuê nhà = rent, set-up costs (_RC_VON) = vốn of its payer ('A tí' → A Tí, else the owner),
+#    loans / tenant deposits (_RC_SKIP_THU) = not income. A Thu chi rent row gets its months in so_tien_cover.
+#  · Payback + split, per place, month by month: cum. profit first pays back cum. vốn; only profit above it is split
+#    (pct for the owner, rest A Tí). Payback goes to each person by their share of the vốn. 💸 rut = money taken out.
+import re as _st_re
+from collections import defaultdict as _st_dd
+
+ST_UNITS = [('tn', 'Thọ Nhuộm', '19 Thọ Nhuộm'), ('chung', '3 căn chung', '118 Hàng Bạc · 18 Hàng Bè · 25 Hội Vũ'),
+            ('hm', 'Hàng Muối', 'Nhà Hàng Muối')]
+ST_PEOPLE = {'me': 'Tôi', 'ti': 'A Tí'}
+ST_PCT_DEFAULT = {'tn': 60, 'chung': 100, 'hm': 60}          # % of the split for the owner; the rest = A Tí
+ST_TYPES = ('thu', 'chi', 'nha', 'von', 'rut')
+ST_CATS = {'chi': ['Điện nước & internet', 'Lương · dọn phòng', 'Đồ dùng · giặt là', 'Sửa chữa', 'Phí Booking / Agoda', 'Khác'],
+           'thu': ['Booking / Agoda chuyển về', 'Khách thuê đóng tiền', 'Khác'],
+           'von': ['Sửa nhà · mua đồ', 'Cọc nhà', 'Khác']}
+_RC_VON = {'Vật tư & thiết bị', 'Nhân công', 'Mộc', 'Nội thất', 'Cọc nhà', 'Môi giới'}
+_RC_SKIP_THU = {'Gia đình góp / cho mượn', 'Vốn đầu tư / vay', 'Góp vốn', 'Cọc khách thuê'}
+ST_READY = False
+
+
+def _st_ensure(_xdb):
+    global ST_READY
+    if ST_READY:
+        return
+    for sql in (
+        """CREATE TABLE IF NOT EXISTS so_tien (id SERIAL PRIMARY KEY, unit VARCHAR(8) NOT NULL, typ VARCHAR(4) NOT NULL,
+           cat VARCHAR(40) NOT NULL DEFAULT '', amount BIGINT NOT NULL, who VARCHAR(4) NOT NULL DEFAULT '',
+           note TEXT NOT NULL DEFAULT '', day DATE NOT NULL, cover_from VARCHAR(7) NOT NULL DEFAULT '',
+           cover_n INTEGER NOT NULL DEFAULT 1, created_at TIMESTAMP NOT NULL DEFAULT NOW(), deleted_at TIMESTAMP)""",
+        """CREATE TABLE IF NOT EXISTS so_tien_cover (receipt_id INTEGER PRIMARY KEY, cover_from VARCHAR(7) NOT NULL,
+           cover_n INTEGER NOT NULL DEFAULT 1)""",
+    ):
+        _xdb.session.execute(text(sql))
+    _xdb.session.commit()
+    ST_READY = True
+
+
+def st_unit_of_apt(apt):
+    a = _fold(apt or '')
+    if 'tho nhuom' in a:
+        return 'tn'
+    if any(w in a for w in ('hang bac', 'hang be', 'hoi vu', '3 can')):
+        return 'chung'
+    return 'hm'
+
+
+def st_receipt_type(kind, cat):
+    """What a Thu chi row is in this book: thu / chi / nha / von, or None (a loan, a tenant's deposit … not income)."""
+    cat = cat or ''
+    if kind == 'thu':
+        return None if cat in _RC_SKIP_THU else 'thu'
+    if cat == 'Thuê nhà':
+        return 'nha'
+    return 'von' if cat in _RC_VON else 'chi'
+
+
+def _st_month_add(m, n):
+    y, mo = int(m[:4]), int(m[5:7]) - 1 + n
+    return f'{y + mo // 12:04d}-{mo % 12 + 1:02d}'
+
+
+def st_spread(amount, start, n):
+    """{month: part} — rent paid for n months from `start` (YYYY-MM), whole đồng, the last month takes the rest."""
+    n = max(1, int(n or 1))
+    part = int(amount) // n
+    out = {_st_month_add(start, i): part for i in range(n)}
+    out[_st_month_add(start, n - 1)] += int(amount) - part * n
+    return out
+
+
+def st_compute(dep_rows, receipts, entries, covers, pct, today):
+    """The whole book, pure (tests feed it rows). dep_rows = p15 _dep_book rows; receipts = (id, kind, cat, amount, apt,
+    payer, day, note, to_name); entries = so_tien rows as dicts; covers = {receipt_id: (from, n)}; pct = {unit: % owner}."""
+    cur = today[:7]
+    U = {k: {'m': _st_dd(lambda: _st_dd(int)), 'items': [], 'rent': [], 'unknown_payer': 0} for k, _, _ in ST_UNITS}
+    for r in dep_rows:                                   # 📒 Sổ nộp tiền: pots tn / chung
+        if r['pot'] in U:
+            U[r['pot']]['m'][r['month']]['ck' if r.get('ck') else 'nop'] += r['amount']
+    for (rid, kind, cat, amount, apt, payer, day, note, to_name) in receipts:     # 📒 Thu chi rows
+        typ = st_receipt_type(kind, cat)
+        if not typ:
+            continue
+        u, amount = st_unit_of_apt(apt), int(amount)
+        who = 'ti' if _fold(payer or '').replace(' ', '') in ('ati', 'anhti') else 'me'
+        it = {'src': 'thuchi', 'id': rid, 'typ': typ, 'cat': cat or '', 'amount': amount, 'day': day,
+              'note': ' · '.join(x for x in (to_name or '', note or '') if x)[:160], 'who': who}
+        if typ == 'nha':
+            cf, cn = covers.get(rid, (day[:7], 1))
+            it.update(cover_from=cf, cover_n=cn, cover_set=rid in covers)
+        elif typ == 'von' and not (payer or '').strip():
+            U[u]['unknown_payer'] += amount
+        U[u]['items'].append(it)
+    for e in entries:                                    # 💼 typed here
+        if e['unit'] in U:
+            U[e['unit']]['items'].append({'src': 'so', **e})
+    out = {}
+    for k, _, _ in ST_UNITS:
+        X, p_me = U[k], max(0, min(100, int(pct.get(k, ST_PCT_DEFAULT[k]))))
+        M, von = X['m'], {'me': 0, 'ti': 0}
+        rut = {'me': 0, 'ti': 0}
+        for it in X['items']:
+            mon, a = it['day'][:7], it['amount']
+            if it['typ'] == 'nha':
+                it['alloc'] = st_spread(a, it.get('cover_from') or mon, it.get('cover_n') or 1)
+                for mm, part in it['alloc'].items():
+                    M[mm]['nha'] += part
+                X['rent'].append(it)
+            elif it['typ'] == 'von':
+                M[mon]['von_' + (it.get('who') or 'me')] += a
+            elif it['typ'] == 'rut':
+                M[mon]['rut_' + (it.get('who') or 'me')] += a
+            else:
+                M[mon][it['typ']] += a
+        ms = sorted(m for m in M if m <= cur)
+        if ms:                                           # every month from the first one to now, none skipped
+            m, allm = ms[0], []
+            while m <= cur:
+                allm.append(m)
+                m = _st_month_add(m, 1)
+            ms = allm
+        months, cl, cv, prev, chia = [], 0, 0, 0, {'me': 0, 'ti': 0}
+        for m in ms:
+            x = M[m]
+            vao, ra = x['nop'] + x['ck'] + x['thu'], x['nha'] + x['chi']
+            lai = vao - ra
+            cl += lai
+            cv += x['von_me'] + x['von_ti']
+            von['me'] += x['von_me']
+            von['ti'] += x['von_ti']
+            rut['me'] += x['rut_me']
+            rut['ti'] += x['rut_ti']
+            dist = max(0, cl - cv)
+            split = dist - prev
+            prev = dist
+            s_me = round(split * p_me / 100)
+            chia['me'] += s_me
+            chia['ti'] += split - s_me
+            months.append({'month': m, 'nop': x['nop'], 'ck': x['ck'], 'thu': x['thu'], 'nha': x['nha'], 'chi': x['chi'],
+                           'vao': vao, 'ra': ra, 'lai': lai, 'von': x['von_me'] + x['von_ti'], 'chia': split,
+                           'chia_me': s_me, 'chia_ti': split - s_me, 'con_hoan': max(0, cv - cl)})
+        hoan = min(max(cl, 0), cv)
+        hoan_me = round(hoan * von['me'] / cv) if cv else 0
+        people = {w: {'von': von[w], 'hoan': (hoan_me if w == 'me' else hoan - hoan_me), 'chia': chia[w], 'rut': rut[w]}
+                  for w in ('me', 'ti')}
+        for w in people:
+            P = people[w]
+            P['con_nhan'] = P['hoan'] + P['chia'] - P['rut']
+        covered = sorted({mm for it in X['rent'] for mm in it['alloc']})
+        last = max(X['rent'], key=lambda it: (it['day'], it.get('id') or 0)) if X['rent'] else None
+        rent = {'paid_until': covered[-1] if covered else '', 'months': covered,
+                'unset': [{'id': it['id'], 'amount': it['amount'], 'day': it['day']} for it in X['rent']
+                          if it['src'] == 'thuchi' and not it.get('cover_set')],
+                'monthly': (last['amount'] // max(1, int(last.get('cover_n') or 1))) if last else 0,
+                'last': {'day': last['day'], 'amount': last['amount'], 'cover_from': last.get('cover_from'),
+                         'cover_n': last.get('cover_n')} if last else None,
+                'this_month': cur in covered, 'next_month': _st_month_add(cur, 1) in covered}
+        X['items'].sort(key=lambda it: (it['day'], it.get('id') or 0), reverse=True)
+        out[k] = {'months': months[::-1], 'items': X['items'], 'rent': rent, 'pct_me': p_me, 'people': people,
+                  'von': cv, 'lai_cum': cl, 'hoan': hoan, 'con_hoan': max(0, cv - cl), 'unknown_payer': X['unknown_payer']}
+    return out
+
+
+def so_tien_data(_xdb):
+    _st_ensure(_xdb)
+    _dep_ensure(_xdb)
+    today = _vn_now().strftime('%Y-%m-%d')
+    dep = _dep_book(_xdb)
+    try:
+        receipts = [(r[0], r[1] or 'chi', r[2] or '', int(r[3] or 0), r[4] or '', r[5] or '', r[6].strftime('%Y-%m-%d'),
+                     r[7] or '', r[8] or '')
+                    for r in _xdb.session.execute(text("""SELECT id, kind, cat, amount, apt, payer, COALESCE(at, created_at),
+                        note, to_name FROM chi_receipts WHERE COALESCE(book, '') <> 'rieng' AND amount > 0"""))]
+    except Exception:                                    # the Thu chi tables not made yet (fresh DB)
+        _xdb.session.rollback()
+        receipts = []
+    entries = [{'id': r[0], 'unit': r[1], 'typ': r[2], 'cat': r[3], 'amount': int(r[4]), 'who': r[5], 'note': r[6],
+                'day': r[7].strftime('%Y-%m-%d'), 'cover_from': r[8] or r[7].strftime('%Y-%m'), 'cover_n': r[9] or 1}
+               for r in _xdb.session.execute(text("""SELECT id, unit, typ, cat, amount, who, note, day, cover_from, cover_n
+                   FROM so_tien WHERE deleted_at IS NULL ORDER BY day, id"""))]
+    covers = {r[0]: (r[1], r[2]) for r in _xdb.session.execute(text("SELECT receipt_id, cover_from, cover_n FROM so_tien_cover"))}
+    pct = {**ST_PCT_DEFAULT, **(_zbot_get(_xdb, 'so_tien_pct') or {})}
+    return {'today': today, 'units': [{'key': k, 'name': n, 'sub': s} for k, n, s in ST_UNITS], 'people': ST_PEOPLE,
+            'cats': ST_CATS, 'data': st_compute(dep, receipts, entries, covers, pct, today)}
+
+
+def _st_month_ok(m):
+    return bool(_st_re.fullmatch(r'20\d\d-(0[1-9]|1[0-2])', str(m or '')))
+
+
+@app.route('/so-tien')
+def so_tien_page():
+    return render_template('so_tien.html')
+
+
+@app.route('/api/sotien', methods=['GET', 'POST'])
+def so_tien_api():
+    """GET → the whole book. POST {action: add (unit, typ, amount, cat, who, note, day, cover_from, cover_n) | del (id) |
+    cover (rid, cover_from, cover_n: months a Thu chi rent row pays for) | pct (unit, me)}."""
+    from core.models import db as _xdb
+    try:
+        if request.method == 'GET':
+            return jsonify({'success': True, **so_tien_data(_xdb)})
+        _st_ensure(_xdb)
+        d = request.get_json(silent=True) or {}
+        act = d.get('action')
+        units = {k for k, _, _ in ST_UNITS}
+        if act == 'add':
+            unit, typ = d.get('unit'), d.get('typ')
+            amount = int(_st_re.sub(r'\D', '', str(d.get('amount') or '')) or 0)
+            if unit not in units or typ not in ST_TYPES:
+                return jsonify({'success': False, 'error': 'Chọn nơi và loại khoản'}), 400
+            if amount <= 0 or amount > 10_000_000_000:
+                return jsonify({'success': False, 'error': 'Gõ số tiền'}), 400
+            who = d.get('who') if d.get('who') in ST_PEOPLE else ''
+            if typ in ('von', 'rut') and not who:
+                return jsonify({'success': False, 'error': 'Chọn người'}), 400
+            day = str(d.get('day') or _vn_now().strftime('%Y-%m-%d'))[:10]
+            try:
+                datetime.strptime(day, '%Y-%m-%d')
+            except ValueError:
+                return jsonify({'success': False, 'error': 'Ngày không đúng'}), 400
+            cf, cn = day[:7], 1
+            if typ == 'nha':
+                cf = d.get('cover_from') if _st_month_ok(d.get('cover_from')) else day[:7]
+                cn = max(1, min(36, int(d.get('cover_n') or 1)))
+            i = _xdb.session.execute(text("""INSERT INTO so_tien (unit, typ, cat, amount, who, note, day, cover_from, cover_n)
+                VALUES (:u, :t, :c, :a, :w, :n, :d, :cf, :cn) RETURNING id"""),
+                {'u': unit, 't': typ, 'c': str(d.get('cat') or '').strip()[:40], 'a': amount, 'w': who,
+                 'n': str(d.get('note') or '').strip()[:200], 'd': day, 'cf': cf, 'cn': cn}).scalar()
+            _xdb.session.commit()
+            return jsonify({'success': True, 'id': i})
+        if act == 'del':                                  # kept with deleted_at = the history stays
+            n = _xdb.session.execute(text("UPDATE so_tien SET deleted_at = NOW() WHERE id = :i AND deleted_at IS NULL"),
+                                     {'i': int(d.get('id') or 0)}).rowcount
+            _xdb.session.commit()
+            return jsonify({'success': bool(n)})
+        if act == 'cover':
+            if not _st_month_ok(d.get('cover_from')):
+                return jsonify({'success': False, 'error': 'Chọn tháng'}), 400
+            _xdb.session.execute(text("""INSERT INTO so_tien_cover (receipt_id, cover_from, cover_n) VALUES (:r, :f, :n)
+                ON CONFLICT (receipt_id) DO UPDATE SET cover_from = EXCLUDED.cover_from, cover_n = EXCLUDED.cover_n"""),
+                {'r': int(d.get('rid') or 0), 'f': d['cover_from'], 'n': max(1, min(36, int(d.get('cover_n') or 1)))})
+            _xdb.session.commit()
+            return jsonify({'success': True})
+        if act == 'pct':
+            if d.get('unit') not in units:
+                return jsonify({'success': False, 'error': 'Chọn nơi'}), 400
+            cur = dict(_zbot_get(_xdb, 'so_tien_pct') or {})
+            cur[d['unit']] = max(0, min(100, int(d.get('me') or 0)))
+            _zbot_put(_xdb, 'so_tien_pct', cur)
+            return jsonify({'success': True})
+        return jsonify({'success': False, 'error': 'Không rõ việc cần làm'}), 400
+    except (TypeError, ValueError):
+        _xdb.session.rollback()
+        return jsonify({'success': False, 'error': 'Dữ liệu không đúng'}), 400
+    except Exception as e:
+        _xdb.session.rollback()
+        print(f'❌ so_tien_api: {e}')
+        return jsonify({'success': False, 'error': 'Chưa lưu được, thử lại sau ít phút'}), 500
