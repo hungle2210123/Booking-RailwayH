@@ -668,7 +668,7 @@ button.info.on{border-color:#0E1525;background:#fff}
     const nb = (k, label, icon, cnt, cls) => `<button class="nav ${S.tab === k ? 'on' : ''}" onclick="D.tab('${k}')">${ico(icon)}${label}${cnt ? `<span class="cnt ${cls || ''}">${cnt}</span>` : ''}</button>`;
     $('#side').innerHTML = `<div class="brand"><b>Hotel Pro</b><div>${APT.length} căn · ${CAP()} phòng · Phố cổ Hà Nội</div></div>
       ${nb('today', 'Hôm nay', 'home', over)}${nb('day', 'Chi tiết ngày', 'day')}${nb('cal', 'Lịch phòng', 'cal')}
-      ${nb('msg', 'Nhắn khách', 'msg', todoMsg)}<a class="nav" href="/chi-tieu">${ico('pay')}Nộp &amp; Chi</a><a class="nav" href="/so-diem-danh">📚 Sổ điểm danh</a>${nb('rev', 'Doanh thu', 'rev')}
+      ${nb('msg', 'Nhắn khách', 'msg', todoMsg)}<a class="nav" href="/chi-tieu">${ico('pay')}Nộp &amp; Chi</a><a class="nav" href="/so-diem-danh">📚 Sổ điểm danh</a><a class="nav" href="/so-mua-do">🛒 Sổ mua đồ</a>${nb('rev', 'Doanh thu', 'rev')}
       <div class="sdiv"></div>
       <div class="legend-s"><b>Màu liên lạc</b>
         <div><span class="dot" style="background:#DC2626"></span>Chưa nhắn</div><div><span class="dot" style="background:#F59E0B"></span>Đã nhắn, chờ trả lời</div>

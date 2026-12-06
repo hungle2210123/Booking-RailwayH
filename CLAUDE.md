@@ -20,6 +20,8 @@ https://web-production-8f671.up.railway.app — **push straight to main** ("git 
   3rd Zalo bot "Chi tiêu" → Gemini reads amount/time/receiver → `chi_receipts` + monthly totals (`docs/messages.md`).
   p19 **/diem-danh/<secret>** = class attendance (Cô Linh's PTE classes + outside teachers) — NOT hotel: own `dd_*` tables,
   one secret link per book (`dd_books`), owner's list of books /so-diem-danh, Excel = her old sheet's layout (`docs/diem_danh.md`).
+  p21 **/so-mua-do** = 🛒 Sổ mua đồ homestay (owner page; moved in Dec 6 from a claude.ai artifact — the web is its home now):
+  `sm_docs` JSONB documents projects/items/sellers + `sm_pics` (`docs/so_mua_do.md`).
 - `core/`: `journey.py` (messaging steps), `revenue.py` (ALL revenue numbers), `occupancy.py` (vacancy), `booking_page_parser.py`
   (extension + screenshot parsing), `models.py`, `two_bedroom.py`. Front-end: `templates/*.html` (big, inline JS),
   `static/js/journey.js` (send sheet), `static/js/booking_card.js`, `chrome_extension/` (content.js, background.js).

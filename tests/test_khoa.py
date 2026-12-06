@@ -39,6 +39,8 @@ def test_hotel_locked_machines_open(client, db, locked):
         assert client.get(f'/diem-danh/{tok}').status_code == 200
     assert client.get('/so-diem-danh').headers['Location'].startswith('/khoa')         # the owner's list of books: locked
     assert client.post('/api/sodd', json={'action': 'list'}).status_code == 401
+    assert client.get('/so-mua-do').headers['Location'].startswith('/khoa')           # 🛒 Sổ mua đồ: owner only
+    assert client.get('/api/somua').status_code == 401 and client.get('/api/somua/pic/x').status_code == 401
     # the shared Nộp & Chi page: its 3 APIs with ITS secret only
     share = str(A._zbot_get(db, 'chi_share') or '')
     if share:

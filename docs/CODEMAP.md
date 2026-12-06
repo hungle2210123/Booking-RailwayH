@@ -460,6 +460,17 @@ _p20_khoa — 🔒 Khóa web quản lý bằng mã PIN (owner, Dec 5 2026: "làm
 - app_parts/p20_khoa.py:174 `hp_khoa_page` ← `/khoa`
 - app_parts/p20_khoa.py:190 `hp_khoa_api` ← `/api/khoa` POST — {action: open (pin) | forgot | reset (code, pin) | lock | lock_others}.
 
+## app_parts/p21_so_mua.py (142 lines)
+_p21_so_mua — 🛒 Sổ mua đồ homestay (owner Dec 6 2026: "thêm cái sổ này vào web luôn"). First built on Dec 5 as a claude.ai_
+- app_parts/p21_so_mua.py:20 `_sm_ensure`
+- app_parts/p21_so_mua.py:35 `sm_all` — {'projects': [...], 'items': [...], 'sellers': [...]} — each document = {id, **data}.
+- app_parts/p21_so_mua.py:47 `sm_put` — Save one document (new id when `did` is empty) → its id. merge=True keeps the fields not given.
+- app_parts/p21_so_mua.py:65 `sm_del` — Delete one document + its pictures that no other document uses (a copied đợt shares picture ids).
+- app_parts/p21_so_mua.py:84 `so_mua_page` ← `/so-mua-do`
+- app_parts/p21_so_mua.py:89 `so_mua_api` ← `/api/somua` GET,POST — GET → every document. POST {action: put (col, id, data, merge) | many (col, list) | del (col, id)}.
+- app_parts/p21_so_mua.py:118 `so_mua_pic_up` ← `/api/somua/pic` POST — A picture (product, bill, warranty, business card) — the page shrinks it to ≤1600px JPEG first.
+- app_parts/p21_so_mua.py:136 `so_mua_pic` ← `/api/somua/pic/<pid>`
+
 ## core/__init__.py (3 lines)
 
 ## core/ai_duplicate_detector.py (255 lines)
@@ -801,4 +812,10 @@ _p20_khoa — 🔒 Khóa web quản lý bằng mã PIN (owner, Dec 5 2026: "làm
 
 ## templates/so_diem_danh.html (105 lines)
 - templates/so_diem_danh.html: 50 `toast` · 51 `call` · 57 `copy` · 64 `render` · 74 `load`
+
+## templates/so_mua_do.html (359 lines)
+- templates/so_mua_do.html: 163 `api` · 165 `upPic` · 166 `load` · 175 `toast` · 176 `shown` · 178 `renderHead` · 192 `rowHtml` · 198 `renderMain`
+- templates/so_mua_do.html: 207 `renderSellers` · 212 `render` · 215 `open` · 221 `close` · 222 `picsHtml` · 223 `drawForm` · 249 `readForm` · 255 `calc`
+- templates/so_mua_do.html: 256 `save` · 267 `fail` · 268 `del` · 272 `shrink` · 275 `upload` · 280 `tick` · 286 `newProject` · 292 `saveProject`
+- templates/so_mua_do.html: 302 `listText` · 306 `exportCsv` · 348 `boot`
 
