@@ -325,7 +325,8 @@ CHI_BOOKS = ('nha', 'ps', 'rieng')
 CHI_BOOK_CATS = {
     'nha': {'chi': ['Thuê nhà', 'Cọc nhà', 'Môi giới', 'Khác'],
             'thu': ['Khách thuê đóng tiền', 'Cọc khách thuê', 'Cọc hủy', 'Gia đình góp / cho mượn', 'Khác']},
-    'ps': {'chi': ['Vật tư & thiết bị', 'Nhân công', 'Mộc', 'Nội thất', 'Đồ dùng', 'Sửa chữa & bảo trì', 'Điện nước & internet', 'Khác'],
+    'ps': {'chi': ['Vật tư & thiết bị', 'Nhân công', 'Mộc', 'Nội thất', 'Đồ dùng', 'Sửa chữa & bảo trì', 'Điện nước & internet',
+                   'Lương · dọn phòng', 'Phí Booking / Agoda', 'Khác'],
            'thu': ['Vốn đầu tư / vay', 'Góp vốn', 'Tiền phòng khách', 'Khác']},
     'rieng': {'chi': ['Chi cá nhân', 'Gia đình', 'Trả nợ', 'Khác'], 'thu': ['Thu nhập', 'Được trả nợ', 'Khác']},
 }
@@ -368,6 +369,8 @@ _CHI_CAT_WORDS = [   # (kind, hạng mục, words in the folded note / receiver)
     ('chi', 'Nội thất', r'\brem\b|den may|noi that|sofa|giuong|nem|chan ga|ban ghe|guong|tham'),
     ('chi', 'Đồ dùng', r'mua do|do dung|giat la|giat ui|khan tam|khan mat|giay ve sinh|dau goi|sua tam|ban chai|dep di'),
     ('chi', 'Sửa chữa & bảo trì', r'sua chua|bao tri|sua dieu hoa|thong tac|ve sinh dieu hoa'),
+    ('chi', 'Lương · dọn phòng', r'\bluong\b|don phong|tap vu|giup viec'),
+    ('chi', 'Phí Booking / Agoda', r'phi booking|hoa don booking|agoda|commission|hoa hong booking'),
     ('chi', 'Nhân công', r'\btho\b|tien cong|nhan cong|ung tien|tam ung|dong nat|thao do|boc vac'),
     ('chi', 'Vật tư & thiết bị', r'gach|xi mang|\bcat\b|bon cau|voi|lavabo|binh nong lanh|\bong\b|keo|thiet bi|\d*tv\b|tivi|chau|'
                                  r'vat tu|\bson\b|\bton\b|dieu hoa|may giat|tu lanh|ho ga'),
@@ -868,8 +871,9 @@ def chi_list():
         first, nxt = datetime(2000, 1, 1), datetime(2100, 1, 1)
     priv = not viewer and chi_priv_ok(_xdb)
     rows = _xdb.session.execute(text("""SELECT id, at, amount, to_name, to_bank, note, sender, image IS NOT NULL, apt, payer, kind, cat,
-        COALESCE(book, 'ps') FROM chi_receipts
-        WHERE at >= :a AND at < :b AND (COALESCE(book, '') <> 'rieng' OR :p) ORDER BY at DESC"""), {'a': first, 'b': nxt, 'p': priv}).fetchall()
+        COALESCE(book, 'ps'), COALESCE(apt, '') = '' AND created_at < :le FROM chi_receipts
+        WHERE at >= :a AND at < :b AND (COALESCE(book, '') <> 'rieng' OR :p) ORDER BY at DESC"""),
+        {'a': first, 'b': nxt, 'p': priv, 'le': ST_LEGACY_END}).fetchall()
     months = _xdb.session.execute(text("""SELECT to_char(at, 'YYYY-MM'), COUNT(*), SUM(CASE WHEN kind = 'thu' THEN 0 ELSE amount END) FROM chi_receipts
         WHERE COALESCE(book, '') <> 'rieng' OR :p GROUP BY 1 ORDER BY 1 DESC LIMIT 12"""), {'p': priv}).fetchall()
     chats = _zbot_get(_xdb, 'zbot3_chats', {}) or {}
@@ -877,7 +881,10 @@ def chi_list():
                     'items': [{'id': r[0], 'at': f'{r[1]:%H:%M %d/%m/%Y}', 'day': f'{r[1]:%Y-%m-%d}', 'iso': f'{r[1]:%Y-%m-%dT%H:%M}', 'amount': int(r[2]), 'to': r[3] or '',
                                'bank': r[4] or '', 'note': r[5] or '', 'by': r[6] or '', 'img': bool(r[7]),
                                'apt': r[8] or '', 'payer': r[9] or '', 'kind': 'thu' if r[10] == 'thu' else 'chi', 'cat': r[11] or '',
-                               'book': r[12] if r[12] in CHI_BOOKS else 'ps'} for r in rows],
+                               'book': r[12] if r[12] in CHI_BOOKS else 'ps',
+                               # 📒 the place book (p22, owner Dec 6 "Nộp & Chi cũng phải có 3 phần tách riêng"): tn / hm / chung,
+                               # '' = chưa rõ (old rows with no căn = Hàng Muối, the project this page was made for)
+                               'place': 'hm' if r[13] else (st_unit_of_apt(r[8]) or '')} for r in rows],
                     'cats': {'chi': CHI_CATS, 'thu': THU_CATS},
                     'bcats': {k: v for k, v in CHI_BOOK_CATS.items() if k != 'rieng' or priv},
                     'priv': {'set': bool(_zbot_get(_xdb, 'chi_pin')), 'open': priv} if not viewer else None,

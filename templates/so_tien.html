@@ -79,7 +79,7 @@ tr.cur td{background:#F7F8FA}
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><a href="/">‹ Sổ nộp tiền</a><h1>📒 Sổ thu chi · 3 nơi</h1><div class="sub">Mỗi nơi một sổ: tiền vào, tiền ra, tiền nhà, chia tiền (hoàn vốn xong mới chia)</div></div>
+  <div class="top"><a href="/chi-tieu#lai" id="back">‹ Nộp & Chi</a><h1>📒 Sổ thu chi · 3 nơi</h1><div class="sub">Mỗi nơi một sổ: tiền vào, tiền ra, tiền nhà, chia tiền (hoàn vốn xong mới chia)</div></div>
   <div class="bar"><div class="chips" id="units"></div>
     <div class="mnav"><button id="mPrev" aria-label="Tháng trước">‹</button><b id="mLbl">…</b><button id="mNext" aria-label="Tháng sau">›</button></div></div>
   <main id="main"><div class="empty">Đang tải…</div></main>
@@ -132,6 +132,7 @@ tr.cur td{background:#F7F8FA}
       `<button class="chip${S.u === k ? ' on' : ''}" data-u="${k}">${k !== 'all' ? `<i class="dot" style="background:${COL[k]}"></i>` : ''}${esc(n)}</button>`).join('');
     const on = $('#units .chip.on'), bx = $('#units'); if (on && bx) bx.scrollLeft = Math.max(0, on.offsetLeft - bx.offsetLeft - 40);
     $('#mLbl').textContent = 'Tháng ' + ml(S.m).slice(1);
+    $('#back').href = '/chi-tieu?pl=' + (S.u === 'all' ? 'all' : S.u) + '#lai';
     $('#mNext').disabled = S.m >= cur;
     $('#main').innerHTML = S.u === 'all' ? allView() : unitView();
   }
@@ -158,24 +159,30 @@ tr.cur td{background:#F7F8FA}
       ${L.slice(0, 5).map((x) => `<div class="line"><span>${x.kind === 'thu' ? '➕' : '➖'}</span><span class="l">${esc(x.note || 'Không ghi chú')}<small>${dmy(x.day)}</small></span><b class="a num">${fmt(x.amount)}</b></div>`).join('')}
       <div class="hint">Chưa được tính vào sổ nào. Mở <a href="/chi-tieu" style="color:#0E1525;font-weight:800">trang Chi tiêu</a> → chọn căn cho khoản đó (Thọ Nhuộm / Hàng Muối / 3 căn chung). Lần sau nói kèm tên nơi khi nhắn bot Zalo.</div></div>`;
   }
+  // from the first month to now — the numbers the owner knows (e.g. Thọ Nhuộm 56,6 tr handed in)
+  function cumLine(X) {
+    const v = X.months.reduce((t, m) => t + m.vao, 0), r = X.months.reduce((t, m) => t + m.ra, 0);
+    return X.months.length ? `<div class="num" style="margin-top:8px;padding:8px 10px;background:#F7F8FA;border-radius:10px;font-size:13.5px;font-weight:700">Từ đầu đến nay: vào ${short(v)} · ra ${short(r)} · <span class="${v - r < 0 ? 'neg' : ''}">còn ${short(v - r)}</span></div>` : '';
+  }
   function unitView() {
     const k = S.u, X = D(k), x = mon(k), u = U(), st = rentStatus(k), R = X.rent, P = X.people, pct = X.pct_me, both = pct < 100;
     const ln = (ic, t, a, sub, cls) => `<div class="line"><span>${ic}</span><span class="l">${t}${sub ? `<small>${sub}</small>` : ''}</span><b class="a num ${cls || ''}">${fmt(a)}</b></div>`;
     // 1 · the month + quick add (one button, one job)
     let h = `<div class="cols"><div><div class="card hero"><div class="kick"><i class="dot" style="background:${COL[k]};margin-right:6px"></i>Sổ ${esc(u.name)} · lãi ${ml(S.m)}</div>
       <div class="big num ${x.lai < 0 ? 'neg' : ''}">${fmt(x.lai)}</div><div class="num mut" style="font-weight:600;font-size:14px">Vào ${fmt(x.vao)} − Ra ${fmt(x.ra)}</div>
+      ${cumLine(X)}
       <div class="grid3" style="margin-top:12px">${k !== 'hm' ? '<button class="btn" data-add="nop">💵 Nộp tiền</button>' : '<button class="btn" data-add="thu">➕ Thu</button>'}<button class="btn" data-add="chi">➖ Chi</button><button class="btn" data-add="nha">🏠 Tiền nhà</button></div></div>`;
     // 2 · in / out
     h += `<div class="card"><div class="h2"><b>Tiền vào</b><span class="num">${fmt(x.vao)}</span></div>
       ${k !== 'hm' ? ln('💵', 'Tiền mặt đã nộp', x.nop, '') + ln('💳', 'Khách chuyển khoản', x.ck, 'Thảo Lê nhận') : ''}
       ${ln('➕', 'Thu khác', x.thu, k === 'hm' ? 'khách thuê, cọc hủy… (gồm trang Chi tiêu)' : 'Booking chuyển về, khách thuê…')}</div>
       <div class="card"><div class="h2"><b>Tiền ra</b><span class="num">${fmt(x.ra)}</span></div>
-      ${ln('🏠', 'Tiền nhà', x.nha, 'phần của ' + mls(S.m))}${ln('➖', 'Các khoản chi', x.chi, '')}</div>`;
+      ${ln('🏠', 'Tiền nhà', x.nha, 'trả trong ' + mls(S.m))}${ln('➖', 'Các khoản chi', x.chi, '')}</div>`;
     // 3 · rent
     h += `<div class="card"><div class="h2"><b>🏠 Tiền nhà</b><button class="btn sm dark" data-add="nha">＋ Trả tiền nhà</button></div>
       <div class="status ${st.cls}">${st.icon} ${esc(st.txt)}</div>
-      ${R.last ? `<div class="hint num">Mỗi tháng ${fmt(R.monthly)} · lần gần nhất ${dmy(R.last.day)}: ${fmt(R.last.amount)}${R.last.cover_n > 1 ? ` cho ${R.last.cover_n} tháng (${mls(R.last.cover_from)} → ${mls(madd(R.last.cover_from, R.last.cover_n - 1))})` : ` cho ${mls(R.last.cover_from)}`}</div>` : '<div class="hint">Trả tiền nhà xong bấm ＋ Trả tiền nhà: ghi số tiền và trả cho mấy tháng — mỗi tháng được trừ đúng phần của nó.</div>'}
-      ${(R.unset || []).map((y) => `<div class="line" style="margin-top:6px;background:#FFFBEB;border-radius:12px;padding:10px;border:0"><span class="l warn" style="font-weight:700">Khoản ${short(y.amount)} trả ${dmy(y.day)} (trang Chi tiêu) đang tính hết vào ${mls(y.day.slice(0, 7))}<small>Ghi nó trả cho mấy tháng để mỗi tháng trừ đúng phần</small></span><button class="btn sm dark" data-cover="${y.id}">Mấy tháng?</button></div>`).join('')}</div></div><div>`;
+      ${R.last ? `<div class="hint num">Mỗi tháng ${fmt(R.monthly)} · lần gần nhất ${dmy(R.last.day)}: ${fmt(R.last.amount)}${R.last.cover_n > 1 ? ` cho ${R.last.cover_n} tháng (${mls(R.last.cover_from)} → ${mls(madd(R.last.cover_from, R.last.cover_n - 1))})` : ` cho ${mls(R.last.cover_from)}`}</div>` : '<div class="hint">Trả tiền nhà xong bấm ＋ Trả tiền nhà: ghi số tiền và trả cho mấy tháng — tiền trừ vào tháng trả, sổ nhớ đã trả đến tháng nào.</div>'}
+      ${(R.unset || []).map((y) => `<div class="line" style="margin-top:6px;background:#FFFBEB;border-radius:12px;padding:10px;border:0"><span class="l warn" style="font-weight:700">Khoản ${short(y.amount)} trả ${dmy(y.day)} (trang Chi tiêu) chưa ghi trả cho mấy tháng<small>Ghi để sổ biết đã trả đến tháng nào</small></span><button class="btn sm dark" data-cover="${y.id}">Mấy tháng?</button></div>`).join('')}</div></div><div>`;
     // 4 · payback + split = the end of this place's book
     h += `<div class="card"><div class="h2"><b>${both ? `🤝 Chia tiền ${pct} / ${100 - pct}` : '🤝 Tiền của ' + esc(pname('me')) + ' (100%)'}</b><button class="btn sm" data-pct="1">Sửa tỉ lệ</button></div>`;
     if (X.von) h += `<div class="kick" style="margin-top:6px">Hoàn vốn trước · ${Math.min(100, Math.round(X.hoan * 100 / X.von))}%</div>
@@ -191,25 +198,26 @@ tr.cur td{background:#F7F8FA}
         <tr class="tot"><td>Còn được nhận</td><td class="${P.me.con_nhan < 0 ? 'neg' : ''}">${fmt(P.me.con_nhan)}</td>${both || P.ti.von || P.ti.rut ? `<td class="${P.ti.con_nhan < 0 ? 'neg' : ''}">${fmt(P.ti.con_nhan)}</td>` : ''}</tr></table>
       <button class="btn" data-add="rut" style="width:100%;margin-top:10px">💸 Ghi tiền đã rút / đã chia</button></div>`;
     // 5 · the thu chi book of the month: every movement, by day, filter Thu / Chi
-    const all = X.items.filter((it) => it.typ === 'nha' ? (it.alloc && it.alloc[S.m]) : it.day.slice(0, 7) === S.m);
+    const all = X.items.filter((it) => it.day.slice(0, 7) === S.m);
     const pass = (it) => !S.lf || (S.lf === 'thu' ? it.typ === 'thu' : S.lf === 'chi' ? ['chi', 'nha'].includes(it.typ) : true);
     const list = all.filter(pass), vonTc = list.filter((it) => it.src === 'thuchi' && it.typ === 'von'), fold = vonTc.length > 3 && !S.vonX;
     const rent = list.filter((it) => it.typ === 'nha'), rest = list.filter((it) => it.typ !== 'nha' && !(fold && it.src === 'thuchi' && it.typ === 'von'));
     const row = (it) => {
-      const a = it.typ === 'nha' ? it.alloc[S.m] : it.amount, neg = ['chi', 'nha', 'rut'].includes(it.typ) || a < 0, sign = it.typ === 'von' ? '' : neg ? '−' : '+';
+      const a = it.amount, neg = ['chi', 'nha', 'rut'].includes(it.typ) || a < 0, sign = it.typ === 'von' ? '' : neg ? '−' : '+';
       const ic = it.src === 'nop' ? (it.ck ? '💳' : '💵') : (TYP[it.typ] || ['•'])[0];
       const tl = it.src === 'nop' ? it.cat : it.typ === 'von' ? 'Vốn góp' + (it.cat ? ' · ' + it.cat : '') : (it.cat || (TYP[it.typ] || ['', it.typ])[1]);
-      const sub = [it.time, it.typ === 'nha' ? `trả ${dmy(it.day)}: ${short(it.amount)}${it.cover_n > 1 ? ` cho ${it.cover_n} tháng ${mls(it.cover_from)}→${mls(madd(it.cover_from, it.cover_n - 1))}` : ''}` : '',
+      const sub = [it.time, it.typ === 'nha' ? `cho ${it.cover_n > 1 ? `${it.cover_n} tháng ${mls(it.cover_from)}→${mls(madd(it.cover_from, it.cover_n - 1))} · ${short(Math.floor(it.amount / it.cover_n))}/tháng` : mls(it.cover_from)}` : '',
         ['von', 'rut'].includes(it.typ) ? pname(it.who) : '', it.note].filter(Boolean).join(' · ');
       const act = it.src === 'so' ? `<button class="x" data-del="${it.id}" aria-label="Xóa khoản">✕</button>` : it.src === 'nop' && it.id && !it.ck ? `<button class="x" data-dnop="${it.id}" aria-label="Xóa lần nộp">✕</button>`
-        : it.typ === 'nha' && it.src === 'thuchi' ? `<button class="btn sm" data-cover="${it.id}">Mấy tháng?</button>` : '';
+        : it.typ === 'nha' && it.src === 'thuchi' ? `<button class="btn sm" data-cover="${it.id}">Mấy tháng?</button>`
+        : it.src === 'thuchi' && it.typ !== 'von' ? `<button class="x" data-delrc="${it.id}" aria-label="Xóa khoản">✕</button>` : '';
       return `<div class="line"><span>${ic}</span><span class="l">${esc(tl)}${it.src === 'thuchi' ? '<span class="tag">Chi tiêu</span>' : ''}<small>${esc(sub)}</small></span>
         <b class="a num ${it.typ === 'thu' && !neg ? 'ok' : ''}">${sign}${fmt(Math.abs(a))}</b>${act}</div>`; };
     const cnt = (f) => all.filter((it) => !f || (f === 'thu' ? it.typ === 'thu' : ['chi', 'nha'].includes(it.typ))).length;
     h += `<div class="card"><div class="h2"><b>📒 Sổ thu chi ${mls(S.m)}</b><span>${list.length} khoản</span></div>
       <div class="seg" style="margin:4px 0 6px">${[['', 'Tất cả'], ['thu', 'Thu'], ['chi', 'Chi']].map(([f, l]) => `<button class="${(S.lf || '') === f ? 'on' : ''}" data-lf="${f || 'all'}">${l} · ${cnt(f)}</button>`).join('')}</div>`;
     if (!list.length) h += '<div class="empty">Chưa có khoản nào trong tháng này.</div>';
-    if (rent.length) h += `<div class="dayh"><span>Tiền nhà của ${mls(S.m)}</span><span class="num">−${short(rent.reduce((t, it) => t + it.alloc[S.m], 0))}</span></div>` + rent.map(row).join('');
+    if (rent.length) h += `<div class="dayh"><span>Tiền nhà trả trong ${mls(S.m)}</span><span class="num">−${short(rent.reduce((t, it) => t + it.amount, 0))}</span></div>` + rent.map(row).join('');
     if (fold) h += `<div class="dayh"><span>Vốn góp · sửa nhà, mua đồ</span><span class="num">${short(vonTc.reduce((t, it) => t + it.amount, 0))}</span></div>
       <div class="line"><span>💼</span><span class="l">${vonTc.length} khoản từ trang Chi tiêu<small>${['me', 'ti'].map((w) => { const s = vonTc.filter((y) => y.who === w).reduce((t, y) => t + y.amount, 0); return s ? pname(w) + ' ' + short(s) : ''; }).filter(Boolean).join(' · ')}</small></span><button class="btn sm" data-vonx="1">Xem</button></div>`;
     let day = '';
@@ -247,7 +255,7 @@ tr.cur td{background:#F7F8FA}
       <div class="lbl">Số tiền</div><input id="fAmt" class="inp big num" inputmode="numeric" placeholder="0" value="${f.amount ? money(f.amount).toLocaleString('vi-VN') : ''}">
       ${f.typ === 'nha' ? `<div class="lbl">Trả cho</div><div class="grid2"><select id="fFrom" class="inp">${monthOpts(f.cover_from)}</select>
           <select id="fN" class="inp">${[1, 2, 3, 4, 6, 12].map((n) => `<option value="${n}"${+f.cover_n === n ? ' selected' : ''}>${n} tháng</option>`).join('')}</select></div>
-        <div class="hint num" id="fPer">${per ? `${mls(f.cover_from)} → ${mls(madd(f.cover_from, f.cover_n - 1))} · mỗi tháng trừ ${fmt(per)}` : 'Mỗi tháng trong khoảng này được trừ một phần bằng nhau.'}</div>` : ''}
+        <div class="hint num" id="fPer">${per ? `${mls(f.cover_from)} → ${mls(madd(f.cover_from, f.cover_n - 1))} · ${fmt(per)}/tháng` : 'Tiền trừ vào tháng trả; sổ nhớ đã trả đến tháng nào.'}</div>` : ''}
       ${cats.length ? `<div class="lbl">Hạng mục</div><div class="seg">${cats.map((c) => `<button class="${f.cat === c ? 'on' : ''}" data-fcat="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
       ${['von', 'rut'].includes(f.typ) ? `<div class="lbl">${f.typ === 'von' ? 'Ai bỏ tiền' : 'Ai nhận'}</div><div class="seg">${Object.entries(S.d.people).map(([k, n]) => `<button class="${f.who === k ? 'on' : ''}" data-fwho="${k}">${esc(n)}</button>`).join('')}</div>` : ''}
       <div class="lbl">Ngày ${f.typ === 'nha' ? 'trả' : ''}</div><input id="fDay" type="date" class="inp" value="${esc(f.day)}">
@@ -282,7 +290,7 @@ tr.cur td{background:#F7F8FA}
     sheet(head('Tiền nhà trả cho mấy tháng?') + `<div class="hint num" style="font-size:14px">Khoản ${fmt(c.amount)} ở sổ Thu chi.</div>
       <div class="lbl">Từ tháng · số tháng</div><div class="grid2"><select id="cFrom" class="inp">${(() => { let o = ''; for (let i = -12; i <= 12; i++) { const m = madd(S.d.today.slice(0, 7), i); o += `<option value="${m}"${m === c.from ? ' selected' : ''}>${ml(m)}</option>`; } return o; })()}</select>
       <select id="cN" class="inp">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => `<option value="${n}"${+c.n === n ? ' selected' : ''}>${n} tháng</option>`).join('')}</select></div>
-      <div class="hint num" id="cPer">Mỗi tháng trừ ${fmt(Math.floor(c.amount / c.n))}</div>
+      <div class="hint num" id="cPer">Mỗi tháng ${fmt(Math.floor(c.amount / c.n))}</div>
       <button class="btn dark" data-csave="1" style="width:100%;min-height:54px;margin-top:16px;font-size:16px">Lưu</button>`);
   }
   function pctOpen() {
@@ -294,7 +302,7 @@ tr.cur td{background:#F7F8FA}
 
   // ═════ events ═════
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-u],[data-m],[data-add],[data-vonx],[data-lf],[data-dnop],[data-del],[data-cover],[data-pct],[data-close],[data-ftyp],[data-funit],[data-fcat],[data-fwho],[data-save],[data-csave],[data-psave],#fab,#mPrev,#mNext');
+    const t = e.target.closest('[data-u],[data-m],[data-add],[data-vonx],[data-lf],[data-dnop],[data-delrc],[data-del],[data-cover],[data-pct],[data-close],[data-ftyp],[data-funit],[data-fcat],[data-fwho],[data-save],[data-csave],[data-psave],#fab,#mPrev,#mNext');
     if (!t) return;
     const ds = t.dataset;
     if (ds.close) { if (e.target === t || t.classList.contains('x')) { sheet(''); S.f = null; } return; }
@@ -305,6 +313,9 @@ tr.cur td{background:#F7F8FA}
     if (ds.add) { addOpen(ds.add); return; }
     if (ds.vonx) { S.vonX = !S.vonX; render(); return; }
     if (ds.lf) { S.lf = ds.lf === 'all' ? '' : ds.lf; render(); return; }
+    if (ds.delrc) { const it = D().items.find((y) => y.src === 'thuchi' && y.id === +ds.delrc);
+      if (!it || !confirm(`Xóa khoản ${fmt(it.amount)}? (xóa cả ở Nộp & Chi)`)) return;
+      try { const r = await fetch('/api/chi/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: it.id }) }); const j = await r.json(); if (!j.success) throw j; toast('Đã xóa'); await load(); } catch (y) { toast('Chưa xóa được'); } return; }
     if (ds.dnop) { const it = D().items.find((y) => y.src === 'nop' && y.id === +ds.dnop);
       if (!it || !confirm(`Xóa lần nộp ${fmt(it.amount)}?`)) return;
       try { const r = await fetch('/api/moi/deposits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delete: it.id }) }); const j = await r.json(); if (!j.success) throw j; toast('Đã xóa'); await load(); } catch (y) { toast('Chưa xóa được'); } return; }
@@ -323,15 +334,16 @@ tr.cur td{background:#F7F8FA}
   });
   document.addEventListener('input', (e) => {
     const id = e.target.id;
-    if (id === 'fAmt') { const v = money(e.target.value); e.target.value = v ? v.toLocaleString('vi-VN') : ''; readForm(); const p = $('#fPer'); if (p && S.f.typ === 'nha' && v) p.textContent = `${mls(S.f.cover_from)} → ${mls(madd(S.f.cover_from, S.f.cover_n - 1))} · mỗi tháng trừ ${fmt(Math.floor(v / S.f.cover_n))}`; }
-    if (id === 'cN' || id === 'cFrom') { S.cv.n = +$('#cN').value; $('#cPer').textContent = 'Mỗi tháng trừ ' + fmt(Math.floor(S.cv.amount / S.cv.n)); }
+    if (id === 'fAmt') { const v = money(e.target.value); e.target.value = v ? v.toLocaleString('vi-VN') : ''; readForm(); const p = $('#fPer'); if (p && S.f.typ === 'nha' && v) p.textContent = `${mls(S.f.cover_from)} → ${mls(madd(S.f.cover_from, S.f.cover_n - 1))} · ${fmt(Math.floor(v / S.f.cover_n))}/tháng`; }
+    if (id === 'cN' || id === 'cFrom') { S.cv.n = +$('#cN').value; $('#cPer').textContent = 'Mỗi tháng ' + fmt(Math.floor(S.cv.amount / S.cv.n)); }
     if (id === 'pMe') $('#pHint').textContent = pname('ti') + ': ' + (100 - Math.max(0, Math.min(100, +e.target.value || 0))) + '%';
   });
   document.addEventListener('change', (e) => { if (['fFrom', 'fN'].includes(e.target.id)) { readForm(); drawForm(); } if (['cN', 'cFrom'].includes(e.target.id)) { S.cv.n = +$('#cN').value; S.cv.from = $('#cFrom').value; drawCover(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !S.f && !$('#sheet').innerHTML) load(); });
   const q = new URLSearchParams(location.search);
   if (['tn', 'chung', 'hm'].includes(q.get('u'))) S.u = q.get('u');
-  load().then(() => { if (location.hash === '#nha' && S.d) { addOpen('nha'); history.replaceState(null, '', location.pathname + location.search); } });
+  load().then(() => { const H = { '#nha': 'nha', '#ghi': 'chi', '#rut': 'rut', '#thu': 'thu', '#nop': 'nop' }[location.hash];
+    if (H && S.d) { addOpen(H === 'nop' && S.u === 'hm' ? 'thu' : H); history.replaceState(null, '', location.pathname + location.search); } });
 })();
 {% endraw %}
 </script>

@@ -25,11 +25,25 @@ Owner's answers (Dec 6): **6/4 for Thọ Nhuộm + Hàng Muối**, 3 căn chung 
   (`unplaced`, amber card in "Cả 3 nơi" + a line under the /moi rows), counted in no book until a căn is chosen on /chi-tieu.
   'Chung' = chưa rõ too. Set-up hạng mục (vật tư, nội thất…) are vốn only for Hàng Muối; for Thọ Nhuộm / 3 căn chung they are
   a cost of the month (cọc nhà / môi giới stay vốn).
+- **Dec 6–7, owner: "gộp chung vào Nộp & Chi … ở Nộp và Chi cũng phải có 3 phần tách riêng · thu chi hiện tại là toàn bộ của
+  Hàng Muối"** → /chi-tieu (chi.html) has the place bar `#places` (Cả 3 sổ · 1 Thọ Nhuộm · 2 Hàng Muối · 3 căn chung · ⚠️ Chưa rõ
+  sổ when some), state `PL` (?pl= / localStorage `chi_pl`, default hm), `inPL` filters Thu chi / Thống kê / the book tiles
+  (🔒 Riêng tôi is never filtered); the Nộp tiền tab shows only that place's pot (Hàng Muối: a note — no pot); a 4th tab
+  **🤝 Lãi & chia** (owner only, `drawLai`, data `/api/sotien`): the month (or "📊 Cả dự án" = every month added up),
+  "Từ đầu đến nay" line, rent state, payback, split table, buttons to /so-tien?u=…#ghi / #nha / #rut. ➕ Thêm khoản preselects
+  the căn of the place. `/api/chi/list` items carry `place` (no căn + made before `ST_LEGACY_END` = hm). /moi rows → `/chi-tieu?pl=<k>#lai`.
+- **ONE ledger**: thu / chi / tiền nhà typed in /so-tien are written as Thu chi rows (`st_add_receipt`: căn = the place,
+  sender 'Sổ thu chi', rent months in `so_tien_cover`) so Nộp & Chi, the bot's rows and the books always agree; `so_tien`
+  keeps only vốn góp + rút. Older so_tien thu/chi/nha rows were moved once by `_st_ensure` (claimed with an UPDATE first —
+  4 gunicorn workers). /so-tien ✕ on a Thu chi row = `/api/chi/delete`.
+- **Rent is counted in the month it was PAID** (cash; owner Dec 7: "tổng nộp Thọ Nhuộm là 56 tr … cần xem xét và làm đúng"):
+  spreading 44 tr over T12 + T1 showed 34,6 tr "to share" while only 56,6 − 44 = 12,6 tr was really there. The months a
+  payment is for only give "đã trả đến hết …" and "… /tháng". Thọ Nhuộm Dec 7: in 56.648.080 − rent 44.000.000 = 12.648.080
+  → 60/40 = 7.588.848 / 5.059.232.
 - Places `ST_UNITS` (owner's order): tn Thọ Nhuộm · hm Hàng Muối · chung 3 căn chung. Chips "Cả 3 nơi" (each place's month + rent status +
   "Phần Tôi / A Tí tháng này") and one place (month nav).
 - Per month: **VÀO** = 💵 cash handed in + 💳 transfers to Thảo Lê (the Sổ nộp tiền pots, p15 `_dep_book`, incl. the ➖ rows)
-  + ➕ thu entries · **RA** = 🏠 rent spread evenly over the months it pays for (`st_spread`, last month takes the rest)
-  + ➖ chi entries → **LÃI**.
+  + ➕ thu entries · **RA** = 🏠 rent in the month paid (`st_spread` only for paid-until) + ➖ chi entries → **LÃI**.
 - Entries typed on the page = table `so_tien` (typ thu / chi / nha / von / rut, who me/ti for von + rut, cover_from/cover_n
   for nha). Delete = `deleted_at` (row kept = history). `ST_CATS` = hạng mục chips.
 - The Thu chi book (p18 `chi_receipts`, not 🔒 riêng) is read in: căn → place (`st_unit_of_apt`: Thọ Nhuộm → tn; Hàng Bạc /

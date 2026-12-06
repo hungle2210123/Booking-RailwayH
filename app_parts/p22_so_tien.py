@@ -4,7 +4,7 @@
 # Owner's answers (Dec 6): 6/4 for Thọ Nhuộm + Hàng Muối (3 căn chung = his alone) · the money put in first (sửa nhà, mua đồ,
 # cọc nhà) is PAID BACK before any split · income = only money really received (no computed room revenue).
 #  · Three places (ST_UNITS). Per month: VÀO = 💵 cash handed in + 💳 guests' transfers (the Sổ nộp tiền pots, p15 `_dep_book`)
-#    + ➕ other income · RA = 🏠 rent (spread evenly over the months it pays for) + ➖ costs → LÃI = vào − ra.
+#    + ➕ other income · RA = 🏠 rent in the month it was PAID (cash; its months only say "đã trả đến") + ➖ costs → LÃI.
 #  · Entries typed here = table so_tien (typ thu / chi / nha / von / rut). Deleting keeps the row (deleted_at) — history.
 #  · The Thu chi book (p18 chi_receipts, not 🔒 riêng) is read in too: its căn picks the place (Thọ Nhuộm → tn; Hàng Bạc /
 #    Hàng Bè / Hội Vũ / 3 căn chung → chung; Hàng Muối → hm; no căn → hm only for rows before ST_LEGACY_END, else "chưa rõ sổ"). Its hạng
@@ -21,8 +21,8 @@ ST_UNITS = [('tn', 'Thọ Nhuộm', '19 Thọ Nhuộm'), ('hm', 'Hàng Muối', 
 ST_PEOPLE = {'me': 'Tôi', 'ti': 'A Tí'}
 ST_PCT_DEFAULT = {'tn': 60, 'chung': 100, 'hm': 60}          # % of the split for the owner; the rest = A Tí
 ST_TYPES = ('thu', 'chi', 'nha', 'von', 'rut')
-ST_CATS = {'chi': ['Điện nước & internet', 'Lương · dọn phòng', 'Đồ dùng · giặt là', 'Sửa chữa', 'Phí Booking / Agoda', 'Khác'],
-           'thu': ['Booking / Agoda chuyển về', 'Khách thuê đóng tiền', 'Khác'],
+ST_CATS = {'chi': ['Điện nước & internet', 'Lương · dọn phòng', 'Đồ dùng', 'Sửa chữa & bảo trì', 'Phí Booking / Agoda', 'Khác'],
+           'thu': ['Tiền phòng khách', 'Khách thuê đóng tiền', 'Khác'],
            'von': ['Sửa nhà · mua đồ', 'Cọc nhà', 'Khác']}
 _RC_VON = {'Vật tư & thiết bị', 'Nhân công', 'Mộc', 'Nội thất', 'Cọc nhà', 'Môi giới'}
 _RC_SKIP_THU = {'Gia đình góp / cho mượn', 'Vốn đầu tư / vay', 'Góp vốn', 'Cọc khách thuê'}
@@ -44,6 +44,45 @@ def _st_ensure(_xdb):
         _xdb.session.execute(text(sql))
     _xdb.session.commit()
     ST_READY = True
+    # Dec 6 (owner: "gộp chung vào Nộp & Chi"): thu / chi / tiền nhà typed here before became Thu chi rows → one ledger
+    try:
+        for r in _xdb.session.execute(text("""SELECT id, unit, typ, cat, amount, note, day, cover_from, cover_n FROM so_tien
+                WHERE deleted_at IS NULL AND typ IN ('thu', 'chi', 'nha')""")).fetchall():
+            # claim the row first (4 gunicorn workers may run this at the same time → only one moves it)
+            got = _xdb.session.execute(text("UPDATE so_tien SET deleted_at = NOW() WHERE id = :i AND deleted_at IS NULL"),
+                                       {'i': r[0]}).rowcount
+            _xdb.session.commit()
+            if not got:
+                continue
+            _chi_ensure(_xdb)
+            rid = st_add_receipt(_xdb, r[1], r[2], int(r[4]), r[3], r[5], r[6].strftime('%Y-%m-%d'), r[7], r[8])
+            _xdb.session.execute(text("UPDATE so_tien SET note = note || :n WHERE id = :i"), {'n': f' → Thu chi #{rid}', 'i': r[0]})
+            _xdb.session.commit()
+    except Exception as e:
+        _xdb.session.rollback()
+        print(f'⚠️ so_tien → Thu chi: {e}')
+
+
+ST_APT = {'tn': 'Thọ Nhuộm', 'hm': 'Hàng Muối', 'chung': '3 căn chung'}
+
+
+def st_add_receipt(_xdb, unit, typ, amount, cat, note, day, cover_from='', cover_n=1):
+    """A thu / chi / tiền nhà typed in the book → a Thu chi row (căn = the place) + its rent months → its id."""
+    kind = 'thu' if typ == 'thu' else 'chi'
+    cat = 'Thuê nhà' if typ == 'nha' else (cat or '')
+    note = (note or '').strip()[:300] or cat or ('Thu' if kind == 'thu' else 'Chi')
+    now = _vn_now().replace(tzinfo=None, microsecond=0)
+    at = datetime.combine(datetime.strptime(day, '%Y-%m-%d').date(), now.time())
+    rid = _xdb.session.execute(text("""INSERT INTO chi_receipts (at, amount, to_name, to_bank, note, tx_code, chat_id, sender, apt,
+        payer, kind, cat, book) VALUES (:at, :a, '', '', :n, '', '', 'Sổ thu chi', :apt, '', :k, :c, :b) RETURNING id"""),
+        {'at': at, 'a': int(amount), 'n': note, 'apt': ST_APT[unit], 'k': kind, 'c': cat or None,
+         'b': chi_guess_book(kind, cat, note)}).scalar()
+    if typ == 'nha':
+        _xdb.session.execute(text("""INSERT INTO so_tien_cover (receipt_id, cover_from, cover_n) VALUES (:r, :f, :n)
+            ON CONFLICT (receipt_id) DO UPDATE SET cover_from = EXCLUDED.cover_from, cover_n = EXCLUDED.cover_n"""),
+            {'r': rid, 'f': cover_from or day[:7], 'n': max(1, min(36, int(cover_n or 1)))})
+    _xdb.session.commit()
+    return rid
 
 
 def st_unit_of_apt(apt):
@@ -144,9 +183,11 @@ def st_compute(dep_rows, receipts, entries, covers, pct, today):
             if it['src'] == 'nop':                       # already summed above
                 continue
             if it['typ'] == 'nha':
+                # owner Dec 7 ("tổng nộp Thọ Nhuộm là 56 tr … cần xem xét và làm đúng"): money is counted when it really
+                # goes out — 56,6 tr in − 44 tr rent paid = 12,6 tr really left to share (spreading it over T12 + T1
+                # showed 34,6 tr "to share", more than the money there). The months it pays for = paid-until only.
                 it['alloc'] = st_spread(a, it.get('cover_from') or mon, it.get('cover_n') or 1)
-                for mm, part in it['alloc'].items():
-                    M[mm]['nha'] += part
+                M[mon]['nha'] += a
                 X['rent'].append(it)
             elif it['typ'] == 'von':
                 M[mon]['von_' + (it.get('who') or 'me')] += a
@@ -277,6 +318,11 @@ def so_tien_api():
             if typ == 'nha':
                 cf = d.get('cover_from') if _st_month_ok(d.get('cover_from')) else day[:7]
                 cn = max(1, min(36, int(d.get('cover_n') or 1)))
+            if typ in ('thu', 'chi', 'nha'):              # → the Thu chi book (Nộp & Chi shows it, the bot's rows sit beside it)
+                _chi_ensure(_xdb)
+                rid = st_add_receipt(_xdb, unit, typ, amount, str(d.get('cat') or '').strip()[:40],
+                                     str(d.get('note') or ''), day, cf, cn)
+                return jsonify({'success': True, 'id': rid, 'src': 'thuchi'})
             i = _xdb.session.execute(text("""INSERT INTO so_tien (unit, typ, cat, amount, who, note, day, cover_from, cover_n)
                 VALUES (:u, :t, :c, :a, :w, :n, :d, :cf, :cn) RETURNING id"""),
                 {'u': unit, 't': typ, 'c': str(d.get('cat') or '').strip()[:40], 'a': amount, 'w': who,

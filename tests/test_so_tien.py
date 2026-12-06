@@ -24,7 +24,8 @@ def test_spread_and_places(app_module):
 
 
 def test_month_profit_payback_then_split(app_module):
-    """Rent 6 tr for 2 months = 3 tr a month; vốn 4 tr is paid back before anything is split; 60/40."""
+    """Rent 6 tr paid in January for 2 months: counted in January (cash — owner Dec 7: the split must match the money
+    really there), paid-until = February; vốn 4 tr is paid back before anything is split; 60/40."""
     A = app_module
     dep = [{'pot': 'tn', 'month': '2099-01', 'amount': 10_000_000, 'ck': False},
            {'pot': 'tn', 'month': '2099-01', 'amount': 2_000_000, 'ck': True},
@@ -45,10 +46,11 @@ def test_month_profit_payback_then_split(app_module):
     tn = out['tn']
     jan, feb = {m['month']: m for m in tn['months']}['2099-01'], tn['months'][0]
     assert (jan['nop'], jan['ck'], jan['vao'], jan['nha'], jan['chi'], jan['lai']) == \
-        (10_000_000, 2_000_000, 12_000_000, 3_000_000, 1_000_000, 8_000_000)
-    assert (jan['chia'], jan['chia_me'], jan['chia_ti']) == (4_000_000, 2_400_000, 1_600_000)   # 8 − vốn 4
-    assert (feb['month'], feb['nha'], feb['chi'], feb['lai']) == ('2099-02', 3_000_000, 1_000_000, -4_000_000)
-    assert feb['chia'] == -4_000_000                     # a loss month takes back from what was split
+        (10_000_000, 2_000_000, 12_000_000, 6_000_000, 1_000_000, 5_000_000)
+    assert (jan['chia'], jan['chia_me'], jan['chia_ti']) == (1_000_000, 600_000, 400_000)       # 5 − vốn 4
+    assert (feb['month'], feb['nha'], feb['chi'], feb['lai']) == ('2099-02', 0, 1_000_000, -1_000_000)
+    assert feb['chia'] == -1_000_000                     # a loss month takes back from what was split
+    assert tn['lai_cum'] == 12_000_000 - 6_000_000 - 2_000_000   # = the money really left: in − rent paid − costs
     assert tn['rent']['paid_until'] == '2099-02' and tn['rent']['this_month'] and not tn['rent']['next_month']
     assert tn['rent']['monthly'] == 3_000_000
     P = tn['people']
@@ -60,9 +62,9 @@ def test_month_profit_payback_then_split(app_module):
     # Hàng Muối from the Thu chi book: rent 12 tr over 3 months, A Tí's vốn, the loan left out, the tenant's rent counted
     hm = out['hm']
     hj = {m['month']: m for m in hm['months']}['2099-01']
-    assert (hj['thu'], hj['nha'], hj['von']) == (20_000_000, 4_000_000, 5_000_000)
+    assert (hj['thu'], hj['nha'], hj['von']) == (20_000_000, 12_000_000, 5_000_000)
     assert hm['people']['ti']['von'] == 5_000_000 and hm['rent']['paid_until'] == '2099-03'
-    assert hm['lai_cum'] == 20_000_000 - 8_000_000 and hm['hoan'] == 5_000_000 and hm['con_hoan'] == 0
+    assert hm['lai_cum'] == 20_000_000 - 12_000_000 and hm['hoan'] == 5_000_000 and hm['con_hoan'] == 0
     assert hm['rent']['unset'] == []
     # every deposit of a pot is listed in that place's book (read-only copy; the sums come from the pots)
     nop = [it for it in tn['items'] if it['src'] == 'nop']
@@ -78,7 +80,7 @@ def test_page_script_and_links(client):
     import re, shutil, subprocess, tempfile, os
     html = client.get('/so-tien').get_data(as_text=True)
     assert 'Sổ thu chi · 3 nơi' in html and 'noindex' in html and '{% raw' not in html
-    assert '/so-tien?u=' in client.get('/moi').get_data(as_text=True)           # the 3 place books in the Sổ nộp tiền card
+    assert '/chi-tieu?pl=' in client.get('/moi').get_data(as_text=True)         # the 3 rows open Nộp & Chi on that book
     assert '/so-tien' in client.get('/may-tinh').get_data(as_text=True)
     node = shutil.which('node')
     if not node:
@@ -104,23 +106,31 @@ def test_add_delete_cover_pct(client, db, app_module):
         assert P(action='add', unit='tn', typ='von', amount=5).status_code == 400            # vốn needs a person
         r = P(action='add', unit='tn', typ='nha', amount='44.000.000', day=day, cover_from=day[:7], cover_n=2,
               note='ZZ TEST tiền nhà').get_json()
-        assert r['success']
-        rid = r['id']
+        assert r['success'] and r['src'] == 'thuchi'            # one ledger: the rent is a Thu chi row of Thọ Nhuộm
+        rc = r['id']
+        row = next(x for x in client.get('/api/chi/list').get_json()['items'] if x['id'] == rc)
+        assert (row['apt'], row['cat'], row['book'], row['place'], row['amount']) == ('Thọ Nhuộm', 'Thuê nhà', 'nha', 'tn', 44_000_000)
         d = client.get('/api/sotien').get_json()
-        it = next(x for x in d['data']['tn']['items'] if x.get('src') == 'so' and x['id'] == rid)
+        it = next(x for x in d['data']['tn']['items'] if x.get('src') == 'thuchi' and x['id'] == rc)
         assert it['amount'] == 44_000_000 and it['alloc'][day[:7]] == 22_000_000 and len(it['alloc']) == 2
         assert d['data']['tn']['rent']['this_month'] and d['data']['tn']['rent']['next_month']
         b = client.get('/api/sotien?brief=1').get_json()                            # the /moi card rows
         assert [u['key'] for u in b['units']] == ['tn', 'hm', 'chung'] and b['data']['tn']['rent']['this_month']
         assert {'vao', 'ra', 'lai', 'has_rent'} <= set(b['data']['tn']) and 'items' not in b['data']['tn']
+        assert client.post('/api/chi/delete', json={'id': rc}).get_json()['success']
+        assert not any(x['id'] == rc for x in client.get('/api/sotien').get_json()['data']['tn']['items'] if x.get('src') == 'thuchi')
+        # vốn góp / rút stay in the book's own table; deleting keeps the row (history)
+        rid = P(action='add', unit='hm', typ='von', amount=5, who='ti', day=day, note='ZZ TEST vốn').get_json()['id']
+        assert any(x.get('src') == 'so' and x['id'] == rid for x in client.get('/api/sotien').get_json()['data']['hm']['items'])
         assert P(action='del', id=rid).get_json()['success']
-        assert not any(x.get('src') == 'so' and x['id'] == rid for x in client.get('/api/sotien').get_json()['data']['tn']['items'])
         assert db.session.execute(text("SELECT deleted_at IS NOT NULL FROM so_tien WHERE id = :i"), {'i': rid}).scalar()  # kept
         assert P(action='cover', rid=-999999, cover_from=day[:7], cover_n=6).get_json()['success']
         assert P(action='cover', rid=-999999, cover_from='bad').status_code == 400
         assert P(action='pct', unit='tn', me=55).get_json()['success']
         assert client.get('/api/sotien').get_json()['data']['tn']['pct_me'] == 55
     finally:
+        db.session.execute(text("DELETE FROM so_tien_cover WHERE receipt_id IN (SELECT id FROM chi_receipts WHERE note LIKE 'ZZ TEST%')"))
+        db.session.execute(text("DELETE FROM chi_receipts WHERE note LIKE 'ZZ TEST%'"))
         db.session.execute(text("DELETE FROM so_tien WHERE note LIKE 'ZZ TEST%'"))
         db.session.execute(text("DELETE FROM so_tien_cover WHERE receipt_id = -999999"))
         db.session.commit()
@@ -142,3 +152,26 @@ def test_zalo_words_pick_the_book(db, app_module):
     import pathlib
     src = (pathlib.Path(A.__file__).parent / 'app_parts' / 'p18_chi.py').read_text(encoding='utf-8')
     assert '\x08' not in src                                                       # no backspace where \b was meant
+
+
+def test_nop_chi_has_the_3_books(client, db):
+    """Owner Dec 6: "gộp chung vào Nộp & Chi … ở Nộp và Chi cũng phải có 3 phần tách riêng · thu chi hiện tại là toàn bộ của
+    Hàng Muối": /chi-tieu has the place bar + the 🤝 Lãi & chia tab (owner only); every Thu chi item says its book."""
+    import re, shutil, subprocess, tempfile, os
+    html = client.get('/chi-tieu').get_data(as_text=True)
+    assert 'id="places"' in html and "Chi.tab('lai')" in html and 'id="pLai"' in html
+    items = client.get('/api/chi/list?month=all').get_json()['items']
+    assert items and all(r['place'] in ('tn', 'hm', 'chung', '') for r in items)
+    old = [r for r in items if not r['apt'] and r['day'] < '2026-12-07' and r['book'] != 'rieng']
+    assert all(r['place'] == 'hm' for r in old)                                      # the old book = Hàng Muối
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('node not installed')
+    for i, js in enumerate(re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', html, re.S)):
+        with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f:
+            f.write(js)
+        try:
+            r = subprocess.run([node, '--check', f.name], capture_output=True, text=True, encoding='utf-8')
+            assert r.returncode == 0, f'script #{i}: {r.stderr[:400]}'
+        finally:
+            os.unlink(f.name)
