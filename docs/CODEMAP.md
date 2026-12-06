@@ -362,7 +362,7 @@ _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận �
 - app_parts/p17_mail.py:1159 `moi_mai` ← `/api/moi/mai` GET,POST — POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is.
 - app_parts/p17_mail.py:1183 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
 
-## app_parts/p18_chi.py (1056 lines)
+## app_parts/p18_chi.py (1090 lines)
 _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zalo "Chi tiêu" (owner, Nov 22 2026:_
 - app_parts/p18_chi.py:20 `_chi_ensure`
 - app_parts/p18_chi.py:48 `_chi_token`
@@ -380,39 +380,40 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - app_parts/p18_chi.py:251 `_chi_gemini` — One Gemini call (JSON answer) over the keys / models. Raises RuntimeError when the AI cannot be reached.
 - app_parts/p18_chi.py:284 `_chi_time` — "21:09 22/11/2026" (or "22/11/2026 21:09") → datetime; None when unreadable.
 - app_parts/p18_chi.py:296 `chi_month_total`
-- app_parts/p18_chi.py:328 `chi_guess_book` — Which shared book an item belongs to: a lease hạng mục or lease words → 'nha', else 'ps' (never 'rieng').
-- app_parts/p18_chi.py:337 `_chi_book_backfill` — Rows without a book (old rows, and new rows before their hạng mục) get one. Nov 25 rename: the hạng mục
-- app_parts/p18_chi.py:372 `chi_guess_cat` — Hạng mục for a new item: what this receiver / sender got before (most often), else words in the note, else ''.
-- app_parts/p18_chi.py:391 `_chi_autocat` — Fill the hạng mục of a just-saved row (kept when one is already set).
-- app_parts/p18_chi.py:403 `chi_apt` — Apartment named in the words (place / note / caption) → one of CHI_APTS, '' when none or several.
-- app_parts/p18_chi.py:410 `chi_payer` — A payer name → the same spelling as an earlier payer when it is the same person ("LE DUC LOC" = "Lê Đức Lộc").
-- app_parts/p18_chi.py:422 `chi_save` — A read receipt → (status, row) — status 'saved' / 'dup' / 'bad'.
-- app_parts/p18_chi.py:460 `chi_save_voice` — Spoken items → saved rows [(id, at, amount, to_name, note)] (no picture; the words said are kept in the note).
-- app_parts/p18_chi.py:486 `_chi_tags`
-- app_parts/p18_chi.py:491 `_chi_summary`
-- app_parts/p18_chi.py:496 `chi_handle` — One message to the bot → the reply text (None = nothing to say).
-- app_parts/p18_chi.py:596 `zbot3_hook` ← `/zalo-bot3/hook` POST
-- app_parts/p18_chi.py:623 `_chi_run`
-- app_parts/p18_chi.py:641 `chi_month_report` — Day 1 of the month, 8–10h VN: last month's total to everyone connected to the bot (once).
-- app_parts/p18_chi.py:665 `chi_page` ← `/chi-tieu`
-- app_parts/p18_chi.py:674 `_chi_share_ok`
-- app_parts/p18_chi.py:680 `chi_share_page` ← `/chi/xem/<tok>`
-- app_parts/p18_chi.py:689 `chi_share_nop` ← `/api/chi/nop` — The shared page's 📒 Sổ nộp tiền (read-only; the owner writes it in the Thu tiền tab of /moi).
-- app_parts/p18_chi.py:699 `chi_share` ← `/api/chi/share` POST — {action: 'get'} → the current link (made once) · {action: 'new'} → a new link, the old one stops working.
-- app_parts/p18_chi.py:717 `_chi_pin_hash`
-- app_parts/p18_chi.py:721 `chi_priv_ok`
-- app_parts/p18_chi.py:728 `_chi_priv_grant`
-- app_parts/p18_chi.py:737 `chi_pin_check` — The 🔒 PIN typed for one action (✏️ Sửa a Sổ nộp tiền row, owner Nov 27) → None if right, else the error text.
-- app_parts/p18_chi.py:755 `chi_pin` ← `/api/chi/pin` POST — {action: status | set (first time, or a new PIN from an unlocked device) | open | lock | forgot | reset}.
-- app_parts/p18_chi.py:814 `_chi_row_private`
-- app_parts/p18_chi.py:819 `chi_list` ← `/api/chi/list`
-- app_parts/p18_chi.py:862 `chi_img` ← `/api/chi/img/<int:rid>`
-- app_parts/p18_chi.py:874 `chi_delete` ← `/api/chi/delete` POST
-- app_parts/p18_chi.py:886 `chi_set` ← `/api/chi/set` POST — One tap on /chi-tieu: {id, apt} (one of CHI_APTS or '') or {id, payer} (any name, '' = not known).
-- app_parts/p18_chi.py:942 `_chi_upload` — The picture sent from /chi-tieu (multipart 'image') → (bytes, mime) or (None, error).
-- app_parts/p18_chi.py:956 `chi_add` ← `/api/chi/add` POST — ➕ Thêm khoản on /chi-tieu (owner, Nov 24: "một nút nữa để ghi nội dung và thêm hình ảnh chuyển khoản"):
-- app_parts/p18_chi.py:992 `chi_photo` ← `/api/chi/photo/<int:rid>` POST — ✏️ Sửa → 📎 add / change the transfer picture of one item (multipart 'image'; remove=1 takes it away).
-- app_parts/p18_chi.py:1011 `chi_bot` ← `/api/chi/bot` POST — token (getMe → setWebhook) · open (30 min: new people may connect) · remove a chat · off.
+- app_parts/p18_chi.py:311 `chi_book_of_apt` — The thu chi book (Sổ) of a căn: Thọ Nhuộm / Hàng Muối / 3 căn chung, '' = not known.
+- app_parts/p18_chi.py:338 `chi_guess_book` — Which shared book an item belongs to: a lease hạng mục or lease words → 'nha', else 'ps' (never 'rieng').
+- app_parts/p18_chi.py:347 `_chi_book_backfill` — Rows without a book (old rows, and new rows before their hạng mục) get one. Nov 25 rename: the hạng mục
+- app_parts/p18_chi.py:383 `chi_guess_cat` — Hạng mục for a new item: what this receiver / sender got before (most often), else words in the note, else ''.
+- app_parts/p18_chi.py:404 `_chi_autocat` — Fill the hạng mục of a just-saved row (kept when one is already set).
+- app_parts/p18_chi.py:416 `chi_apt` — Apartment named in the words (place / note / caption) → one of CHI_APTS, '' when none or several.
+- app_parts/p18_chi.py:425 `chi_payer` — A payer name → the same spelling as an earlier payer when it is the same person ("LE DUC LOC" = "Lê Đức Lộc").
+- app_parts/p18_chi.py:437 `chi_save` — A read receipt → (status, row) — status 'saved' / 'dup' / 'bad'.
+- app_parts/p18_chi.py:475 `chi_save_voice` — Spoken items → saved rows [(id, at, amount, to_name, note)] (no picture; the words said are kept in the note).
+- app_parts/p18_chi.py:503 `_chi_tags`
+- app_parts/p18_chi.py:510 `_chi_summary`
+- app_parts/p18_chi.py:515 `chi_handle` — One message to the bot → the reply text (None = nothing to say).
+- app_parts/p18_chi.py:630 `zbot3_hook` ← `/zalo-bot3/hook` POST
+- app_parts/p18_chi.py:657 `_chi_run`
+- app_parts/p18_chi.py:675 `chi_month_report` — Day 1 of the month, 8–10h VN: last month's total to everyone connected to the bot (once).
+- app_parts/p18_chi.py:699 `chi_page` ← `/chi-tieu`
+- app_parts/p18_chi.py:708 `_chi_share_ok`
+- app_parts/p18_chi.py:714 `chi_share_page` ← `/chi/xem/<tok>`
+- app_parts/p18_chi.py:723 `chi_share_nop` ← `/api/chi/nop` — The shared page's 📒 Sổ nộp tiền (read-only; the owner writes it in the Thu tiền tab of /moi).
+- app_parts/p18_chi.py:733 `chi_share` ← `/api/chi/share` POST — {action: 'get'} → the current link (made once) · {action: 'new'} → a new link, the old one stops working.
+- app_parts/p18_chi.py:751 `_chi_pin_hash`
+- app_parts/p18_chi.py:755 `chi_priv_ok`
+- app_parts/p18_chi.py:762 `_chi_priv_grant`
+- app_parts/p18_chi.py:771 `chi_pin_check` — The 🔒 PIN typed for one action (✏️ Sửa a Sổ nộp tiền row, owner Nov 27) → None if right, else the error text.
+- app_parts/p18_chi.py:789 `chi_pin` ← `/api/chi/pin` POST — {action: status | set (first time, or a new PIN from an unlocked device) | open | lock | forgot | reset}.
+- app_parts/p18_chi.py:848 `_chi_row_private`
+- app_parts/p18_chi.py:853 `chi_list` ← `/api/chi/list`
+- app_parts/p18_chi.py:896 `chi_img` ← `/api/chi/img/<int:rid>`
+- app_parts/p18_chi.py:908 `chi_delete` ← `/api/chi/delete` POST
+- app_parts/p18_chi.py:920 `chi_set` ← `/api/chi/set` POST — One tap on /chi-tieu: {id, apt} (one of CHI_APTS or '') or {id, payer} (any name, '' = not known).
+- app_parts/p18_chi.py:976 `_chi_upload` — The picture sent from /chi-tieu (multipart 'image') → (bytes, mime) or (None, error).
+- app_parts/p18_chi.py:990 `chi_add` ← `/api/chi/add` POST — ➕ Thêm khoản on /chi-tieu (owner, Nov 24: "một nút nữa để ghi nội dung và thêm hình ảnh chuyển khoản"):
+- app_parts/p18_chi.py:1026 `chi_photo` ← `/api/chi/photo/<int:rid>` POST — ✏️ Sửa → 📎 add / change the transfer picture of one item (multipart 'image'; remove=1 takes it away).
+- app_parts/p18_chi.py:1045 `chi_bot` ← `/api/chi/bot` POST — token (getMe → setWebhook) · open (30 min: new people may connect) · remove a chat · off.
 
 ## app_parts/p19_diem_danh.py (623 lines)
 _p19_diem_danh — 📋 Điểm danh lớp học (owner, Dec 5 2026: "file điểm danh [Google Sheet 'Class Attendance_Cô Linh'] quá_
@@ -471,18 +472,19 @@ _p21_so_mua — 🛒 Sổ mua đồ homestay (owner Dec 6 2026: "thêm cái sổ
 - app_parts/p21_so_mua.py:118 `so_mua_pic_up` ← `/api/somua/pic` POST — A picture (product, bill, warranty, business card) — the page shrinks it to ≤1600px JPEG first.
 - app_parts/p21_so_mua.py:136 `so_mua_pic` ← `/api/somua/pic/<pid>`
 
-## app_parts/p22_so_tien.py (269 lines)
+## app_parts/p22_so_tien.py (313 lines)
 _p22_so_tien — 💼 Lãi lỗ & chia tiền, part of 📒 Sổ nộp tiền (owner Dec 6 2026: "trong phần nộp tiền làm thêm phần trả tiền_
-- app_parts/p22_so_tien.py:31 `_st_ensure`
-- app_parts/p22_so_tien.py:48 `st_unit_of_apt`
-- app_parts/p22_so_tien.py:57 `st_receipt_type` — What a Thu chi row is in this book: thu / chi / nha / von, or None (a loan, a tenant's deposit … not income).
-- app_parts/p22_so_tien.py:67 `_st_month_add`
-- app_parts/p22_so_tien.py:72 `st_spread` — {month: part} — rent paid for n months from `start` (YYYY-MM), whole đồng, the last month takes the rest.
-- app_parts/p22_so_tien.py:81 `st_compute` — The whole book, pure (tests feed it rows). dep_rows = p15 _dep_book rows; receipts = (id, kind, cat, amount, a
-- app_parts/p22_so_tien.py:173 `so_tien_data`
-- app_parts/p22_so_tien.py:196 `_st_month_ok`
-- app_parts/p22_so_tien.py:201 `so_tien_page` ← `/so-tien`
-- app_parts/p22_so_tien.py:206 `so_tien_api` ← `/api/sotien` GET,POST — GET → the whole book. POST {action: add (unit, typ, amount, cat, who, note, day, cover_from, cover_n) | del (i
+- app_parts/p22_so_tien.py:32 `_st_ensure`
+- app_parts/p22_so_tien.py:49 `st_unit_of_apt` — The book of a Thu chi row's căn; None = not known (no căn / 'Chung') → listed as "chưa rõ sổ", not counted.
+- app_parts/p22_so_tien.py:64 `st_rent_words` — Rent months said in the words (owner Dec 6: voice to the Zalo bot) → (first month, number of months) or None.
+- app_parts/p22_so_tien.py:82 `st_receipt_type` — What a Thu chi row is in this book: thu / chi / nha / von, or None (a loan, a tenant's deposit … not income).
+- app_parts/p22_so_tien.py:92 `_st_month_add`
+- app_parts/p22_so_tien.py:97 `st_spread` — {month: part} — rent paid for n months from `start` (YYYY-MM), whole đồng, the last month takes the rest.
+- app_parts/p22_so_tien.py:106 `st_compute` — The whole book, pure (tests feed it rows). dep_rows = p15 _dep_book rows; receipts = (id, kind, cat, amount, a
+- app_parts/p22_so_tien.py:206 `so_tien_data`
+- app_parts/p22_so_tien.py:233 `_st_month_ok`
+- app_parts/p22_so_tien.py:238 `so_tien_page` ← `/so-tien`
+- app_parts/p22_so_tien.py:243 `so_tien_api` ← `/api/sotien` GET,POST — GET → the whole book. POST {action: add (unit, typ, amount, cat, who, note, day, cover_from, cover_n) | del (i
 
 ## core/__init__.py (3 lines)
 
@@ -798,7 +800,7 @@ _p22_so_tien — 💼 Lãi lỗ & chia tiền, part of 📒 Sổ nộp tiền (o
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`
 
-## templates/moi.html (2062 lines)
+## templates/moi.html (2078 lines)
 - templates/moi.html: 315 `roomKind` · 341 `M_staffBadge` · 345 `load` · 428 `Mai.onDone` · 429 `M.reload` · 430 `M.tab` · 431 `M.set` · 432 `M.day`
 - templates/moi.html: 433 `M.open` · 434 `M.close` · 435 `M.add` · 438 `M.addDates` · 439 `M.addPick` · 445 `M.addRooms` · 458 `M.addSave` · 478 `M.place`
 - templates/moi.html: 483 `M.unplace` · 489 `M.room` · 496 `M.confirm` · 530 `M.cleanLink` · 533 `M.staffLoad` · 535 `M.staffOpen` · 537 `M.logOpen` · 539 `M.logSet`
@@ -808,15 +810,15 @@ _p22_so_tien — 💼 Lãi lỗ & chia tiền, part of 📒 Sổ nộp tiền (o
 - templates/moi.html: 685 `M.mark` · 689 `M.status` · 691 `M.dayuse` · 699 `M.payMsgLoad` · 707 `M.payMsgTap` · 710 `M.payMsgCopy` · 714 `M.payImgs` · 720 `M.copyPhone`
 - templates/moi.html: 721 `M.unreach` · 722 `M.renameRoom` · 730 `M.calDone` · 731 `M.remind` · 733 `M.eta` · 734 `M.remPreset` · 737 `M.remSave` · 746 `M.remDone`
 - templates/moi.html: 749 `M.etaSave` · 772 `M.phone` · 779 `M.send` · 780 `M.pickApt` · 781 `M.quick` · 783 `M.photo` · 784 `M.chatPhone` · 791 `M.edit`
-- templates/moi.html: 793 `M.extN` · 797 `M.splitApt` · 803 `M.extTyped` · 804 `M.editCalc` · 832 `M.editSave` · 869 `M.depLoad` · 873 `M.depOpen` · 874 `M.depBookOpen`
-- templates/moi.html: 875 `M.depF` · 876 `M.depAll` · 877 `M.depGo` · 878 `M.depAF` · 879 `M.depChip` · 880 `M.depTyped` · 881 `M.depSave` · 889 `M.depDel`
-- templates/moi.html: 891 `M.depMonth` · 893 `M.payOpen` · 894 `M.collect` · 902 `M.partial` · 904 `M.undoPay` · 907 `M.claim` · 910 `M.payCycle` · 915 `M.pickG`
-- templates/moi.html: 916 `M.auto` · 931 `render` · 946 `renderNav` · 955 `renderFloat` · 972 `viewDay` · 1117 `viewCal` · 1253 `M.cal` · 1257 `msgCard`
-- templates/moi.html: 1297 `M.outLoad` · 1313 `M.outGo` · 1317 `M.outSrc` · 1321 `M.outFind` · 1324 `M.outWa` · 1328 `M.outCopy` · 1329 `M.outSent` · 1335 `M.outPhone`
-- templates/moi.html: 1344 `M.askWa` · 1353 `M.findOpen` · 1359 `M.findRun` · 1389 `M.findTplGet` · 1394 `M.findWaOne` · 1401 `M.findWa` · 1410 `M.findWaDraw` · 1420 `M.findWaPick`
-- templates/moi.html: 1432 `M.findWaGo` · 1433 `M.findBack` · 1435 `M.outPick` · 1442 `M.outPickDraw` · 1451 `M.outChoose` · 1452 `outRow` · 1469 `viewOut` · 1506 `viewMsg`
-- templates/moi.html: 1543 `M.aptSheetOpen` · 1556 `viewPay` · 1598 `depAllView` · 1635 `depCkAll` · 1646 `depEvery` · 1663 `depCard` · 1687 `depLedger` · 1701 `depBars`
-- templates/moi.html: 1713 `payMsgBox` · 1732 `renderSheet` · 2046 `S_set` · 2047 `renderSheetPub` · 2048 `S_put`
+- templates/moi.html: 793 `M.extN` · 797 `M.splitApt` · 803 `M.extTyped` · 804 `M.editCalc` · 832 `M.editSave` · 869 `M.depLoad` · 874 `M.stbLoad` · 877 `M.depOpen`
+- templates/moi.html: 878 `M.depBookOpen` · 879 `M.depF` · 880 `M.depAll` · 881 `M.depGo` · 882 `M.depAF` · 883 `M.depChip` · 884 `M.depTyped` · 885 `M.depSave`
+- templates/moi.html: 893 `M.depDel` · 895 `M.depMonth` · 897 `M.payOpen` · 898 `M.collect` · 906 `M.partial` · 908 `M.undoPay` · 911 `M.claim` · 914 `M.payCycle`
+- templates/moi.html: 919 `M.pickG` · 920 `M.auto` · 935 `render` · 950 `renderNav` · 959 `renderFloat` · 976 `viewDay` · 1121 `viewCal` · 1257 `M.cal`
+- templates/moi.html: 1261 `msgCard` · 1301 `M.outLoad` · 1317 `M.outGo` · 1321 `M.outSrc` · 1325 `M.outFind` · 1328 `M.outWa` · 1332 `M.outCopy` · 1333 `M.outSent`
+- templates/moi.html: 1339 `M.outPhone` · 1348 `M.askWa` · 1357 `M.findOpen` · 1363 `M.findRun` · 1393 `M.findTplGet` · 1398 `M.findWaOne` · 1405 `M.findWa` · 1414 `M.findWaDraw`
+- templates/moi.html: 1424 `M.findWaPick` · 1436 `M.findWaGo` · 1437 `M.findBack` · 1439 `M.outPick` · 1446 `M.outPickDraw` · 1455 `M.outChoose` · 1456 `outRow` · 1473 `viewOut`
+- templates/moi.html: 1510 `viewMsg` · 1547 `M.aptSheetOpen` · 1560 `viewPay` · 1602 `depAllView` · 1639 `depCkAll` · 1650 `depEvery` · 1667 `depCard` · 1685 `stbRows`
+- templates/moi.html: 1703 `depLedger` · 1717 `depBars` · 1729 `payMsgBox` · 1748 `renderSheet` · 2062 `S_set` · 2063 `renderSheetPub` · 2064 `S_put`
 
 ## templates/quick.html (357 lines)
 - templates/quick.html: 158 `toast` · 163 `go` · 171 `copyNow` · 179 `sendText` · 184 `copyText` · 185 `sendImgs` · 196 `setIn` · 218 `takeOut`
@@ -832,7 +834,7 @@ _p22_so_tien — 💼 Lãi lỗ & chia tiền, part of 📒 Sổ nộp tiền (o
 - templates/so_mua_do.html: 256 `save` · 267 `fail` · 268 `del` · 272 `shrink` · 275 `upload` · 280 `tick` · 286 `newProject` · 292 `saveProject`
 - templates/so_mua_do.html: 302 `listText` · 306 `exportCsv` · 348 `boot`
 
-## templates/so_tien.html (309 lines)
-- templates/so_tien.html: 102 `toast` · 103 `api` · 107 `load` · 117 `rentStatus` · 125 `render` · 135 `allView` · 150 `unitView` · 211 `sheet`
-- templates/so_tien.html: 214 `addOpen` · 220 `drawForm` · 236 `readForm` · 241 `save` · 249 `coverOpen` · 254 `drawCover` · 262 `pctOpen`
+## templates/so_tien.html (339 lines)
+- templates/so_tien.html: 106 `toast` · 107 `api` · 111 `load` · 121 `rentStatus` · 129 `render` · 139 `allView` · 155 `unplacedCard` · 161 `unitView`
+- templates/so_tien.html: 232 `sheet` · 235 `addOpen` · 241 `drawForm` · 257 `readForm` · 262 `save` · 275 `coverOpen` · 280 `drawCover` · 288 `pctOpen`
 

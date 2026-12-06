@@ -869,7 +869,11 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.depLoad = async (month) => { S.depBusy = true;
     let j = {}; try { j = await (await fetch('/api/moi/deposits' + (month ? '?month=' + month : ''), { cache: 'no-store' })).json(); } catch (e) {}
     S.depBusy = false; if (j.success) S.dep = j; else if (!S.dep) S.dep = { err: true };
-    if (S.tab === 'pay') render(); if (S.depPot || S.depBook) renderSheet(); };
+    if (S.tab === 'pay') render(); if (S.depPot || S.depBook) renderSheet(); M.stbLoad(); };
+  // 📒 the 3 thu chi books (owner Dec 6: "1 Thọ Nhuộm, 2 Hàng Muối, 3 căn chung … gộp sổ chia tiền vào") — /so-tien, p22
+  M.stbLoad = async () => { if (S.stbBusy) return; S.stbBusy = true;
+    try { const j = await (await fetch('/api/sotien?brief=1', { cache: 'no-store' })).json(); if (j.success) S.stb = j; } catch (e) {}
+    S.stbBusy = false; if (S.tab === 'pay') render(); };
   M.depOpen = (pot) => { S.sel = null; S.depBook = false; S.depPot = pot; renderSheet(); setTimeout(() => { const i = $('#depAmt'); if (i) i.focus(); }, 60); };
   M.depBookOpen = () => { S.sel = null; S.depPot = null; S.depF = ''; S.depBook = true; renderSheet(); };
   M.depF = (k) => { S.depF = S.depF === k ? '' : k; renderSheet(); };
@@ -1674,11 +1678,23 @@ button.info.on{border-color:#0E1525;background:#fff}
         <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#475569"><i class="dp-dot" style="background:${dpc(p.key)}"></i>${esc(p.name)}</div>
         <div class="num" style="font-size:17px;font-weight:800;margin-top:3px">${fmt(p.total)}</div>
         <div style="font-size:12px;font-weight:800;color:#0E1525;margin-top:2px">＋ Nộp tiền</div></button>`).join('')}</div>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px">
-        <a href="/so-tien#nha" style="display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;border:1px solid #E2E5EB;background:#fff;color:#0E1525;font-size:13.5px;font-weight:800;text-decoration:none">🏠 Trả tiền nhà</a>
-        <a href="/so-tien" style="display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;background:#0E1525;color:#fff;font-size:13.5px;font-weight:800;text-decoration:none">💼 Lãi lỗ · chia tiền ›</a></div></div>`;
+      ${stbRows()}</div>`;
   }
-  const DPC = { tn: '#2563EB', chung: '#8B5CF6' }, dpc = (k) => DPC[k] || '#64748B';
+  const DPC = { tn: '#2563EB', chung: '#8B5CF6', hm: '#0D9488' }, dpc = (k) => DPC[k] || '#64748B';
+  // 📒 Sổ thu chi 3 nơi: one row per place = this month's lãi + rent state; tap = that place's book (thu chi + tiền nhà + chia tiền)
+  function stbRows() {
+    const b = S.stb, ms = (m) => 'T' + +m.slice(5, 7) + '/' + m.slice(2, 4);
+    const head = `<div style="display:flex;align-items:baseline;gap:8px;margin-top:14px"><b style="flex:1;font-size:15px">📒 Sổ thu chi từng nơi</b><a href="/so-tien" style="font-size:12.5px;font-weight:800;color:#64748B;text-decoration:none">Cả 3 nơi ›</a></div>`;
+    if (!b) return head + '<div style="padding:10px 0;font-size:13px;color:#94A3B8;font-weight:700">Đang tải…</div>';
+    return head + b.units.map((u, i) => { const x = b.data[u.key] || {}, R = x.rent || {};
+      const st = !x.has_rent ? ['#94A3B8', 'Chưa ghi tiền nhà'] : !R.this_month ? ['#B91C1C', 'Chưa trả tiền nhà ' + ms(x.month)] : !R.next_month ? ['#B45309', 'Sắp đến hạn tiền nhà'] : ['#15803D', 'Tiền nhà đến hết ' + ms(R.paid_until)];
+      return `<a href="/so-tien?u=${u.key}" style="display:flex;align-items:center;gap:10px;margin-top:8px;padding:11px 12px;border-radius:14px;border:1px solid #E7E9EE;background:#fff;color:#0E1525;text-decoration:none">
+        <span style="width:24px;height:24px;border-radius:8px;background:${dpc(u.key)};color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:0 0 24px">${i + 1}</span>
+        <span style="flex:1;min-width:0"><b style="display:block;font-size:14.5px">${esc(u.name)}</b><small style="display:block;font-size:12px;font-weight:700;color:${st[0]}">🏠 ${st[1]}</small></span>
+        <span style="text-align:right"><small style="display:block;font-size:11px;font-weight:700;color:#64748B">Lãi ${ms(x.month)}</small><b class="num" style="font-size:15px;color:${x.lai < 0 ? '#B91C1C' : '#0E1525'}">${fmt(x.lai || 0)}</b></span>
+        <span style="color:#94A3B8;font-weight:800">›</span></a>`; }).join('')
+      + ((b.unplaced || []).length ? `<a href="/so-tien" style="display:block;margin-top:8px;font-size:12.5px;font-weight:800;color:#B45309;text-decoration:none">⚠️ ${b.unplaced.length} khoản Chi tiêu chưa rõ sổ nào — xem ›</a>` : '');
+  }
   const dpDay = (k) => { const [y, m, dd] = k.split('-').map(Number); return WDF[new Date(y, m - 1, dd).getDay()] + ', ' + dd + '/' + m; };
   const dpPct = (a, b) => b ? Math.round((a - b) * 100 / b) : null;
   // the day-grouped ledger: time · pot dot · pot (+ note) · amount · ✕

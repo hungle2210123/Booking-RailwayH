@@ -10,7 +10,13 @@ def test_spread_and_places(app_module):
     assert A.st_spread(10, '2099-11', 3) == {'2099-11': 3, '2099-12': 3, '2100-01': 4}
     assert A.st_spread(44_000_000, '2099-12', 1) == {'2099-12': 44_000_000}
     assert [A.st_unit_of_apt(a) for a in ('Thọ Nhuộm', 'Hàng Bè', '3 căn chung', 'Hàng Muối', 'Chung', '')] == \
-        ['tn', 'chung', 'chung', 'hm', 'hm', 'hm']
+        ['tn', 'chung', 'chung', 'hm', None, None]                                  # no căn = "chưa rõ sổ"
+    # rent months said to the Zalo bot
+    w = A.st_rent_words
+    assert w('Tiền nhà Hàng Muối 3 tháng', '2026-12-06') == ('2026-12', 3)
+    assert w('tien nha tho nhuom thang 1', '2026-12-20') == ('2027-01', 1)
+    assert w('đóng 6 tháng từ tháng 12', '2026-11-28') == ('2026-12', 6)
+    assert w('tien nha 44tr', '2026-12-06') is None
     assert A.st_receipt_type('thu', 'Gia đình góp / cho mượn') is None          # a loan is not income
     assert A.st_receipt_type('thu', 'Cọc khách thuê') is None                   # a tenant's deposit is not income
     assert [A.st_receipt_type('chi', c) for c in ('Thuê nhà', 'Nội thất', 'Cọc nhà', 'Điện nước & internet')] == \
@@ -28,19 +34,21 @@ def test_month_profit_payback_then_split(app_module):
                                           'cover_n': k.pop('n', 1)}
     entries = [E(1, 'nha', 6_000_000, '2099-01-03', cf='2099-01', n=2), E(2, 'chi', 1_000_000, '2099-01-20'),
                E(3, 'von', 4_000_000, '2099-01-02', who='me'), E(4, 'rut', 500_000, '2099-02-01', who='ti')]
-    receipts = [(901, 'chi', 'Nội thất', 5_000_000, '', 'A tí', '2099-01-05', '', ''),
+    receipts = [(901, 'chi', 'Nội thất', 5_000_000, 'Hàng Muối', 'A tí', '2099-01-05', '', ''),
                 (902, 'chi', 'Thuê nhà', 12_000_000, 'Hàng Muối', 'Lê Đức Lộc', '2099-01-01', '', ''),
-                (903, 'thu', 'Gia đình góp / cho mượn', 50_000_000, '', '', '2099-01-01', '', ''),
-                (904, 'thu', 'Khách thuê đóng tiền', 20_000_000, '', '', '2099-01-10', '', ''),
-                (905, 'chi', 'Điện nước & internet', 700_000, 'Thọ Nhuộm', '', '2099-02-10', '', '')]
+                (903, 'thu', 'Gia đình góp / cho mượn', 50_000_000, 'Hàng Muối', '', '2099-01-01', '', ''),
+                (904, 'thu', 'Khách thuê đóng tiền', 20_000_000, 'Hàng Muối', '', '2099-01-10', '', ''),
+                (905, 'chi', 'Điện nước & internet', 700_000, 'Thọ Nhuộm', '', '2099-02-10', '', ''),
+                (906, 'chi', 'Nội thất', 300_000, 'Thọ Nhuộm', '', '2099-02-11', 'rèm', ''),      # a running place: a cost
+                (907, 'chi', 'Đồ dùng', 999_000, '', '', '2099-02-12', 'không nói nơi nào', '')]  # no căn: in no book
     out = A.st_compute(dep, receipts, entries, {902: ('2099-01', 3)}, {'tn': 60, 'chung': 100, 'hm': 60}, '2099-02-15')
     tn = out['tn']
     jan, feb = {m['month']: m for m in tn['months']}['2099-01'], tn['months'][0]
     assert (jan['nop'], jan['ck'], jan['vao'], jan['nha'], jan['chi'], jan['lai']) == \
         (10_000_000, 2_000_000, 12_000_000, 3_000_000, 1_000_000, 8_000_000)
     assert (jan['chia'], jan['chia_me'], jan['chia_ti']) == (4_000_000, 2_400_000, 1_600_000)   # 8 − vốn 4
-    assert (feb['month'], feb['nha'], feb['chi'], feb['lai']) == ('2099-02', 3_000_000, 700_000, -3_700_000)
-    assert feb['chia'] == -3_700_000                     # a loss month takes back from what was split
+    assert (feb['month'], feb['nha'], feb['chi'], feb['lai']) == ('2099-02', 3_000_000, 1_000_000, -4_000_000)
+    assert feb['chia'] == -4_000_000                     # a loss month takes back from what was split
     assert tn['rent']['paid_until'] == '2099-02' and tn['rent']['this_month'] and not tn['rent']['next_month']
     assert tn['rent']['monthly'] == 3_000_000
     P = tn['people']
@@ -56,6 +64,10 @@ def test_month_profit_payback_then_split(app_module):
     assert hm['people']['ti']['von'] == 5_000_000 and hm['rent']['paid_until'] == '2099-03'
     assert hm['lai_cum'] == 20_000_000 - 8_000_000 and hm['hoan'] == 5_000_000 and hm['con_hoan'] == 0
     assert hm['rent']['unset'] == []
+    # every deposit of a pot is listed in that place's book (read-only copy; the sums come from the pots)
+    nop = [it for it in tn['items'] if it['src'] == 'nop']
+    assert sorted((it['cat'], it['amount']) for it in nop) == [('Khách chuyển khoản', 2_000_000), ('Tiền mặt đã nộp', 10_000_000)]
+    assert [u for u, _, _ in A.ST_UNITS] == ['tn', 'hm', 'chung']                   # owner's order 1 · 2 · 3
     # a Thu chi rent row whose months are not set yet: all in the month paid + listed so the page asks "Mấy tháng?"
     hm2 = A.st_compute([], receipts, [], {}, {}, '2099-02-15')['hm']
     assert hm2['rent']['unset'] == [{'id': 902, 'amount': 12_000_000, 'day': '2099-01-01'}]
@@ -65,8 +77,8 @@ def test_month_profit_payback_then_split(app_module):
 def test_page_script_and_links(client):
     import re, shutil, subprocess, tempfile, os
     html = client.get('/so-tien').get_data(as_text=True)
-    assert 'Lãi lỗ & chia tiền' in html and 'noindex' in html and '{% raw' not in html
-    assert '/so-tien#nha' in client.get('/moi').get_data(as_text=True)          # 🏠 Trả tiền nhà in the Sổ nộp tiền card
+    assert 'Sổ thu chi · 3 nơi' in html and 'noindex' in html and '{% raw' not in html
+    assert '/so-tien?u=' in client.get('/moi').get_data(as_text=True)           # the 3 place books in the Sổ nộp tiền card
     assert '/so-tien' in client.get('/may-tinh').get_data(as_text=True)
     node = shutil.which('node')
     if not node:
@@ -98,6 +110,9 @@ def test_add_delete_cover_pct(client, db, app_module):
         it = next(x for x in d['data']['tn']['items'] if x.get('src') == 'so' and x['id'] == rid)
         assert it['amount'] == 44_000_000 and it['alloc'][day[:7]] == 22_000_000 and len(it['alloc']) == 2
         assert d['data']['tn']['rent']['this_month'] and d['data']['tn']['rent']['next_month']
+        b = client.get('/api/sotien?brief=1').get_json()                            # the /moi card rows
+        assert [u['key'] for u in b['units']] == ['tn', 'hm', 'chung'] and b['data']['tn']['rent']['this_month']
+        assert {'vao', 'ra', 'lai', 'has_rent'} <= set(b['data']['tn']) and 'items' not in b['data']['tn']
         assert P(action='del', id=rid).get_json()['success']
         assert not any(x.get('src') == 'so' and x['id'] == rid for x in client.get('/api/sotien').get_json()['data']['tn']['items'])
         assert db.session.execute(text("SELECT deleted_at IS NOT NULL FROM so_tien WHERE id = :i"), {'i': rid}).scalar()  # kept
@@ -110,3 +125,20 @@ def test_add_delete_cover_pct(client, db, app_module):
         db.session.execute(text("DELETE FROM so_tien_cover WHERE receipt_id = -999999"))
         db.session.commit()
         app_module._zbot_put(db, 'so_tien_pct', old_pct or {})
+
+
+def test_zalo_words_pick_the_book(db, app_module):
+    """Owner Dec 6: "voice vào Zalo là tiền nhà Hàng Muối hoặc tiền mua đồ Thọ Nhuộm thì tự phân loại căn luôn"."""
+    A = app_module
+    assert A.chi_apt('Tiền nhà Hàng Muối 3 tháng') == 'Hàng Muối'
+    assert A.chi_apt('tiền mua đồ thợ nhuộm') == 'Thọ Nhuộm'                    # voice-typed "thợ"
+    assert A.chi_apt('điện nước ba căn chung') == '3 căn chung' and A.chi_apt('Hàng Bạc, Hội Vũ') == '3 căn chung'
+    assert A.chi_apt('mua 4 đèn mây') == ''
+    assert [A.chi_book_of_apt(a) for a in ('Hàng Bè', 'Thọ Nhuộm', 'Chung', '')] == ['3 căn chung', 'Thọ Nhuộm', '', '']
+    g = A.chi_guess_cat
+    assert g(db, 'chi', '', 'tiền mua đồ thợ nhuộm') == 'Đồ dùng'               # was Nhân công ("thợ" = a worker)
+    assert g(db, 'chi', '', 'Tiền nhà Hàng Muối 3 tháng') == 'Thuê nhà'
+    assert g(db, 'chi', '', 'thuê thợ sửa điện Thọ Nhuộm') == 'Nhân công'          # a real worker still is
+    import pathlib
+    src = (pathlib.Path(A.__file__).parent / 'app_parts' / 'p18_chi.py').read_text(encoding='utf-8')
+    assert '\x08' not in src                                                       # no backspace where \b was meant

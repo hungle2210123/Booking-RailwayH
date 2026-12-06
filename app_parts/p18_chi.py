@@ -231,12 +231,12 @@ def chi_read_fast(img, mime='image/jpeg'):
     return info if info else chi_read_receipt(img, mime)
 
 
-CHI_VOICE_PROMPT = """Chủ nhà (homestay ở Hà Nội: các căn Hàng Bạc, Hàng Bè, Hội Vũ, Thọ Nhuộm) đọc bằng giọng nói một/nhiều khoản
+CHI_VOICE_PROMPT = """Chủ nhà (homestay ở Hà Nội: Thọ Nhuộm, Hàng Muối và "3 căn chung" = Hàng Bạc + Hàng Bè + Hội Vũ) đọc bằng giọng nói một/nhiều khoản
 ĐÃ CHI. Bản chép giọng nói có thể sai chính tả hoặc lẫn chữ tiếng Anh — hiểu theo nghĩa tiếng Việt gần nhất.
 Hôm nay: {today}. Câu nói: «{text}»
 Trả về JSON list, mỗi khoản: {{"amount": số tiền VND nguyên dương ("500k"/"5 trăm nghìn" = 500000, "1 triệu 2" = 1200000),
 "what": nội dung chi viết lại RÕ RÀNG, đúng chính tả, đủ chi tiết đã nói (món gì, số lượng, cho việc gì),
-"to_name": người / nơi nhận ("" nếu không nói), "place": căn liên quan ("Hàng Bạc"/"Hàng Bè"/"Hội Vũ"/"Thọ Nhuộm"/""),
+"to_name": người / nơi nhận ("" nếu không nói), "place": nơi liên quan ("Thọ Nhuộm"/"Hàng Muối"/"3 căn chung"/"Hàng Bạc"/"Hàng Bè"/"Hội Vũ"/""; "thợ nhuộm" = "Thọ Nhuộm", "ba căn chung"/"căn chung" = "3 căn chung"),
 "pay": "tiền mặt"/"chuyển khoản"/"", "payer": người BỎ TIỀN RA nếu có nói (vd "anh Tri trả" → "Tri"), không thì "", "time": "HH:MM DD/MM/YYYY" chỉ khi có nói ngày khác hôm nay (vd "hôm qua"), không thì ""}}.
 Không phải khoản đã chi (câu hỏi, chuyện khác, chỉ là số dư / tổng cộng) → []."""
 
@@ -301,7 +301,17 @@ def chi_month_total(_xdb, y, mo):
     return int(r[0]), int(r[1])          # money OUT only (money in is not spending) · 🔒 private book never counted
 
 
-CHI_APTS = ['Hàng Bạc', 'Hàng Bè', 'Hội Vũ', 'Thọ Nhuộm', 'Hàng Muối', 'Chung']
+CHI_APTS = ['Hàng Bạc', 'Hàng Bè', 'Hội Vũ', 'Thọ Nhuộm', 'Hàng Muối', '3 căn chung', 'Chung']
+# 📒 the 3 thu chi books (p22, owner Dec 6): which book a căn belongs to; words the owner says for each (voice-typed)
+CHI_APT_WORDS = {'Thọ Nhuộm': r'tho ?nhuom|19 ?tn\b', 'Hàng Muối': r'hang ?muoi',
+                 '3 căn chung': r'(3|ba) ?can ?chung|\bcan chung', 'Hàng Bạc': r'hang ?bac|118 ?hb',
+                 'Hàng Bè': r'hang ?be\b|18 ?hb', 'Hội Vũ': r'hoi ?vu|25 ?hv'}
+
+
+def chi_book_of_apt(apt):
+    """The thu chi book (Sổ) of a căn: Thọ Nhuộm / Hàng Muối / 3 căn chung, '' = not known."""
+    return {'Thọ Nhuộm': 'Thọ Nhuộm', 'Hàng Muối': 'Hàng Muối', '3 căn chung': '3 căn chung', 'Hàng Bạc': '3 căn chung',
+            'Hàng Bè': '3 căn chung', 'Hội Vũ': '3 căn chung'}.get(apt or '', '')
 
 # 📊 Hạng mục (owner Nov 24: "thống kê chi tiết nhất … bóc tách từng thứ … dùng cho những giao dịch mới nữa").
 # Money out / money in have their own lists; a new item gets a guess (same receiver as before → its hạng mục; else words).
@@ -315,7 +325,7 @@ CHI_BOOKS = ('nha', 'ps', 'rieng')
 CHI_BOOK_CATS = {
     'nha': {'chi': ['Thuê nhà', 'Cọc nhà', 'Môi giới', 'Khác'],
             'thu': ['Khách thuê đóng tiền', 'Cọc khách thuê', 'Cọc hủy', 'Gia đình góp / cho mượn', 'Khác']},
-    'ps': {'chi': ['Vật tư & thiết bị', 'Nhân công', 'Mộc', 'Nội thất', 'Sửa chữa & bảo trì', 'Điện nước & internet', 'Khác'],
+    'ps': {'chi': ['Vật tư & thiết bị', 'Nhân công', 'Mộc', 'Nội thất', 'Đồ dùng', 'Sửa chữa & bảo trì', 'Điện nước & internet', 'Khác'],
            'thu': ['Vốn đầu tư / vay', 'Góp vốn', 'Tiền phòng khách', 'Khác']},
     'rieng': {'chi': ['Chi cá nhân', 'Gia đình', 'Trả nợ', 'Khác'], 'thu': ['Thu nhập', 'Được trả nợ', 'Khác']},
 }
@@ -342,7 +352,7 @@ def _chi_book_backfill(_xdb):
     for rid, kind, cat, note, to in rows:
         if cat == 'Cho thuê':
             cat = 'Cọc khách thuê' if re.search(r'\bcoc\b', _fold(note or '')) else 'Khách thuê đóng tiền'
-        if kind == 'chi' and cat == 'Thuê nhà' and re.search(r'dat coc|coc', _fold(note or '')):
+        if kind == 'chi' and cat == 'Thuê nhà' and re.search(r'dat coc|\bcoc\b', _fold(note or '')):
             cat = 'Cọc nhà'
         book = chi_guess_book(kind, cat, note, to)
         if book == 'nha' and kind == 'thu' and cat in ('Vốn đầu tư / vay', 'Góp vốn'):
@@ -356,6 +366,7 @@ _CHI_CAT_WORDS = [   # (kind, hạng mục, words in the folded note / receiver)
     ('chi', 'Môi giới', r'mo gioi|moi gioi|hoa hong'),
     ('chi', 'Mộc', r'\bgo\b|lam go|\bmoc\b|tu bep|canh cua go'),
     ('chi', 'Nội thất', r'\brem\b|den may|noi that|sofa|giuong|nem|chan ga|ban ghe|guong|tham'),
+    ('chi', 'Đồ dùng', r'mua do|do dung|giat la|giat ui|khan tam|khan mat|giay ve sinh|dau goi|sua tam|ban chai|dep di'),
     ('chi', 'Sửa chữa & bảo trì', r'sua chua|bao tri|sua dieu hoa|thong tac|ve sinh dieu hoa'),
     ('chi', 'Nhân công', r'\btho\b|tien cong|nhan cong|ung tien|tam ung|dong nat|thao do|boc vac'),
     ('chi', 'Vật tư & thiết bị', r'gach|xi mang|\bcat\b|bon cau|voi|lavabo|binh nong lanh|\bong\b|keo|thiet bi|\d*tv\b|tivi|chau|'
@@ -382,6 +393,8 @@ def chi_guess_cat(_xdb, kind, to, note):
         if got:
             return max(got, key=got.get)
     f = _fold(' '.join([str(note or ''), str(to or '')]))
+    if kind == 'chi':
+        f = re.sub('|'.join(CHI_APT_WORDS.values()), ' ', f)
     for k, c, w in _CHI_CAT_WORDS:
         if k == kind and re.search(w, f):
             return c
@@ -403,7 +416,9 @@ def _chi_autocat(_xdb, rid):
 def chi_apt(*texts):
     """Apartment named in the words (place / note / caption) → one of CHI_APTS, '' when none or several."""
     f = ' '.join(_fold(str(t or '')) for t in texts)
-    found = [a for a in CHI_APTS[:5] if _fold(a) in f or _fold(a).replace(' ', '') in f.replace(' ', '')]
+    found = [a for a, w in CHI_APT_WORDS.items() if re.search(w, f)]
+    if len(found) > 1 and all(chi_book_of_apt(a) == '3 căn chung' for a in found):
+        found = ['3 căn chung']             # "Hàng Bạc và Hàng Bè" → the shared book
     return found[0] if len(found) == 1 else ''
 
 
@@ -480,11 +495,15 @@ def chi_save_voice(_xdb, items, said, cid='', sender=''):
     _xdb.session.commit()
     for r in rows:
         _chi_autocat(_xdb, r[0])
-    return rows
+    cats = dict(_xdb.session.execute(text("SELECT id, COALESCE(cat, '') FROM chi_receipts WHERE id = ANY(:ids)"),
+                                     {'ids': [r[0] for r in rows]}).fetchall()) if rows else {}
+    return [tuple(r) + (cats.get(r[0], ''),) for r in rows]
 
 
 def _chi_tags(apt, payer, sep='\n'):
-    t = ' · '.join(x for x in ((f'🏠 {apt}' if apt else ''), (f'👤 {payer} trả' if payer else '')) if x)
+    bk = chi_book_of_apt(apt)
+    t = ' · '.join(x for x in ((f'📒 Sổ {bk}' + (f' ({apt})' if apt != bk else '') if bk else ''),
+                               (f'👤 {payer} trả' if payer else '')) if x)
     return sep + t if t else ''
 
 
@@ -574,7 +593,10 @@ def chi_handle(_xdb, m):
         if rows:
             n, tot = chi_month_total(_xdb, rows[-1][1].year, rows[-1][1].month)
             lines = [f"✅ {chi_money(r[2])} · {str(r[4]).splitlines()[0]}" + (f" → {r[3]}" if r[3] else '')
-                     + (f" ({r[1]:%d/%m})" if r[1].date() != now.date() else '') + _chi_tags(r[5], r[6], ' ') for r in rows]
+                     + (f" ({r[1]:%d/%m})" if r[1].date() != now.date() else '') + _chi_tags(r[5], r[6], ' ')
+                     + (f" · {r[7]}" if r[7] else '')
+                     + ('' if chi_book_of_apt(r[5]) else "\n⚠️ Chưa rõ sổ nào — nói kèm Thọ Nhuộm / Hàng Muối / 3 căn chung")
+                     for r in rows]
             return ((f"Đã ghi {len(rows)} khoản:\n" if len(rows) > 1 else '') + '\n'.join(lines)
                     + f"\n📒 Tháng {rows[-1][1].month}: {chi_money(tot)} · {n} khoản\n(Sai thì nhắn \"xóa\" rồi nói lại · "
                     "căn / ai trả: sửa trên trang Chi tiêu)")
@@ -585,9 +607,21 @@ def chi_handle(_xdb, m):
         return '🔒 Tin này có mã bot (token) — em không lưu. Xóa tin đó trong Zalo cho an toàn.'
     if last and len(said) <= 300:           # words right after a receipt picture = what that transfer was for
         note = (said + (' · ' + last[2] if last[2] else ''))[:300]
-        _xdb.session.execute(text("UPDATE chi_receipts SET note = :n WHERE id = :i"), {'n': note, 'i': last[0]})
+        apt = chi_apt(said)                  # Dec 6: "tiền nhà Hàng Muối" after a picture → that receipt's book too
+        _xdb.session.execute(text("""UPDATE chi_receipts SET note = :n, apt = CASE WHEN :a <> '' THEN :a ELSE apt END,
+            cat = CASE WHEN :a <> '' AND COALESCE(cat, '') = '' THEN NULL ELSE cat END WHERE id = :i"""),
+                             {'n': note, 'a': apt, 'i': last[0]})
         _xdb.session.commit()
-        return f"📝 Đã ghi thêm vào khoản {chi_money(last[1])}: {said[:80]}"
+        cur = _xdb.session.execute(text("SELECT COALESCE(cat, ''), COALESCE(apt, '') FROM chi_receipts WHERE id = :i"),
+                                   {'i': last[0]}).fetchone()
+        if not cur[0]:                       # the words may say what it was for → hạng mục (+ its book)
+            _xdb.session.execute(text("UPDATE chi_receipts SET book = NULL WHERE id = :i AND COALESCE(book, '') <> 'rieng'"), {'i': last[0]})
+            _xdb.session.commit()
+            _chi_autocat(_xdb, last[0])
+            cur = _xdb.session.execute(text("SELECT COALESCE(cat, ''), COALESCE(apt, '') FROM chi_receipts WHERE id = :i"),
+                                       {'i': last[0]}).fetchone()
+        return (f"📝 Đã ghi thêm vào khoản {chi_money(last[1])}: {said[:80]}" + _chi_tags(cur[1], '', ' ')
+                + (f" · {cur[0]}" if cur[0] else ''))
     return ('Nói (micro bàn phím) hoặc gõ khoản đã chi, vd "mua 2 bình nước 120 nghìn cho Hội Vũ, tiền mặt" — '
             'hoặc gửi ẢNH biên lai. "tháng này" / "tháng trước" = xem tổng · "xóa" = bỏ khoản vừa ghi.')
 

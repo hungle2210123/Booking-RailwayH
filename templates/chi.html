@@ -740,7 +740,7 @@
       ${D.pots.map((p) => `<button class="prow${NOP === p.key ? ' on' : NOP ? ' off' : ''}" style="${potVar(p.key)}" onclick="Chi.nopPot('${esc(p.key)}')" aria-label="Xem riêng ${esc(p.name)}">
         <span class="dot"></span><span class="nm"><b>${esc(p.name)}</b><small>${p.count} lần · ${esc(pmL)} ${money(pm[p.key])}</small></span>
         <span class="rv"><b>${money(p.total)}</b><small>${tot ? Math.round(p.total * 100 / tot) : 0}%</small></span><span class="chev">${NOP === p.key ? '✕' : '›'}</span></button>`).join('')}
-      <div class="hint">${NOP ? `Đang xem riêng ${esc(sel.name)} · <button onclick="Chi.nopPot('')">Xem tất cả</button>` : 'Chạm một căn để Xem riêng chi tiết.'}${RO ? '' : ' Ghi thêm ở trang chính → Thu tiền → Sổ nộp tiền. <a href="/so-tien" style="font-weight:800;color:#0E1525">💼 Lãi lỗ & chia tiền ›</a>'}</div></div>`;
+      <div class="hint">${NOP ? `Đang xem riêng ${esc(sel.name)} · <button onclick="Chi.nopPot('')">Xem tất cả</button>` : 'Chạm một căn để Xem riêng chi tiết.'}${RO ? '' : ' Ghi thêm ở trang chính → Thu tiền → Sổ nộp tiền. <a href="/so-tien" style="font-weight:800;color:#0E1525">📒 Sổ thu chi 3 nơi (tiền nhà, chia tiền) ›</a>'}</div></div>`;
     if (sel) {
       const rs = D.rows.filter((r) => r.pot === NOP), days = new Set(rs.map((r) => r.day));
       const big = rs.reduce((m, r) => r.amount > m.amount ? r : m, { amount: 0 }), prev = pm[NOP] || 0;

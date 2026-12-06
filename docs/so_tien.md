@@ -1,14 +1,31 @@
-# 💼 Lãi lỗ & chia tiền — /so-tien (p22, owner Dec 6 2026), part of 📒 Sổ nộp tiền
+# 📒 Sổ thu chi · 3 nơi (+ chia tiền) — /so-tien (p22, owner Dec 6 2026), part of 📒 Sổ nộp tiền
 
 Owner: "trong phần nộp tiền làm thêm phần trả tiền nhà … thu chi riêng Thọ Nhuộm, Hàng Muối, 3 căn chung … chia % lợi nhuận
 sau khi trừ hết chi thu, chia 6 và 4 cho tôi và A Tí" + "mọi thứ bao quát hết ở phần nộp tiền về tiền bạc".
 Owner's answers (Dec 6): **6/4 for Thọ Nhuộm + Hàng Muối**, 3 căn chung = his alone · **vốn paid back first, then split** ·
 **income = only money really received** (no computed room revenue).
 
-- Entry points (in the Sổ nộp tiền card of /moi Thu tiền tab): "🏠 Trả tiền nhà" → `/so-tien#nha` (opens the rent sheet),
-  "💼 Lãi lỗ · chia tiền ›" → `/so-tien`. Also /may-tinh nav and the /chi-tieu Nộp tab hint (owner only, never on the shared link).
+- Dec 6 later (owner: "các phần thu chi riêng thành 3 căn đâu — 1 Thọ Nhuộm, 2 Hàng Muối, 3 3 căn chung — gộp sổ chia tiền vào
+  chung luôn"): the page is **📒 Sổ thu chi · 3 nơi** — one book per place in that order (`ST_UNITS`), the split is the end of
+  each book. The Sổ nộp tiền card on /moi shows 3 numbered rows (`stbRows`, data `/api/sotien?brief=1`: this month's lãi +
+  rent state) → `/so-tien?u=<place>`; "Cả 3 nơi ›" → `/so-tien`. Place book order: lãi + quick buttons (💵 Nộp tiền /
+  ➕ Thu · ➖ Chi · 🏠 Tiền nhà) → Tiền vào / Tiền ra → 🏠 Tiền nhà → 🤝 Chia tiền (hoàn vốn first) → 📒 Sổ thu chi of the month
+  (EVERY movement: each cash deposit + transfer from the pots (src 'nop', ✕ on cash rows = the p15 delete, logged),
+  typed rows, Chi tiêu rows; by day; filter Tất cả / Thu / Chi; Thu chi vốn rows folded) → Các tháng.
+  "＋ Ghi khoản" has 💵 Nộp tiền mặt (Thọ Nhuộm / 3 căn chung) = the same row as ＋ Nộp tiền of the card (POST /api/moi/deposits). Also /may-tinh nav and the /chi-tieu Nộp tab hint (owner only, never on the shared link).
   Owner page → PIN-locked on Railway (p20).
-- Places `ST_UNITS`: tn Thọ Nhuộm · chung 3 căn chung · hm Hàng Muối. Chips "Cả 3 nơi" (each place's month + rent status +
+- 🎤 Zalo bot "Chi tiêu" picks the book (owner Dec 6: "voice vào Zalo là tiền nhà Hàng Muối hoặc tiền mua đồ Thọ Nhuộm thì tự
+  phân loại căn luôn"): p18 `CHI_APT_WORDS` (thợ/thọ nhuộm, hàng muối, 3/ba căn chung, the 3 apartments, short names) →
+  `chi_apt`; two apartments of the 3 căn chung → '3 căn chung'; `chi_book_of_apt` = the book. `CHI_VOICE_PROMPT` names the
+  3 books. `chi_guess_cat` strips place names first (bug: "Thọ Nhuộm" folded to "tho" = a worker → every TN cost was
+  Nhân công). New hạng mục **Đồ dùng** ("mua đồ", khăn, giấy vệ sinh…). Words sent after a receipt picture also set its căn
+  (+ hạng mục when empty). The reply says "📒 Sổ <book> · <hạng mục>", or "⚠️ Chưa rõ sổ nào". Rent months in the words:
+  `st_rent_words` ("3 tháng" → spread over 3 months from the month paid, "tháng 1" → that month) unless "Mấy tháng?" was set.
+- Thu chi rows with no căn: before `ST_LEGACY_END` (Dec 7) = Hàng Muối (the old project book); after it → **"chưa rõ sổ"**
+  (`unplaced`, amber card in "Cả 3 nơi" + a line under the /moi rows), counted in no book until a căn is chosen on /chi-tieu.
+  'Chung' = chưa rõ too. Set-up hạng mục (vật tư, nội thất…) are vốn only for Hàng Muối; for Thọ Nhuộm / 3 căn chung they are
+  a cost of the month (cọc nhà / môi giới stay vốn).
+- Places `ST_UNITS` (owner's order): tn Thọ Nhuộm · hm Hàng Muối · chung 3 căn chung. Chips "Cả 3 nơi" (each place's month + rent status +
   "Phần Tôi / A Tí tháng này") and one place (month nav).
 - Per month: **VÀO** = 💵 cash handed in + 💳 transfers to Thảo Lê (the Sổ nộp tiền pots, p15 `_dep_book`, incl. the ➖ rows)
   + ➕ thu entries · **RA** = 🏠 rent spread evenly over the months it pays for (`st_spread`, last month takes the rest)

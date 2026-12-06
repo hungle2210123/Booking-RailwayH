@@ -461,7 +461,8 @@ def test_chi_receipt_bot(client, db, app_module, monkeypatch):
         rows = [r for r in client.get('/api/chi/list').get_json()['items'] if r['to'].startswith('ZZ TEST')]
         assert len(rows) == 2 and not any(r['img'] for r in rows) and '🎤 mua 2 bình ga' in rows[0]['note']
         # owner, Nov 23: each item has an apartment + who paid — guessed, then changed with one tap
-        assert {r['apt'] for r in rows} == {'Hội Vũ', 'Thọ Nhuộm'} and '🏠 Hội Vũ' in said[-1]
+        assert {r['apt'] for r in rows} == {'Hội Vũ', 'Thọ Nhuộm'} and '📒 Sổ 3 căn chung (Hội Vũ)' in said[-1]   # Dec 6: the book
+        assert '📒 Sổ Thọ Nhuộm' in said[-1] and 'Nhân công' not in said[-1]            # "Thọ" is not a worker (thợ)
         rid = rows[0]['id']
         assert client.post('/api/chi/set', json={'id': rid, 'apt': 'Chung'}).get_json()['success']
         assert not client.post('/api/chi/set', json={'id': rid, 'apt': 'Hà Nội'}).get_json()['success']
@@ -470,7 +471,7 @@ def test_chi_receipt_bot(client, db, app_module, monkeypatch):
         r0 = next(r for r in j['items'] if r['id'] == rid)
         assert r0['apt'] == 'Chung' and r0['payer'] == 'Zz Test Payer' and 'Zz Test Payer' in j['payers'] and 'Chung' in j['apts']
         assert app_module.chi_payer(db, 'zz test payer') == 'Zz Test Payer'                     # same person, same name
-        assert app_module.chi_apt('mua 4 đèn mây') == '' and app_module.chi_apt('Hội Vũ, Hàng Bè') == '' and app_module.chi_apt('Tho Nhuom phòng 101') == 'Thọ Nhuộm'
+        assert app_module.chi_apt('mua 4 đèn mây') == '' and app_module.chi_apt('Hội Vũ, Hàng Muối') == '' and app_module.chi_apt('Tho Nhuom phòng 101') == 'Thọ Nhuộm'
         client.post('/zalo-bot3/hook', json=msg(text='chào bot'), headers=hdr)
         assert said[-1].startswith('Nói (micro')                                               # no amount, no receipt → help
     finally:
