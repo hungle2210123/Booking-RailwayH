@@ -232,6 +232,17 @@
   .pdot { display:inline-flex; width:18px; height:18px; border-radius:6px; color:#fff; font-style:normal; font-size:11px; font-weight:800; align-items:center; justify-content:center; margin-right:6px; vertical-align:-3px; }
   @media (max-width:600px) { .ov3 b { font-size:14.5px; } .ov3 > div { padding:8px; } }
   @media (min-width:700px) { .tabs.t4 { max-width:640px !important; } .tabs.t4 button { font-size:14px; } }
+  /* owner Dec 7 ("quá nhiều thông tin … tập trung cái quan trọng nhất, phần ngoài lề gọn lại"): side figures fold into one line */
+  .places button { min-height:46px !important; padding:6px !important; display:flex; align-items:center; }
+  details.more, details.ovd { margin-top:10px; }
+  details.more > summary, details.ovd > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; min-height:44px;
+    padding:0 14px; border-radius:12px; background:#fff; border:1px solid #E2E5EB; font-weight:800; font-size:13.5px; color:#475569; }
+  details.ovd > summary { min-height:38px; background:#F7F8FA; border:0; padding:0 10px; font-size:13px; }
+  details.more > summary::-webkit-details-marker, details.ovd > summary::-webkit-details-marker { display:none; }
+  details.more > summary::after, details.ovd > summary::after { content:'▾'; margin-left:auto; font-size:14px; }
+  details.more[open] > summary::after, details.ovd[open] > summary::after { content:'▴'; }
+  details.card.more > summary { border:0; padding:0; min-height:30px; background:none; }
+  details.more[open] > summary { margin-bottom:8px; }
   /* 📒 the 3 place books (owner Dec 6) */
   .places { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-top:10px; }
   .places.x5 { grid-template-columns:repeat(5,minmax(0,1fr)); }
@@ -742,11 +753,10 @@
     const cnt = (k) => J.items.filter((r) => r.book !== 'rieng' && (k === 'x' ? !r.place : !k || r.place === k)).length;
     const nX = cnt('x');
     const on = (k) => (k === 'x' ? PX : !k ? !PX && PS.size === 3 : !PX && PS.has(k));
-    const b = (k, num, name, sub) => `<button class="${on(k) ? 'on' : ''}${k === 'x' ? ' warnp' : ''}" onclick="Chi.place('${k}')" aria-pressed="${on(k)}">${num ? `<span class="tick">${on(k) ? '✓' : ''}</span>` : ''}<div class="pn">${num ? `<i style="background:${PLC[k]}">${num}</i>` : ''}${name}</div><div class="pv">${sub}</div></button>`;
+    const b = (k, num, name, sub) => `<button class="${on(k) ? 'on' : ''}${k === 'x' ? ' warnp' : ''}" onclick="Chi.place('${k}')" aria-pressed="${on(k)}">${num ? `<span class="tick">${on(k) ? '✓' : ''}</span>` : ''}<div class="pn">${num ? `<i style="background:${PLC[k]}">${num}</i>` : ''}${name}</div></button>`;
     const sub = (k) => 'Lãi ' + sh(k ? lai(k) : ['tn', 'hm', 'chung'].reduce((t, x) => t + lai(x), 0));
     $('places').className = 'places' + (nX ? ' x5' : '');
-    if (!$('plhint')) $('places').insertAdjacentHTML('afterend', '<div id="plhint" class="plhint"></div>');
-    $('plhint').textContent = PL === 'multi' ? `Đang xem gộp: ${plName()} · chạm một sổ để tích thêm / bỏ` : PL && PL !== 'x' ? 'Chạm thêm sổ khác để xem gộp · Cả 3 sổ = tất cả' : 'Chạm một sổ để xem riêng, rồi tích thêm sổ khác để xem gộp';
+
     $('places').innerHTML = b('', '', 'Cả 3 sổ', sub('')) + b('tn', 1, 'Thọ Nhuộm', sub('tn')) + b('hm', 2, 'Hàng Muối', sub('hm')) + b('chung', 3, '3 căn chung', sub('chung'))
       + (nX ? b('x', '', '⚠️ Chưa rõ sổ', nX + ' khoản') : '');
   }
@@ -831,18 +841,18 @@
       ...D.pots.filter(() => D.pots.length > 1).map((p) => ({ cls: 'pot', k: p.key, l: esc(p.name), v: money(pt(p.key)), s: `${A.reduce((t, m) => t + (m['n_' + p.key] || 0), 0)} lần nộp · ${G ? Math.round(pt(p.key) * 100 / G) : 0}% tổng`, p: G ? pt(p.key) * 100 / G : 0 })),
       { l: '💳 Khách chuyển khoản', v: money(CK), s: `${TR.length} khách${OFF ? ' · trừ 3 căn chung ' + money(OFF) : ''}` },
       { l: 'Trung bình / tháng', v: money(had.length ? Math.round(G / had.length) : 0), s: `${N} lần nộp · TB ${sh(N ? Math.round(G / N) : 0)}/lần` }]);
-    return strip + `<div class="nopG"><div class="ga"><div class="card nsum"><div class="lab">Tổng đã nộp · ${esc(monLbl(A[A.length - 1].month))} → nay</div>
+    return `<div class="nopG"><div class="ga"><div class="card nsum"><div class="lab">Tổng đã nộp · ${esc(monLbl(A[A.length - 1].month))} → nay</div>
         <div><span class="tot">${money(G)}</span><span class="delta">${had.length} tháng · TB ${sh(had.length ? Math.round(G / had.length) : 0)}/tháng</span></div>
         <div class="split">${D.pots.map((p) => `<i style="${potVar(p.key)};flex:${pt(p.key) || 0.001}"></i>`).join('')}</div>
         ${D.pots.filter(() => D.pots.length > 1).map((p) => `<button class="prow${NAF === p.key ? ' on' : NAF ? ' off' : ''}" style="${potVar(p.key)}" onclick="Chi.place('${p.key}')"><span class="dot"></span><span class="nm"><b>${esc(p.name)}</b><small>${A.reduce((t, m) => t + (m['n_' + p.key] || 0), 0)} lần nộp · TB ${sh(had.length ? Math.round(pt(p.key) / had.length) : 0)}/tháng</small></span>
           <span class="rv"><b>${money(pt(p.key))}</b><small>${G ? Math.round(pt(p.key) * 100 / G) : 0}%</small></span><span class="chev">${NAF === p.key ? '✕' : '›'}</span></button>`).join('')}
         ${D.pots.length > 1 ? '<div class="hint">Chạm một sổ để xem riêng sổ đó.</div>' : ''}</div>
-      <div class="card"><div class="h">Tổng quan tất cả tháng</div><div class="kv">
+      <details class="card more"><summary>📊 Số liệu tất cả tháng</summary><div class="kv">
         <div><span>Tháng cao nhất</span><b>${money(tt(best))}</b><span>${esc(monLbl(best.month))}</span></div>
         <div><span>Tháng thấp nhất (đã hết tháng)</span><b>${low ? money(tt(low)) : '—'}</b><span>${low ? esc(monLbl(low.month)) : 'chưa có tháng nào trọn'}</span></div>
         <div><span>Tổng số lần nộp</span><b>${N} lần</b><span>TB ${money(N ? Math.round(G / N) : 0)} / lần</span></div>
-        <div><span>Trung bình / tháng</span><b>${money(had.length ? Math.round(G / had.length) : 0)}</b><span>${had.length} tháng có nộp</span></div></div></div></div>
-      <div class="gb">${nopEvery()}</div><div class="gc">
+        <div><span>Trung bình / tháng</span><b>${money(had.length ? Math.round(G / had.length) : 0)}</b><span>${had.length} tháng có nộp</span></div></div></details></div>
+      <div class="gb">${nopEvery()}</div><div class="gc"><details class="more"><summary>📈 Biểu đồ · bảng từng tháng · chuyển khoản</summary>
       <div class="card"><div class="h">Biểu đồ các tháng</div><div class="nbars"${ms.length > 10 ? ' style="overflow-x:auto"' : ''}>${ms.map((m) => { let b = 0;
         return `<button class="nbar on"${ms.length > 10 ? ' style="flex:0 0 48px"' : ''}${go(m.month)} title="${esc(monLbl(m.month))}"><span class="v">${sh(tt(m))}</span>
           <span class="col">${D.pots.map((p) => { const hh = (m[p.key] || 0) * 100 / mx, o = `<i style="${potVar(p.key)};background:var(--pc);bottom:${b}%;height:${hh}%;${b ? 'border-top:2px solid #fff' : ''}"></i>`; b += hh; return o; }).join('')}</span>
@@ -853,7 +863,7 @@
           return `<tr${go(m.month)} style="cursor:pointer"><td>T${+m.month.slice(5, 7)}/${m.month.slice(2, 4)}</td>${D.pots.filter(() => D.pots.length > 1).map((p) => `<td>${fm(m[p.key])}</td>`).join('')}<td><b>${fm(tt(m))}</b></td>
             <td class="hm" style="color:${!pv ? '#94A3B8' : c < 0 ? '#B91C1C' : '#15803D'}">${pv ? (innerWidth < 600 ? '' : (c < 0 ? '−' : '+') + money(Math.abs(c)) + ' ') + (c < 0 ? '▼' : '▲') + Math.abs(Math.round(c * 100 / pv)) + '%' : '—'}</td>
             <td class="hm">${D.pots.reduce((u, p) => u + (m['n_' + p.key] || 0), 0)}</td></tr>`; }).join('')
-        + `<tr style="background:#0E1525;color:#fff"><td style="padding-left:8px"><b>Tổng</b></td>${D.pots.filter(() => D.pots.length > 1).map((p) => `<td>${fm(pt(p.key))}</td>`).join('')}<td><b>${fm(G)}</b></td><td class="hm"></td><td class="hm" style="padding-right:8px">${N}</td></tr></table></div>${SHARE ? '' : '<div class="hint">Chạm một tháng = mở sổ tháng đó.</div>'}</div>` + nopCkAll() + '</div></div>';
+        + `<tr style="background:#0E1525;color:#fff"><td style="padding-left:8px"><b>Tổng</b></td>${D.pots.filter(() => D.pots.length > 1).map((p) => `<td>${fm(pt(p.key))}</td>`).join('')}<td><b>${fm(G)}</b></td><td class="hm"></td><td class="hm" style="padding-right:8px">${N}</td></tr></table></div>${SHARE ? '' : '<div class="hint">Chạm một tháng = mở sổ tháng đó.</div>'}</div>` + nopCkAll() + '</details></div></div>';
   }
   function drawNop() {
     if (!D || !D.success) { $('pNop').innerHTML = '<div class="card mut">Chưa tải được sổ nộp tiền.</div>'; return; }
@@ -894,7 +904,7 @@
       const rs = D.rows.filter((r) => r.pot === NOP), days = new Set(rs.map((r) => r.day));
       const big = rs.reduce((m, r) => r.amount > m.amount ? r : m, { amount: 0 }), prev = pm[NOP] || 0;
       const d = sel.total - prev;
-      html += `<div class="card"><div class="h">📒 ${esc(sel.name)} · chi tiết ${esc(monLbl(D.month).toLowerCase())}</div><div class="kv">
+      html += `<details class="card more"><summary>📊 Số liệu ${esc(sel.name)} · ${esc(monLbl(D.month).toLowerCase())}</summary><div class="kv">
         <div><span>Tổng tháng này</span><b>${money(sel.total)}</b></div>
         <div><span>${esc(pmL)} (tháng trước)</span><b>${money(prev)}</b></div>
         <div><span>Chênh với ${esc(pmL)}</span><b style="color:${d < 0 ? '#B91C1C' : d > 0 ? '#15803D' : 'inherit'}">${d > 0 ? '+' : d < 0 ? '−' : ''}${money(Math.abs(d))}</b></div>
@@ -902,15 +912,15 @@
         <div><span>Trung bình / lần</span><b>${money(dpn(rs) ? Math.round(sel.total / dpn(rs)) : 0)}</b></div>
         <div><span>Lần lớn nhất</span><b>${money(big.amount)}</b>${big.day ? `<span>${esc(dayLbl(big.day))}</span>` : ''}</div>
         <div><span>Lần gần nhất</span><b>${rs[0] ? money(rs[0].amount) : '—'}</b>${rs[0] ? `<span>${esc(dayLbl(rs[0].day))} ${esc(rs[0].at.split(' ')[0])}</span>` : ''}</div>
-        <div><span>Phần của tổng</span><b>${tot ? Math.round(sel.total * 100 / tot) : 0}%</b></div></div></div>`;
+        <div><span>Phần của tổng</span><b>${tot ? Math.round(sel.total * 100 / tot) : 0}%</b></div></div></details>`;
     }
     if (!sel) {
       const rs = D.rows, big = rs.reduce((m, r) => r.amount > m.amount ? r : m, { amount: 0 });
-      html += `<div class="card"><div class="h">Tổng quan ${esc(monLbl(D.month).toLowerCase())}</div><div class="kv">
+      html += `<details class="card more"><summary>📊 Số liệu ${esc(monLbl(D.month).toLowerCase())}</summary><div class="kv">
         <div><span>Số lần nộp</span><b>${dpn(rs)} lần · ${new Set(rs.map((r) => r.day)).size} ngày</b></div>
         <div><span>Trung bình / lần</span><b>${money(dpn(rs) ? Math.round(tot / dpn(rs)) : 0)}</b></div>
         <div><span>Lần lớn nhất</span><b>${money(big.amount)}</b>${big.day ? `<span>${esc(dayLbl(big.day))}</span>` : ''}</div>
-        <div><span>Lần gần nhất</span><b>${rs[0] ? money(rs[0].amount) : '—'}</b>${rs[0] ? `<span>${esc(dayLbl(rs[0].day))} ${esc(rs[0].at.split(' ')[0])}</span>` : ''}</div></div></div>`;
+        <div><span>Lần gần nhất</span><b>${rs[0] ? money(rs[0].amount) : '—'}</b>${rs[0] ? `<span>${esc(dayLbl(rs[0].day))} ${esc(rs[0].at.split(' ')[0])}</span>` : ''}</div></div></details>`;
     }
     const colA = html; html = '';
     const name = Object.fromEntries(D.pots.map((p) => [p.key, p.name]));
@@ -954,7 +964,7 @@
           return `<tr${m.month === D.month ? ' style="font-weight:800"' : ''}><td>${esc(monLbl(m.month))}</td><td>${money(m[NOP])}</td><td style="color:${c < 0 ? '#B91C1C' : c > 0 ? '#15803D' : '#64748B'}">${b ? (c > 0 ? '+' : c < 0 ? '−' : '') + money(Math.abs(c)) : '—'}</td></tr>`; }).join('') + '</table></div>';
     } else if (hist.length) html += `<div class="card"><div class="h">6 tháng gần đây</div><table class="hist"><tr><th>Tháng</th>${D.pots.filter(() => D.pots.length > 1).map((p) => `<th>${esc(p.name)}</th>`).join('')}<th>Tổng</th></tr>`
       + hist.map((m) => `<tr><td>${esc(monLbl(m.month))}</td>${D.pots.filter(() => D.pots.length > 1).map((p) => `<td>${money(m[p.key])}</td>`).join('')}<td>${money(D.pots.reduce((a, p) => a + m[p.key], 0))}</td></tr>`).join('') + '</table></div>';
-    $('pNop').innerHTML = seg + strip + `<div class="nopG"><div class="ga">${colA}</div><div class="gb">${colB}</div><div class="gc">${html}${logH}</div></div>`;
+    $('pNop').innerHTML = seg + `<div class="nopG"><div class="ga">${colA}</div><div class="gb">${colB}</div><div class="gc">${html || logH ? `<details class="more"><summary>📈 6 tháng gần đây · lịch sử sửa</summary>${html}${logH}</details>` : ''}</div></div>`;
   }
 
   function view(r) {          // one item → title / details / the words said
@@ -986,12 +996,13 @@
     let h = `<div class="ovh"><b>${esc(plName())} · ${esc(per)}</b>${!RO && PLN[PL] && $('tLai') ? `<button onclick="Chi.tab('lai')">🤝 Lãi & chia ›</button>` : ''}</div>
       <div class="ov3"><div><span>⬇️ Tiền vào</span><b class="num">${money(T.vao)}</b></div><div><span>⬆️ Tiền ra</span><b class="num">${money(T.ra)}</b></div>
         <div class="lai"><span>Lãi (vào − ra)</span><b class="num ${T.lai < 0 ? 'neg' : ''}">${sgn(T.lai)}</b></div></div>`;
-    if (PLN[PL]) h += `<div class="ovp"><b>Vào</b>${PL !== 'hm' ? `<span>💵 Tiền mặt ${money(T.nop)}</span><span>💳 Chuyển khoản ${money(T.ck)}</span>` : ''}<span>➕ Thu khác ${money(T.thu)}</span></div>
-      <div class="ovp"><b>Ra</b><span>🏠 Tiền nhà ${money(T.rent)}</span><span>➖ Chi khác ${money(T.chi)}</span></div>`;
-    else { const fm = innerWidth < 600 ? mshort : money;
-      h += `<table class="ovt"><tr><th>Sổ</th><th>Vào</th><th>Ra</th><th>Lãi</th></tr>${keys.map((k, i) => { const x = FX[k];
-        return `<tr onclick="Chi.place('${k}')"><td><i class="pdot" style="background:${PLC[k]}">${i + 1}</i>${PLN[k]}</td><td>${fm(x.vao)}</td><td>${fm(x.ra)}</td><td class="${x.lai < 0 ? 'neg' : ''}"><b>${fm(x.lai)}</b></td></tr>`; }).join('')}</table>`; }
-    if (T.von || T.vay) h += `<div class="ovp vn"><b>Vốn</b>${T.von ? `<span>💼 Bỏ vốn (sửa nhà, mua đồ, cọc) ${money(T.von)}</span>` : ''}${T.vay ? `<span>🤝 Nhận góp / vay / cọc khách ${money(T.vay)}</span>` : ''}<span class="mut">không tính vào lãi</span></div>`;
+    if (!PLN[PL]) { const fm = innerWidth < 600 ? mshort : money;
+      h += `<table class="ovt"><tr><th>Sổ</th><th>Vào</th><th>Ra</th><th>Lãi</th></tr>${keys.map((k) => { const x = FX[k];
+        return `<tr onclick="Chi.only('${k}')"><td><i class="pdot" style="background:${PLC[k]}">${PKEYS.indexOf(k) + 1}</i>${PLN[k]}</td><td>${fm(x.vao)}</td><td>${fm(x.ra)}</td><td class="${x.lai < 0 ? 'neg' : ''}"><b>${fm(x.lai)}</b></td></tr>`; }).join('')}</table>`; }
+    h += `<details class="ovd"><summary>Chi tiết tiền vào · tiền ra${T.von || T.vay ? ' · vốn' : ''}</summary>
+      <div class="ovp"><b>Vào</b>${T.nop || T.ck ? `<span>💵 Tiền mặt ${money(T.nop)}</span><span>💳 Chuyển khoản ${money(T.ck)}</span>` : ''}<span>➕ Thu khác ${money(T.thu)}</span></div>
+      <div class="ovp"><b>Ra</b><span>🏠 Tiền nhà ${money(T.rent)}</span><span>➖ Chi khác ${money(T.chi)}</span></div>
+      ${T.von || T.vay ? `<div class="ovp vn"><b>Vốn</b>${T.von ? `<span>💼 Bỏ vốn (sửa nhà, mua đồ, cọc) ${money(T.von)}</span>` : ''}${T.vay ? `<span>🤝 Nhận góp / vay / cọc khách ${money(T.vay)}</span>` : ''}<span class="mut">không tính vào lãi</span></div>` : ''}</details>`;
     $('sum').innerHTML = h;
   }
   // 📋 the book by hạng mục: what went out, what came in, and the balance (tap a line = only those items)
@@ -1011,19 +1022,21 @@
     drawPlaces(); drawBooks();
     // 💰 Thu riêng / chi riêng (owner, Nov 24): money in, money out, what is left — of the book shown
     const thu = IX.filter((r) => r.kind === 'thu').reduce((a, r) => a + r.amount, 0), outT = IX.filter((r) => r.kind !== 'thu').reduce((a, r) => a + r.amount, 0), left = thu - outT;
-    $('chiSum').innerHTML = `<div class="h">💸 Biên lai & khoản ghi tay · ${esc(monLbl(J.month))}</div><div class="chips" style="margin:8px 0 0">${bookChips()}</div>`
-      + `<div class="stats mut"><span>${n} khoản</span>${nImg ? `<span>🧾 ${nImg} biên lai</span>` : ''}${n - nImg ? `<span>🎤 ${n - nImg} ghi bằng lời</span>` : ''}<span class="num">vào ${money(thu)} · ra ${money(outT)}${left < 0 ? ' (ra nhiều hơn)' : ''}</span></div>`
+    $('chiSum').innerHTML = (BOOK ? `<div class="chips" style="margin:0 0 6px">${bookChips()}</div>` : '')
+      + `<div class="stats mut" style="margin-top:0"><span>${n} khoản</span>${nImg ? `<span>🧾 ${nImg} biên lai</span>` : ''}${n - nImg ? `<span>🎤 ${n - nImg} ghi bằng lời</span>` : ''}</div>`
       + (BOOK === 'rieng' ? `<div class="mut" style="margin-top:8px;line-height:1.5">Chỉ máy đã nhập mã mới thấy sổ này. Link chia sẻ, tổng chung và tin bot gửi người khác <b>không bao giờ</b> có nó. Gửi biên lai vào bot kèm chữ <b>"riêng"</b> → vào thẳng đây.</div>
           <div class="privbar"><button onclick="Chi.pinLock()">🔒 Khóa lại trên máy này</button><button onclick="Chi.pin('change')">Đổi mã PIN</button></div>` : '')
       ;
-    $('led').innerHTML = ledger(IX);
+    $('led').innerHTML = '';
     const nThu = IX.filter((r) => r.kind === 'thu').length;
     const kc = (k, lbl) => `<button class="chip${F.kind === k ? ' on' : ''}" onclick="Chi.kind(${k ? `'${k}'` : 'null'})">${lbl}</button>`;
     $('kinds').innerHTML = n ? kc(null, `Tất cả · ${n}`) + kc('thu', `⬇️ Thu · ${nThu}`) + kc('chi', `⬆️ Chi · ${n - nThu}`) : '';
     const bk = F.kind || 'chi', bItems = IX.filter((r) => r.kind === bk);
-    $('brk').innerHTML = bItems.length ? (bk === 'thu'
+    const brkH = bItems.length ? (bk === 'thu'
       ? breakdown(bItems, 'payer', '💰 Tiền vào từ ai', 'Chưa rõ từ ai', J.payers) + breakdown(bItems, 'apt', '🏠 Thu của căn nào', 'Chưa chọn căn', J.apts)
       : breakdown(bItems, 'payer', '💰 Ai đã bỏ tiền', 'Chưa rõ ai trả', J.payers) + breakdown(bItems, 'apt', '🏠 Chi cho căn nào', 'Chưa chọn căn', J.apts)) : '';
+    const moreOpen = !!BOOK || F.cat !== null || F.payer !== null || F.apt !== null;     // a filter from inside → keep it open
+    $('brk').innerHTML = `<details class="more"${moreOpen ? ' open' : ''}><summary>📋 Lọc & phân loại: sổ · hạng mục · ai trả · căn</summary><div class="chips" style="margin:0 0 10px">${bookChips()}</div>${ledger(IX)}${brkH}</details>`;
     const base = IX.filter((r) => (F.kind === null || r.kind === F.kind) && (F.apt === null || r.apt === F.apt) && (F.payer === null || r.payer === F.payer)
       && (F.cat === null || (r.cat || '') === F.cat));
     const fq = fold(F.q).trim();
@@ -1413,6 +1426,7 @@
     nopCk: (k) => { NCKV = k; drawNop(); },
     nopGo: (m) => { NALL = false; load(m); },
     nopAF: (k) => { NAF = NAF === k ? '' : k; const y = window.scrollY; drawNop(); window.scrollTo(0, y); },
+    only: (k) => { PX = false; PS = new Set([k]); window.Chi.place(k); },   // (PS of 1 + tap on it = stays that book)
     nopPot: (k) => window.Chi.place(k),                     // tapping a pot = choosing that book (owner Dec 7)
     filt: (key, v) => { if (!key) F = { ...F, apt: null, payer: null, cat: null }; else F[key] = F[key] === v ? null : v; draw(); },
     cat: (c) => { F.cat = F.cat === c ? null : c; draw(); },

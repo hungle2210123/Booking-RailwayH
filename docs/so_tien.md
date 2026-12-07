@@ -47,6 +47,11 @@ Owner's answers (Dec 6): **6/4 for Thọ Nhuộm + Hàng Muối**, 3 căn chung 
   localStorage `chi_pl` (`plStr`). Tap from "Cả 3" = only that book; then tap = tick / untick (one always stays); all 3 ticked
   = Cả 3; tick box on each tile + `#plhint`. Overview / Lãi & chia = the ticked books (several → table + their total);
   Nộp tiền = the pots of the ticked books (both → as Cả 3, one → `potView`, only Hàng Muối → the note).
+- **Lean page (owner Dec 7: "quá nhiều thông tin … tập trung cái quan trọng nhất, phần ngoài lề gọn lại")**: always shown =
+  book chips (tick, no number line) · period · 3 big numbers (+ the books table when several; a row = `Chi.only`) · the list.
+  Folded (`details.more` / `.ovd`, ▾): chi tiết vào/ra/vốn; Thu chi "Lọc & phân loại" (book chips, hạng mục ledger, ai trả,
+  căn — opens by itself while one of its filters is on); Nộp tiền "Số liệu …" cards, charts / month tables / transfers,
+  6 tháng + lịch sử sửa. Gone: the Nộp tiền number strip, the Thu chi title + its own vào/ra (raw rows incl. vốn ≠ overview).
 - **ONE ledger**: thu / chi / tiền nhà typed in /so-tien are written as Thu chi rows (`st_add_receipt`: căn = the place,
   sender 'Sổ thu chi', rent months in `so_tien_cover`) so Nộp & Chi, the bot's rows and the books always agree; `so_tien`
   keeps only vốn góp + rút. Older so_tien thu/chi/nha rows were moved once by `_st_ensure` (claimed with an UPDATE first —
