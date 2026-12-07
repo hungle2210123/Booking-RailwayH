@@ -40,7 +40,8 @@ The old Gemini routes (image extraction etc.) still use the dead 'gemini-1.5-fla
 ### **📸 Booking.com screenshot for guests (`booking_screenshots` table)**
 Extension captures the reservation box + room block (`chrome.tabs.captureVisibleTab`; needs `activeTab`, so it is
 started from the toolbar popup, the right-click menu or Alt+Shift+S — an in-page button cannot capture). Saves
-`full_img` (owner) and `guest_img` (commission / IATA / internal note / Booking notices / partner box painted white)
+`full_img` (owner) and `guest_img` (commission / IATA / internal note / Booking notices / partner box HIDDEN on the page
+for a 2nd picture since 1.71, plus painted white)
 via `POST /api/ext/booking/screenshot`; served by `GET /api/booking_screenshot/<bid>?v=guest|full`.
 **Dec 7 (Doanh Ly 6939686583, "lại xảy ra lỗi không lấy được ảnh đặt phòng"):** the picture WAS saved (07:01:26, 2 s after
 the guest row) but the phone had asked in between → 404 → the card hid it for good ("Tải lại" reloads data, not pictures).
@@ -347,6 +348,22 @@ profile stayed signed out. verify.js now knows the pick page by its words ("text
 A page WITH a code box is always the code step (its "Text me again / Call me" links never make it the pick page); the
 masked phone box is never the code box (placeholder XXX too). Tests run verify.js on fake pages
 (`test_verify_english_page_at_another_address`, `test_verify_code_page_is_not_taken_for_the_pick_page`).
+
+### 1.71 (owner Dec 7) — the GUEST picture = a 2nd picture with the private parts HIDDEN (no more misplaced white boxes)
+"Tại sao hoa hồng được tính vào hình ảnh gửi cho khách" (elena bosio 5747723373, sent 08:05 from the 7:00 run's cdp
+picture; also Khan Azam 6191332834, a screen picture taken while the page scrolled ~240 px): the boxes were measured in
+prepareShot and painted on a picture taken later → the page had moved → "Estimated commission" / "Hoa hồng ước tính" /
+IATA readable, white boxes over other lines, the crop cut. Now (background `shoot`): picture 1 = owner's (full) →
+`shot-guest` → content `shotHide` measures AGAIN (area, masks, `hide` = label + value leaves + their small label/value
+box ≤ 90 chars / 80 px, sold-out row, partner box) and sets `visibility:hidden !important` (layout unchanged) → picture 2
+= guest's (screen: 650 ms later, Chrome allows 2/s; cdp: same attach, `cdpShot(tabId, between)` → {full, guest}).
+`finishShot(dataUrl, method, guestUrl)` uses picture 2 only if it differs from picture 1 and `shotSafe` (every hidden
+element still on the page + hidden, no visible mask label in the area — Booking redrew a part); else it draws the guest
+picture from the page (`hpDomShot`, skips hidden parts). White boxes still painted as a 2nd layer. Unhidden in finish /
+error / cancel and by a 15 s timer (after it a late guest picture is refused). Visual check: `tests/mock_shot_mask.html`
+(launch.json "shot-mock", runs the real code cut out of content.js; also simulates a page move + a redraw).
+Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
+there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
 ### 1.69 (owner Dec 6) — the sign-out data clear keeps the hotel web's own data
 The web is PIN-locked since Dec 5 (p20): each browser keeps a device cookie `hp_key`. `cookieReset` (1.54, clears ALL

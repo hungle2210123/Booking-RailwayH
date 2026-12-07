@@ -240,6 +240,28 @@ def test_guest_picture_masks_english_commission():
         assert not re.search(words, label), label
 
 
+def test_guest_picture_is_a_second_picture_with_private_parts_hidden():
+    """Owner Dec 7 (elena bosio 5747723373, Khan Azam 6191332834): the white boxes landed BESIDE the text (page moved
+    between measuring and the picture) → "Estimated commission" / "Hoa hồng ước tính" readable in the GUEST picture.
+    1.71: the guest picture = a 2nd picture with the private parts HIDDEN on the page (visibility:hidden), measured again
+    between the 2 pictures; used only if it differs from the 1st and nothing private came back, else drawn from the page.
+    Visual check: tests/mock_shot_mask.html (launch.json "shot-mock")."""
+    import pathlib, json
+    root = pathlib.Path(__file__).resolve().parents[1] / 'chrome_extension'
+    c = (root / 'content.js').read_text(encoding='utf-8')
+    b = (root / 'background.js').read_text(encoding='utf-8')
+    assert "msg?.type === 'shot-guest'" in c and 'reply(shotHide())' in c
+    assert "setProperty('visibility', 'hidden', 'important')" in c
+    assert 'finishShot(msg.dataUrl, msg.method, msg.guestUrl)' in c
+    assert 'guestUrl && guestUrl !== dataUrl && shotSafe(p)' in c        # Chrome really drew the hidden page
+    assert 'const h = shotHide(p);' in c                                  # no safe 2nd picture → drawn guest picture
+    assert c.count('shotUnhide(') >= 4                                    # never left hidden (finish, error, cancel, timer)
+    assert "type: 'shot-guest'" in b and 'cdpShot(tab.id, hide)' in b and 'guestUrl, auto, method' in b
+    assert 'async function cdpShot(tabId, between)' in b
+    ver = json.loads((root / 'manifest.json').read_text(encoding='utf-8'))['version']
+    assert tuple(int(x) for x in ver.split('.')) >= (1, 71, 0)
+
+
 def test_english_page_buttons_and_policy_are_not_a_cancellation():
     """Owner Dec 2: on the ENGLISH Booking page "Mark as a no-show" (button) and "If cancelled or modified … no fee"
     (policy) made 6 last-minute guests Báo hủy / refused as vắng mặt. Only a real status line counts."""

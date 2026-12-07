@@ -872,14 +872,19 @@
                                 right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) });
   const grow = (a, p) => box({ left: a.left - p, top: a.top - p, right: a.right + p, bottom: a.bottom + p });
   let pendingShot = null;
+  // 1.71 (owner Dec 7, elena bosio 5747723373: "tại sao hoa hồng được tính vào hình ảnh gửi cho khách"): the 7:00 run took
+  // the picture of a background tab (cdp) while the page was still moving → the white boxes landed beside the text and
+  // "Estimated commission: VND 250,920" was readable in the GUEST picture. Now the guest picture is a SECOND picture taken
+  // with the private parts HIDDEN ON THE PAGE (visibility:hidden — nothing else moves), positions measured again right
+  // between the 2 pictures; the white boxes stay as a 2nd layer. The owner's picture (full) keeps everything.
+  const visibleLeaves = () => [...document.querySelectorAll('body *')]
+    .filter(el => el.children.length === 0 && !host.contains(el) && el.getClientRects().length);
+  const ft = el => fold(rawText(el));
 
   function prepareShot(auto) {
     if (pendingShot) return { ok: false, error: 'busy' };
     const bid = resId();
     if (!bid) return { ok: false, error: 'Mở trang chi tiết của một đặt phòng rồi chụp lại' };
-    const visibleLeaves = () => [...document.querySelectorAll('body *')]
-      .filter(el => el.children.length === 0 && !host.contains(el) && el.getClientRects().length);
-    const ft = el => fold(rawText(el));
     let leaves = visibleLeaves();
     const idLeaf = leaves.find(el => /^(ma so dat phong|booking number|reservation number)/.test(ft(el)));
     if (!idLeaf) return { ok: false, error: 'Không thấy khung thông tin đặt phòng trên trang này' };
@@ -897,7 +902,26 @@
     // Put it near the top of the screen (instantly, so positions are final)
     const backTo = window.scrollY;
     window.scrollTo({ top: Math.max(0, R(card).top + window.scrollY - 70), behavior: 'instant' });
-    leaves = visibleLeaves();
+    const m = shotMeasure(card);
+    // Floating tooltips / popovers over the box (e.g. the mouse now rests on "Thanh toán của khách" after
+    // the scroll) must not be in the picture: hide them for the capture only.
+    const overlaps = r => r.right > m.area.left && r.left < m.area.right && r.bottom > m.area.top && r.top < m.area.bottom;
+    const floating = [...document.querySelectorAll('[role="tooltip"], [class*="tooltip" i], [class*="popover" i]')]
+      .filter(el => !host.contains(el) && !el.contains(card) && el.getClientRects().length &&
+                    ['absolute', 'fixed'].includes(getComputedStyle(el).position) && overlaps(R(el)));
+    floating.forEach(el => { el.dataset.hpVis = el.style.visibility; el.style.visibility = 'hidden'; });
+    host.style.visibility = 'hidden';            // our own buttons must not appear in the picture
+    panel.classList.remove('open');
+    const p = pendingShot = { bid, card, ...m, hidden: null, floating, auto: !!auto, backTo,
+                              vw: window.innerWidth, vh: window.innerHeight, cut: m.area.bottom > window.innerHeight };
+    // never leave things hidden (a late guest picture is refused: finishShot checks p.unhid)
+    setTimeout(() => { if (pendingShot === p) { host.style.visibility = ''; restoreFloating(floating); } shotUnhide(p); }, 15000);
+    return { ok: true };
+  }
+
+  // Where the picture is and what the guest must not see, measured NOW (called again between the 2 pictures)
+  function shotMeasure(card) {
+    const leaves = visibleLeaves();
     const cardR = box(R(card));
     let area = cardR;
     const head = leaves.find(el => /^(chi tiet dat phong|reservation details|booking details)$/.test(ft(el)));
@@ -914,7 +938,8 @@
     area = grow(area, 10);
     if (head && R(head).top - 4 > area.top) area = box({ ...area, top: R(head).top - 4 });   // not the link line above the title
     // What the guest must not see: commission, IATA, internal notes, Booking's notices, partner box
-    const masks = [];
+    // masks = white boxes (2nd layer) · hide = the page elements hidden for the guest picture
+    const masks = [], hide = new Set();
     leaves.forEach(el => {
       const t = ft(el), r = R(el);
       if (r.bottom < area.top || r.top > area.bottom) return;
@@ -922,6 +947,13 @@
         const val = leaves.find(v => v !== el && R(v).top >= r.bottom - 3 && R(v).top - r.bottom < 40 &&
                                      R(v).left < r.right && R(v).right > r.left);
         masks.push(grow(val ? union(r, R(val)) : box(r), 3));
+        hide.add(el); if (val) hide.add(val);
+        // label + value in one small box (the value can be bare text beside the label) → hide that box too
+        for (let q = el.parentElement; q && q !== card && !q.contains(card); q = q.parentElement) {
+          const qt = fold(q.innerText || q.textContent || ''), qr = R(q);
+          if (qt.length > 90 || qr.height > 80) break;
+          if (qt.length > t.length + 1) { hide.add(q); break; }
+        }
       } else if (/ban het|sold out/.test(t)) {
         // the notice row includes its ⓘ icon: climb while the text stays the same (icons add no text)
         // (start from the paragraph: the matched leaf is often the "…phòng đã bán hết" link at its end)
@@ -929,63 +961,109 @@
         const own = fold(row.innerText || row.textContent || '');
         while (row.parentElement && fold(row.parentElement.innerText || '') === own) row = row.parentElement;
         masks.push(grow(box(R(row)), 4));
+        hide.add(row);
       } else if (t === 'doi tac booking.com' || t === 'booking.com partner') {
         let blk = el;
         while (blk.parentElement && !/(cong ty hop tac|partner company|partners with)/.test(fold(blk.innerText || ''))) blk = blk.parentElement;
-        if (R(blk).height < 260) masks.push(grow(box(R(blk)), 3));
+        if (R(blk).height < 260) { masks.push(grow(box(R(blk)), 3)); hide.add(blk); }
       }
     });
-    // Floating tooltips / popovers over the box (e.g. the mouse now rests on "Thanh toán của khách" after
-    // the scroll) must not be in the picture: hide them for the capture only.
-    const overlaps = r => r.right > area.left && r.left < area.right && r.bottom > area.top && r.top < area.bottom;
-    const floating = [...document.querySelectorAll('[role="tooltip"], [class*="tooltip" i], [class*="popover" i]')]
-      .filter(el => !host.contains(el) && !el.contains(card) && el.getClientRects().length &&
-                    ['absolute', 'fixed'].includes(getComputedStyle(el).position) && overlaps(R(el)));
-    floating.forEach(el => { el.dataset.hpVis = el.style.visibility; el.style.visibility = 'hidden'; });
-    host.style.visibility = 'hidden';            // our own buttons must not appear in the picture
-    setTimeout(() => { host.style.visibility = ''; restoreFloating(floating); }, 6000);   // never leave things hidden
-    panel.classList.remove('open');
-    pendingShot = { bid, area, masks, floating, auto: !!auto, backTo, vw: window.innerWidth, vh: window.innerHeight, cut: area.bottom > window.innerHeight };
-    return { ok: true };
+    return { area, masks, hide: [...hide], at: { left: cardR.left, top: cardR.top } };
   }
 
-  async function finishShot(dataUrl, method) {
+  // Between the 2 pictures: measure again (the page may have moved since prepareShot) and hide the private parts
+  function shotHide(p = pendingShot) {
+    if (!p) return { ok: false, error: 'Hết thời gian — chụp lại nhé' };
+    if (p.unhid) return { ok: false, error: 'Chụp quá lâu — chụp lại nhé' };
+    if (!p.card.isConnected) return { ok: false, error: 'Trang Booking vừa thay đổi — chụp lại nhé' };
+    shotUnhide(p);
+    p.unhid = false;
+    Object.assign(p, shotMeasure(p.card), { vw: window.innerWidth, vh: window.innerHeight });
+    p.cut = p.area.bottom > window.innerHeight;
+    p.hidden = p.hide.map(el => {
+      const was = [el.style.getPropertyValue('visibility'), el.style.getPropertyPriority('visibility')];
+      el.style.setProperty('visibility', 'hidden', 'important');
+      return [el, was];
+    });
+    return { ok: true, n: p.hidden.length };
+  }
+  function shotUnhide(p) {
+    if (!p) return;
+    (p.hidden || []).forEach(([el, was]) => {
+      if (was[0]) el.style.setProperty('visibility', was[0], was[1]); else el.style.removeProperty('visibility');
+    });
+    p.hidden = null;
+    p.unhid = true;
+  }
+  // The guest picture may be used only if every private part is still hidden on the page and none came back
+  // (Booking's page can redraw a part → a NEW element, not hidden)
+  function shotSafe(p) {
+    if (!p.hidden || p.unhid || !p.hidden.every(([el]) => el.isConnected && el.style.visibility === 'hidden')) return false;
+    const hid = new Set(p.hidden.map(([el]) => el));
+    const a = p.area;
+    return !visibleLeaves().some(el => {
+      const r = R(el);
+      if (r.bottom < a.top || r.top > a.bottom || r.right < a.left || r.left > a.right) return false;
+      if (!isMaskLabel(ft(el))) return false;
+      for (let q = el; q; q = q.parentElement) if (hid.has(q)) return false;
+      return getComputedStyle(el).visibility !== 'hidden';
+    });
+  }
+
+  async function finishShot(dataUrl, method, guestUrl) {
     const p = pendingShot;
     pendingShot = null;
     try {
       if (!p) throw new Error('Hết thời gian — chụp lại nhé');
-      let src, s, a, ox = 0, oy = 0;
-      if (dataUrl) {
-        src = await new Promise((res, rej) => {     // (img.decode() can stall in a background tab)
-          const i = new Image();
-          i.onload = () => res(i);
-          i.onerror = () => rej(new Error('Ảnh chụp bị lỗi'));
-          i.src = dataUrl;
-        });
-        s = src.width / p.vw;
-        a = { left: Math.max(0, p.area.left), top: Math.max(0, p.area.top),
-              right: Math.min(p.vw, p.area.right), bottom: Math.min(p.vh, p.area.bottom) };
-      } else {
-        // 1.48: no screen picture → draw the box from the page (positions are those of prepareShot: draw BEFORE
-        // the page scrolls back). Not limited to the screen: a long box is never cut.
-        src = await window.hpDomShot(p.area, host);
-        s = src.width / p.area.width; a = p.area; ox = p.area.left; oy = p.area.top; p.cut = false;
-      }
-      restoreFloating(p.floating);
-      window.scrollTo({ top: p.backTo, behavior: 'instant' });     // picture taken — page back where you were
-      const make = masked => {
+      const load = url => new Promise((res, rej) => {     // (img.decode() can stall in a background tab)
+        const i = new Image();
+        i.onload = () => res(i);
+        i.onerror = () => rej(new Error('Ảnh chụp bị lỗi'));
+        i.src = url;
+      });
+      // one picture → canvas: screen pictures are the viewport (scale = width / viewport), drawn ones are the box
+      const screenPic = img => ({ img, s: img.width / p.vw, ox: 0, oy: 0,
+        a: { left: Math.max(0, p.area.left), top: Math.max(0, p.area.top),
+             right: Math.min(p.vw, p.area.right), bottom: Math.min(p.vh, p.area.bottom) } });
+      const drawnPic = img => ({ img, s: img.width / p.area.width, ox: p.area.left, oy: p.area.top, a: p.area });
+      const make = (pic, masked) => {
+        const { img, s, ox, oy, a } = pic;
         const c = document.createElement('canvas');
         c.width = Math.round((a.right - a.left) * s);
         c.height = Math.round((a.bottom - a.top) * s);
         const x = c.getContext('2d');
-        x.drawImage(src, (a.left - ox) * s, (a.top - oy) * s, c.width, c.height, 0, 0, c.width, c.height);
+        x.drawImage(img, (a.left - ox) * s, (a.top - oy) * s, c.width, c.height, 0, 0, c.width, c.height);
         if (masked) {
           x.fillStyle = '#ffffff';
           p.masks.forEach(m => x.fillRect((m.left - a.left) * s, (m.top - a.top) * s, m.width * s, m.height * s));
         }
         return c.toDataURL('image/jpeg', 0.9);
       };
-      const full = make(false), guest = make(true);
+      let fullPic, guestPic = null;
+      if (dataUrl) {
+        fullPic = screenPic(await load(dataUrl));
+        // the guest picture: the 2nd screen picture (private parts hidden on the page) — only if it really differs
+        // from the 1st one (Chrome drew the hidden page) and nothing private came back
+        if (guestUrl && guestUrl !== dataUrl && shotSafe(p)) guestPic = screenPic(await load(guestUrl));
+      } else {
+        // 1.48: no screen picture → draw the box from the page (positions are those of prepareShot: draw BEFORE
+        // the page scrolls back). Not limited to the screen: a long box is never cut.
+        fullPic = drawnPic(await window.hpDomShot(p.area, host));
+        p.cut = false;
+      }
+      if (!guestPic) {
+        // no safe 2nd picture → draw the guest one from the page with the private parts hidden (drawing skips hidden parts)
+        const h = shotHide(p);
+        if (!h.ok || !window.hpDomShot) throw new Error(h.error || 'Không tạo được bản gửi khách');
+        const g = drawnPic(await window.hpDomShot(p.area, host));
+        if (!shotSafe(p)) throw new Error('Trang Booking vừa thay đổi — chụp lại nhé');
+        guestPic = g;
+        if (dataUrl) p.cut = false;
+      }
+      shotUnhide(p);
+      restoreFloating(p.floating);
+      window.scrollTo({ top: p.backTo, behavior: 'instant' });     // picture taken — page back where you were
+      const full = make(fullPic, false), guest = make(guestPic, true);
       host.style.visibility = '';
       if (!p.auto) toast('📸 Đang lưu ảnh lên web…');
       const r = await api('/api/ext/booking/screenshot', { booking_id: p.bid, full, guest, method: dataUrl ? (method || 'screen') : 'dom' });
@@ -1009,7 +1087,7 @@
       return true;
     } catch (e) {
       host.style.visibility = '';
-      if (p) { restoreFloating(p.floating); window.scrollTo({ top: p.backTo, behavior: 'instant' }); }
+      if (p) { shotUnhide(p); restoreFloating(p.floating); window.scrollTo({ top: p.backTo, behavior: 'instant' }); }
       toast('❌ Chụp ảnh: ' + esc(e.message), 'warn');
       return false;
     }
@@ -1017,6 +1095,7 @@
   function cancelShot() {           // capture refused / failed: buttons back, page back
     host.style.visibility = '';
     if (pendingShot) {
+      shotUnhide(pendingShot);
       restoreFloating(pendingShot.floating);
       window.scrollTo({ top: pendingShot.backTo, behavior: 'instant' });
       pendingShot = null;
@@ -1033,8 +1112,10 @@
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (msg?.type === 'shot-prepare') {
       try { reply(prepareShot(msg.auto)); } catch (e) { cancelShot(); reply({ ok: false, error: e.message }); }
+    } else if (msg?.type === 'shot-guest') {
+      try { reply(shotHide()); } catch (e) { reply({ ok: false, error: e.message }); }
     } else if (msg?.type === 'shot-image') {
-      finishShot(msg.dataUrl, msg.method);
+      finishShot(msg.dataUrl, msg.method, msg.guestUrl);
     } else if (msg?.type === 'shot-error') {
       cancelShot();
       toast((msg.auto ? '📸 Không tự chụp được ảnh: ' : '📸 ') + esc(msg.error), 'warn');

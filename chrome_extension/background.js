@@ -40,15 +40,24 @@ async function shoot(tab, auto = false) {
     const now = await chrome.tabs.get(tab.id);
     if (!BOOKING_RE.test(now.url || '')) throw new Error('Trang Booking không còn mở');
     const win = await chrome.windows.get(now.windowId);
-    let dataUrl = null, method = '';
+    let dataUrl = null, guestUrl = null, method = '';
+    // 1.71 (owner Dec 7): 2 pictures — the owner's (everything), then the guest's with the private parts HIDDEN on the
+    // page (content.js shotHide: commission, IATA, internal note…) — no more white boxes that can land beside the text
+    const hide = async () => (await tell({ type: 'shot-guest' }))?.ok === true;
     // 1) the owner is looking at it → the screen picture, as always
     if (now.active && win.focused && win.state !== 'minimized') {
       try { dataUrl = await chrome.tabs.captureVisibleTab(now.windowId, { format: 'png' }); method = 'screen'; } catch (e) {}
+      if (dataUrl && await hide()) {
+        await new Promise(r => setTimeout(r, 650));          // Chrome allows 2 screen pictures a second
+        const still = await chrome.tabs.get(tab.id).catch(() => null);
+        if (still?.active) { try { guestUrl = await chrome.tabs.captureVisibleTab(now.windowId, { format: 'png' }); } catch (e) {} }
+        if (!guestUrl) guestUrl = (await cdpShot(tab.id))?.full || null;   // (content.js draws it from the page if still none)
+      }
     }
     // 2) 1.49 (owner Nov 22 "tôi vẫn tin vào hình ảnh hơn"): Chrome draws the tab itself (DevTools protocol) — a REAL
     //    picture without the screen: window behind other apps / not focused / locked PC. Tested Nov 22 (Chrome 157):
     //    always works while the tab is the front tab of a NOT minimized window; minimized = never.
-    if (!dataUrl) { dataUrl = await cdpShot(tab.id); if (dataUrl) method = 'cdp'; }
+    if (!dataUrl) { const r = await cdpShot(tab.id, hide); if (r) { dataUrl = r.full; guestUrl = r.guest; method = 'cdp'; } }
     // 3) still nothing (minimized window / a tab behind another tab): bring it up WITHOUT taking the focus for half a
     //    second, take the picture, put everything back
     if (!dataUrl) {
@@ -58,14 +67,14 @@ async function shoot(tab, auto = false) {
         if (wasMin) await chrome.windows.update(now.windowId, { state: 'normal', focused: false });
         if (!now.active) await chrome.tabs.update(tab.id, { active: true });
         await new Promise(r => setTimeout(r, 600));
-        dataUrl = await cdpShot(tab.id); if (dataUrl) method = 'cdp-front';
+        const r = await cdpShot(tab.id, hide); if (r) { dataUrl = r.full; guestUrl = r.guest; method = 'cdp-front'; }
       } finally {
         if (!now.active && prev && prev.id !== tab.id) chrome.tabs.update(prev.id, { active: true }).catch(() => {});
         if (wasMin) chrome.windows.update(now.windowId, { state: 'minimized' }).catch(() => {});
       }
     }
     if (!dataUrl) throw new Error('Chrome không vẽ được tab này');
-    await tell({ type: 'shot-image', dataUrl, auto, method });
+    await tell({ type: 'shot-image', dataUrl, guestUrl, auto, method });
     return { success: true, method };
   } catch (e) {
     await tell({ type: 'shot-error', error: 'Không chụp được: ' + e.message, auto });
@@ -74,16 +83,24 @@ async function shoot(tab, auto = false) {
 }
 // One real picture through the DevTools protocol (permission "debugger"): attach, Page.captureScreenshot, detach at
 // once (Chrome shows its "đang gỡ lỗi" bar only while attached). Only this command — nothing is read or run on the page.
+// 1.71: with `between` (content.js hides the private parts) a 2nd picture in the SAME attach = the guest's → { full, guest }
 let cdpBusy = false;
-async function cdpShot(tabId) {
+async function cdpShot(tabId, between) {
   if (cdpBusy) return null;
   cdpBusy = true;
   const t = { tabId };
-  try {
-    try { await chrome.debugger.attach(t, '1.3'); } catch (e) { if (!/already attached/i.test(e.message || '')) return null; }
+  const cap = async () => {
     const r = await Promise.race([chrome.debugger.sendCommand(t, 'Page.captureScreenshot', { format: 'png' }).catch(() => null),
                                   new Promise(res => setTimeout(() => res(null), 4000))]);
     return r?.data ? 'data:image/png;base64,' + r.data : null;
+  };
+  try {
+    try { await chrome.debugger.attach(t, '1.3'); } catch (e) { if (!/already attached/i.test(e.message || '')) return null; }
+    const full = await cap();
+    if (!full) return null;
+    let guest = null;
+    if (between && await between()) { await new Promise(r => setTimeout(r, 200)); guest = await cap(); }
+    return { full, guest };
   } finally {
     try { await chrome.debugger.detach(t); } catch (e) {}
     cdpBusy = false;
@@ -220,7 +237,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.70.0';
+const BG_VER = '1.71.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

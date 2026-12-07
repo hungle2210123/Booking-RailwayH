@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>mock shot mask</title>
+<!-- 1.71 check page (owner Dec 7): the GUEST picture must never show the commission. Open via launch.json "shot-mock"
+     → http://127.0.0.1:8769/tests/mock_shot_mask.html — it runs the REAL picture code of content.js (cut out by markers)
+     with small stand-ins for the extension, then shows the owner picture and the guest picture side by side. -->
+<style>
+body{margin:0;background:#f5f5f5;font-family:"Segoe UI",Arial,sans-serif;color:#1a1a1a}
+.wrap{padding:30px 24px}
+h1{font-size:24px;margin:0 0 12px}
+.card{background:#fff;border:1px solid #e7e7e7;border-radius:8px;padding:16px 20px;width:760px;display:flex;gap:40px}
+.col{display:flex;flex-direction:column;gap:12px;min-width:180px}
+.k{font-size:12px;color:#6b6b6b}.v{font-size:14px}
+.room{background:#fff;border:1px solid #e7e7e7;border-radius:8px;padding:16px 20px;width:760px;margin-top:16px;display:flex;justify-content:space-between}
+#res{display:flex;gap:16px;padding:16px;align-items:flex-start}#res img{border:2px solid #333;max-width:48%}
+</style></head><body>
+<div class="wrap"><h1>Reservation details</h1>
+<div class="card" id="card">
+  <div class="col">
+    <div><div class="k">Check-in</div><div class="v"><b>Mon 7 Dec 2026</b></div></div>
+    <div><div class="k">Check-out</div><div class="v"><b>Thu 10 Dec 2026</b></div></div>
+    <div><div class="k">Total price</div><div class="v"><b>VND 1,672,800</b></div></div>
+  </div>
+  <div class="col">
+    <div><div class="k">Guest name:</div><div class="v">elena bosio</div></div>
+    <div><div class="k">Channel:</div><div class="v">Booking.com</div></div>
+    <div><div class="k">Booking number:</div><div class="v">5747723373</div></div>
+    <div><div class="k">Received</div><div class="v">Mon 24 Aug 2026</div></div>
+    <div><div class="k">Notepad (internal only)</div><div class="v">Add your note here</div></div>
+  </div>
+  <div class="col">
+    <div><div class="k">Commissionable amount:</div><div class="v">VND 1,672,800</div></div>
+    <div><div class="k">Estimated commission:</div><div class="v">VND 250,920</div></div>
+    <div class="v" id="bare"><span class="k">IATA/TIDS code:</span> 96-1234</div>
+  </div>
+</div>
+<div class="room"><b>Queen Studio (Hoi Vu)</b><b>VND 1,672,800</b></div>
+</div>
+<div id="res"></div>
+<div style="height:1200px"></div>
+<script src="../chrome_extension/domshot.js"></script>
+<script>
+// stand-ins for the extension (content.js scope)
+const host = document.createElement('div'); document.body.appendChild(host);
+const panel = { classList: { remove() {}, add() {} } };
+const fold = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
+const rawText = el => (el?.textContent || '').trim();
+const resId = () => '5747723373';
+const esc = s => String(s); const toast = () => {}; const $ = () => null; const shotStampKey = b => 'x' + b;
+let lastPhoneToast = '';
+let saved = null;
+const api = async (_u, body) => { saved = body; return { success: true, booking_id: body.booking_id }; };
+window.HP = {};
+fetch('../chrome_extension/content.js').then(r => r.text()).then(src => {
+  const a = src.indexOf('  const MASK_LABELS'), b = src.indexOf('  chrome.runtime.onMessage.addListener((msg, _sender, reply)');
+  (0, eval)(src.slice(a, b) + '\nwindow.HP = { prepareShot, shotHide, shotSafe, shotUnhide, finishShot, isMaskLabel, get pending() { return pendingShot; } };');
+  window.HP.ready = true;
+});
+</script>
+</body></html>
