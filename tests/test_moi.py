@@ -1271,7 +1271,8 @@ def test_deposit_book_redesign(client):
     m = client.get('/moi').get_data(as_text=True)
     assert all(k in m for k in ('dp-hero', 'depLedger', 'depBars', 'M.depF', 'Lần lớn nhất'))
     c = client.get('/chi-tieu').get_data(as_text=True)
-    assert 'Biểu đồ 6 tháng' in c and 'Tổng quan' in c and 'nbars' in c
+    # Dec 7 (owner: "quá nhiều thông tin … phần ngoài lề gọn lại"): the "Tổng quan …" figure cards became folded "Số liệu …"
+    assert 'Biểu đồ 6 tháng' in c and '📊 Số liệu' in c and 'nbars' in c and 'details class="card more"' in c
 
 
 def test_deposit_book_all_months(client):
