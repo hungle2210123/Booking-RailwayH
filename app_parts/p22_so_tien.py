@@ -286,7 +286,11 @@ def _st_month_ok(m):
 
 @app.route('/so-tien')
 def so_tien_page():
-    return render_template('so_tien.html')
+    """Dec 7 (owner: "phần Sổ thu chi này không cần thiết, xóa đi vì đã gộp chung với Sổ nộp tiền"): the page is gone —
+    Nộp & Chi has it all (book bar, 📚 Tiền nhà / Đầu tư phát sinh, 🤝 Lãi & chia with 🏠 Trả tiền nhà · 💼 Bỏ vốn · 💸 Đã rút ·
+    Mấy tháng? · tỉ lệ). Old links land on that book's Lãi & chia."""
+    u = request.args.get('u')
+    return redirect('/chi-tieu' + (f'?pl={u}' if u in ST_APT else '') + '#lai')
 
 
 @app.route('/api/sotien', methods=['GET', 'POST'])

@@ -1,4 +1,18 @@
-# 📒 Sổ thu chi · 3 nơi (+ chia tiền) — /so-tien (p22, owner Dec 6 2026), part of 📒 Sổ nộp tiền
+# 📒 Sổ thu chi · 3 nơi (+ chia tiền) — p22 (owner Dec 6 2026), part of 📒 Sổ nộp tiền
+
+- **Dec 7 evening, owner: "phần Sổ thu chi này không cần thiết, xóa đi vì đã gộp chung với Sổ nộp tiền" + "thống kê tôi đã
+  chia ra tiền nhà riêng, đầu tư phát sinh riêng … đã bị mất"** →
+  - `/so-tien` page + `templates/so_tien.html` REMOVED; the route redirects (`?u=tn` → `/chi-tieu?pl=tn#lai`). /may-tinh nav
+    link gone. `/api/sotien` stays (data + POST add / del / cover / pct).
+  - Its buttons now live in Nộp & Chi → 🤝 Lãi & chia (chi.html `laiSheet` / `coverSheet` / `pctSheet` / `vonList`):
+    🏠 Trả tiền nhà (amount, from month, n months → a Thu chi row in the 🏠 Tiền nhà book + so_tien_cover) · 💼 Bỏ vốn ·
+    💸 Đã rút (who + hạng mục) · "Ghi mấy tháng" on an unset rent row · "đổi tỉ lệ" · folded "Vốn bỏ vào · tiền đã rút" list
+    with ✕. "Xem các khoản ›" = that book in the Thu chi tab. Thu / chi = the page's ➕ Thêm khoản.
+  - 📚 Thu chi theo sổ tiles are BACK under the overview (`bookTiles()` in `drawBooks`, the 9be7df2 cleanup had removed them):
+    🏠 Tiền nhà · 🔨 Đầu tư phát sinh (Ra / Vào / Vào − ra or "Còn phải bù") · 🔒 Riêng tôi — the books ticked + period;
+    tap = only that book (list + 📊 Thống kê follow), "↩ Xem cả 2 sổ". These are raw Thu chi rows by `book`, so they include
+    vốn / loans; the 3 big numbers above are the lãi view (pots + `mt` rule).
+  Everything below about the page itself is history.
 
 Owner: "trong phần nộp tiền làm thêm phần trả tiền nhà … thu chi riêng Thọ Nhuộm, Hàng Muối, 3 căn chung … chia % lợi nhuận
 sau khi trừ hết chi thu, chia 6 và 4 cho tôi và A Tí" + "mọi thứ bao quát hết ở phần nộp tiền về tiền bạc".

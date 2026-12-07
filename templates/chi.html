@@ -259,7 +259,12 @@
   .plhint { font-size:12px; font-weight:700; color:#64748B; margin-top:6px; }
   .lai .lh { display:flex; align-items:center; gap:8px; }
   .lai .lh b { flex:1; font-size:16px; }
-  .lai .lh a, .lai .acts a { font-size:13px; font-weight:800; color:var(--ink); text-decoration:none; }
+  .lai .lh a, .lai .lh button, .lai .acts a, .lai .acts button { font-size:13px; font-weight:800; color:var(--ink); text-decoration:none; font-family:inherit; cursor:pointer; }
+  .lai .lh button { border:0; background:none; padding:4px 0; }
+  .lai .lk { border:0; background:none; padding:0 2px; font:inherit; font-weight:800; color:#2563EB; text-decoration:underline; cursor:pointer; }
+  .lai .vr { display:flex; align-items:center; gap:8px; padding:7px 0; border-top:1px solid #F1F3F6; font-size:13.5px; }
+  .lai .vr span { flex:1; min-width:0; } .lai .vr b { white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .lai .vr button { border:1px solid #E2E5EB; background:#fff; border-radius:8px; min-width:32px; min-height:30px; font-weight:800; color:#B91C1C; cursor:pointer; }
   .lai .big { font-size:28px; font-weight:800; letter-spacing:-.02em; margin-top:4px; font-variant-numeric:tabular-nums; }
   .lai .ln { display:flex; justify-content:space-between; gap:8px; padding:7px 0; border-top:1px solid #F1F3F6; font-size:14px; }
   .lai .ln b { font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -270,8 +275,8 @@
   .lai th { font-size:11.5px; color:#64748B; text-align:right; padding:5px 3px; } .lai th:first-child, .lai td:first-child { text-align:left; }
   .lai td { padding:7px 3px; border-top:1px solid #F1F3F6; text-align:right; font-weight:600; } .lai tr.tot td { font-weight:800; border-top:2px solid #0E1525; }
   .lai .acts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:12px; }
-  .lai .acts a { min-height:42px; border-radius:12px; border:1px solid #E2E5EB; display:flex; align-items:center; justify-content:center; text-align:center; font-size:12.5px; padding:0 4px; }
-  .lai .acts a.dark { background:#0E1525; color:#fff; border-color:#0E1525; }
+  .lai .acts a, .lai .acts button { background:#fff; min-height:42px; border-radius:12px; border:1px solid #E2E5EB; display:flex; align-items:center; justify-content:center; text-align:center; font-size:12.5px; padding:0 4px; }
+  .lai .acts a.dark, .lai .acts button.dark { background:#0E1525; color:#fff; border-color:#0E1525; }
   .stTop { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:14px; }
   .kps { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .kp { margin-top:10px; padding:12px; } .kp .kl { font-size:12px; font-weight:800; color:var(--mut); }
@@ -777,19 +782,89 @@
       const tot = sumM(X.months);
       const st = !R.last ? ['mut', '🏠 Chưa ghi lần trả tiền nhà nào'] : !R.this_month ? ['neg', '🏠 Chưa trả tiền nhà ' + ms(cur)] : !R.next_month ? ['warn', '🏠 Sắp đến hạn: ' + ms(cur) + ' là tháng cuối đã trả'] : ['ok', '🏠 Đã trả tiền nhà đến hết ' + ms(R.paid_until)];
       const col = both || P.ti.von || P.ti.rut;
-      h += `<div class="card lai"><div class="lh"><i class="dot" style="background:${PLC[k]};width:10px;height:10px;border-radius:50%;display:inline-block"></i><b>🤝 Sổ ${PLN[k]}</b><a href="/so-tien?u=${k}">Sổ đầy đủ ›</a></div>
+      h += `<div class="card lai"><div class="lh"><i class="dot" style="background:${PLC[k]};width:10px;height:10px;border-radius:50%;display:inline-block"></i><b>🤝 Sổ ${PLN[k]}</b><button onclick="Chi.only('${k}');Chi.tab('chi')">Xem các khoản ›</button></div>
         <div class="ln" style="background:#F7F8FA;border-radius:10px;padding:8px 10px;border:0;margin-top:8px"><span>Từ đầu đến nay: vào ${money(tot.vao)} · ra ${money(tot.ra)}</span><b class="${tot.lai < 0 ? 'neg' : ''}">lãi ${fm(tot.lai)}</b></div>
-        <div class="st ${st[0]}">${st[1]}</div>${(R.unset || []).length ? `<div class="warn" style="font-size:13px;font-weight:700;margin-top:4px">Khoản tiền nhà ${money(R.unset[0].amount)} chưa ghi trả cho mấy tháng (để biết đã trả đến đâu) → <a href="/so-tien?u=${k}" style="color:inherit">ghi ở Sổ đầy đủ</a></div>` : ''}
+        <div class="st ${st[0]}">${st[1]}</div>${(R.unset || []).length ? `<div class="warn" style="font-size:13px;font-weight:700;margin-top:4px">Khoản tiền nhà ${money(R.unset[0].amount)} chưa ghi trả cho mấy tháng (để biết đã trả đến đâu) → <button class="lk" onclick="Chi.cover('${k}', ${R.unset[0].id})">Ghi mấy tháng</button></div>` : ''}
         ${X.von ? `<div class="mut" style="font-size:12.5px;font-weight:700;margin-top:12px">HOÀN VỐN TRƯỚC · ${Math.min(100, Math.round(X.hoan * 100 / X.von))}%</div><div class="bar"><i style="width:${Math.min(100, X.hoan * 100 / X.von)}%"></i></div>
           <div style="font-size:13.5px;font-weight:700">Đã hoàn ${money(X.hoan)} / vốn ${money(X.von)} · <span class="${X.con_hoan ? 'warn' : 'ok'}">${X.con_hoan ? 'còn ' + money(X.con_hoan) + ' mới chia' : '✓ đủ vốn'}</span></div>` : ''}
-        <div class="mut" style="font-size:12.5px;font-weight:700;margin-top:12px">${both ? `CHIA ${X.pct_me} / ${100 - X.pct_me}` : 'TIỀN CỦA ' + esc(nm('me')).toUpperCase() + ' (100%)'}</div>
+        <div class="mut" style="font-size:12.5px;font-weight:700;margin-top:12px">${both ? `CHIA ${X.pct_me} / ${100 - X.pct_me}` : 'TIỀN CỦA ' + esc(nm('me')).toUpperCase() + ' (100%)'} · <button class="lk" style="font-size:12px" onclick="Chi.pct('${k}')">đổi tỉ lệ</button></div>
         ${both && !ALL ? `<div class="ln"><span>${esc(nm('me'))} · ${ms(m)}</span><b>${fm(x.chia_me)}</b></div><div class="ln"><span>${esc(nm('ti'))} · ${ms(m)}</span><b>${fm(x.chia_ti)}</b></div>` : ''}
         <table><tr><th>Từ đầu đến nay</th><th>${esc(nm('me'))}</th>${col ? `<th>${esc(nm('ti'))}</th>` : ''}</tr>
           ${[['Hoàn vốn', 'hoan', 1], ['Lãi được chia', 'chia', 1], ['Đã rút', 'rut', -1]].map(([l, f, sg]) => `<tr><td>${l}</td><td>${fm(sg * P.me[f])}</td>${col ? `<td>${fm(sg * P.ti[f])}</td>` : ''}</tr>`).join('')}
           <tr class="tot"><td>Còn được nhận</td><td>${fm(P.me.con_nhan)}</td>${col ? `<td>${fm(P.ti.con_nhan)}</td>` : ''}</tr></table>
-        <div class="acts"><a class="dark" href="/so-tien?u=${k}#ghi">＋ Ghi khoản</a><a href="/so-tien?u=${k}#nha">🏠 Tiền nhà</a><a href="/so-tien?u=${k}#rut">💸 Đã rút</a></div></div>`;
+        ${vonList(k, X)}
+        <div class="acts"><button class="dark" onclick="Chi.lai('${k}', 'nha')">🏠 Trả tiền nhà</button><button onclick="Chi.lai('${k}', 'von')">💼 Bỏ vốn</button><button onclick="Chi.lai('${k}', 'rut')">💸 Đã rút</button></div></div>`;
     }
     el.innerHTML = h;
+  }
+  // 🤝 typed in Lãi & chia (owner Dec 7: "Sổ thu chi không cần thiết, xóa đi vì đã gộp chung" → the Sổ thu chi page is gone, its
+  // buttons live here): 🏠 tiền nhà = a Thu chi row (🏠 Tiền nhà book) + the months it pays for · 💼 vốn bỏ vào · 💸 đã rút
+  // (table so_tien) · Mấy tháng? of a rent row · tỉ lệ chia — all POST /api/sotien (p22).
+  const madd = (m, n) => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  const mlab = (m) => 'Tháng ' + +m.slice(5, 7) + '/' + m.slice(0, 4);
+  const monthSel = (id, sel, a, b) => { const cur = SOT.today.slice(0, 7); let o = ''; for (let i = a; i <= b; i++) { const m = madd(cur, i); o += `<option value="${m}"${m === sel ? ' selected' : ''}>${mlab(m)}</option>`; } return `<select id="${id}" class="sel">${o}</select>`; };
+  const nSel = (id, sel) => `<select id="${id}" class="sel">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => `<option value="${n}"${n === +sel ? ' selected' : ''}>${n} tháng</option>`).join('')}</select>`;
+  const shBtns = (id) => `<div style="display:flex;gap:8px;margin-top:14px"><button class="btn dark" id="${id}" style="flex:1">Lưu</button><button class="btn" onclick="document.getElementById('sh').style.display='none'">Thôi</button></div>`;
+  async function laiSave(btn, body) {
+    btn.disabled = true; btn.textContent = 'Đang lưu…';
+    const j = await post('/api/sotien', body);
+    if (!j.success) { btn.disabled = false; btn.textContent = 'Lưu'; alert('Chưa lưu được: ' + (j.error || 'lỗi mạng')); return; }
+    $('sh').style.display = 'none'; load(month);
+  }
+  // 💼 the vốn / rút typed for a place (folded): what each person put in or took out, ✕ = delete (kept as history)
+  function vonList(k, X) {
+    const xs = (X.items || []).filter((it) => it.src === 'so');
+    if (!xs.length) return '';
+    const nm = (w) => (SOT.people || {})[w] || w;
+    return `<details class="ovd"><summary>Vốn bỏ vào · tiền đã rút (${xs.length})</summary>${xs.map((it) => `<div class="vr"><span>${it.typ === 'rut' ? '💸 ' + esc(nm(it.who)) + ' rút' : '💼 ' + esc(nm(it.who)) + ' bỏ vốn'} · ${esc(it.day.slice(8, 10) + '/' + it.day.slice(5, 7) + '/' + it.day.slice(2, 4))}${it.cat ? ' · ' + esc(it.cat) : ''}${it.note ? ' · ' + esc(it.note) : ''}</span><b>${money(it.amount)}</b><button onclick="Chi.vonDel(${it.id})" aria-label="Xóa">✕</button></div>`).join('')}</details>`;
+  }
+  function laiSheet(k, typ) {
+    if (!SOT || !SOT.data) return;
+    const R = SOT.data[k].rent, cur = SOT.today.slice(0, 7), ppl = SOT.people || {};
+    const from = R.paid_until && R.paid_until >= cur ? madd(R.paid_until, 1) : cur;
+    const T = { nha: '🏠 Trả tiền nhà', von: '💼 Bỏ vốn', rut: '💸 Tiền đã rút ra' }[typ];
+    const cats = typ === 'von' ? (SOT.cats || {}).von || [] : [];
+    $('shIn').innerHTML = `<div style="font-size:16px;font-weight:800">${T} · ${esc(PLN[k])}</div>
+      <label class="fl">Số tiền (đồng)<input id="lAmt" inputmode="numeric" autocomplete="off" placeholder="vd 22.000.000"></label><div class="mut" id="lAmtV" style="margin-top:4px"></div>
+      ${typ === 'nha' ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="fl">Trả cho từ${monthSel('lFrom', from, -3, 12)}</label><label class="fl">Số tháng${nSel('lN', R.last ? R.last.cover_n || 1 : 1)}</label></div>
+        <div class="mut" id="lPer" style="margin-top:4px">Tiền trừ vào tháng trả · sổ nhớ đã trả đến tháng nào. Ghi vào sổ 🏠 Tiền nhà.</div>`
+        : `<label class="fl">${typ === 'von' ? 'Ai bỏ tiền' : 'Ai nhận'}<select id="lWho" class="sel"><option value="">Chọn người</option>${Object.entries(ppl).map(([w, n]) => `<option value="${w}">${esc(n)}</option>`).join('')}</select></label>`}
+      ${cats.length ? `<label class="fl">Hạng mục<select id="lCat" class="sel"><option value="">—</option>${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>` : ''}
+      <label class="fl">Ngày${typ === 'nha' ? ' trả' : ''}<input id="lDay" type="date" value="${esc(SOT.today)}"></label>
+      <label class="fl">Ghi chú<input id="lNote" autocomplete="off" placeholder="${typ === 'nha' ? 'vd chuyển khoản cho chủ nhà' : 'Không bắt buộc'}"></label>${shBtns('lSave')}`;
+    const amt = $('lAmt'), val = () => Number(amt.value.replace(/\D/g, ''));
+    const per = () => { const n = val(), p = $('lPer'); $('lAmtV').textContent = n ? '= ' + money(n) : '';
+      if (p && n) { const N = +$('lN').value, f = $('lFrom').value; p.textContent = (N > 1 ? mlab(f) + ' → ' + mlab(madd(f, N - 1)) : mlab(f)) + ' · ' + money(Math.floor(n / N)) + '/tháng'; } };
+    amt.oninput = () => { const n = amt.value.replace(/\D/g, ''); amt.value = n ? Number(n).toLocaleString('vi-VN') : ''; per(); };
+    if ($('lN')) { $('lN').onchange = per; $('lFrom').onchange = per; }
+    $('lSave').onclick = () => {
+      const n = val(), who = ($('lWho') || {}).value || '';
+      if (!n) return alert('Gõ số tiền');
+      if (typ !== 'nha' && !who) return alert('Chọn người');
+      laiSave($('lSave'), { action: 'add', unit: k, typ, amount: n, who, cat: ($('lCat') || {}).value || '', note: $('lNote').value, day: $('lDay').value,
+        cover_from: ($('lFrom') || {}).value || '', cover_n: +(($('lN') || {}).value || 1) });
+    };
+    $('sh').style.display = 'flex'; amt.focus();
+  }
+  function coverSheet(k, rid) {          // a rent row of Thu chi: which months it pays for
+    const it = ((SOT.data[k] || {}).rent.unset || []).find((x) => x.id === rid); if (!it) return;
+    $('shIn').innerHTML = `<div style="font-size:16px;font-weight:800">🏠 Tiền nhà ${money(it.amount)} trả cho mấy tháng?</div>
+      <div class="mut" style="margin-top:4px">Khoản trả ngày ${esc(it.day.slice(8, 10) + '/' + it.day.slice(5, 7) + '/' + it.day.slice(0, 4))} · ${esc(PLN[k])}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="fl">Từ tháng${monthSel('cFrom', it.day.slice(0, 7), -12, 12)}</label><label class="fl">Số tháng${nSel('cN', 1)}</label></div>
+      <div class="mut" id="cPer" style="margin-top:4px">Mỗi tháng ${money(it.amount)}</div>${shBtns('cSave')}`;
+    $('cN').onchange = () => { $('cPer').textContent = 'Mỗi tháng ' + money(Math.floor(it.amount / +$('cN').value)); };
+    $('cSave').onclick = () => laiSave($('cSave'), { action: 'cover', rid, cover_from: $('cFrom').value, cover_n: +$('cN').value });
+    $('sh').style.display = 'flex';
+  }
+  function pctSheet(k) {
+    const X = SOT.data[k], ppl = SOT.people || {};
+    $('shIn').innerHTML = `<div style="font-size:16px;font-weight:800">Tỉ lệ chia lãi · ${esc(PLN[k])}</div>
+      <label class="fl">Phần của ${esc(ppl.me || 'Tôi')} (%)<input id="pMe" inputmode="numeric" value="${X.pct_me}"></label>
+      <div class="mut" id="pHint" style="margin-top:4px">${esc(ppl.ti || 'A Tí')}: ${100 - X.pct_me}%</div>${shBtns('pSave')}`;
+    const v = () => Math.max(0, Math.min(100, +$('pMe').value || 0));
+    $('pMe').oninput = () => { $('pHint').textContent = (ppl.ti || 'A Tí') + ': ' + (100 - v()) + '%'; };
+    $('pSave').onclick = () => laiSave($('pSave'), { action: 'pct', unit: k, me: v() });
+    $('sh').style.display = 'flex';
   }
   // 📒 Sổ nộp tiền (the Thu tiền tab of /moi writes it; here it is only shown) — owner, Nov 23: "gộp chung cả link nộp tiền và chi tiêu"
   // 📒 Tất cả tháng (owner Dec 3 "hiển thị tất cả các tháng, nhìn bao quát nhất"): every month since the first deposit.
@@ -986,10 +1061,26 @@
         + `<div class="track"><div class="fill" style="width:${(v * 100 / top).toFixed(1)}%"></div></div></button>`;
     }).join('') + '</div>';
   }
+  // 📚 the Thu chi books, each on its own (owner Nov 25 "tách riêng tiền nhà … còn lại là đầu tư phát sinh" + Dec 7 "thống kê
+  // tôi đã chia ra tiền nhà riêng, đầu tư phát sinh riêng … đã bị mất"): out / in / in − out of each, for the books ticked
+  // and the period; tap = only that book (list + Thống kê), tap again = both. 🔒 Riêng tôi never on the shared link.
+  function bookTiles() {
+    const sumOf = (b) => { const xs = J.items.filter((r) => r.book === b && inPL(r));
+      return { o: xs.filter((r) => r.kind !== 'thu').reduce((a, r) => a + r.amount, 0), i: xs.filter((r) => r.kind === 'thu').reduce((a, r) => a + r.amount, 0), n: xs.length }; };
+    const tile = (b) => {
+      if (b === 'rieng' && !privOpen()) return `<button class="bt lock" onclick="Chi.pin()"><div class="bh">🔒 Riêng tôi</div><div class="bl">${J.priv && J.priv.set ? 'Đang khóa · bấm để mở bằng mã PIN' : 'Thu chi của riêng bạn · bấm để đặt mã PIN'}</div></button>`;
+      const x = sumOf(b), net = x.i - x.o;
+      return `<button class="bt${BOOK === b ? ' on' : ''}" onclick="Chi.book('${b}')" aria-pressed="${BOOK === b}"><div class="bh">${bookLbl(b)}</div><div class="bs">${esc(BK[b].sub)}</div>
+        <div class="bv"><span>Ra</span><b class="num">${money(x.o)}</b></div><div class="bv in"><span>Vào</span><b class="num">${money(x.i)}</b></div>
+        <div class="bn"><span class="mut">${b === 'nha' && net < 0 ? 'Còn phải bù' : 'Vào − ra'}</span><span class="num ${net < 0 ? 'neg' : 'pos'}">${net < 0 ? '−' : ''}${money(Math.abs(net))}</span></div></button>`;
+    };
+    return `<div class="bkh" style="margin-top:14px"><div class="h">📚 Thu chi theo sổ · ${esc(J.month === 'all' ? 'cả dự án' : monLbl(J.month).toLowerCase())}</div>${BOOK ? '<button onclick="Chi.book(null)">↩ Xem cả 2 sổ</button>' : ''}</div>
+      <div class="bks" id="bookTiles">${tile('nha')}${tile('ps')}${RO ? '' : tile('rieng')}</div>`;
+  }
   // 📒 the overview at the top (owner Dec 7): the book chosen (or the 3 added up) for the period — in, out, lãi, where from
   function drawBooks() {
     const per = J.month === 'all' ? 'cả dự án' : monLbl(J.month).toLowerCase();
-    if (PL === 'x') { $('sum').innerHTML = `<div class="ovh"><b>⚠️ Chưa rõ sổ · ${esc(per)}</b></div><div class="mut" style="line-height:1.5;margin-top:6px">Các khoản này chưa thuộc sổ nào nên chưa được tính. Bấm 🏠 Chọn căn ở từng khoản bên dưới (Thọ Nhuộm / Hàng Muối / 3 căn chung).</div>`; return; }
+    if (PL === 'x') { $('sum').innerHTML = `<div class="ovh"><b>⚠️ Chưa rõ sổ · ${esc(per)}</b></div><div class="mut" style="line-height:1.5;margin-top:6px">Các khoản này chưa thuộc sổ nào nên chưa được tính. Bấm 🏠 Chọn căn ở từng khoản bên dưới (Thọ Nhuộm / Hàng Muối / 3 căn chung).</div>` + bookTiles(); return; }
     const keys = plKeys(), FX = Object.fromEntries(keys.map((k) => [k, pfig(k)]));
     const T = keys.reduce((o, k) => { for (const f in FX[k]) o[f] = (o[f] || 0) + FX[k][f]; return o; }, {});
     const sgn = (v) => (v < 0 ? '−' : '') + money(Math.abs(v));
@@ -1003,7 +1094,7 @@
       <div class="ovp"><b>Vào</b>${T.nop || T.ck ? `<span>💵 Tiền mặt ${money(T.nop)}</span><span>💳 Chuyển khoản ${money(T.ck)}</span>` : ''}<span>➕ Thu khác ${money(T.thu)}</span></div>
       <div class="ovp"><b>Ra</b><span>🏠 Tiền nhà ${money(T.rent)}</span><span>➖ Chi khác ${money(T.chi)}</span></div>
       ${T.von || T.vay ? `<div class="ovp vn"><b>Vốn</b>${T.von ? `<span>💼 Bỏ vốn (sửa nhà, mua đồ, cọc) ${money(T.von)}</span>` : ''}${T.vay ? `<span>🤝 Nhận góp / vay / cọc khách ${money(T.vay)}</span>` : ''}<span class="mut">không tính vào lãi</span></div>` : ''}</details>`;
-    $('sum').innerHTML = h;
+    $('sum').innerHTML = h + bookTiles();
   }
   // 📋 the book by hạng mục: what went out, what came in, and the balance (tap a line = only those items)
   function ledger(items) {
@@ -1412,6 +1503,8 @@
   }
   window.Chi = {
     load, pick, share, tab, edit, add, nopEdit,
+    lai: laiSheet, cover: coverSheet, pct: pctSheet,
+    vonDel: async (id) => { if (!confirm('Xóa khoản này? (sổ vẫn giữ lịch sử)')) return; const j = await post('/api/sotien', { action: 'del', id }); if (!j.success) alert('Chưa xóa được'); load(month); },
     place: (k) => {
       if (k === 'x') PX = true;
       else if (!k) { PX = false; PS = new Set(PKEYS); }

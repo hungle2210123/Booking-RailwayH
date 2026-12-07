@@ -475,7 +475,7 @@ _p21_so_mua — 🛒 Sổ mua đồ homestay (owner Dec 6 2026: "thêm cái sổ
 - app_parts/p21_so_mua.py:118 `so_mua_pic_up` ← `/api/somua/pic` POST — A picture (product, bill, warranty, business card) — the page shrinks it to ≤1600px JPEG first.
 - app_parts/p21_so_mua.py:136 `so_mua_pic` ← `/api/somua/pic/<pid>`
 
-## app_parts/p22_so_tien.py (368 lines)
+## app_parts/p22_so_tien.py (372 lines)
 _p22_so_tien — 💼 Lãi lỗ & chia tiền, part of 📒 Sổ nộp tiền (owner Dec 6 2026: "trong phần nộp tiền làm thêm phần trả tiền_
 - app_parts/p22_so_tien.py:32 `_st_ensure`
 - app_parts/p22_so_tien.py:69 `st_add_receipt` — A thu / chi / tiền nhà typed in the book → a Thu chi row (căn = the place) + its rent months → its id.
@@ -488,8 +488,8 @@ _p22_so_tien — 💼 Lãi lỗ & chia tiền, part of 📒 Sổ nộp tiền (o
 - app_parts/p22_so_tien.py:155 `st_compute` — The whole book, pure (tests feed it rows). dep_rows = p15 _dep_book rows; receipts = (id, kind, cat, amount, a
 - app_parts/p22_so_tien.py:256 `so_tien_data`
 - app_parts/p22_so_tien.py:283 `_st_month_ok`
-- app_parts/p22_so_tien.py:288 `so_tien_page` ← `/so-tien`
-- app_parts/p22_so_tien.py:293 `so_tien_api` ← `/api/sotien` GET,POST — GET → the whole book. POST {action: add (unit, typ, amount, cat, who, note, day, cover_from, cover_n) | del (i
+- app_parts/p22_so_tien.py:288 `so_tien_page` ← `/so-tien` — Dec 7 (owner: "phần Sổ thu chi này không cần thiết, xóa đi vì đã gộp chung với Sổ nộp tiền"): the page is gone
+- app_parts/p22_so_tien.py:297 `so_tien_api` ← `/api/sotien` GET,POST — GET → the whole book. POST {action: add (unit, typ, amount, cat, who, note, day, cover_from, cover_n) | del (i
 
 ## core/__init__.py (3 lines)
 
@@ -772,14 +772,14 @@ _p22_so_tien — 💼 Lãi lỗ & chia tiền, part of 📒 Sổ nộp tiền (o
 
 # Templates (inline JS functions)
 
-## templates/chi.html (1476 lines)
-- templates/chi.html: 507 `desk` · 548 `det` · 571 `catColor` · 576 `sumBy` · 581 `donut` · 593 `legend` · 597 `dayChart` · 639 `groups`
-- templates/chi.html: 649 `drawGroups` · 674 `drawStat` · 713 `tab` · 726 `pfig` · 737 `potView` · 749 `drawPlaces` · 764 `drawLai` · 799 `nopCkAll`
-- templates/chi.html: 808 `nopEvery` · 825 `nopStrip` · 829 `nopAllView` · 868 `drawNop` · 876 `drawNopIn` · 970 `view` · 977 `breakdown` · 990 `drawBooks`
-- templates/chi.html: 1009 `ledger` · 1020 `draw` · 1075 `load` · 1105 `photoField` · 1115 `usePhoto` · 1121 `pasteClip` · 1138 `photoWire` · 1146 `shrink`
-- templates/chi.html: 1156 `form` · 1161 `bookField` · 1168 `pinInline` · 1189 `bookWire` · 1198 `kindField` · 1204 `catField` · 1209 `kindWire` · 1219 `add`
-- templates/chi.html: 1259 `nopEdit` · 1282 `edit` · 1319 `pick` · 1336 `save` · 1343 `pinSheet` · 1378 `share` · 1391 `copy` · 1395 `drawBot`
-- templates/chi.html: 1410 `post`
+## templates/chi.html (1569 lines)
+- templates/chi.html: 512 `desk` · 553 `det` · 576 `catColor` · 581 `sumBy` · 586 `donut` · 598 `legend` · 602 `dayChart` · 644 `groups`
+- templates/chi.html: 654 `drawGroups` · 679 `drawStat` · 718 `tab` · 731 `pfig` · 742 `potView` · 754 `drawPlaces` · 769 `drawLai` · 808 `laiSave`
+- templates/chi.html: 815 `vonList` · 821 `laiSheet` · 849 `coverSheet` · 859 `pctSheet` · 874 `nopCkAll` · 883 `nopEvery` · 900 `nopStrip` · 904 `nopAllView`
+- templates/chi.html: 943 `drawNop` · 951 `drawNopIn` · 1045 `view` · 1052 `breakdown` · 1067 `bookTiles` · 1081 `drawBooks` · 1100 `ledger` · 1111 `draw`
+- templates/chi.html: 1166 `load` · 1196 `photoField` · 1206 `usePhoto` · 1212 `pasteClip` · 1229 `photoWire` · 1237 `shrink` · 1247 `form` · 1252 `bookField`
+- templates/chi.html: 1259 `pinInline` · 1280 `bookWire` · 1289 `kindField` · 1295 `catField` · 1300 `kindWire` · 1310 `add` · 1350 `nopEdit` · 1373 `edit`
+- templates/chi.html: 1410 `pick` · 1427 `save` · 1434 `pinSheet` · 1469 `share` · 1482 `copy` · 1486 `drawBot` · 1501 `post`
 
 ## templates/desk.html (1480 lines)
 - templates/desk.html: 254 `shotErr` · 344 `load` · 357 `loadRev` · 370 `needRev` · 388 `D.tab` · 389 `D.set` · 390 `D.q` · 391 `Mai.onDone`
@@ -839,9 +839,4 @@ _p22_so_tien — 💼 Lãi lỗ & chia tiền, part of 📒 Sổ nộp tiền (o
 - templates/so_mua_do.html: 207 `renderSellers` · 212 `render` · 215 `open` · 221 `close` · 222 `picsHtml` · 223 `drawForm` · 249 `readForm` · 255 `calc`
 - templates/so_mua_do.html: 256 `save` · 267 `fail` · 268 `del` · 272 `shrink` · 275 `upload` · 280 `tick` · 286 `newProject` · 292 `saveProject`
 - templates/so_mua_do.html: 302 `listText` · 306 `exportCsv` · 348 `boot`
-
-## templates/so_tien.html (351 lines)
-- templates/so_tien.html: 106 `toast` · 107 `api` · 111 `load` · 121 `rentStatus` · 129 `render` · 140 `allView` · 156 `unplacedCard` · 163 `cumLine`
-- templates/so_tien.html: 167 `unitView` · 240 `sheet` · 243 `addOpen` · 249 `drawForm` · 265 `readForm` · 270 `save` · 283 `coverOpen` · 288 `drawCover`
-- templates/so_tien.html: 296 `pctOpen`
 

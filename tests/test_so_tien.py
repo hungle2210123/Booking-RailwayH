@@ -77,11 +77,20 @@ def test_month_profit_payback_then_split(app_module):
 
 
 def test_page_script_and_links(client):
+    """Dec 7 (owner: "Sổ thu chi này không cần thiết, xóa đi vì đã gộp chung" + "thống kê tôi đã chia ra tiền nhà riêng,
+    đầu tư phát sinh riêng … đã bị mất"): /so-tien is gone (old links → that book's Lãi & chia), its buttons live in
+    Nộp & Chi, and the 🏠 Tiền nhà / 🔨 Đầu tư phát sinh tiles are back under the overview."""
     import re, shutil, subprocess, tempfile, os
-    html = client.get('/so-tien').get_data(as_text=True)
-    assert 'Sổ thu chi · 3 nơi' in html and 'noindex' in html and '{% raw' not in html
+    r = client.get('/so-tien?u=tn')
+    assert r.status_code == 302 and r.headers['Location'].endswith('/chi-tieu?pl=tn#lai')
+    assert client.get('/so-tien').headers['Location'].endswith('/chi-tieu#lai')
     assert '/chi-tieu?pl=' in client.get('/moi').get_data(as_text=True)         # the 3 rows open Nộp & Chi on that book
-    assert '/so-tien' in client.get('/may-tinh').get_data(as_text=True)
+    assert '/so-tien' not in client.get('/may-tinh').get_data(as_text=True)
+    html = client.get('/chi-tieu').get_data(as_text=True)
+    assert 'href="/so-tien' not in html
+    assert '$(\'sum\').innerHTML = h + bookTiles()' in html and "tile('nha')}${tile('ps')}" in html
+    for btn in ("Chi.lai('${k}', 'nha')", "Chi.lai('${k}', 'von')", "Chi.lai('${k}', 'rut')", 'Chi.cover(', 'Chi.pct(', 'Chi.vonDel('):
+        assert btn in html, btn
     node = shutil.which('node')
     if not node:
         pytest.skip('node not installed')

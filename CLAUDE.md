@@ -22,7 +22,8 @@ https://web-production-8f671.up.railway.app — **push straight to main** ("git 
   one secret link per book (`dd_books`), owner's list of books /so-diem-danh, Excel = her old sheet's layout (`docs/diem_danh.md`).
   p21 **/so-mua-do** = 🛒 Sổ mua đồ homestay (owner page; moved in Dec 6 from a claude.ai artifact — the web is its home now):
   `sm_docs` JSONB documents projects/items/sellers + `sm_pics` (`docs/so_mua_do.md`).
-  p22 **/so-tien** = 📒 Sổ thu chi · 3 nơi (1 Thọ Nhuộm · 2 Hàng Muối · 3 căn chung), opened from the Sổ nộp tiền card:
+  p22 = 📒 the 3 books' money (1 Thọ Nhuộm · 2 Hàng Muối · 3 căn chung) — **the /so-tien page was REMOVED Dec 7** (owner: "không
+  cần thiết, đã gộp") → it redirects to /chi-tieu#lai; only `/api/sotien` stays (Nộp & Chi 🤝 Lãi & chia + /moi card):
   per place money received − rent (when paid) − costs, vốn paid back first, then 60/40; Nộp & Chi (/chi-tieu) has the same
   3 books (place bar + 🤝 Lãi & chia tab); ONE ledger = Thu chi rows (chi_receipts), so_tien = vốn góp / rút only;
   owner / A Tí for Thọ Nhuộm + Hàng Muối (`so_tien`, `so_tien_cover`; `docs/so_tien.md`).
