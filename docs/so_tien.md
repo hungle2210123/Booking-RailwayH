@@ -32,6 +32,16 @@ Owner's answers (Dec 6): **6/4 for Thọ Nhuộm + Hàng Muối**, 3 căn chung 
   **🤝 Lãi & chia** (owner only, `drawLai`, data `/api/sotien`): the month (or "📊 Cả dự án" = every month added up),
   "Từ đầu đến nay" line, rent state, payback, split table, buttons to /so-tien?u=…#ghi / #nha / #rut. ➕ Thêm khoản preselects
   the căn of the place. `/api/chi/list` items carry `place` (no căn + made before `ST_LEGACY_END` = hm). /moi rows → `/chi-tieu?pl=<k>#lai`.
+- **Dec 7 cleanup (owner: "số tiền nộp tiền của từng trang cũng phải tách ra · bấm Cả 3 sổ mới gộp · rối, lặp, chưa logic")**
+  /chi-tieu order: place bar (`#places`, "Lãi X" of the period for everyone) → period chips (a month / 📊 Cả dự án = the ONE
+  "all") → **overview** `#sum` (`drawBooks` = the book's Tiền vào / Tiền ra / Lãi + Vào: tiền mặt · CK · thu khác, Ra: tiền nhà ·
+  chi khác; Cả 3 sổ = a 3-row table, tap = that book; "Vốn" line = bỏ vốn / nhận góp-vay, not in lãi) → tabs. `pfig(k)` = pot
+  money (D.rows / D.all_rows) + Thu chi rows by `mt` (server rule `st_item_type`, each /api/chi/list item) — test
+  `test_overview_and_books_agree` proves it equals /api/sotien for every place. Thu chi tab: book chips (Tất cả · 🏠 Tiền nhà ·
+  🔨 Phát sinh · 🔒 Riêng tôi) + one figures line (the old book tiles and the 📒 Sổ nộp tiền tile are gone). Nộp tiền tab:
+  `drawNop` swaps `D` for `potView(D, PL)` while drawing (every total, table, chart, list = that pot; per-pot columns only
+  with 2 pots); seg = 📒 period · 💵 Chỉ tiền mặt · 💳 Chỉ chuyển khoản (`?pot=` on /api/moi/deposits ck/nop, transfer
+  counts `n_tn`/`n_chung`); tapping a pot in Cả 3 = choosing that book. 🤝 Lãi & chia: no second copy of vào/ra.
 - **ONE ledger**: thu / chi / tiền nhà typed in /so-tien are written as Thu chi rows (`st_add_receipt`: căn = the place,
   sender 'Sổ thu chi', rent months in `so_tien_cover`) so Nộp & Chi, the bot's rows and the books always agree; `so_tien`
   keeps only vốn góp + rút. Older so_tien thu/chi/nha rows were moved once by `_st_ensure` (claimed with an UPDATE first —

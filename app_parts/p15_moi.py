@@ -1265,13 +1265,14 @@ def moi_deposits():
                                  {'p': d['pot'], 'a': amount, 'n': str(d.get('note') or '').strip()[:200], 't': at}).scalar()
         _xdb.session.commit()
         return jsonify({'success': True, 'id': i})
+    one = request.args.get('pot') if request.args.get('pot') in pots else ''   # 📒 one book's pot only (Nộp & Chi, Dec 7)
     if request.args.get('ck'):          # 💳 only the transfers, whole history (static/js/ck_history.js)
-        return jsonify({'success': True, 'ck_rows': _dep_ck_rows(_xdb)})
+        return jsonify({'success': True, 'ck_rows': [r for r in _dep_ck_rows(_xdb) if not one or r['pot'] == one]})
     if request.args.get('nop'):         # 💵 only the money handed in, no transfers (owner Dec 4) — same shape, same view
         names = {k: n for k, n, _ in DEPOSIT_POTS}
         return jsonify({'success': True, 'ck_rows': [
             {'guest': names.get(r['pot'], r['pot']), 'day': r['day'], 'pot': r['pot'], 'amount': r['amount'],
-             'time': r['at'][:5], 'place': r['note']} for r in _dep_book(_xdb) if not r['ck']]})
+             'time': r['at'][:5], 'place': r['note']} for r in _dep_book(_xdb) if not r['ck'] and (not one or r['pot'] == one)]})
     month = request.args.get('month') or now.strftime('%Y-%m')
     try:
         start = datetime.strptime(month[:7] + '-01', '%Y-%m-%d')
@@ -1307,8 +1308,9 @@ def moi_deposits():
                                            AND COALESCE(booking_status, '') NOT IN ('cancelled', 'deleted') GROUP BY 1, 2""")).fetchall()
     ck_months = {}
     for mm, is_tn, amt, n in cka:
-        x = ck_months.setdefault(mm, {'tn': 0, 'chung': 0, 'n': 0})
-        x['tn' if is_tn else 'chung'] += int(amt or 0); x['n'] += int(n)
+        x = ck_months.setdefault(mm, {'tn': 0, 'chung': 0, 'n': 0, 'n_tn': 0, 'n_chung': 0})
+        k = 'tn' if is_tn else 'chung'
+        x[k] += int(amt or 0); x['n'] += int(n); x['n_' + k] += int(n)
     return jsonify({'success': True, 'month': start.strftime('%Y-%m'), 'today': now.strftime('%Y-%m-%d'), 'all': allm[::-1],
                     'all_rows': book[:3000],
                     'pots': [{'key': k, 'name': n, 'sub': s, 'total': sum(r['amount'] for r in rows if r['pot'] == k),

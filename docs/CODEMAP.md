@@ -206,7 +206,7 @@ _p12_sync_crawl_duplicates — sync services, crawl admin bookings, bulk save, d
 - app_parts/p13_misc_railway.py:1087 `extract_meter_data_with_openrouter` — Extract electricity meter data using various free models via OpenRouter API
 - app_parts/p13_misc_railway.py:1198 `extract_meter_data_with_multi_api` — Extract electricity meter data using multiple APIs with automatic fallback
 
-## app_parts/p15_moi.py (1378 lines)
+## app_parts/p15_moi.py (1380 lines)
 _p15_moi — /moi: the new phone-first app (owner, Oct 26), built from the approved mockup. Runs NEXT TO the old pages_
 - app_parts/p15_moi.py:12 `_moi_ensure` — bookings.room_no (room 1..N inside the placed apartment) — added once per process.
 - app_parts/p15_moi.py:37 `_moi_apartments` — Active apartments with short name, colour (index among ALL apartments, like the calendar) and room count.
@@ -254,10 +254,10 @@ _p15_moi — /moi: the new phone-first app (owner, Oct 26), built from the appro
 - app_parts/p15_moi.py:1154 `moi_pay_msg` ← `/api/moi/pay_msg/<booking_id>` GET,POST — GET → {wa, ask, remind} filled in for this guest. POST {kind} → remember that the message was opened (journey 
 - app_parts/p15_moi.py:1195 `_dep_ensure`
 - app_parts/p15_moi.py:1214 `moi_deposits` ← `/api/moi/deposits` GET,POST — GET ?month=YYYY-MM → that month's rows + total per pot + the last 6 months' totals.
-- app_parts/p15_moi.py:1325 `_dep_book` — 📒 Every entry of the book, newest first = cash deposits + 💳 guests who paid into Thảo Lê's account (collector
-- app_parts/p15_moi.py:1351 `_dep_ck_rows` — 💳 Guests paid into Thảo Lê's account (collector THAO LE), check-in from `since`, newest first.
-- app_parts/p15_moi.py:1364 `_dep_log` — Copy the row as it is NOW into cash_deposit_log before it is changed / deleted (same transaction).
-- app_parts/p15_moi.py:1371 `_dep_log_list`
+- app_parts/p15_moi.py:1327 `_dep_book` — 📒 Every entry of the book, newest first = cash deposits + 💳 guests who paid into Thảo Lê's account (collector
+- app_parts/p15_moi.py:1353 `_dep_ck_rows` — 💳 Guests paid into Thảo Lê's account (collector THAO LE), check-in from `since`, newest first.
+- app_parts/p15_moi.py:1366 `_dep_log` — Copy the row as it is NOW into cash_deposit_log before it is changed / deleted (same transaction).
+- app_parts/p15_moi.py:1373 `_dep_log_list`
 
 ## app_parts/p16_staff.py (1018 lines)
 _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bot (p15_moi zbot_*) in plain words._
@@ -363,7 +363,7 @@ _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận �
 - app_parts/p17_mail.py:1159 `moi_mai` ← `/api/moi/mai` GET,POST — POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is.
 - app_parts/p17_mail.py:1183 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
 
-## app_parts/p18_chi.py (1097 lines)
+## app_parts/p18_chi.py (1103 lines)
 _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zalo "Chi tiêu" (owner, Nov 22 2026:_
 - app_parts/p18_chi.py:20 `_chi_ensure`
 - app_parts/p18_chi.py:48 `_chi_token`
@@ -407,14 +407,15 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - app_parts/p18_chi.py:774 `chi_pin_check` — The 🔒 PIN typed for one action (✏️ Sửa a Sổ nộp tiền row, owner Nov 27) → None if right, else the error text.
 - app_parts/p18_chi.py:792 `chi_pin` ← `/api/chi/pin` POST — {action: status | set (first time, or a new PIN from an unlocked device) | open | lock | forgot | reset}.
 - app_parts/p18_chi.py:851 `_chi_row_private`
-- app_parts/p18_chi.py:856 `chi_list` ← `/api/chi/list`
-- app_parts/p18_chi.py:903 `chi_img` ← `/api/chi/img/<int:rid>`
-- app_parts/p18_chi.py:915 `chi_delete` ← `/api/chi/delete` POST
-- app_parts/p18_chi.py:927 `chi_set` ← `/api/chi/set` POST — One tap on /chi-tieu: {id, apt} (one of CHI_APTS or '') or {id, payer} (any name, '' = not known).
-- app_parts/p18_chi.py:983 `_chi_upload` — The picture sent from /chi-tieu (multipart 'image') → (bytes, mime) or (None, error).
-- app_parts/p18_chi.py:997 `chi_add` ← `/api/chi/add` POST — ➕ Thêm khoản on /chi-tieu (owner, Nov 24: "một nút nữa để ghi nội dung và thêm hình ảnh chuyển khoản"):
-- app_parts/p18_chi.py:1033 `chi_photo` ← `/api/chi/photo/<int:rid>` POST — ✏️ Sửa → 📎 add / change the transfer picture of one item (multipart 'image'; remove=1 takes it away).
-- app_parts/p18_chi.py:1052 `chi_bot` ← `/api/chi/bot` POST — token (getMe → setWebhook) · open (30 min: new people may connect) · remove a chat · off.
+- app_parts/p18_chi.py:855 `_chi_pm` — place (tn / hm / chung, '' = chưa rõ) + mt (thu / chi / nha / von / vay, p22 st_item_type) of a chi_list row.
+- app_parts/p18_chi.py:862 `chi_list` ← `/api/chi/list`
+- app_parts/p18_chi.py:909 `chi_img` ← `/api/chi/img/<int:rid>`
+- app_parts/p18_chi.py:921 `chi_delete` ← `/api/chi/delete` POST
+- app_parts/p18_chi.py:933 `chi_set` ← `/api/chi/set` POST — One tap on /chi-tieu: {id, apt} (one of CHI_APTS or '') or {id, payer} (any name, '' = not known).
+- app_parts/p18_chi.py:989 `_chi_upload` — The picture sent from /chi-tieu (multipart 'image') → (bytes, mime) or (None, error).
+- app_parts/p18_chi.py:1003 `chi_add` ← `/api/chi/add` POST — ➕ Thêm khoản on /chi-tieu (owner, Nov 24: "một nút nữa để ghi nội dung và thêm hình ảnh chuyển khoản"):
+- app_parts/p18_chi.py:1039 `chi_photo` ← `/api/chi/photo/<int:rid>` POST — ✏️ Sửa → 📎 add / change the transfer picture of one item (multipart 'image'; remove=1 takes it away).
+- app_parts/p18_chi.py:1058 `chi_bot` ← `/api/chi/bot` POST — token (getMe → setWebhook) · open (30 min: new people may connect) · remove a chat · off.
 
 ## app_parts/p19_diem_danh.py (623 lines)
 _p19_diem_danh — 📋 Điểm danh lớp học (owner, Dec 5 2026: "file điểm danh [Google Sheet 'Class Attendance_Cô Linh'] quá_
@@ -473,20 +474,21 @@ _p21_so_mua — 🛒 Sổ mua đồ homestay (owner Dec 6 2026: "thêm cái sổ
 - app_parts/p21_so_mua.py:118 `so_mua_pic_up` ← `/api/somua/pic` POST — A picture (product, bill, warranty, business card) — the page shrinks it to ≤1600px JPEG first.
 - app_parts/p21_so_mua.py:136 `so_mua_pic` ← `/api/somua/pic/<pid>`
 
-## app_parts/p22_so_tien.py (359 lines)
+## app_parts/p22_so_tien.py (368 lines)
 _p22_so_tien — 💼 Lãi lỗ & chia tiền, part of 📒 Sổ nộp tiền (owner Dec 6 2026: "trong phần nộp tiền làm thêm phần trả tiền_
 - app_parts/p22_so_tien.py:32 `_st_ensure`
 - app_parts/p22_so_tien.py:69 `st_add_receipt` — A thu / chi / tiền nhà typed in the book → a Thu chi row (căn = the place) + its rent months → its id.
 - app_parts/p22_so_tien.py:88 `st_unit_of_apt` — The book of a Thu chi row's căn; None = not known (no căn / 'Chung') → listed as "chưa rõ sổ", not counted.
 - app_parts/p22_so_tien.py:103 `st_rent_words` — Rent months said in the words (owner Dec 6: voice to the Zalo bot) → (first month, number of months) or None.
 - app_parts/p22_so_tien.py:121 `st_receipt_type` — What a Thu chi row is in this book: thu / chi / nha / von, or None (a loan, a tenant's deposit … not income).
-- app_parts/p22_so_tien.py:131 `_st_month_add`
-- app_parts/p22_so_tien.py:136 `st_spread` — {month: part} — rent paid for n months from `start` (YYYY-MM), whole đồng, the last month takes the rest.
-- app_parts/p22_so_tien.py:145 `st_compute` — The whole book, pure (tests feed it rows). dep_rows = p15 _dep_book rows; receipts = (id, kind, cat, amount, a
-- app_parts/p22_so_tien.py:247 `so_tien_data`
-- app_parts/p22_so_tien.py:274 `_st_month_ok`
-- app_parts/p22_so_tien.py:279 `so_tien_page` ← `/so-tien`
-- app_parts/p22_so_tien.py:284 `so_tien_api` ← `/api/sotien` GET,POST — GET → the whole book. POST {action: add (unit, typ, amount, cat, who, note, day, cover_from, cover_n) | del (i
+- app_parts/p22_so_tien.py:131 `st_item_type` — thu / chi / nha / von, or 'vay' (money in that is not income: loans, góp vốn, a tenant's deposit) — the one ru
+- app_parts/p22_so_tien.py:141 `_st_month_add`
+- app_parts/p22_so_tien.py:146 `st_spread` — {month: part} — rent paid for n months from `start` (YYYY-MM), whole đồng, the last month takes the rest.
+- app_parts/p22_so_tien.py:155 `st_compute` — The whole book, pure (tests feed it rows). dep_rows = p15 _dep_book rows; receipts = (id, kind, cat, amount, a
+- app_parts/p22_so_tien.py:256 `so_tien_data`
+- app_parts/p22_so_tien.py:283 `_st_month_ok`
+- app_parts/p22_so_tien.py:288 `so_tien_page` ← `/so-tien`
+- app_parts/p22_so_tien.py:293 `so_tien_api` ← `/api/sotien` GET,POST — GET → the whole book. POST {action: add (unit, typ, amount, cat, who, note, day, cover_from, cover_n) | del (i
 
 ## core/__init__.py (3 lines)
 
@@ -769,13 +771,14 @@ _p22_so_tien — 💼 Lãi lỗ & chia tiền, part of 📒 Sổ nộp tiền (o
 
 # Templates (inline JS functions)
 
-## templates/chi.html (1400 lines)
-- templates/chi.html: 467 `desk` · 508 `det` · 531 `catColor` · 536 `sumBy` · 541 `donut` · 553 `legend` · 557 `dayChart` · 599 `groups`
-- templates/chi.html: 609 `drawGroups` · 634 `drawStat` · 673 `tab` · 683 `drawPlaces` · 699 `drawLai` · 737 `nopCkAll` · 746 `nopEvery` · 763 `nopStrip`
-- templates/chi.html: 767 `nopAllView` · 806 `drawNop` · 902 `view` · 909 `breakdown` · 922 `drawBooks` · 940 `ledger` · 951 `draw` · 1007 `load`
-- templates/chi.html: 1037 `photoField` · 1047 `usePhoto` · 1053 `pasteClip` · 1070 `photoWire` · 1078 `shrink` · 1088 `form` · 1093 `bookField` · 1100 `pinInline`
-- templates/chi.html: 1121 `bookWire` · 1130 `kindField` · 1136 `catField` · 1141 `kindWire` · 1151 `add` · 1191 `nopEdit` · 1214 `edit` · 1251 `pick`
-- templates/chi.html: 1268 `save` · 1275 `pinSheet` · 1310 `share` · 1323 `copy` · 1327 `drawBot` · 1342 `post`
+## templates/chi.html (1436 lines)
+- templates/chi.html: 481 `desk` · 522 `det` · 545 `catColor` · 550 `sumBy` · 555 `donut` · 567 `legend` · 571 `dayChart` · 613 `groups`
+- templates/chi.html: 623 `drawGroups` · 648 `drawStat` · 687 `tab` · 700 `pfig` · 711 `potView` · 723 `drawPlaces` · 736 `drawLai` · 771 `nopCkAll`
+- templates/chi.html: 780 `nopEvery` · 797 `nopStrip` · 801 `nopAllView` · 840 `drawNop` · 847 `drawNopIn` · 941 `view` · 948 `breakdown` · 961 `drawBooks`
+- templates/chi.html: 979 `ledger` · 990 `draw` · 1043 `load` · 1073 `photoField` · 1083 `usePhoto` · 1089 `pasteClip` · 1106 `photoWire` · 1114 `shrink`
+- templates/chi.html: 1124 `form` · 1129 `bookField` · 1136 `pinInline` · 1157 `bookWire` · 1166 `kindField` · 1172 `catField` · 1177 `kindWire` · 1187 `add`
+- templates/chi.html: 1227 `nopEdit` · 1250 `edit` · 1287 `pick` · 1304 `save` · 1311 `pinSheet` · 1346 `share` · 1359 `copy` · 1363 `drawBot`
+- templates/chi.html: 1378 `post`
 
 ## templates/desk.html (1480 lines)
 - templates/desk.html: 254 `shotErr` · 344 `load` · 357 `loadRev` · 370 `needRev` · 388 `D.tab` · 389 `D.set` · 390 `D.q` · 391 `Mai.onDone`

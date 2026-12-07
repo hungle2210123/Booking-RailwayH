@@ -175,3 +175,25 @@ def test_nop_chi_has_the_3_books(client, db):
             assert r.returncode == 0, f'script #{i}: {r.stderr[:400]}'
         finally:
             os.unlink(f.name)
+
+
+def test_overview_and_books_agree(client):
+    """Owner Dec 7 ("rối, lặp, chưa logic"): the Nộp & Chi overview (pot money + Thu chi rows by `mt`, same as the page's
+    pfig) gives EXACTLY the books' numbers (/api/sotien) for every place, from the start; one pot's deposits only on ?pot=."""
+    items = client.get('/api/chi/list?month=all').get_json()['items']
+    assert all(r['mt'] in ('thu', 'chi', 'nha', 'von', 'vay') for r in items)
+    dep = client.get('/api/moi/deposits').get_json()
+    books = client.get('/api/sotien').get_json()['data']
+    for k in ('tn', 'hm', 'chung'):
+        R = [r for r in items if r['book'] != 'rieng' and r['place'] == k]
+        s2 = lambda t: sum(r['amount'] for r in R if r['mt'] == t)
+        pot = [r for r in dep.get('all_rows', []) if r['pot'] == k]
+        vao = sum(r['amount'] for r in pot) + s2('thu')
+        ra = s2('nha') + s2('chi')
+        assert vao == sum(m['vao'] for m in books[k]['months']), k
+        assert ra == sum(m['ra'] for m in books[k]['months']), k
+    for v in ('ck', 'nop'):
+        rows = client.get(f'/api/moi/deposits?{v}=1&pot=tn').get_json()['ck_rows']
+        assert rows and all(r['pot'] == 'tn' for r in rows), v
+    tm = dep.get('transfer_months') or {}
+    assert all(x['n'] == x['n_tn'] + x['n_chung'] for x in tm.values())

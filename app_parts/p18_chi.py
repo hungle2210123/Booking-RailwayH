@@ -852,6 +852,12 @@ def _chi_row_private(_xdb, rid):
     return (_xdb.session.execute(text("SELECT book FROM chi_receipts WHERE id = :i"), {'i': rid}).scalar() or '') == 'rieng'
 
 
+def _chi_pm(r):
+    """place (tn / hm / chung, '' = chưa rõ) + mt (thu / chi / nha / von / vay, p22 st_item_type) of a chi_list row."""
+    place = 'hm' if r[13] else (st_unit_of_apt(r[8]) or '')
+    return {'place': place, 'mt': st_item_type('thu' if r[10] == 'thu' else 'chi', r[11] or '', place or None)}
+
+
 @app.route('/api/chi/list')
 def chi_list():
     from core.models import db as _xdb
@@ -884,7 +890,7 @@ def chi_list():
                                'book': r[12] if r[12] in CHI_BOOKS else 'ps',
                                # 📒 the place book (p22, owner Dec 6 "Nộp & Chi cũng phải có 3 phần tách riêng"): tn / hm / chung,
                                # '' = chưa rõ (old rows with no căn = Hàng Muối, the project this page was made for)
-                               'place': 'hm' if r[13] else (st_unit_of_apt(r[8]) or '')} for r in rows],
+                               **_chi_pm(r)} for r in rows],
                     'cats': {'chi': CHI_CATS, 'thu': THU_CATS},
                     'bcats': {k: v for k, v in CHI_BOOK_CATS.items() if k != 'rieng' or priv},
                     'priv': {'set': bool(_zbot_get(_xdb, 'chi_pin')), 'open': priv} if not viewer else None,

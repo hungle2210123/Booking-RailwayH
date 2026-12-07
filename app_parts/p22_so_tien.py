@@ -128,6 +128,16 @@ def st_receipt_type(kind, cat):
     return 'von' if cat in _RC_VON else 'chi'
 
 
+def st_item_type(kind, cat, unit):
+    """thu / chi / nha / von, or 'vay' (money in that is not income: loans, góp vốn, a tenant's deposit) — the one rule
+    used by the books (st_compute) and by Nộp & Chi (each /api/chi/list item's `mt`). Set-up hạng mục are vốn only for
+    Hàng Muối; for a running place they are a cost of the month (cọc nhà / môi giới stay vốn)."""
+    typ = st_receipt_type(kind, cat) or 'vay'
+    if typ == 'von' and unit != 'hm' and (cat or '') not in ('Cọc nhà', 'Môi giới'):
+        typ = 'chi'
+    return typ
+
+
 def _st_month_add(m, n):
     y, mo = int(m[:4]), int(m[5:7]) - 1 + n
     return f'{y + mo // 12:04d}-{mo % 12 + 1:02d}'
@@ -155,11 +165,10 @@ def st_compute(dep_rows, receipts, entries, covers, pct, today):
                                          'amount': r['amount'], 'day': r.get('day') or r['month'] + '-01',
                                          'note': (r.get('note') or '').replace('💳 ', '', 1), 'time': '' if r.get('ck') else (r.get('at') or '')[:5]})
     for (rid, kind, cat, amount, apt, payer, day, note, to_name) in receipts:     # 📒 Thu chi rows
-        typ, u, amount = st_receipt_type(kind, cat), st_unit_of_apt(apt), int(amount)
-        if not typ or not u:
+        u, amount = st_unit_of_apt(apt), int(amount)
+        typ = st_item_type(kind, cat, u) if u else 'vay'
+        if not u or typ == 'vay':
             continue
-        if typ == 'von' and u != 'hm' and cat not in ('Cọc nhà', 'Môi giới'):
-            typ = 'chi'                      # buying things for a running place = a cost of its month (owner Dec 6)
         who = 'ti' if _fold(payer or '').replace(' ', '') in ('ati', 'anhti') else 'me'
         it = {'src': 'thuchi', 'id': rid, 'typ': typ, 'cat': cat or '', 'amount': amount, 'day': day,
               'note': ' · '.join(x for x in (to_name or '', note or '') if x)[:160], 'who': who}
