@@ -160,6 +160,7 @@ def test_nop_chi_has_the_3_books(client, db):
     import re, shutil, subprocess, tempfile, os
     html = client.get('/chi-tieu').get_data(as_text=True)
     assert 'id="places"' in html and "Chi.tab('lai')" in html and 'id="pLai"' in html
+    assert 'PS.has(r.place)' in html and 'plKeys()' in html          # ☑ several books ticked at once (owner Dec 7)
     items = client.get('/api/chi/list?month=all').get_json()['items']
     assert items and all(r['place'] in ('tn', 'hm', 'chung', '') for r in items)
     old = [r for r in items if not r['apt'] and r['day'] < '2026-12-07' and r['book'] != 'rieng']

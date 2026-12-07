@@ -771,14 +771,14 @@ _p22_so_tien — 💼 Lãi lỗ & chia tiền, part of 📒 Sổ nộp tiền (o
 
 # Templates (inline JS functions)
 
-## templates/chi.html (1436 lines)
-- templates/chi.html: 481 `desk` · 522 `det` · 545 `catColor` · 550 `sumBy` · 555 `donut` · 567 `legend` · 571 `dayChart` · 613 `groups`
-- templates/chi.html: 623 `drawGroups` · 648 `drawStat` · 687 `tab` · 700 `pfig` · 711 `potView` · 723 `drawPlaces` · 736 `drawLai` · 771 `nopCkAll`
-- templates/chi.html: 780 `nopEvery` · 797 `nopStrip` · 801 `nopAllView` · 840 `drawNop` · 847 `drawNopIn` · 941 `view` · 948 `breakdown` · 961 `drawBooks`
-- templates/chi.html: 979 `ledger` · 990 `draw` · 1043 `load` · 1073 `photoField` · 1083 `usePhoto` · 1089 `pasteClip` · 1106 `photoWire` · 1114 `shrink`
-- templates/chi.html: 1124 `form` · 1129 `bookField` · 1136 `pinInline` · 1157 `bookWire` · 1166 `kindField` · 1172 `catField` · 1177 `kindWire` · 1187 `add`
-- templates/chi.html: 1227 `nopEdit` · 1250 `edit` · 1287 `pick` · 1304 `save` · 1311 `pinSheet` · 1346 `share` · 1359 `copy` · 1363 `drawBot`
-- templates/chi.html: 1378 `post`
+## templates/chi.html (1462 lines)
+- templates/chi.html: 496 `desk` · 537 `det` · 560 `catColor` · 565 `sumBy` · 570 `donut` · 582 `legend` · 586 `dayChart` · 628 `groups`
+- templates/chi.html: 638 `drawGroups` · 663 `drawStat` · 702 `tab` · 715 `pfig` · 726 `potView` · 738 `drawPlaces` · 754 `drawLai` · 789 `nopCkAll`
+- templates/chi.html: 798 `nopEvery` · 815 `nopStrip` · 819 `nopAllView` · 858 `drawNop` · 866 `drawNopIn` · 960 `view` · 967 `breakdown` · 980 `drawBooks`
+- templates/chi.html: 998 `ledger` · 1009 `draw` · 1062 `load` · 1092 `photoField` · 1102 `usePhoto` · 1108 `pasteClip` · 1125 `photoWire` · 1133 `shrink`
+- templates/chi.html: 1143 `form` · 1148 `bookField` · 1155 `pinInline` · 1176 `bookWire` · 1185 `kindField` · 1191 `catField` · 1196 `kindWire` · 1206 `add`
+- templates/chi.html: 1246 `nopEdit` · 1269 `edit` · 1306 `pick` · 1323 `save` · 1330 `pinSheet` · 1365 `share` · 1378 `copy` · 1382 `drawBot`
+- templates/chi.html: 1397 `post`
 
 ## templates/desk.html (1480 lines)
 - templates/desk.html: 254 `shotErr` · 344 `load` · 357 `loadRev` · 370 `needRev` · 388 `D.tab` · 389 `D.set` · 390 `D.q` · 391 `Mai.onDone`

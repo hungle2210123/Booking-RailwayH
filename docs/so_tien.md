@@ -42,6 +42,11 @@ Owner's answers (Dec 6): **6/4 for Thọ Nhuộm + Hàng Muối**, 3 căn chung 
   `drawNop` swaps `D` for `potView(D, PL)` while drawing (every total, table, chart, list = that pot; per-pot columns only
   with 2 pots); seg = 📒 period · 💵 Chỉ tiền mặt · 💳 Chỉ chuyển khoản (`?pot=` on /api/moi/deposits ck/nop, transfer
   counts `n_tn`/`n_chung`); tapping a pot in Cả 3 = choosing that book. 🤝 Lãi & chia: no second copy of vào/ra.
+- **☑ Several books at once (owner Dec 7: "tích chọn … chỉ xem Thọ Nhuộm, hoặc Thọ Nhuộm với căn chung")**: `PS` = the books
+  ticked, `PX` = chưa rõ; `PL` = '' (all 3) / one key / 'multi' / 'x' (`plCalc`), `plKeys()` in order, `?pl=tn,chung` +
+  localStorage `chi_pl` (`plStr`). Tap from "Cả 3" = only that book; then tap = tick / untick (one always stays); all 3 ticked
+  = Cả 3; tick box on each tile + `#plhint`. Overview / Lãi & chia = the ticked books (several → table + their total);
+  Nộp tiền = the pots of the ticked books (both → as Cả 3, one → `potView`, only Hàng Muối → the note).
 - **ONE ledger**: thu / chi / tiền nhà typed in /so-tien are written as Thu chi rows (`st_add_receipt`: căn = the place,
   sender 'Sổ thu chi', rent months in `so_tien_cover`) so Nộp & Chi, the bot's rows and the books always agree; `so_tien`
   keeps only vốn góp + rút. Older so_tien thu/chi/nha rows were moved once by `_st_ensure` (claimed with an UPDATE first —
