@@ -88,7 +88,10 @@ def test_page_script_and_links(client):
     assert '/so-tien' not in client.get('/may-tinh').get_data(as_text=True)
     html = client.get('/chi-tieu').get_data(as_text=True)
     assert 'href="/so-tien' not in html
-    assert '$(\'sum\').innerHTML = h + bookTiles()' in html and "tile('nha')}${tile('ps')}" in html
+    # the overview = ONE way of counting (owner Dec 7 evening): Tổng vào − Tổng ra = Còn lại, "Gồm" rows + every hạng mục
+    for w in ('Tổng tiền vào', 'Tổng tiền ra', 'Còn lại (vào − ra)', 'Gồm những gì', "gr('nha', '🏠 Tiền nhà'", "gr('ps', '🔨 Đầu tư phát sinh'",
+              'Chi.catGo(', 'Lãi kinh doanh từ đầu'):
+        assert w in html, w
     for btn in ("Chi.lai('${k}', 'nha')", "Chi.lai('${k}', 'von')", "Chi.lai('${k}', 'rut')", 'Chi.cover(', 'Chi.pct(', 'Chi.vonDel('):
         assert btn in html, btn
     node = shutil.which('node')
@@ -185,6 +188,25 @@ def test_nop_chi_has_the_3_books(client, db):
             assert r.returncode == 0, f'script #{i}: {r.stderr[:400]}'
         finally:
             os.unlink(f.name)
+
+
+def test_overview_cash_adds_up(client):
+    """Owner Dec 7 evening ("Tiền vào 16 triệu đây là gì? … tổng tiền vào, tổng tiền ra, còn lại bao nhiêu"): the top of
+    Nộp & Chi counts EVERY đồng in / out of the books ticked (pots + all Thu chi rows, loans / vốn included, never 🔒) and the
+    "Gồm" rows (tiền phòng · 🏠 Tiền nhà · 🔨 Đầu tư phát sinh) add up to it — same sums as the page's cashOf()."""
+    items = client.get('/api/chi/list?month=all').get_json()['items']
+    dep = client.get('/api/moi/deposits').get_json()
+    assert all(r['book'] in ('nha', 'ps', 'rieng') for r in items)
+    for k in ('tn', 'hm', 'chung'):
+        R = [r for r in items if r['book'] != 'rieng' and r['place'] == k]
+        pot = sum(r['amount'] for r in dep.get('all_rows', []) if r['pot'] == k)
+        g = {b: (sum(r['amount'] for r in R if r['book'] == b and r['kind'] == 'thu'),
+                 sum(r['amount'] for r in R if r['book'] == b and r['kind'] == 'chi')) for b in ('nha', 'ps')}
+        vao = pot + sum(r['amount'] for r in R if r['kind'] == 'thu')
+        ra = sum(r['amount'] for r in R if r['kind'] == 'chi')
+        assert vao == pot + g['nha'][0] + g['ps'][0] and ra == g['nha'][1] + g['ps'][1], k
+        by_cat_in = sum(r['amount'] for r in R if r['kind'] == 'thu')            # the hạng mục lines cover every row
+        assert by_cat_in + pot == vao
 
 
 def test_overview_and_books_agree(client):

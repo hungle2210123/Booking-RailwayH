@@ -13,6 +13,16 @@
     tap = only that book (list + 📊 Thống kê follow), "↩ Xem cả 2 sổ". These are raw Thu chi rows by `book`, so they include
     vốn / loans; the 3 big numbers above are the lãi view (pots + `mt` rule).
   Everything below about the page itself is history.
+- **Dec 7 later (owner: "Tiền vào 16 triệu đây là gì? tìm không thấy … cần khoản thu trừ cho phần chi … khó bao quát tổng
+  tiền vào, tổng tiền ra, còn lại bao nhiêu")** — the 16 tr was the lãi rule (14 tr Cọc hủy + 2 tr) while the tiles below
+  counted everything → TWO ways of counting on one screen. Now the top of /chi-tieu (`drawBooks` + `cashOf(keys)`) has ONE:
+  **Tổng tiền vào − Tổng tiền ra = Còn lại** = every đồng of the books ticked (pots nop + ck, every Thu chi row incl. loans /
+  góp / cọc / vốn; never 🔒). Several books → a row each (tap = that book). "Gồm những gì": 💵 Tiền phòng khách trả (pots, tap
+  = Nộp tiền tab) · 🏠 Tiền nhà · 🔨 Đầu tư phát sinh (tap = only that book) + Tổng — the rows add up to the totals. Folded
+  "Từng hạng mục": every hạng mục in / out, tap = `Chi.catGo(kind, cat)` → exactly those items in the Thu chi list.
+  🔒 Riêng tôi = one line under it (not counted). The book tiles are gone again (the table replaces them).
+  The business LÃI (no vốn / loans, `pfig` + /api/sotien) is only in 🤝 Lãi & chia, labelled "Lãi kinh doanh từ đầu" + a
+  line saying what is not counted. Test `test_overview_cash_adds_up`. Hàng Muối all: 435.000.000 − 425.010.000 = 9.990.000.
 
 Owner: "trong phần nộp tiền làm thêm phần trả tiền nhà … thu chi riêng Thọ Nhuộm, Hàng Muối, 3 căn chung … chia % lợi nhuận
 sau khi trừ hết chi thu, chia 6 và 4 cho tôi và A Tí" + "mọi thứ bao quát hết ở phần nộp tiền về tiền bạc".
