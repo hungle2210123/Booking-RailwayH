@@ -42,6 +42,11 @@ Extension captures the reservation box + room block (`chrome.tabs.captureVisible
 started from the toolbar popup, the right-click menu or Alt+Shift+S — an in-page button cannot capture). Saves
 `full_img` (owner) and `guest_img` (commission / IATA / internal note / Booking notices / partner box painted white)
 via `POST /api/ext/booking/screenshot`; served by `GET /api/booking_screenshot/<bid>?v=guest|full`.
+**Dec 7 (Doanh Ly 6939686583, "lại xảy ra lỗi không lấy được ảnh đặt phòng"):** the picture WAS saved (07:01:26, 2 s after
+the guest row) but the phone had asked in between → 404 → the card hid it for good ("Tải lại" reloads data, not pictures).
+`/api/moi/data` rows now carry `shot` (p15 `moi_shot_times`, seconds of updated_at; split parts use their stay's) and /moi +
+/may-tinh draw the picture only when it exists, with `&s=<shot>` in the address (new picture = new address); `shotErr`
+retries a failed load 3× (2/6/15 s) then says "Ảnh chưa tải được"; no picture = "Chưa có ảnh đặt phòng" (never a hidden box).
 `static/js/booking_card.js` (`HotelCard.open`) shows the guest version and shares it via the phone share sheet
 (wa.me cannot carry images); falls back to a drawn confirmation card when no screenshot exists.
 Auto mode is ALWAYS ON (owner decision, Oct 2026): `<all_urls>` is a required host permission so the capture can run

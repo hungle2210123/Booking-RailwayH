@@ -83,6 +83,25 @@ def desk_page():
     return resp
 
 
+def moi_shot_times(_xdb, bids):
+    """{booking_id: seconds of the saved Booking picture} — owner Dec 7 (Doanh Ly 6939686583: "lại xảy ra lỗi không lấy được
+    ảnh đặt phòng"): the guest row came 2 s before its picture; the phone asked for the picture in between, got 404 and
+    hid it for good ("Tải lại" only reloads the data). The pages now draw the picture only when it exists, with this time
+    in its address → a new picture = a new address = fetched again."""
+    if not bids:
+        return {}
+    try:
+        _ensure_shot_table()
+        ids = sorted({str(b) for b in bids} | {re.sub(r'-p\d+$', '', str(b)) for b in bids})
+        return {r[0]: int(r[1]) for r in _xdb.session.execute(text("""SELECT booking_id,
+            EXTRACT(EPOCH FROM COALESCE(updated_at, created_at))::bigint FROM booking_screenshots
+            WHERE booking_id = ANY(:ids)"""), {'ids': ids})}
+    except Exception as e:
+        _xdb.session.rollback()
+        print(f'⚠️ moi_shot_times: {e}')
+        return {}
+
+
 @app.route('/api/moi/data')
 def moi_data():
     """Everything /moi shows: apartments, journey steps and every booking that touches [today − 10 days, today + 21 days)
@@ -127,6 +146,7 @@ def moi_data():
     apts = _moi_apartments(_xdb)
     apt_ids = {a['id'] for a in apts}
     dayuse = set(_zbot_get(_xdb, 'dayuse', []) or [])   # ☀ guests who only used the room during the day (owner, Nov 7)
+    shots = moi_shot_times(_xdb, [r[0] for r in rows])
     out = []
     for r in rows:
         bid, ci, co = r[0], r[2], r[3]
@@ -158,6 +178,7 @@ def moi_data():
             'claimed': bool(m and m[1]), 'claim_method': (m[2] or '') if m else '', 'note': (m[3] or '') if m else '',
             'skipped': bool(m and m[4]), 'asked': 'payment' in done,
             'du': bid in dayuse,
+            'shot': shots.get(bid) or shots.get(re.sub(r'-p\d+$', '', bid)) or 0,
         })
     # reminders: every open one + those done today (so a just-ticked one stays visible until tomorrow)
     rems = [{'id': r[0], 'booking_id': r[1], 'at': r[2].strftime('%Y-%m-%dT%H:%M'), 'note': r[3], 'done': bool(r[4])}

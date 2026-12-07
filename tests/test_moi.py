@@ -1332,3 +1332,20 @@ def test_deposit_book_transfers(client):
     assert all(r['pot'] == 'chung' for r in off) and -sum(r['amount'] for r in off) == d['transfer_months']['2026-11']['tn']
     # the hand-made "Chuyển sổ T12" pair must not count those 2 guests twice
     assert not any(r['note'].startswith('Chuyển sổ T12') for r in d['all_rows'])
+
+
+def test_booking_picture_time_in_the_address(client, db, app_module):
+    """Owner Dec 7 (Doanh Ly 6939686583, "lại xảy ra lỗi không lấy được ảnh đặt phòng"): the guest row came 2 s before its
+    picture, the phone asked in between (404) and hid the picture for good. /api/moi/data now says when each picture was
+    saved (`shot`); the pages draw it only then, with that time in its address, and a failed load is retried, then said."""
+    from sqlalchemy import text
+    A = app_module
+    bid = db.session.execute(text("SELECT booking_id FROM booking_screenshots ORDER BY created_at DESC LIMIT 1")).scalar()
+    if bid:
+        assert A.moi_shot_times(db, [bid, 'zz-none'])[bid] > 0 and 'zz-none' not in A.moi_shot_times(db, [bid, 'zz-none'])
+        assert A.moi_shot_times(db, [bid + '-p2']).get(bid)          # a split part finds its stay's picture
+    d = client.get('/api/moi/data?ahead=60').get_json()
+    assert all('shot' in b for b in d['bookings'])
+    for page in ('/moi', '/may-tinh'):
+        html = client.get(page).get_data(as_text=True)
+        assert "onerror=\"this.style.visibility='hidden'\"" not in html and 'shotErr' in html and '&s=${b.shot}' in html
