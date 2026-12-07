@@ -105,6 +105,19 @@ def _staff_dates_norm(t):
     return _re.sub(r'\b(?:ngay\s*)?' + w + r'\s*thang\s*' + w + r'\b', lambda m: f'{num(m.group(1))}/{num(m.group(2))}', t)
 
 
+def _staff_is_mot(text_, t):
+    """'mốt' = the day after tomorrow. 'một' (= one) is NOT: both fold to 'mot' — owner Dec 7, cô Dung "Mai xin nghỉ một
+    ngày" (= tomorrow 8/12) was booked for thứ tư 9/12. Unaccented 'mot' counts only without 'mai' and not before a
+    counting word (một ngày / một buổi …)."""
+    low = _ud.normalize('NFC', str(text_ or '')).lower()
+    if _re.search(r'(?<!\w)mốt(?!\w)', low):
+        return True
+    rest = _fold(_re.sub(r'(?<!\w)một(?!\w)', ' ', low))
+    if _re.search(r'\bmai\b', t):
+        return False
+    return bool(_re.search(r'\bmot\b(?!\s*(ngay|buoi|hom|tuan|thang|lan|chut|it|phong|nua|ti)\b)', rest))
+
+
 def staff_parse_days(text_, today):
     """Dates in a Vietnamese message → list of dates ([] = none said). Understands hôm nay / nay, mai / ngày mai,
     mốt / ngày kia, hôm qua, thứ 2..7 / chủ nhật (the next one), 10/11, 10-12/11, 10/11-12/11, 6 tháng 11."""
@@ -133,7 +146,7 @@ def staff_parse_days(text_, today):
             pass
     if out:
         return out
-    if _re.search(r'\b(ngay kia|mot)\b', t):
+    if _re.search(r'\bngay kia\b', t) or _staff_is_mot(text_, t):
         return [today + timedelta(days=2)]
     if _re.search(r'\bmai\b', t):
         return [today + timedelta(days=1)]

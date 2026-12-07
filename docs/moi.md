@@ -161,6 +161,9 @@ rooms, amount, status pending|approved|rejected|deleted, source bot|owner). The 
 `staff_handle_text`: cleaner "mai em xin nghỉ" / "nghỉ 10-12/11" → pending + owners told; owner "duyệt"/"không" decides
 the newest pending; owner "hôm nay cô Dung dọn 2 phòng thêm 150" → approved extra (2 rooms, 150.000đ) + cleaner told.
 Approved day off → `_zbot_send_clean` skips her that day and puts "⚠️ … nghỉ — dọn CẢ 2 BÊN" on the other's message.
+Dates: `staff_parse_days` reads the FOLDED text, where "một" (one) and "mốt" (day after tomorrow) are both "mot" — Dec 7
+cô Dung "Mai xin nghỉ một ngày" was booked for 9/12. `_staff_is_mot` decides on the accented text: "mốt" = +2 days,
+"một" never; unaccented "mot" only without "mai" and not before ngày/buổi/hôm… (test `test_staff_mai_vs_mot_vs_mot`).
 /moi Hôm nay → "👥 Nhân viên" sheet (/api/moi/staff): approve, 🎁 bồi dưỡng (money + note), month list, "Gửi tổng kết", roles.
 Money (owner Nov 6): approved day off = −150k (`STAFF_DAY_RATE`) for her, +150k "dọn thay" for the other; + bồi dưỡng.
 No salary. Every message to/from a cleaner is copied to the owner chat(s) (`_staff_say` copy, `staff_copy_owner`).

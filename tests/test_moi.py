@@ -405,6 +405,22 @@ def test_staff_parse_voice_dates():
         assert appmod.staff_parse_days(s, T) == [d] and appmod.staff_parse_money(s) == money, s
 
 
+def test_staff_mai_vs_mot_vs_mot():
+    """Owner Dec 7: cô Dung "Mai xin nghỉ một ngày" (Mon 7/12) → the bot said "thứ tư 9/12": 'một' (one) folded to
+    'mot' = 'mốt' (day after tomorrow). 'mai' = 8/12; only 'mốt' / 'ngày kia' = 9/12."""
+    from datetime import date
+    import app as appmod
+    T = date(2026, 12, 7)
+    for s, d in [('Mai xin nghỉ một ngày', date(2026, 12, 8)), ('mai em xin nghỉ', date(2026, 12, 8)),
+                 ('mai nghi mot ngay', date(2026, 12, 8)), ('Em xin nghỉ một ngày mai', date(2026, 12, 8)),
+                 ('mốt em xin nghỉ', date(2026, 12, 9)), ('nghỉ mốt nhé', date(2026, 12, 9)),
+                 ('nghi mot', date(2026, 12, 9)), ('ngày kia em nghỉ', date(2026, 12, 9)),
+                 ('Mốt xin nghỉ một ngày', date(2026, 12, 9)), ('em nghỉ một ngày thứ 4', date(2026, 12, 9)),
+                 ('nghỉ một buổi hôm nay', date(2026, 12, 7))]:
+        assert appmod.staff_parse_days(s, T) == [d], s
+    assert appmod.staff_parse_days('em xin nghỉ một ngày', T) == []      # no day said → the bot asks which day
+
+
 def test_quick_new_sentence_and_rename(client):
     """Owner, Nov 7: Tin nhanh — ✍️ write a new sentence right in a group, and 🏷 rename a sentence."""
     from sqlalchemy import text as _t

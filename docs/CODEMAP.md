@@ -259,7 +259,7 @@ _p15_moi — /moi: the new phone-first app (owner, Oct 26), built from the appro
 - app_parts/p15_moi.py:1366 `_dep_log` — Copy the row as it is NOW into cash_deposit_log before it is changed / deleted (same transaction).
 - app_parts/p15_moi.py:1373 `_dep_log_list`
 
-## app_parts/p16_staff.py (1018 lines)
+## app_parts/p16_staff.py (1031 lines)
 _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bot (p15_moi zbot_*) in plain words._
 - app_parts/p16_staff.py:18 `_staff_ensure`
 - app_parts/p16_staff.py:34 `zbot_log` — Keep one message of a CLEANER's chat ('out' = bot → her, 'in' = she → bot). Never raises; test chats (zz-…) ar
@@ -269,50 +269,51 @@ _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bo
 - app_parts/p16_staff.py:87 `_fold` — lower case, no accents ("Hường" → "huong"), đ → d.
 - app_parts/p16_staff.py:93 `_staff_day_label`
 - app_parts/p16_staff.py:101 `_staff_dates_norm` — Voice typing: 'ngày 6 tháng 11' / 'sáu tháng 11' / '6 tháng mười một' → '6/11' (folded text).
-- app_parts/p16_staff.py:108 `staff_parse_days` — Dates in a Vietnamese message → list of dates ([] = none said). Understands hôm nay / nay, mai / ngày mai,
-- app_parts/p16_staff.py:152 `staff_parse_money` — 'thêm 150' / '150k' / '150.000' / '150 nghìn' → 150000; None if no amount.
-- app_parts/p16_staff.py:173 `staff_parse_rooms`
-- app_parts/p16_staff.py:178 `_staff_chats`
-- app_parts/p16_staff.py:182 `_staff_people`
-- app_parts/p16_staff.py:186 `_staff_name`
-- app_parts/p16_staff.py:190 `_staff_find` — A cleaner named in the owner's message ("cô Dung", "chị Hường") → (chat id, chat) or (None, None).
-- app_parts/p16_staff.py:201 `_staff_say` — Send to one chat; anything sent to a cleaner is also copied to the owner(s) (owner, Nov 6: "tôi muốn nhìn thấy
-- app_parts/p16_staff.py:215 `_staff_tell_owners`
-- app_parts/p16_staff.py:221 `staff_off_on` — chat ids of cleaners with an approved day off on `day`.
-- app_parts/p16_staff.py:228 `staff_clean_note` — Line put on top of the 8:00 message for cleaner `cid` when another cleaner is off that day.
-- app_parts/p16_staff.py:239 `_staff_add`
-- app_parts/p16_staff.py:249 `_staff_row`
-- app_parts/p16_staff.py:255 `_staff_extra_text`
-- app_parts/p16_staff.py:262 `staff_leave` — ONE day off per cleaner per day, whoever writes it (owner, Nov 6: "nếu cả hai cùng nhắn thì cũng phải lọc").
-- app_parts/p16_staff.py:283 `staff_decide` — Owner approves / refuses a waiting leave or extra → the cleaner is told; an approved day off today/tomorrow is
-- app_parts/p16_staff.py:312 `staff_recall_text` — Message to the cleaner when the owner deletes a bồi dưỡng / day off she was already told about.
-- app_parts/p16_staff.py:322 `staff_month` — {chat id: {name, leaves: [...], extras: [...], extra_total}} for month 'YYYY-MM' (+ pending list).
-- app_parts/p16_staff.py:370 `_vnd`
-- app_parts/p16_staff.py:375 `staff_month_text`
-- app_parts/p16_staff.py:416 `clean_side` — Apartment ids a cleaner looks after ([] = not a cleaner with a side, e.g. the owner). chat['apts'] overrides t
-- app_parts/p16_staff.py:426 `clean_nums` — {"apt:room": her fixed number} — her apartments first (in her order), then the others (used when she covers).
-- app_parts/p16_staff.py:438 `clean_label`
-- app_parts/p16_staff.py:442 `clean_rooms` — Rooms to clean on `day` (guests marked arrived who leave that day, with a room number) →
-- app_parts/p16_staff.py:466 `clean_view` — The rooms of the day THIS cleaner must clean, with her numbers: her side + the apartments nobody working today
-- app_parts/p16_staff.py:479 `clean_board` — All rooms of the day for the owner / the app: each with the number and name of the cleaner whose side it is.
-- app_parts/p16_staff.py:490 `clean_lines`
-- app_parts/p16_staff.py:496 `clean_groups`
-- app_parts/p16_staff.py:503 `clean_short` — 'Thợ Nhuộm 103 · Hội Vũ 101, 103' — room names for the owner (numbers are only for the cleaners).
-- app_parts/p16_staff.py:512 `clean_status` — One line per cleaner for the owner: what is left (or, every=True, all her rooms of the day).
-- app_parts/p16_staff.py:530 `clean_message` — The 8:00 message. A cleaner gets HER rooms with her fixed numbers + how to answer; the owner gets both lists.
-- app_parts/p16_staff.py:546 `clean_mark` — Mark / unmark one room of today as cleaned (the owner, in the app). Returns the fresh board.
-- app_parts/p16_staff.py:559 `_clean_send` — make(chat) → text or '' for every cleaner that is on and not off that day; then the other chats (the owner) ge
-- app_parts/p16_staff.py:583 `clean_prio` — ⚡ The owner picks a room to clean first (a guest comes early) → saved; the cleaner who has that room (and the
-- app_parts/p16_staff.py:608 `clean_stay` — 🧽 owner Dec 2 ("thêm một nút để yêu cầu dọn phòng cho những khách đang ở"): the owner asks to clean the room o
-- app_parts/p16_staff.py:654 `staff_clean_reply` — '1' / '1 3' / 'xong một' / 'xong hết' / 'bỏ 2' from a cleaner → mark HER rooms of today. None = the message is
-- app_parts/p16_staff.py:719 `clean_ask` — 12:30 "dọn tới đâu rồi", 13:00 and 13:30 reminders → each cleaner gets HER open rooms, the owner gets all of t
-- app_parts/p16_staff.py:755 `clean_sent_save`
-- app_parts/p16_staff.py:761 `_clean_gone_why` — Why a room left today's list: the guest of that room now stays past today → 'khách ở thêm đến 16/11'.
-- app_parts/p16_staff.py:771 `clean_changes` — Tell the cleaners about rooms removed from / added to today's list since the 8:00 message. True = something se
-- app_parts/p16_staff.py:837 `_clean_after_booking_change`
-- app_parts/p16_staff.py:848 `staff_handle_text` — A message to the bot from a cleaner or the owner. Returns the reply text ('' = none).
-- app_parts/p16_staff.py:936 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
-- app_parts/p16_staff.py:1007 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
+- app_parts/p16_staff.py:108 `_staff_is_mot` — 'mốt' = the day after tomorrow. 'một' (= one) is NOT: both fold to 'mot' — owner Dec 7, cô Dung "Mai xin nghỉ 
+- app_parts/p16_staff.py:121 `staff_parse_days` — Dates in a Vietnamese message → list of dates ([] = none said). Understands hôm nay / nay, mai / ngày mai,
+- app_parts/p16_staff.py:165 `staff_parse_money` — 'thêm 150' / '150k' / '150.000' / '150 nghìn' → 150000; None if no amount.
+- app_parts/p16_staff.py:186 `staff_parse_rooms`
+- app_parts/p16_staff.py:191 `_staff_chats`
+- app_parts/p16_staff.py:195 `_staff_people`
+- app_parts/p16_staff.py:199 `_staff_name`
+- app_parts/p16_staff.py:203 `_staff_find` — A cleaner named in the owner's message ("cô Dung", "chị Hường") → (chat id, chat) or (None, None).
+- app_parts/p16_staff.py:214 `_staff_say` — Send to one chat; anything sent to a cleaner is also copied to the owner(s) (owner, Nov 6: "tôi muốn nhìn thấy
+- app_parts/p16_staff.py:228 `_staff_tell_owners`
+- app_parts/p16_staff.py:234 `staff_off_on` — chat ids of cleaners with an approved day off on `day`.
+- app_parts/p16_staff.py:241 `staff_clean_note` — Line put on top of the 8:00 message for cleaner `cid` when another cleaner is off that day.
+- app_parts/p16_staff.py:252 `_staff_add`
+- app_parts/p16_staff.py:262 `_staff_row`
+- app_parts/p16_staff.py:268 `_staff_extra_text`
+- app_parts/p16_staff.py:275 `staff_leave` — ONE day off per cleaner per day, whoever writes it (owner, Nov 6: "nếu cả hai cùng nhắn thì cũng phải lọc").
+- app_parts/p16_staff.py:296 `staff_decide` — Owner approves / refuses a waiting leave or extra → the cleaner is told; an approved day off today/tomorrow is
+- app_parts/p16_staff.py:325 `staff_recall_text` — Message to the cleaner when the owner deletes a bồi dưỡng / day off she was already told about.
+- app_parts/p16_staff.py:335 `staff_month` — {chat id: {name, leaves: [...], extras: [...], extra_total}} for month 'YYYY-MM' (+ pending list).
+- app_parts/p16_staff.py:383 `_vnd`
+- app_parts/p16_staff.py:388 `staff_month_text`
+- app_parts/p16_staff.py:429 `clean_side` — Apartment ids a cleaner looks after ([] = not a cleaner with a side, e.g. the owner). chat['apts'] overrides t
+- app_parts/p16_staff.py:439 `clean_nums` — {"apt:room": her fixed number} — her apartments first (in her order), then the others (used when she covers).
+- app_parts/p16_staff.py:451 `clean_label`
+- app_parts/p16_staff.py:455 `clean_rooms` — Rooms to clean on `day` (guests marked arrived who leave that day, with a room number) →
+- app_parts/p16_staff.py:479 `clean_view` — The rooms of the day THIS cleaner must clean, with her numbers: her side + the apartments nobody working today
+- app_parts/p16_staff.py:492 `clean_board` — All rooms of the day for the owner / the app: each with the number and name of the cleaner whose side it is.
+- app_parts/p16_staff.py:503 `clean_lines`
+- app_parts/p16_staff.py:509 `clean_groups`
+- app_parts/p16_staff.py:516 `clean_short` — 'Thợ Nhuộm 103 · Hội Vũ 101, 103' — room names for the owner (numbers are only for the cleaners).
+- app_parts/p16_staff.py:525 `clean_status` — One line per cleaner for the owner: what is left (or, every=True, all her rooms of the day).
+- app_parts/p16_staff.py:543 `clean_message` — The 8:00 message. A cleaner gets HER rooms with her fixed numbers + how to answer; the owner gets both lists.
+- app_parts/p16_staff.py:559 `clean_mark` — Mark / unmark one room of today as cleaned (the owner, in the app). Returns the fresh board.
+- app_parts/p16_staff.py:572 `_clean_send` — make(chat) → text or '' for every cleaner that is on and not off that day; then the other chats (the owner) ge
+- app_parts/p16_staff.py:596 `clean_prio` — ⚡ The owner picks a room to clean first (a guest comes early) → saved; the cleaner who has that room (and the
+- app_parts/p16_staff.py:621 `clean_stay` — 🧽 owner Dec 2 ("thêm một nút để yêu cầu dọn phòng cho những khách đang ở"): the owner asks to clean the room o
+- app_parts/p16_staff.py:667 `staff_clean_reply` — '1' / '1 3' / 'xong một' / 'xong hết' / 'bỏ 2' from a cleaner → mark HER rooms of today. None = the message is
+- app_parts/p16_staff.py:732 `clean_ask` — 12:30 "dọn tới đâu rồi", 13:00 and 13:30 reminders → each cleaner gets HER open rooms, the owner gets all of t
+- app_parts/p16_staff.py:768 `clean_sent_save`
+- app_parts/p16_staff.py:774 `_clean_gone_why` — Why a room left today's list: the guest of that room now stays past today → 'khách ở thêm đến 16/11'.
+- app_parts/p16_staff.py:784 `clean_changes` — Tell the cleaners about rooms removed from / added to today's list since the 8:00 message. True = something se
+- app_parts/p16_staff.py:850 `_clean_after_booking_change`
+- app_parts/p16_staff.py:861 `staff_handle_text` — A message to the bot from a cleaner or the owner. Returns the reply text ('' = none).
+- app_parts/p16_staff.py:949 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
+- app_parts/p16_staff.py:1020 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
 
 ## app_parts/p17_mail.py (1225 lines)
 _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận được mail thì hệ thống tự cập nhật trên app là đang có_
