@@ -23,6 +23,14 @@
   🔒 Riêng tôi = one line under it (not counted). The book tiles are gone again (the table replaces them).
   The business LÃI (no vốn / loans, `pfig` + /api/sotien) is only in 🤝 Lãi & chia, labelled "Lãi kinh doanh từ đầu" + a
   line saying what is not counted. Test `test_overview_cash_adds_up`. Hàng Muối all: 435.000.000 − 425.010.000 = 9.990.000.
+- **Dec 8 (owner: "phần đầu tư phát sinh và tiền nhà hiện ở bên trái … chi tiết hơn … ở giữa dư thừa, bận quá")** — Thu chi
+  tab left column (`#led` = `bookPanel()`): one card per book (🏠 Tiền nhà · 🔨 Đầu tư phát sinh · 🔒 when open): Vào / Ra /
+  Còn lại ("Còn phải bù"), then every hạng mục ⬆️ Ra and ⬇️ Vào with a bar; tap a line = `Chi.bc(book, kind, cat)` (only those
+  items, tap again = all), "Chỉ xem sổ này" = that book. Open on the computer, folded on the phone (`BKO` remembers a toggle).
+  The counts card and the folded ledger / book chips are gone; ai trả · căn stay folded ("🔎 Lọc thêm"). Middle list calmer:
+  no "Chi theo ngày" ribbon (Thống kê has the day chart), one-line "⚠️ N khoản thiếu thông tin", the dark total only when a
+  filter is on (else once at the bottom), amber "+ …" chips only while "Chỉ xem khoản thiếu". Side column 330 px; the top
+  overview is max 900 px wide on a big screen.
 
 Owner: "trong phần nộp tiền làm thêm phần trả tiền nhà … thu chi riêng Thọ Nhuộm, Hàng Muối, 3 căn chung … chia % lợi nhuận
 sau khi trừ hết chi thu, chia 6 và 4 cho tôi và A Tí" + "mọi thứ bao quát hết ở phần nộp tiền về tiền bạc".

@@ -92,6 +92,8 @@ def test_page_script_and_links(client):
     for w in ('Tổng tiền vào', 'Tổng tiền ra', 'Còn lại (vào − ra)', 'Gồm những gì', "gr('nha', '🏠 Tiền nhà'", "gr('ps', '🔨 Đầu tư phát sinh'",
               'Chi.catGo(', 'Lãi kinh doanh từ đầu'):
         assert w in html, w
+    # owner Dec 8: the left column = the 2 books in detail (Vào / Ra / Còn lại + every hạng mục, tap = those items)
+    assert "$('led').innerHTML = bookPanel()" in html and 'Chi.bc(' in html and "Lọc & phân loại" not in html
     for btn in ("Chi.lai('${k}', 'nha')", "Chi.lai('${k}', 'von')", "Chi.lai('${k}', 'rut')", 'Chi.cover(', 'Chi.pct(', 'Chi.vonDel('):
         assert btn in html, btn
     node = shutil.which('node')
