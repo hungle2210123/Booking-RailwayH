@@ -30,7 +30,17 @@
   The counts card and the folded ledger / book chips are gone; ai trả · căn stay folded ("🔎 Lọc thêm"). Middle list calmer:
   no "Chi theo ngày" ribbon (Thống kê has the day chart), one-line "⚠️ N khoản thiếu thông tin", the dark total only when a
   filter is on (else once at the bottom), amber "+ …" chips only while "Chỉ xem khoản thiếu". Side column 330 px; the top
-  overview is max 900 px wide on a big screen.
+  overview is max 820 px wide on a big screen (the right of it = the detail below).
+- **Dec 8 later (owner: "bấm vào đầu tư phát sinh thì tất cả hạng mục vào và ra hiển thị ở bảng bên phải trống này, chi tiết
+  nhất, phân loại kỹ càng, bao quát nhất")** — `#sum` = `.ovw` grid: left the overview, right `detailPanel(C, keys)`:
+  the "Gồm" row chosen (🏠 / 🔨 = `BOOK`, 💵 = `GSEL='pot'` via `Chi.gsel`) or, with nothing chosen (computer only),
+  📚 everything with the same totals as the left (the pots' tiền phòng = one line that opens `potDetail`). Content: Vào / Ra /
+  Còn lại · ⬆️ Tiền ra and ⬇️ Tiền vào tables per hạng mục (số khoản · tổng · % · bar; the book under it when all) — open a
+  row = "Trả cho ai / mua gì" (grouped receivers, n lần, top 12), Ai trả chips, Sổ chips (several books), "Xem N khoản này" =
+  `Chi.catGo(kind, cat, book)` · 👤 Ai bỏ tiền ra / Tiền vào từ ai · Theo tháng (cả dự án). `potDetail`: tiền mặt / CK / tổng
+  by sổ and by month + link to the Nộp tiền tab. Phone: the panel opens under the table only when a row is chosen. On the
+  computer the left "Từng hạng mục" fold is hidden (the panel has it). Classes `.dcn` / `.dsh` (NOT `.dn` / `.dh`: taken by
+  the donut and the day header).
 
 Owner: "trong phần nộp tiền làm thêm phần trả tiền nhà … thu chi riêng Thọ Nhuộm, Hàng Muối, 3 căn chung … chia % lợi nhuận
 sau khi trừ hết chi thu, chia 6 và 4 cho tôi và A Tí" + "mọi thứ bao quát hết ở phần nộp tiền về tiền bạc".

@@ -94,6 +94,11 @@ def test_page_script_and_links(client):
         assert w in html, w
     # owner Dec 8: the left column = the 2 books in detail (Vào / Ra / Còn lại + every hạng mục, tap = those items)
     assert "$('led').innerHTML = bookPanel()" in html and 'Chi.bc(' in html and "Lọc & phân loại" not in html
+    # owner Dec 8: a "Gồm" row → its full detail on the right of the overview (every hạng mục, to whom, who paid, months);
+    # nothing chosen = everything incl. the pots' tiền phòng, so it shows the same totals as the left
+    for w in ('function detailPanel(C, keys)', 'function potDetail(keys)', "Chi.gsel('pot')", 'const POT = b ? 0 : C.g.pot.vao', 'Trả cho ai / mua gì'):
+        assert w in html, w
+    assert 'class="dn"' not in html.split('function detailPanel')[1].split('function potDetail')[0]   # .dn = the donut's class
     for btn in ("Chi.lai('${k}', 'nha')", "Chi.lai('${k}', 'von')", "Chi.lai('${k}', 'rut')", 'Chi.cover(', 'Chi.pct(', 'Chi.vonDel('):
         assert btn in html, btn
     node = shutil.which('node')
