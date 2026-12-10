@@ -41,6 +41,10 @@
   by sổ and by month + link to the Nộp tiền tab. Phone: the panel opens under the table only when a row is chosen. On the
   computer the left "Từng hạng mục" fold is hidden (the panel has it). Classes `.dcn` / `.dsh` (NOT `.dn` / `.dh`: taken by
   the donut and the day header).
+- **Dec 10 (owner: "bảng bên phải ok nhưng quá dài, giao diện rất khó nhìn")** — compact panel: one line per hạng mục
+  (the book = a small 🏠/🔨 icon before the name, `.dbk`; names cut with …), ⬆️ Ra | ⬇️ Vào SIDE BY SIDE (`.dtwo`, container
+  query ≥ 600 px of the panel), Ai bỏ tiền · Tiền vào từ ai · Theo tháng (T12/26, short numbers) in 3 columns, the panel
+  sticky and never taller than the screen (scrolls inside); left column 600 px. Hàng Muối all: ~1500 px → 660 px.
 
 Owner: "trong phần nộp tiền làm thêm phần trả tiền nhà … thu chi riêng Thọ Nhuộm, Hàng Muối, 3 căn chung … chia % lợi nhuận
 sau khi trừ hết chi thu, chia 6 và 4 cho tôi và A Tí" + "mọi thứ bao quát hết ở phần nộp tiền về tiền bạc".

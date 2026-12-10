@@ -232,31 +232,38 @@
   .pdot { display:inline-flex; width:18px; height:18px; border-radius:6px; color:#fff; font-style:normal; font-size:11px; font-weight:800; align-items:center; justify-content:center; margin-right:6px; vertical-align:-3px; }
   @media (max-width:600px) { .ov3 b { font-size:14.5px; } .ov3 > div { padding:8px; } }
   .ovs { margin-top:14px; font-size:13.5px; font-weight:800; }
-  @media (min-width:1000px) { .ovw.has { display:grid; grid-template-columns:minmax(0, 820px) minmax(0, 1fr); gap:0 28px; align-items:start; }
+  @media (min-width:1000px) { .ovw.has { display:grid; grid-template-columns:minmax(0, 600px) minmax(0, 1fr); gap:0 28px; align-items:start; }
     .ovR { border-left:1px solid var(--line); padding-left:24px; } .ovw.has .ovL details.ovd { display:none; } }
   @media (max-width:999px) { .ovR { margin-top:16px; padding-top:12px; border-top:2px solid #0E1525; } }
+  /* owner Dec 10 ("bảng bên phải quá dài"): compact — one line per hạng mục, out | in side by side when the panel is wide,
+     people + months in 3 columns, never taller than the screen on the computer (it scrolls inside) */
+  .ovR { container-type:inline-size; }
+  @media (min-width:1000px) { .ovR { position:sticky; top:10px; max-height:calc(100vh - 20px); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; } }
+  .dtwo { display:grid; grid-template-columns:1fr; gap:0 22px; align-items:start; }
+  @container (min-width: 600px) { .dtwo { grid-template-columns:1fr 1fr; } .dgrid { grid-template-columns:1fr 1fr 1fr !important; } }
+  .dbk { font-size:12px; margin-right:5px; }
   .dhead { display:flex; align-items:flex-start; gap:8px; } .dhead > div { flex:1; } .dhead b { font-size:17px; display:block; } .dhead .mut { font-size:12.5px; }
   .dhead button { min-width:36px; min-height:36px; border-radius:10px; border:1px solid #DDE1E7; background:#fff; font-weight:800; cursor:pointer; }
-  .dsec { margin-top:16px; } .dsh { display:flex; justify-content:space-between; gap:8px; font-size:14px; padding-bottom:6px; border-bottom:2px solid #0E1525; } .dsh .pos { color:#15803D; font-weight:800; } .dsh span { font-weight:800; }
-  .dcols, .dcat > summary { display:grid; grid-template-columns:minmax(0,1fr) 44px 130px 50px; gap:8px; align-items:baseline; }
+  .dsec { margin-top:12px; } .dsh { display:flex; justify-content:space-between; gap:8px; font-size:14px; padding-bottom:6px; border-bottom:2px solid #0E1525; } .dsh .pos { color:#15803D; font-weight:800; } .dsh span { font-weight:800; }
+  .dcols, .dcat > summary { display:grid; grid-template-columns:minmax(0,1fr) 34px 112px 42px; gap:6px; align-items:baseline; }
   .dcols { font-size:11.5px; font-weight:700; color:#64748B; padding:6px 4px 2px; } .dcols span:not(:first-child) { text-align:right; }
-  .dcat { border-bottom:1px solid #F1F3F6; } .dcat > summary { position:relative; list-style:none; cursor:pointer; padding:9px 4px 11px; font-size:14px; }
-  .dpot { display:grid; grid-template-columns:minmax(0,1fr) 44px 130px 50px; gap:8px; align-items:baseline; position:relative; width:100%; border:0; border-bottom:1px solid #F1F3F6; background:none; font:inherit; font-size:14px; text-align:left; padding:9px 4px 11px; cursor:pointer; color:var(--ink); }
+  .dcat { border-bottom:1px solid #F1F3F6; } .dcat > summary { position:relative; list-style:none; cursor:pointer; padding:6px 4px 8px; font-size:13.5px; }
+  .dpot { display:grid; grid-template-columns:minmax(0,1fr) 34px 112px 42px; gap:6px; align-items:baseline; position:relative; width:100%; border:0; border-bottom:1px solid #F1F3F6; background:none; font:inherit; font-size:14px; text-align:left; padding:6px 4px 8px; cursor:pointer; color:var(--ink); }
   .dpot:hover { background:#F8FAFC; } .dpot .dcn::before { content:'› ' !important; } .dpot i { position:absolute; left:4px; bottom:3px; height:3px; border-radius:2px; background:#86EFAC; max-width:calc(100% - 8px); }
   @media (max-width:600px) { .dpot { grid-template-columns:minmax(0,1fr) 30px 108px 40px; gap:5px; } }
   .dcat > summary::-webkit-details-marker { display:none; } .dcat > summary:hover { background:#F8FAFC; } .dcat[open] > summary { background:#F1F5F9; }
-  .dcat .dcn { font-weight:700; min-width:0; } .dcat .dcn::before { content:'▸ '; color:#94A3B8; } .dcat[open] .dcn::before { content:'▾ '; }
+  .dcat .dcn { font-weight:700; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .dcat .dcn::before { content:'▸ '; color:#94A3B8; } .dcat[open] .dcn::before { content:'▾ '; }
   .dcat .dcn small { display:block; font-size:11px; font-weight:600; color:#94A3B8; margin-left:14px; }
   .dcat .dk, .dcat .dpc { text-align:right; color:#64748B; font-size:12.5px; } .dcat b { text-align:right; white-space:nowrap; } .dcat.in b { color:#15803D; }
   .dcat > summary i { position:absolute; left:4px; bottom:3px; height:3px; border-radius:2px; background:#CBD5E1; max-width:calc(100% - 8px); } .dcat.in > summary i { background:#86EFAC; }
   .dbody { padding:4px 8px 12px 18px; } .dl { font-size:11.5px; font-weight:800; color:#64748B; margin:10px 0 2px; text-transform:uppercase; letter-spacing:.02em; }
-  .dr { display:flex; align-items:baseline; gap:10px; padding:5px 0; border-bottom:1px dashed #EEF0F3; font-size:13px; } .dr span { flex:1; min-width:0; } .dr em { color:#94A3B8; font-style:normal; font-size:12px; }
+  .dr { display:flex; align-items:baseline; gap:8px; padding:4px 0; border-bottom:1px dashed #EEF0F3; font-size:13px; } .dr span { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .dr em { color:#94A3B8; font-style:normal; font-size:12px; }
   .dr b { white-space:nowrap; } .dr .dpc { flex:0 0 48px; text-align:right; color:#64748B; font-size:12px; }
   .dps { display:flex; flex-wrap:wrap; gap:6px; } .dp { background:#F1F5F9; border-radius:8px; padding:4px 8px; font-size:12.5px; } .dp em { color:#64748B; font-style:normal; }
   .dgrid { display:grid; grid-template-columns:1fr 1fr; gap:0 24px; } @media (max-width:600px) { .dgrid { grid-template-columns:1fr; } .dcols, .dcat > summary { grid-template-columns:minmax(0,1fr) 30px 108px 40px; gap:5px; } }
-  .dsub { margin-top:14px; } .dmt { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; margin-top:4px; }
+  .dsub { margin-top:12px; min-width:0; } .dmt { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; margin-top:4px; }
   .dmt th { font-size:11.5px; color:#64748B; text-align:right; padding:4px; } .dmt th:first-child, .dmt td:first-child { text-align:left; }
-  .dmt td { padding:6px 4px; border-top:1px solid #F1F3F6; text-align:right; } .dmt td.neg { color:#B91C1C; }
+  .dmt td { padding:4px; border-top:1px solid #F1F3F6; text-align:right; } .dmt td.neg { color:#B91C1C; }
   .ovg td small { display:block; font-size:11px; font-weight:600; color:#94A3B8; margin-top:2px; }
   .ovg tr.on td { background:#F1F5F9; } .ovt tr.tot td { border-top:2px solid #0E1525; font-weight:800; cursor:default; }
   .ovf { margin-top:6px; font-size:13px; font-weight:700; } .ovf button { border:0; background:none; font:inherit; font-weight:800; color:#2563EB; cursor:pointer; }
@@ -1213,11 +1220,11 @@
     const sect = (k) => {
       const L = xs.filter((r) => r.kind === k), P0 = k === 'thu' ? POT : 0; if (!L.length && !P0) return '';
       const T = k === 'thu' ? TI : TO, G = group(L, (r) => r.cat || ''), top = Math.max(P0, G.length ? G[0][1].v : 0);
-      const potRow = P0 ? `<button class="dcat in dpot" onclick="Chi.gsel('pot')"><span class="dcn">💵 Tiền phòng khách trả<small>tiền mặt nộp + chuyển khoản · bấm để xem</small></span><span class="dk"></span><b class="num">${money(P0)}</b><span class="dpc">${pc(P0, T)}</span><i style="width:${(P0 * 100 / top).toFixed(1)}%"></i></button>` : '';
+      const potRow = P0 ? `<button class="dcat in dpot" onclick="Chi.gsel('pot')"><span class="dcn"><span class="dbk">💵</span>Tiền phòng khách trả</span><span class="dk"></span><b class="num">${money(P0)}</b><span class="dpc">${pc(P0, T)}</span><i style="width:${(P0 * 100 / top).toFixed(1)}%"></i></button>` : '';
       const rows = G.map(([c, x]) => {
         const rec = group(x.rs, who), more = rec.length - 12;
         const bk = new Set(x.rs.map((r) => r.book));
-        return `<details class="dcat${k === 'thu' ? ' in' : ''}"><summary><span class="dcn">${esc(c || 'Chưa phân loại')}${!b && bk.size === 1 ? `<small>${bookLbl([...bk][0])}</small>` : ''}</span><span class="dk">${x.n}</span><b class="num">${money(x.v)}</b><span class="dpc">${pc(x.v, T)}</span><i style="width:${(x.v * 100 / top).toFixed(1)}%"></i></summary>
+        return `<details class="dcat${k === 'thu' ? ' in' : ''}"><summary><span class="dcn">${!b && bk.size === 1 && BK[[...bk][0]] ? `<span class="dbk" title="${esc(BK[[...bk][0]].name)}">${BK[[...bk][0]].ic}</span>` : ''}${esc(c || 'Chưa phân loại')}</span><span class="dk">${x.n}</span><b class="num">${money(x.v)}</b><span class="dpc">${pc(x.v, T)}</span><i style="width:${(x.v * 100 / top).toFixed(1)}%"></i></summary>
           <div class="dbody">
             <div class="dl">${k === 'thu' ? 'Từ ai / nội dung' : 'Trả cho ai / mua gì'}</div>
             ${rec.slice(0, 12).map(([nm, y]) => `<div class="dr"><span>${esc(nm)}${y.n > 1 ? ` <em>· ${y.n} lần</em>` : ` <em>· ${esc(y.rs[0].day.slice(8, 10) + '/' + y.rs[0].day.slice(5, 7))}</em>`}</span><b class="num">${money(y.v)}</b></div>`).join('')}
@@ -1238,12 +1245,12 @@
       if (G.length < 2) return '';
       return `<div class="dsub"><div class="dl">Theo tháng</div><table class="dmt"><tr><th></th><th>Vào</th><th>Ra</th><th>Còn lại</th></tr>${G.map(([m, x]) => {
         const i = x.rs.filter((r) => r.kind === 'thu').reduce((t, r) => t + r.amount, 0), o = x.v - i;
-        return `<tr><td>${esc(monLbl(m))}</td><td>${i ? money(i) : '–'}</td><td>${o ? money(o) : '–'}</td><td class="${i - o < 0 ? 'neg' : ''}">${i - o < 0 ? '−' : ''}${money(Math.abs(i - o))}</td></tr>`; }).join('')}</table></div>`; };
+        return `<tr><td>T${+m.slice(5, 7)}/${m.slice(2, 4)}</td><td>${i ? mshort(i) : '–'}</td><td>${o ? mshort(o) : '–'}</td><td class="${i - o < 0 ? 'neg' : ''}">${mshort(i - o)}</td></tr>`; }).join('')}</table></div>`; };
     return `<div class="dhead"><div><b>${b ? bookLbl(b) : '📚 Tất cả khoản thu chi'}</b><span class="mut">${esc(where)} · ${esc(per)} · ${xs.length} khoản</span></div>${b ? `<button onclick="Chi.book(null)" aria-label="Đóng">✕</button>` : ''}</div>
       ${b ? '' : '<div class="mut" style="font-size:12.5px;margin-top:2px">Bấm 🏠 Tiền nhà / 🔨 Đầu tư phát sinh / 💵 Tiền phòng bên trái để xem riêng từng phần.</div>'}
       <div class="ov3"><div><span>⬇️ Vào</span><b class="num">${money(TI)}</b></div><div><span>⬆️ Ra</span><b class="num">${money(TO)}</b></div><div class="lai"><span>${b === 'nha' && net < 0 ? 'Còn phải bù' : 'Còn lại'}</span><b class="num ${net < 0 ? 'neg' : ''}">${net < 0 ? '−' : ''}${money(Math.abs(net))}</b></div></div>
-      ${sect('chi')}${sect('thu')}
-      <div class="dgrid">${people('chi', '👤 Ai bỏ tiền ra')}${people('thu', '👤 Tiền vào từ ai')}</div>${months()}`;
+      <div class="dtwo">${sect('chi')}${sect('thu')}</div>
+      <div class="dgrid">${people('chi', '👤 Ai bỏ tiền ra')}${people('thu', '👤 Tiền vào từ ai')}${months()}</div>`;
   }
   // 💵 tiền phòng: cash handed in + guests' transfers of the pots of the books ticked — by book, by month
   function potDetail(keys) {
