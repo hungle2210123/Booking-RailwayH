@@ -19,7 +19,7 @@ HP_OPEN_EXACT = {'/health', '/dd-icon.png', '/extension.zip', '/bo-cong-cu.zip',
                  '/tu-dong-dang-nhap.user.js', '/api/tools/version', '/chay-ngay', '/tin-nhanh.webmanifest',
                  '/favicon.ico', '/robots.txt'}
 HP_SHARE = ('/api/chi/list', '/api/chi/nop', '/api/chi/img/')      # the shared Nộp & Chi page, with ITS secret only
-_HP_CACHE = {'at': 0.0, 'keys': set()}
+_HP_CACHE = {}                 # per sổ ('' = the owner's app, else a p23 sổ riêng): {'at', 'keys'}
 _HP_DENIED_AT = {}
 
 
@@ -33,15 +33,31 @@ def _hp_open_path(p):
     return p in HP_OPEN_EXACT or p.startswith(HP_OPEN_PREFIX)
 
 
+def _hp_ck():
+    """The device-key cookie: the owner's `hp_key` on /, a p23 sổ riêng's own `hpk_<slug>` only on /so/<slug> — never
+    the same cookie, so opening chị Thảo's sổ can never touch the owner's key (or the other way round)."""
+    s = sr_slug() if 'sr_slug' in globals() else None
+    return (f'hpk_{s}', f'/so/{s}') if s else ('hp_key', '/')
+
+
+def _hp_cache():
+    return _HP_CACHE.setdefault((sr_slug() if 'sr_slug' in globals() else None) or '', {'at': 0.0, 'keys': set()})
+
+
+def _hp_cache_reset():
+    _hp_cache()['at'] = 0
+
+
 def _hp_keys(_xdb, fresh=False):
-    if fresh or time.time() - _HP_CACHE['at'] > 30:
-        _HP_CACHE['keys'] = {k.get('h') for k in (_zbot_get(_xdb, 'hp_keys', []) or []) if isinstance(k, dict)}
-        _HP_CACHE['at'] = time.time()
-    return _HP_CACHE['keys']
+    c = _hp_cache()
+    if fresh or time.time() - c['at'] > 30:
+        c['keys'] = {k.get('h') for k in (_zbot_get(_xdb, 'hp_keys', []) or []) if isinstance(k, dict)}
+        c['at'] = time.time()
+    return c['keys']
 
 
 def hp_key_ok(_xdb):
-    tok = request.cookies.get('hp_key') or ''
+    tok = request.cookies.get(_hp_ck()[0]) or ''
     if not tok:
         return False
     h = _hl.sha256(tok.encode()).hexdigest()
@@ -56,8 +72,9 @@ def _hp_grant(_xdb, resp):
            else 'Mac' if 'Macintosh' in ua else 'Windows' if 'Windows' in ua else 'máy khác')
     keys.append({'h': _hl.sha256(tok.encode()).hexdigest(), 'at': _vn_now().strftime('%d/%m/%Y %H:%M'), 'dev': dev})
     _zbot_put(_xdb, 'hp_keys', keys[-40:])
-    _HP_CACHE['at'] = 0
-    resp.set_cookie('hp_key', tok, max_age=5 * 365 * 86400, httponly=True, samesite='Lax',
+    _hp_cache_reset()
+    name, path = _hp_ck()
+    resp.set_cookie(name, tok, max_age=5 * 365 * 86400, httponly=True, samesite='Lax', path=path,
                     secure=request.is_secure or request.headers.get('X-Forwarded-Proto', '') == 'https')
     return resp
 
@@ -104,8 +121,9 @@ def _hp_gate():
         r = jsonify({'success': False, 'locked': True, 'error': 'Cần mã PIN — tải lại trang để mở khóa'})
         r.headers['X-HP-Locked'] = '1'
         return r, 401
-    nxt = request.full_path.rstrip('?')
-    return redirect('/khoa' + ('' if nxt in ('/', '') else '?next=' + _q(nxt, safe='')))
+    base = request.script_root                       # '' or a p23 sổ riêng's /so/<slug>
+    nxt = base + request.full_path.rstrip('?')
+    return redirect(base + '/khoa' + ('' if nxt in (base + '/', base) else '?next=' + _q(nxt, safe='')))
 
 
 # Pages opened BEFORE the lock (or whose key was removed) keep calling APIs → 401 → this tiny script sends them to /khoa.
@@ -121,7 +139,8 @@ def _hp_inject(resp):
                 and not _hp_open_path(request.path) and not resp.direct_passthrough):
             body = resp.get_data(as_text=True)
             if '</head>' in body and '_hp)return' not in body:
-                resp.set_data(body.replace('</head>', _HP_FETCH_JS + '</head>', 1))
+                js = _HP_FETCH_JS.replace("'/khoa?next='", json.dumps(request.script_root + '/khoa?next=').replace('"', "'"))
+                resp.set_data(body.replace('</head>', js + '</head>', 1))
     except Exception:
         pass
     return resp
@@ -173,6 +192,8 @@ $('lo').onclick=function(){if(!confirm('Mọi máy khác (điện thoại, máy 
 @app.route('/khoa')
 def hp_khoa_page():
     from core.models import db as _xdb
+    if sr_cfg():                                     # a p23 sổ riêng has its own lock page (its own PIN, set by link)
+        return sr_khoa_page()
     _moi_ensure()
     nxt = _hp_safe_next(request.args.get('next'))
     opened = ''
@@ -190,6 +211,8 @@ def hp_khoa_page():
 def hp_khoa_api():
     """{action: open (pin) | forgot | reset (code, pin) | lock | lock_others}."""
     from core.models import db as _xdb
+    if sr_cfg():
+        return sr_khoa_api()
     _moi_ensure()
     d = request.get_json(silent=True) or {}
     act = d.get('action')
@@ -230,7 +253,7 @@ def hp_khoa_api():
         keys = [k for k in (_zbot_get(_xdb, 'hp_keys', []) or []) if isinstance(k, dict)]
         keep = [k for k in keys if (k.get('h') == mine) == (act == 'lock_others')]
         _zbot_put(_xdb, 'hp_keys', keep)
-        _HP_CACHE['at'] = 0
+        _hp_cache_reset()
         resp = jsonify({'success': True, 'n': len(keys) - len(keep)})
         if act == 'lock':
             resp.delete_cookie('hp_key')

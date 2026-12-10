@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Nộp tiền & Chi tiêu</title>
+<title>{{ cfg.title if cfg.tenant else 'Nộp tiền & Chi tiêu' }}</title>
 <style>
   :root { --ink:#0E1525; --mut:#64748B; --soft:#94A3B8; --line:#E7E9EE; --bg:#F4F5F7; --bar:#334155; }
   * { box-sizing:border-box; }
@@ -471,8 +471,9 @@
 <body>
 <div class="wrap">
   <div class="top">
-    {% if not share %}<a href="/" aria-label="Về trang chính">‹</a>{% endif %}
-    <h1>Nộp & Chi{% if share %} <span class="ro">Chỉ xem</span>{% endif %}</h1>
+    {% if not share and not cfg.tenant %}<a href="/" aria-label="Về trang chính">‹</a>{% endif %}
+    <h1 style="white-space:nowrap">{{ cfg.title }}{% if share %} <span class="ro">Chỉ xem</span>{% endif %}</h1>
+    {% if not share and not cfg.tenant %}<button class="shr" onclick="Chi.soRieng()" title="Sổ riêng của chị Thảo">👩 Chị Thảo</button>{% endif %}
     {% if not share %}<button class="shr" onclick="Chi.share()">🔗 Chia sẻ</button>{% endif %}
   </div>
   <div id="places" class="places"></div>
@@ -505,6 +506,9 @@
 <script>
 (() => {
   const SHARE = {{ share|tojson }};      // '' = the owner's page · a secret = the read-only page others open
+  // 👩 p23 (owner Dec 10): the same page for a sổ riêng (/so/<slug>/, own schema, own PIN) — its places + its address base
+  const CFG = {{ cfg|tojson }}, BASE = CFG.base || '';
+  if (BASE) { const f0 = window.fetch; window.fetch = (u, o) => f0(typeof u === 'string' && u[0] === '/' && !u.startsWith(BASE + '/') ? BASE + u : u, o); }
   const RO = !!SHARE;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -517,26 +521,28 @@
   const AUTO_NOTE = /chuyen (khoan|tien)( nhanh)?( qua zalo| qr)?\s*$/i;
   let month = '', J = null, D = null, F = { apt: null, payer: null, kind: null, day: null, todo: false, q: '', cat: null };
   const POTC = { tn: ['#2563EB', '#EFF4FF', 'TN'], chung: ['#8B5CF6', '#F5F0FF', '3C'] };
+  for (const p of CFG.places) if (!POTC[p.k]) POTC[p.k] = [p.color, '#EFF4FF', p.name.slice(0, 2).toUpperCase()];
   const potVar = (k) => { const c = POTC[k] || ['#475569', '#F7F8FA', '•']; return `--pc:${c[0]};--pb:${c[1]}`; };
   let NOP = '', NALL = false, NCKV = '', NAF = '';   // NCKV = 'ck' only the transfers / 'nop' only the money handed in (ck_history.js)   // NAF = pot filter of "Tất cả các lần nộp"   // NALL = "Tất cả tháng" view of the deposit book (owner Dec 3)                // Nộp tiền tab: '' = all pots, else that pot alone
   let TAB = location.hash === '#nop' ? 'nop' : location.hash === '#thong-ke' ? 'stat' : location.hash === '#lai' ? 'lai' : 'chi';
   // 📒 3 sổ (owner Dec 6: "gộp chung vào Nộp & Chi … ở Nộp và Chi cũng phải có 3 phần tách riêng · thu chi hiện tại là toàn bộ
   // của Hàng Muối"): PL = the place shown ('' = cả 3, 'x' = chưa rõ sổ). Every tab follows it; items carry `place` (p18 list).
-  const PLN = { tn: 'Thọ Nhuộm', hm: 'Hàng Muối', chung: '3 căn chung' }, PLC = { tn: '#2563EB', hm: '#0D9488', chung: '#8B5CF6' };
-  const PLAPT = { tn: 'Thọ Nhuộm', hm: 'Hàng Muối', chung: '3 căn chung' };
+  const PLN = Object.fromEntries(CFG.places.map((p) => [p.k, p.name])), PLC = Object.fromEntries(CFG.places.map((p) => [p.k, p.color]));
+  const PLAPT = Object.fromEntries(CFG.places.map((p) => [p.k, p.apt]));
+  const MULTI = CFG.places.length > 1, LSK = 'chi_pl' + (CFG.tenant ? '_' + CFG.tenant : '');
   // ☑ several books at once (owner Dec 7: "tích chọn … chỉ xem Thọ Nhuộm hoặc Hàng Muối, hoặc Thọ Nhuộm với căn chung"):
   // PS = the books ticked, PX = "chưa rõ sổ". PL = '' (all 3) · 'tn' / 'hm' / 'chung' (one) · 'multi' (2) · 'x'.
-  const PKEYS = ['tn', 'hm', 'chung'];
+  const PKEYS = CFG.places.map((p) => p.k);
   let PS = new Set(PKEYS), PX = false, PL = '';
   const plKeys = () => PKEYS.filter((k) => PS.has(k));           // in the owner's order 1 · 2 · 3
-  const plCalc = () => { PL = PX ? 'x' : PS.size === 3 ? '' : PS.size === 1 ? plKeys()[0] : 'multi'; };
-  const plStr = () => (PX ? 'x' : PS.size === 3 ? 'all' : plKeys().join(','));
+  const plCalc = () => { PL = PX ? 'x' : MULTI && PS.size === PKEYS.length ? '' : PS.size === 1 ? plKeys()[0] : 'multi'; };
+  const plStr = () => (PX ? 'x' : MULTI && PS.size === PKEYS.length ? 'all' : plKeys().join(','));
   (() => { let v = new URLSearchParams(location.search).get('pl');
-    if (v === null) { try { v = localStorage.getItem('chi_pl'); } catch (e) {} }
-    v = v === null ? 'hm' : String(v); PX = v === 'x';
+    if (v === null) { try { v = localStorage.getItem(LSK); } catch (e) {} }
+    v = v === null ? CFG.def : String(v); PX = v === 'x' && MULTI;
     const ks = v === '' || v === 'all' ? PKEYS : v.split(',').filter((k) => PLN[k]);
-    PS = new Set(PX || !ks.length ? (PX ? PKEYS : ['hm']) : ks); plCalc(); })();
-  const plName = () => (PLN[PL] ? 'Sổ ' + PLN[PL] : PL === 'multi' ? plKeys().map((k) => PLN[k]).join(' + ') : PL === 'x' ? 'Chưa rõ sổ' : 'Cả 3 sổ');
+    PS = new Set(PX || !ks.length ? (PX ? PKEYS : [CFG.def]) : ks); plCalc(); })();
+  const plName = () => (PLN[PL] ? 'Sổ ' + PLN[PL] : PL === 'multi' ? plKeys().map((k) => PLN[k]).join(' + ') : PL === 'x' ? 'Chưa rõ sổ' : CFG.all);
   const inPL = (r) => !PL || r.book === 'rieng' || (PL === 'x' ? !r.place : PS.has(r.place));
   let SOT = null;                  // /api/sotien (owner only): lãi, tiền nhà, hoàn vốn, chia per place
   // 🖥️ computer (owner Nov 24 "Nộp & Chi trên máy tính"): ≥1000px → 2 columns, the list as a table
@@ -591,7 +597,7 @@
       const v = view(r), thu = r.kind === 'thu';
       const chip = (txt, emp) => txt ? `<span class="c2">${esc(txt)}</span>` : RO || !F.todo ? '' : `<span class="c2 miss">+ ${emp}</span>`;
       html += `<div class="rw${SEL === r.id ? ' on' : ''}" id="rw${r.id}" onclick="Chi.sel(${r.id})">
-        ${r.img ? `<img class="th" src="/api/chi/img/${r.id}${q}" loading="lazy" alt="">` : '<div class="th v">🎤</div>'}
+        ${r.img ? `<img class="th" src="${BASE}/api/chi/img/${r.id}${q}" loading="lazy" alt="">` : '<div class="th v">🎤</div>'}
         <span class="tm">${esc(r.at.split(' ')[0])}</span>
         <div class="wt"><b>${esc(v.title)}</b><small>${esc(v.sub || v.said || '')}</small></div>
         <div class="cs">${!BOOK && r.book === 'nha' ? '<span class="c2 bkn">🏠 Tiền nhà</span>' : ''}${chip(r.cat, 'hạng mục')}${!thu || r.apt ? chip(r.apt, 'căn') : ''}${chip(r.payer, thu ? 'từ ai' : 'ai trả')}</div>
@@ -616,7 +622,7 @@
       <div class="dwho">${esc(v.title)}</div>${v.sub ? `<div class="dnd">${esc(v.sub)}</div>` : ''}
       <div class="dfs">${f('book', 'Sổ', bookLbl(r.book), 'Chọn sổ')}${f('payer', thu ? 'Từ ai' : 'Ai trả', r.payer, 'Chọn người')}${f('apt', 'Căn', r.apt, 'Chọn căn')}${f('cat', 'Hạng mục', r.cat, 'Chọn hạng mục')}</div>
       ${RO ? '' : `<div class="dact"><button class="btn" onclick="Chi.edit(${r.id})">✏️ Sửa số tiền / nội dung</button><button class="btn" style="color:#B91C1C;flex:0 0 auto" onclick="Chi.del(${r.id}, '${money(r.amount)}')">Xóa</button></div>`}
-      <div style="margin-top:12px"></div>${r.img ? `<div class="dpic" onclick="Chi.show(${r.id})" title="Bấm để xem cả màn hình"><img src="/api/chi/img/${r.id}${q}" alt="Biên lai"></div>`
+      <div style="margin-top:12px"></div>${r.img ? `<div class="dpic" onclick="Chi.show(${r.id})" title="Bấm để xem cả màn hình"><img src="${BASE}/api/chi/img/${r.id}${q}" alt="Biên lai"></div>`
               : `<div class="dvo">🎤 ${esc(v.said ? v.said.replace(/^Lời nói: /, '') : v.title)}</div>`}
       <div class="dkey">Phím ↑ ↓ để xem khoản trước / sau · bấm ảnh để phóng to</div>`;
   }
@@ -786,7 +792,7 @@
     const R = J ? J.items.filter((r) => r.book !== 'rieng' && r.place === k) : [];
     const S2 = (t) => R.filter((r) => r.mt === t).reduce((a, r) => a + r.amount, 0);
     let nop = 0, ck = 0;
-    if (D && D.success && (k === 'tn' || k === 'chung')) {
+    if (D && D.success && CFG.pots.includes(k)) {
       for (const r of (J && J.month === 'all' ? D.all_rows : D.rows) || []) if (r.pot === k) { if (r.ck) ck += r.amount; else nop += r.amount; }
     }
     const thu = S2('thu'), rent = S2('nha'), chi = S2('chi'), von = S2('von'), vay = S2('vay');
@@ -809,10 +815,11 @@
     const nX = cnt('x');
     const on = (k) => (k === 'x' ? PX : !k ? !PX && PS.size === 3 : !PX && PS.has(k));
     const b = (k, num, name, sub) => `<button class="${on(k) ? 'on' : ''}${k === 'x' ? ' warnp' : ''}" onclick="Chi.place('${k}')" aria-pressed="${on(k)}">${num ? `<span class="tick">${on(k) ? '✓' : ''}</span>` : ''}<div class="pn">${num ? `<i style="background:${PLC[k]}">${num}</i>` : ''}${name}</div></button>`;
-    const sub = (k) => 'Lãi ' + sh(k ? lai(k) : ['tn', 'hm', 'chung'].reduce((t, x) => t + lai(x), 0));
+    const sub = (k) => 'Lãi ' + sh(k ? lai(k) : PKEYS.reduce((t, x) => t + lai(x), 0));
     $('places').className = 'places' + (nX ? ' x5' : '');
 
-    $('places').innerHTML = b('', '', 'Cả 3 sổ', sub('')) + b('tn', 1, 'Thọ Nhuộm', sub('tn')) + b('hm', 2, 'Hàng Muối', sub('hm')) + b('chung', 3, '3 căn chung', sub('chung'))
+    $('places').style.display = MULTI || nX ? '' : 'none';        // a sổ riêng with one place: no bar
+    $('places').innerHTML = (MULTI ? b('', '', CFG.all, sub('')) : '') + PKEYS.map((k, i) => b(k, i + 1, PLN[k], sub(k))).join('')
       + (nX ? b('x', '', '⚠️ Chưa rõ sổ', nX + ' khoản') : '');
   }
   // 🤝 Lãi & chia of the place (or the 3): money in / out of the month, rent, payback, the 60/40 split — /api/sotien (p22)
@@ -993,16 +1000,37 @@
   }
   function drawNop() {
     if (!D || !D.success) { $('pNop').innerHTML = '<div class="card mut">Chưa tải được sổ nộp tiền.</div>'; return; }
-    const pots = PL === 'x' ? [] : plKeys().filter((k) => k !== 'hm');
+    const pots = PL === 'x' ? [] : plKeys().filter((k) => CFG.pots.includes(k));
     if (!pots.length) { $('pNop').innerHTML = `<div class="card mut" style="line-height:1.5">📒 Sổ nộp tiền chỉ có <b>Thọ Nhuộm</b> và <b>3 căn chung</b> (tiền mặt + khách chuyển khoản). Tiền vào của ${PL === 'x' ? 'các khoản này' : 'Hàng Muối'} nằm ở tab 💸 Thu chi.</div>`; return; }
     const D0 = D;                         // a book chosen → its pot only, in EVERY part of this tab (owner Dec 7)
     if (pots.length === 1) { D = potView(D0, pots[0]); NOP = pots[0]; } else NOP = '';
     try { drawNopIn(); } finally { D = D0; }
+    if (CFG.tenant && !RO) $('pNop').insertAdjacentHTML('afterbegin', `<button class="btn dark" style="width:100%;margin-top:12px" onclick="Chi.nopAdd()">＋ Ghi tiền nộp</button>`);
+  }
+  function nopAdd() {          // 👩 sổ riêng: one row of its Sổ nộp tiền (cash put away), same POST as /moi's ＋ Nộp tiền
+    const now = new Date(), p2 = (n) => String(n).padStart(2, '0'), today = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
+    $('shIn').innerHTML = `<div style="font-size:16px;font-weight:800">＋ Ghi tiền nộp · ${esc(PLN[CFG.def])}</div>
+      <label class="fl">Số tiền (đồng)<input id="dAmt" inputmode="numeric" autocomplete="off" placeholder="vd 5.000.000"></label>
+      <div class="mut" id="dAmtV" style="margin-top:4px"></div>
+      <label class="fl">Ngày<input id="dDay" type="date" value="${today}"></label>
+      <label class="fl">Ghi chú<input id="dNote" autocomplete="off" placeholder="vd tiền phòng tuần này"></label>
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn dark" id="dSave" style="flex:1">Lưu</button><button class="btn" onclick="document.getElementById('sh').style.display='none'">Thôi</button></div>`;
+    const amt = $('dAmt');
+    amt.oninput = () => { const n = amt.value.replace(/\D/g, ''); amt.value = n ? Number(n).toLocaleString('vi-VN') : ''; $('dAmtV').textContent = n ? '= ' + money(+n) : ''; };
+    $('dSave').onclick = async () => {
+      const n = Number(amt.value.replace(/\D/g, ''));
+      if (!n) return alert('Gõ số tiền');
+      $('dSave').disabled = true;
+      const j = await post('/api/moi/deposits', { pot: CFG.def, amount: n, day: $('dDay').value, note: $('dNote').value });
+      if (!j.success) { $('dSave').disabled = false; return alert('Chưa lưu được: ' + (j.error || 'lỗi mạng')); }
+      $('sh').style.display = 'none'; load($('dDay').value.slice(0, 7) || month);
+    };
+    $('sh').style.display = 'flex'; amt.focus();
   }
   function drawNopIn() {
     NALL = !!(J && J.month === 'all');    // the period chips at the top choose: one month or "Cả dự án" (one "all", not two)
     const tot = D.pots.reduce((a, p) => a + p.total, 0);
-    const seg = `<div class="kseg k3" style="margin-top:12px"><button class="${NCKV ? '' : 'on'}" onclick="Chi.nopCk('')">📒 ${NALL ? 'Cả dự án' : esc(monLbl(D.month))}</button><button class="${NCKV === 'nop' ? 'on' : ''}" onclick="Chi.nopCk('nop')">💵 Chỉ tiền mặt</button><button class="${NCKV === 'ck' ? 'on' : ''}" onclick="Chi.nopCk('ck')">💳 Chỉ chuyển khoản</button></div>`;
+    const seg = `<div class="kseg ${CFG.tenant ? 'k2' : 'k3'}" style="margin-top:12px"><button class="${NCKV ? '' : 'on'}" onclick="Chi.nopCk('')">📒 ${NALL ? 'Cả dự án' : esc(monLbl(D.month))}</button><button class="${NCKV === 'nop' ? 'on' : ''}" onclick="Chi.nopCk('nop')">💵 Chỉ tiền mặt</button>${CFG.tenant ? '' : `<button class="${NCKV === 'ck' ? 'on' : ''}" onclick="Chi.nopCk('ck')">💳 Chỉ chuyển khoản</button>`}</div>`;
     if (NCKV) { $('pNop').innerHTML = seg + '<div id="ckH"></div>'; CkHist.mount($('ckH'), (SHARE ? '/api/chi/nop?t=' + encodeURIComponent(SHARE) + '&' : '/api/moi/deposits?') + NCKV + '=1' + (D.pots.length === 1 ? '&pot=' + D.pots[0].key : '')); return; }
     if (NALL) { $('pNop').innerHTML = seg + nopAllView(); return; }
     // Owner Dec 3: "chung quá … muốn bấm vào để xem chi tiết hơn, riêng biệt hơn" → tap a pot = that pot ALONE
@@ -1025,7 +1053,7 @@
       ${D.pots.filter(() => D.pots.length > 1).map((p) => `<button class="prow${NOP === p.key ? ' on' : NOP ? ' off' : ''}" style="${potVar(p.key)}" onclick="Chi.nopPot('${esc(p.key)}')" aria-label="Xem riêng ${esc(p.name)}">
         <span class="dot"></span><span class="nm"><b>${esc(p.name)}</b><small>${p.count} lần · ${esc(pmL)} ${money(pm[p.key])}</small></span>
         <span class="rv"><b>${money(p.total)}</b><small>${tot ? Math.round(p.total * 100 / tot) : 0}%</small></span><span class="chev">${NOP === p.key ? '✕' : '›'}</span></button>`).join('')}
-      <div class="hint">${D.pots.length > 1 ? 'Chạm một sổ để xem riêng sổ đó. ' : ''}${RO ? '' : 'Ghi thêm: trang chính → Thu tiền → ＋ Nộp tiền.'}</div></div>`;
+      <div class="hint">${D.pots.length > 1 ? 'Chạm một sổ để xem riêng sổ đó. ' : ''}${RO ? '' : CFG.tenant ? 'Ghi thêm: nút ＋ Ghi tiền nộp ở trên.' : 'Ghi thêm: trang chính → Thu tiền → ＋ Nộp tiền.'}</div></div>`;
     if (sel) {
       const rs = D.rows.filter((r) => r.pot === NOP), days = new Set(rs.map((r) => r.day));
       const big = rs.reduce((m, r) => r.amount > m.amount ? r : m, { amount: 0 }), prev = pm[NOP] || 0;
@@ -1173,7 +1201,7 @@
     if (!b && !WIDE.matches) return '';
     const xs = b ? J.items.filter((r) => inPL(r) && r.book === b) : C.R;
     const per = J.month === 'all' ? 'cả dự án' : monLbl(J.month).toLowerCase();
-    const where = keys.length === 3 ? 'Cả 3 sổ' : keys.map((k) => PLN[k]).join(' + ');
+    const where = MULTI && keys.length === PKEYS.length ? CFG.all : keys.map((k) => PLN[k]).join(' + ');
     const sumK = (k) => xs.filter((r) => r.kind === k).reduce((t, r) => t + r.amount, 0);
     const POT = b ? 0 : C.g.pot.vao;
     const TI = sumK('thu') + POT, TO = sumK('chi'), net = TI - TO;
@@ -1228,7 +1256,7 @@
     return `<div class="dhead"><div><b>💵 Tiền phòng khách trả</b><span class="mut">${esc(keys.map((k) => PLN[k]).join(' + '))} · ${esc(J.month === 'all' ? 'cả dự án' : monLbl(J.month).toLowerCase())} · ${rows.filter((r) => !r.ck).length} lần nộp</span></div><button onclick="Chi.gsel(null)" aria-label="Đóng">✕</button></div>
       ${rows.length ? `<div class="ov3"><div><span>💵 Tiền mặt nộp</span><b class="num">${money(nop)}</b></div><div><span>💳 Khách chuyển khoản</span><b class="num">${money(ck)}</b></div><div class="lai"><span>Tổng</span><b class="num">${money(nop + ck)}</b></div></div>
       ${pots.length > 1 ? `<div class="dsub"><div class="dl">Theo sổ</div>${tbl(pots, 'Sổ')}</div>` : ''}
-      ${mons.length > 1 ? `<div class="dsub"><div class="dl">Theo tháng</div>${tbl(mons, 'Tháng')}</div>` : ''}` : '<div class="mut" style="margin-top:10px">Sổ này không có tiền phòng nộp (Hàng Muối chưa cho thuê).</div>'}
+      ${mons.length > 1 ? `<div class="dsub"><div class="dl">Theo tháng</div>${tbl(mons, 'Tháng')}</div>` : ''}` : '<div class="mut" style="margin-top:10px">Sổ này chưa có tiền phòng nộp.</div>'}
       <button class="bko" onclick="Chi.tab('nop')">Xem từng lần nộp ở tab 📒 Nộp tiền ›</button>`;
   }
   // 📚 the books in detail (owner Dec 8: "phần đầu tư phát sinh và tiền nhà hiện ở bên trái … chi tiết hơn, hiện tại nhìn
@@ -1301,7 +1329,7 @@
       const tag = (key, txt, emptyTxt) => RO ? (txt ? `<span class="tag">${esc(txt)}</span>` : '')
         : `<button class="tag${txt ? '' : ' empty'}" onclick="Chi.pick(${r.id}, '${key}')">${esc(txt || emptyTxt)}</button>`;
       html += `<div class="it">
-        ${r.img ? `<img class="thumb" src="/api/chi/img/${r.id}${SHARE ? '?t=' + encodeURIComponent(SHARE) : ''}" loading="lazy" alt="Biên lai" onclick="Chi.show(${r.id})">` : '<div class="ico">🎤</div>'}
+        ${r.img ? `<img class="thumb" src="${BASE}/api/chi/img/${r.id}${SHARE ? '?t=' + encodeURIComponent(SHARE) : ''}" loading="lazy" alt="Biên lai" onclick="Chi.show(${r.id})">` : '<div class="ico">🎤</div>'}
         <div class="bd"><div class="r1"><div class="ttl">${esc(v.title)}</div><div class="amt num${r.kind === 'thu' ? ' in' : ''}">${r.kind === 'thu' ? '+' : ''}${money(r.amount)}</div></div>
           ${v.sub ? `<div class="sub">${esc(v.sub)}</div>` : ''}${v.said ? `<div class="said">${esc(v.said)}</div>` : ''}
           <div class="tags"><span class="mut">${esc(time)}</span>${r.kind === 'thu' ? '<span class="tag in">⬇️ Thu</span>' : ''}${tag('payer', r.payer ? '👤 ' + r.payer + (r.kind === 'thu' ? ' đưa' : ' trả') : '', r.kind === 'thu' ? '👤 Từ ai?' : '👤 Ai trả?')}${tag('apt', r.apt ? '🏠 ' + r.apt : '', '🏠 Chọn căn')}${tag('cat', r.cat ? '🏷 ' + r.cat : '', '🏷 Hạng mục?')}${!BOOK ? tag('book', bookLbl(r.book), '📚 Sổ?') : ''}
@@ -1504,7 +1532,10 @@
       <div class="mut" id="nAmtV" style="margin-top:4px"></div>
       <label class="fl">Ghi chú<input id="nNote" autocomplete="off" value="${esc(r.note)}"></label>
       <label class="fl">🔒 Mã PIN<input id="nPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Mã PIN của phần Riêng tôi"></label>
-      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn dark" id="nSave" style="flex:1">Lưu</button><button class="btn" onclick="document.getElementById('sh').style.display='none'">Thôi</button></div>`;
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn dark" id="nSave" style="flex:1">Lưu</button><button class="btn" onclick="document.getElementById('sh').style.display='none'">Thôi</button></div>
+      ${CFG.tenant ? '<button class="btn" id="nDel" style="width:100%;margin-top:8px;color:#B91C1C">Xóa lần nộp này</button>' : ''}`;
+    if ($('nDel')) $('nDel').onclick = async () => { if (!confirm('Xóa lần nộp ' + money(r.amount) + '? (sổ vẫn giữ lịch sử sửa / xóa)')) return;
+      const j = await post('/api/moi/deposits', { delete: id }); if (!j.success) return alert('Chưa xóa được'); $('sh').style.display = 'none'; load(month); };
     const amt = $('nAmt');
     const show = () => { const n = Number(amt.value.replace(/\D/g, '')); $('nAmtV').textContent = n ? '= ' + money(n) : 'Gõ số tiền'; };
     amt.oninput = () => { const n = amt.value.replace(/\D/g, ''); amt.value = n ? Number(n).toLocaleString('vi-VN') : ''; show(); };
@@ -1615,11 +1646,31 @@
     $('sh').style.display = 'flex';
     setTimeout(() => $(m === 'forgot' ? 'pC' : 'pA').focus(), 50);
   }
+  async function soRieng(make) {
+    const j = make ? await post('/api/so-rieng', { slug: make, action: 'link' }) : await (await fetch('/api/so-rieng', { cache: 'no-store' })).json().catch(() => ({}));
+    if (!j.success) return alert('Chưa mở được: ' + (j.error || 'lỗi mạng'));
+    if (make) {
+      $('shIn').innerHTML = `<div style="font-size:16px;font-weight:800">🔑 Link đặt mã PIN</div>
+        <div class="mut" style="margin-top:4px;line-height:1.5">Gửi link này cho chị Thảo (Zalo). Chị mở → tự đặt mã PIN của mình → vào sổ. <b>Dùng được 1 lần, trong ${j.days} ngày.</b> Đặt mã mới thì mọi máy cũ phải nhập lại.</div>
+        <input id="shUrl" readonly value="${esc(j.link)}">
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn dark" id="srGo">Gửi link</button><button class="btn" id="srCopy">Chép link</button><button class="btn" onclick="Chi.soRieng()">‹ Quay lại</button></div>`;
+      $('srGo').onclick = async () => { try { await navigator.share({ title: 'Đặt mã PIN sổ', url: j.link }); } catch (e) { if (e.name !== 'AbortError') copy(j.link); } };
+      $('srCopy').onclick = () => copy(j.link);
+      return;
+    }
+    $('shIn').innerHTML = j.books.map((b) => `<div style="font-size:16px;font-weight:800">👩 ${esc(b.title)}</div>
+      <div class="mut" style="margin-top:4px;line-height:1.5">Sổ riêng, tách hẳn khỏi sổ của anh: dữ liệu riêng, link riêng, mã PIN riêng của ${esc(b.who)}. Link này chỉ mở được sổ đó — không vào được trang nào khác của app.</div>
+      <input readonly value="${esc(b.link)}">
+      <div class="mut" style="margin-top:8px;line-height:1.6">${b.pin ? `✅ ${esc(b.who)} đã đặt mã PIN · ${b.devices} máy đang mở` : '⚠️ Chưa có mã PIN — tạo link đặt mã bên dưới và gửi cho ' + esc(b.who)}${b.setup_open ? ' · có 1 link đặt mã chưa dùng' : ''}<br>${b.rows.chi_receipts} khoản thu chi · ${b.rows.cash_deposits} lần nộp tiền</div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn dark" onclick="Chi.soRieng('${b.slug}')">🔑 ${b.pin ? 'Đặt lại mã PIN (quên mã)' : 'Tạo link đặt mã PIN'}</button><button class="btn" onclick="Chi.copy(${attr(b.link)})">Chép link sổ</button></div>`).join('<hr style="border:0;border-top:1px solid #E5E7EB;margin:14px 0">')
+      + `<button class="btn" style="width:100%;margin-top:14px" onclick="document.getElementById('sh').style.display='none'">Đóng</button>`;
+    $('sh').style.display = 'flex';
+  }
   async function share(fresh) {
     if (fresh && !confirm('Tạo link mới? Link cũ đã gửi cho mọi người sẽ KHÔNG mở được nữa.')) return;
     const j = await post('/api/chi/share', { action: fresh ? 'new' : 'get' });
     if (!j.success) return alert('Chưa tạo được link');
-    const url = location.origin + j.path;
+    const url = location.origin + BASE + j.path;
     $('shIn').innerHTML = `<div style="font-size:16px;font-weight:800">🔗 Link xem chi tiêu</div>
       <div class="mut" style="margin-top:4px;line-height:1.5">Ai có link này xem được <b>tất cả các tháng</b>: <b>sổ nộp tiền</b> và <b>chi tiêu</b> (ai đã bỏ tiền, chi cho căn nào, ảnh biên lai). Họ <b>không sửa, không xóa</b> được.</div>
       <input id="shUrl" readonly value="${esc(url)}">
@@ -1633,6 +1684,7 @@
     $('shCopy').textContent = '✓ Đã chép';
   }
   function drawBot(j) {
+    if (CFG.tenant) { $('bot').innerHTML = ''; $('bot').style.display = 'none'; return; }   // 👩 a sổ riêng has no Zalo bot (yet)
     if (!j.bot) {
       $('bot').innerHTML = `<div style="font-size:15px;font-weight:800">🤖 Cài bot Zalo "Chi tiêu" (1 lần)</div>
         <div style="font-size:13.5px;color:#475569;line-height:1.5;margin-top:4px">Mở <b>Zalo Bot Creator</b> → <b>tạo bot mới</b> (vd "Chi tiêu") → <b>Thiết lập chung</b> → copy <b>Bot Token</b> → dán vào đây.</div>
@@ -1651,7 +1703,7 @@
     try { return await (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json(); } catch (e) { return {}; }
   }
   window.Chi = {
-    load, pick, share, tab, edit, add, nopEdit,
+    load, pick, share, tab, edit, add, nopEdit, nopAdd, soRieng, copy,
     lai: laiSheet, cover: coverSheet, pct: pctSheet,
     bc: (b, k, c) => { const same = BOOK === b && F.kind === k && F.cat === c;
       BOOK = same ? null : b; F = { ...F, kind: same ? null : k, cat: same ? null : c, apt: null, payer: null, day: null, todo: false }; SEL = null; draw(); drawStat(); },
@@ -1667,9 +1719,9 @@
       else if (PS.has(k)) { if (PS.size > 1) PS.delete(k); }
       else PS.add(k);
       plCalc();
-      try { localStorage.setItem('chi_pl', plStr()); history.replaceState(null, '', location.pathname + '?pl=' + plStr() + location.hash); } catch (e) {}
+      try { localStorage.setItem(LSK, plStr()); history.replaceState(null, '', location.pathname + '?pl=' + plStr() + location.hash); } catch (e) {}
       BOOK = null; F = { apt: null, payer: null, kind: null, day: null, todo: false, q: '', cat: null }; S = { kind: 'chi', cat: null, q: '' }; SEL = null;
-      NOP = PLN[k] && k !== 'hm' ? k : ''; draw(); drawStat(); drawNop(); drawLai(); },
+      NOP = CFG.pots.includes(k) ? k : ''; draw(); drawStat(); drawNop(); drawLai(); },
     nopAll: (on) => { NALL = on; NCKV = ''; drawNop(); },
     nopCk: (k) => { NCKV = k; drawNop(); },
     nopGo: (m) => { NALL = false; load(m); },
@@ -1701,7 +1753,7 @@
       S.cat = S.kind === k && S.cat === c && !chip ? null : c; S.kind = k; drawStat();
       if (!chip) $('sGrp').scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
-    show: (id) => { $('ovImg').src = '/api/chi/img/' + id + (SHARE ? '?t=' + encodeURIComponent(SHARE) : ''); $('ov').style.display = 'flex'; },
+    show: (id) => { $('ovImg').src = BASE + '/api/chi/img/' + id + (SHARE ? '?t=' + encodeURIComponent(SHARE) : ''); $('ov').style.display = 'flex'; },
     del: async (id, amt) => { if (!confirm('Xóa khoản ' + amt + '?')) return; await post('/api/chi/delete', { id }); load(month); },
     bot: async (action, id) => {
       if (action === 'off' && !confirm('Bỏ bot chi tiêu? Biên lai đã lưu vẫn giữ.')) return;

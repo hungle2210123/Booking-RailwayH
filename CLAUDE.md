@@ -27,6 +27,9 @@ https://web-production-8f671.up.railway.app — **push straight to main** ("git 
   per place money received − rent (when paid) − costs, vốn paid back first, then 60/40; Nộp & Chi (/chi-tieu) has the same
   3 books (place bar + 🤝 Lãi & chia tab); ONE ledger = Thu chi rows (chi_receipts), so_tien = vốn góp / rút only;
   owner / A Tí for Thọ Nhuộm + Hàng Muối (`so_tien`, `so_tien_cover`; `docs/so_tien.md`).
+  p23 **/so/thao/** = 👩 Sổ riêng of chị Thảo (owner Dec 10): the SAME Nộp & Chi on its own Postgres schema `so_thao`
+  (WSGI prefix → `search_path`), own PIN / cookie `hpk_thao`, nothing else of the app reachable; owner's button 👩 Chị Thảo
+  makes her one-time PIN link. Owner lists go through `dep_pots` / `st_units` / `chi_page_cfg` … (`docs/so_rieng.md`).
 - `core/`: `journey.py` (messaging steps), `revenue.py` (ALL revenue numbers), `occupancy.py` (vacancy), `booking_page_parser.py`
   (extension + screenshot parsing), `models.py`, `two_bedroom.py`. Front-end: `templates/*.html` (big, inline JS),
   `static/js/journey.js` (send sheet), `static/js/booking_card.js`, `chrome_extension/` (content.js, background.js).

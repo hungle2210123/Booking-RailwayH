@@ -75,7 +75,7 @@ def st_add_receipt(_xdb, unit, typ, amount, cat, note, day, cover_from='', cover
     at = datetime.combine(datetime.strptime(day, '%Y-%m-%d').date(), now.time())
     rid = _xdb.session.execute(text("""INSERT INTO chi_receipts (at, amount, to_name, to_bank, note, tx_code, chat_id, sender, apt,
         payer, kind, cat, book) VALUES (:at, :a, '', '', :n, '', '', 'Sổ thu chi', :apt, '', :k, :c, :b) RETURNING id"""),
-        {'at': at, 'a': int(amount), 'n': note, 'apt': ST_APT[unit], 'k': kind, 'c': cat or None,
+        {'at': at, 'a': int(amount), 'n': note, 'apt': st_apt_map()[unit], 'k': kind, 'c': cat or None,
          'b': chi_guess_book(kind, cat, note)}).scalar()
     if typ == 'nha':
         _xdb.session.execute(text("""INSERT INTO so_tien_cover (receipt_id, cover_from, cover_n) VALUES (:r, :f, :n)
@@ -86,7 +86,10 @@ def st_add_receipt(_xdb, unit, typ, amount, cat, note, day, cover_from='', cover
 
 
 def st_unit_of_apt(apt):
-    """The book of a Thu chi row's căn; None = not known (no căn / 'Chung') → listed as "chưa rõ sổ", not counted."""
+    """The book of a Thu chi row's căn; None = not known (no căn / 'Chung') → listed as "chưa rõ sổ", not counted.
+    A p23 sổ riêng has one place: every row is in it."""
+    if sr_cfg():
+        return st_units()[0][0]
     a = _fold(apt or '')
     if 'tho nhuom' in a:
         return 'tn'
@@ -133,7 +136,7 @@ def st_item_type(kind, cat, unit):
     used by the books (st_compute) and by Nộp & Chi (each /api/chi/list item's `mt`). Set-up hạng mục are vốn only for
     Hàng Muối; for a running place they are a cost of the month (cọc nhà / môi giới stay vốn)."""
     typ = st_receipt_type(kind, cat) or 'vay'
-    if typ == 'von' and unit != 'hm' and (cat or '') not in ('Cọc nhà', 'Môi giới'):
+    if typ == 'von' and unit not in st_von_units() and (cat or '') not in ('Cọc nhà', 'Môi giới'):
         typ = 'chi'
     return typ
 
@@ -156,7 +159,7 @@ def st_compute(dep_rows, receipts, entries, covers, pct, today):
     """The whole book, pure (tests feed it rows). dep_rows = p15 _dep_book rows; receipts = (id, kind, cat, amount, apt,
     payer, day, note, to_name); entries = so_tien rows as dicts; covers = {receipt_id: (from, n)}; pct = {unit: % owner}."""
     cur = today[:7]
-    U = {k: {'m': _st_dd(lambda: _st_dd(int)), 'items': [], 'rent': [], 'unknown_payer': 0} for k, _, _ in ST_UNITS}
+    U = {k: {'m': _st_dd(lambda: _st_dd(int)), 'items': [], 'rent': [], 'unknown_payer': 0} for k, _, _ in st_units()}
     for r in dep_rows:                                   # 📒 Sổ nộp tiền: pots tn / chung — summed + listed in the book
         if r['pot'] in U:
             U[r['pot']]['m'][r['month']]['ck' if r.get('ck') else 'nop'] += r['amount']
@@ -183,8 +186,8 @@ def st_compute(dep_rows, receipts, entries, covers, pct, today):
         if e['unit'] in U:
             U[e['unit']]['items'].append({'src': 'so', **e})
     out = {}
-    for k, _, _ in ST_UNITS:
-        X, p_me = U[k], max(0, min(100, int(pct.get(k, ST_PCT_DEFAULT[k]))))
+    for k, _, _ in st_units():
+        X, p_me = U[k], max(0, min(100, int(pct.get(k, st_pct_default().get(k, 100)))))
         M, von = X['m'], {'me': 0, 'ti': 0}
         rut = {'me': 0, 'ti': 0}
         for it in X['items']:
@@ -264,7 +267,7 @@ def so_tien_data(_xdb):
                     for r in _xdb.session.execute(text("""SELECT id, kind, cat, amount,
                         CASE WHEN COALESCE(apt, '') = '' AND created_at < :le THEN 'Hàng Muối' ELSE COALESCE(apt, '') END,
                         payer, COALESCE(at, created_at), note, to_name FROM chi_receipts
-                        WHERE COALESCE(book, '') <> 'rieng' AND amount > 0"""), {'le': ST_LEGACY_END})]
+                        WHERE COALESCE(book, '') <> 'rieng' AND amount > 0"""), {'le': st_legacy_end()})]
     except Exception:                                    # the Thu chi tables not made yet (fresh DB)
         _xdb.session.rollback()
         receipts = []
@@ -273,10 +276,10 @@ def so_tien_data(_xdb):
                for r in _xdb.session.execute(text("""SELECT id, unit, typ, cat, amount, who, note, day, cover_from, cover_n
                    FROM so_tien WHERE deleted_at IS NULL ORDER BY day, id"""))]
     covers = {r[0]: (r[1], r[2]) for r in _xdb.session.execute(text("SELECT receipt_id, cover_from, cover_n FROM so_tien_cover"))}
-    pct = {**ST_PCT_DEFAULT, **(_zbot_get(_xdb, 'so_tien_pct') or {})}
+    pct = {**st_pct_default(), **(_zbot_get(_xdb, 'so_tien_pct') or {})}
     unplaced = [{'id': r[0], 'kind': r[1], 'amount': r[3], 'day': r[6], 'note': (r[8] + ' · ' if r[8] else '') + r[7][:80]}
                 for r in receipts if st_receipt_type(r[1], r[2]) and not st_unit_of_apt(r[4])]
-    return {'today': today, 'units': [{'key': k, 'name': n, 'sub': s} for k, n, s in ST_UNITS], 'people': ST_PEOPLE,
+    return {'today': today, 'units': [{'key': k, 'name': n, 'sub': s} for k, n, s in st_units()], 'people': st_people(),
             'cats': ST_CATS, 'unplaced': unplaced, 'data': st_compute(dep, receipts, entries, covers, pct, today)}
 
 
@@ -311,7 +314,7 @@ def so_tien_api():
         _st_ensure(_xdb)
         d = request.get_json(silent=True) or {}
         act = d.get('action')
-        units = {k for k, _, _ in ST_UNITS}
+        units = {k for k, _, _ in st_units()}
         if act == 'add':
             unit, typ = d.get('unit'), d.get('typ')
             amount = int(_st_re.sub(r'\D', '', str(d.get('amount') or '')) or 0)
@@ -319,7 +322,7 @@ def so_tien_api():
                 return jsonify({'success': False, 'error': 'Chọn nơi và loại khoản'}), 400
             if amount <= 0 or amount > 10_000_000_000:
                 return jsonify({'success': False, 'error': 'Gõ số tiền'}), 400
-            who = d.get('who') if d.get('who') in ST_PEOPLE else ''
+            who = d.get('who') if d.get('who') in st_people() else ''
             if typ in ('von', 'rut') and not who:
                 return jsonify({'success': False, 'error': 'Chọn người'}), 400
             day = str(d.get('day') or _vn_now().strftime('%Y-%m-%d'))[:10]

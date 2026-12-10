@@ -32,7 +32,7 @@ def _chi_ensure(_xdb):
     # requests at once deadlocked (Nov 24). 'kind' (owner Nov 24 "phần thu riêng, phần chi riêng"): 'chi' = money out
     # (default), 'thu' = money in.
     have = {c for (c,) in _xdb.session.execute(text(
-        "SELECT column_name FROM information_schema.columns WHERE table_name = 'chi_receipts'")).fetchall()}
+        "SELECT column_name FROM information_schema.columns WHERE table_name = 'chi_receipts' AND table_schema = current_schema()")).fetchall()}
     for col, ddl in (('apt', 'TEXT'), ('payer', 'TEXT'), ('kind', "TEXT NOT NULL DEFAULT 'chi'"), ('cat', 'TEXT'), ('book', 'TEXT')):
         if col not in have:
             try:
@@ -700,7 +700,7 @@ def chi_month_report(now):
 # ── /chi-tieu page ─────────────────────────────────────────────────────────────────────────────────────────────────
 @app.route('/chi-tieu')
 def chi_page():
-    return render_template('chi.html', share='')
+    return render_template('chi.html', share='', cfg=chi_page_cfg())
 
 
 # owner, Nov 23: "tạo một cái link … share cho nhiều người cùng xem … chi tiêu … và cả phần nộp tiền" → a read-only page at
@@ -719,7 +719,7 @@ def chi_share_page(tok):
     _moi_ensure()
     if not _chi_share_ok(_xdb, tok):
         return 'Link này không còn dùng được — xin chủ nhà link mới.', 404
-    return render_template('chi.html', share=tok)
+    return render_template('chi.html', share=tok, cfg=chi_page_cfg())
 
 
 @app.route('/api/chi/nop')
@@ -879,7 +879,7 @@ def chi_list():
     rows = _xdb.session.execute(text("""SELECT id, at, amount, to_name, to_bank, note, sender, image IS NOT NULL, apt, payer, kind, cat,
         COALESCE(book, 'ps'), COALESCE(apt, '') = '' AND created_at < :le FROM chi_receipts
         WHERE at >= :a AND at < :b AND (COALESCE(book, '') <> 'rieng' OR :p) ORDER BY at DESC"""),
-        {'a': first, 'b': nxt, 'p': priv, 'le': ST_LEGACY_END}).fetchall()
+        {'a': first, 'b': nxt, 'p': priv, 'le': st_legacy_end()}).fetchall()
     months = _xdb.session.execute(text("""SELECT to_char(at, 'YYYY-MM'), COUNT(*), SUM(CASE WHEN kind = 'thu' THEN 0 ELSE amount END) FROM chi_receipts
         WHERE COALESCE(book, '') <> 'rieng' OR :p GROUP BY 1 ORDER BY 1 DESC LIMIT 12"""), {'p': priv}).fetchall()
     chats = _zbot_get(_xdb, 'zbot3_chats', {}) or {}
@@ -894,7 +894,7 @@ def chi_list():
                     'cats': {'chi': CHI_CATS, 'thu': THU_CATS},
                     'bcats': {k: v for k, v in CHI_BOOK_CATS.items() if k != 'rieng' or priv},
                     'priv': {'set': bool(_zbot_get(_xdb, 'chi_pin')), 'open': priv} if not viewer else None,
-                    'apts': CHI_APTS,
+                    'apts': chi_apts(),
                     'payers': [p for (p,) in _xdb.session.execute(text("""SELECT payer FROM chi_receipts
                         WHERE COALESCE(payer, '') <> '' GROUP BY payer ORDER BY COUNT(*) DESC""")).fetchall()],
                     'total': sum(int(r[2]) for r in rows if r[10] != 'thu' and r[12] != 'rieng'),      # money out (shared books)
@@ -946,7 +946,7 @@ def chi_set():
         _xdb.session.execute(text("UPDATE chi_receipts SET book = :v WHERE id = :i"), {'v': d['book'], 'i': rid})
     if 'apt' in d:
         apt = str(d.get('apt') or '')
-        if apt and apt not in CHI_APTS:
+        if apt and apt not in chi_apts():
             return jsonify({'success': False, 'error': 'Căn không đúng'})
         _xdb.session.execute(text("UPDATE chi_receipts SET apt = :v WHERE id = :i"), {'v': apt, 'i': rid})
     if d.get('kind') in ('thu', 'chi'):
@@ -1024,7 +1024,7 @@ def chi_add():
         VALUES (:at, :a, :to, '', :n, '', :img, :m, '', 'Trang Chi tiêu', :apt, :p, :k) RETURNING id"""),
         {'at': at, 'a': amount, 'to': ' '.join(str(d.get('to') or '').split())[:120],
          'n': ' '.join(str(d.get('what') or '').split())[:300], 'img': img, 'm': got if img else None,
-         'apt': apt if apt in CHI_APTS else '', 'p': chi_payer(_xdb, d.get('payer')),
+         'apt': apt if apt in chi_apts() else '', 'p': chi_payer(_xdb, d.get('payer')),
          'k': 'thu' if d.get('kind') == 'thu' else 'chi'}).scalar()
     _xdb.session.commit()
     cat = ' '.join(str(d.get('cat') or '').split())[:40]

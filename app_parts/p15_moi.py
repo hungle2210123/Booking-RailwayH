@@ -1218,7 +1218,8 @@ def moi_deposits():
     POST {edit: id, pin, amount, pot?, note?} → ✏️ fix a mistyped row (owner Nov 27), only with the 🔒 PIN (p18 chi_pin_check)."""
     from core.models import db as _xdb
     _dep_ensure(_xdb)
-    pots = {k for k, _, _ in DEPOSIT_POTS}
+    POTS = dep_pots()                   # p23: a sổ riêng has its own one pot
+    pots = {k for k, _, _ in POTS}
     now = _vn_now().replace(microsecond=0)
     if request.method == 'POST':
         d = request.get_json(silent=True) or {}
@@ -1269,7 +1270,7 @@ def moi_deposits():
     if request.args.get('ck'):          # 💳 only the transfers, whole history (static/js/ck_history.js)
         return jsonify({'success': True, 'ck_rows': [r for r in _dep_ck_rows(_xdb) if not one or r['pot'] == one]})
     if request.args.get('nop'):         # 💵 only the money handed in, no transfers (owner Dec 4) — same shape, same view
-        names = {k: n for k, n, _ in DEPOSIT_POTS}
+        names = {k: n for k, n, _ in POTS}
         return jsonify({'success': True, 'ck_rows': [
             {'guest': names.get(r['pot'], r['pot']), 'day': r['day'], 'pot': r['pot'], 'amount': r['amount'],
              'time': r['at'][:5], 'place': r['note']} for r in _dep_book(_xdb) if not r['ck'] and (not one or r['pot'] == one)]})
@@ -1303,7 +1304,7 @@ def moi_deposits():
             allm.append(mon(m.strftime('%Y-%m')))
             m = (m + timedelta(days=32)).replace(day=1)
     # 💳 guests paid by TRANSFER per month (check-in date), every month since the app started — the table under the book
-    cka = _xdb.session.execute(text("""SELECT to_char(checkin_date, 'YYYY-MM'), COALESCE(actual_apartment, '') = '877',
+    cka = [] if sr_cfg() else _xdb.session.execute(text("""SELECT to_char(checkin_date, 'YYYY-MM'), COALESCE(actual_apartment, '') = '877',
                                            SUM(collected_amount), COUNT(*) FROM bookings WHERE collector = 'THAO LE' AND collected_amount > 0
                                            AND COALESCE(booking_status, '') NOT IN ('cancelled', 'deleted') GROUP BY 1, 2""")).fetchall()
     ck_months = {}
@@ -1314,9 +1315,9 @@ def moi_deposits():
     return jsonify({'success': True, 'month': start.strftime('%Y-%m'), 'today': now.strftime('%Y-%m-%d'), 'all': allm[::-1],
                     'all_rows': book[:3000],
                     'pots': [{'key': k, 'name': n, 'sub': s, 'total': sum(r['amount'] for r in rows if r['pot'] == k),
-                              'count': sum(1 for r in rows if r['pot'] == k and not r.get('off'))} for k, n, s in DEPOSIT_POTS],
+                              'count': sum(1 for r in rows if r['pot'] == k and not r.get('off'))} for k, n, s in POTS],
                     'rows': rows,
-                    'transfer_months': ck_months, 'months': months, 'log': _dep_log_list(_xdb, pots_names={k: n for k, n, _ in DEPOSIT_POTS})})
+                    'transfer_months': ck_months, 'months': months, 'log': _dep_log_list(_xdb, pots_names={k: n for k, n, _ in POTS})})
 
 
 # The one hand-made "Chuyển sổ T12" pair (owner Dec 3: Linh Mai + Nguyen Lean moved from 3 căn chung to Thọ Nhuộm). Their
@@ -1351,7 +1352,10 @@ def _dep_book(_xdb):
 
 
 def _dep_ck_rows(_xdb, since='2000-01-01'):
-    """💳 Guests paid into Thảo Lê's account (collector THAO LE), check-in from `since`, newest first."""
+    """💳 Guests paid into Thảo Lê's account (collector THAO LE), check-in from `since`, newest first.
+    A p23 sổ riêng has no guests in this app → none."""
+    if sr_cfg():
+        return []
     apt = {'1': '118 Hàng Bạc', '2': '18 Hàng Bè', '506': '25 Hội Vũ', '877': '19 Thọ Nhuộm'}
     return [{'guest': r[0] or 'Khách', 'day': r[1].strftime('%Y-%m-%d'), 'pot': 'tn' if r[2] == '877' else 'chung', 'amount': int(r[3]),
              'place': apt.get(r[2], 'Chưa xếp căn') + (f' P{r[4]}' if r[4] else '')}
