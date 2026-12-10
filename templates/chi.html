@@ -232,6 +232,11 @@
   .pdot { display:inline-flex; width:18px; height:18px; border-radius:6px; color:#fff; font-style:normal; font-size:11px; font-weight:800; align-items:center; justify-content:center; margin-right:6px; vertical-align:-3px; }
   @media (max-width:600px) { .ov3 b { font-size:14.5px; } .ov3 > div { padding:8px; } }
   .ovs { margin-top:14px; font-size:13.5px; font-weight:800; }
+  .qact { display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:8px; margin-top:10px; } .qact .btn { min-height:46px; font-size:14px; padding:0 6px; }
+  @media (max-width:420px) { .qact { grid-template-columns:1fr 1fr; } .qact .btn.dark { grid-column:1 / -1; } }
+  .bg ol { margin:8px 0 0; padding-left:20px; font-size:14px; line-height:1.55; color:#334155; } .bg li { margin-bottom:7px; }
+  .bg .tip { margin-top:8px; font-size:13px; line-height:1.5; color:#475569; background:#F8FAFC; border-radius:10px; padding:8px 10px; }
+  .bg .use div { font-size:14px; line-height:1.5; color:#334155; margin-top:6px; }
   @media (min-width:1000px) { .ovw.has { display:grid; grid-template-columns:minmax(0, 600px) minmax(0, 1fr); gap:0 28px; align-items:start; }
     .ovR { border-left:1px solid var(--line); padding-left:24px; } .ovw.has .ovL details.ovd { display:none; } }
   @media (max-width:999px) { .ovR { margin-top:16px; padding-top:12px; border-top:2px solid #0E1525; } }
@@ -1168,7 +1173,8 @@
     let h = `<div class="ovh"><b>${PL === 'x' ? '⚠️ Chưa rõ sổ' : esc(plName())} · ${esc(per)}</b>${!RO && PLN[PL] && $('tLai') ? `<button onclick="Chi.tab('lai')">🤝 Lãi & chia ›</button>` : ''}</div>
       ${PL === 'x' ? '<div class="mut" style="line-height:1.5;margin-top:6px">Các khoản này chưa thuộc sổ nào. Bấm 🏠 Chọn căn ở từng khoản bên dưới (Thọ Nhuộm / Hàng Muối / 3 căn chung).</div>' : ''}
       <div class="ov3"><div><span>⬇️ Tổng tiền vào</span><b class="num">${money(C.vao)}</b></div><div><span>⬆️ Tổng tiền ra</span><b class="num">${money(C.ra)}</b></div>
-        <div class="lai"><span>= Còn lại (vào − ra)</span><b class="num ${C.con < 0 ? 'neg' : ''}">${sgB(C.con)}</b></div></div>`;
+        <div class="lai"><span>= Còn lại (vào − ra)</span><b class="num ${C.con < 0 ? 'neg' : ''}">${sgB(C.con)}</b></div></div>
+      ${CFG.tenant && !RO ? `<div class="qact"><button class="btn dark" onclick="Chi.add()">➕ Thêm thu / chi</button><button class="btn" onclick="Chi.nopAdd()">💵 Ghi tiền nộp</button><button class="btn" onclick="Chi.botGo()">🤖 Bot Zalo${J.bot ? ' ✓' : ''}</button></div>` : ''}`;
     // several books → one row each (tap = only that book)
     if (keys.length > 1) {
       h += `<table class="ovt"><tr><th>Sổ</th><th>Vào</th><th>Ra</th><th>Còn lại</th></tr>${keys.map((k) => { const x = cashOf([k]);
@@ -1690,8 +1696,35 @@
     try { await navigator.clipboard.writeText(url); } catch (e) { $('shUrl').select(); document.execCommand('copy'); }
     $('shCopy').textContent = '✓ Đã chép';
   }
+  // 🤖 sổ riêng (owner Dec 10: "thêm phần Zalo … kèm hướng dẫn cách cài đặt chi tiết nhất"): ITS OWN bot (own token,
+  // webhook /so/<slug>/zalo-bot3/hook, its own people) — receipts / spoken items land only in this sổ
+  function botGuide(j) {
+    if (!j.bot) return `<div class="bg"><div style="font-size:16px;font-weight:800">🤖 Bot Zalo cho sổ này</div>
+      <div class="mut" style="margin-top:4px;line-height:1.5">Gửi <b>ảnh biên lai chuyển khoản</b> hoặc <b>nói khoản chi</b> vào bot Zalo → bot tự đọc số tiền, người nhận, giờ và <b>ghi thẳng vào sổ này</b>. Cài <b>1 lần</b>, khoảng 5 phút, làm trên điện thoại có Zalo.</div>
+      <ol>
+        <li>Mở <b>Zalo</b> → ô <b>Tìm kiếm</b> gõ <b>Zalo Bot Creator</b> → mở → bấm <b>Tạo bot</b>.</li>
+        <li>Đặt tên bot, ví dụ <b>"Chi tiêu ${esc(PLN[CFG.def] || 'sổ')}"</b> → bấm <b>Tạo</b>. Zalo gửi một tin <b>"Khởi tạo Bot thành công"</b> có <b>Bot Token</b> (dạng <code>1234567890:AbCd…</code>).</li>
+        <li>Bấm giữ tin đó → <b>Sao chép</b> (chép cả tin cũng được, trang tự lấy mã) → quay lại trang này → <b>dán vào ô bên dưới</b> → bấm <b>Lưu & kết nối bot</b>.<br><span class="mut">Lỡ xóa tin? Vào Zalo Bot Creator → chọn bot → <b>Thiết lập chung</b> → chép <b>Bot Token</b>.</span></li>
+        <li>Trong <b>30 phút</b> sau khi lưu: mở Zalo, tìm <b>tên bot vừa tạo</b> → nhắn <b>"alo"</b>. Bot trả lời là xong — từ giờ Zalo đó gửi biên lai được.</li>
+        <li>Người khác cũng muốn gửi (vd người giữ tiền)? Bấm <b>Cho thêm người</b> → người đó nhắn "alo" cho bot trong 30 phút.</li>
+      </ol>
+      <div class="tip">⚠️ Phải là <b>bot MỚI</b>, của riêng sổ này. Không dùng bot "Chi tiêu" của anh Lộc hay bot nào đang dùng ở chỗ khác. Không gửi mã bot cho ai.</div>
+      <textarea id="tok" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Dán Bot Token (hoặc cả tin &quot;Khởi tạo Bot thành công&quot;) vào đây"></textarea>
+      <div style="display:flex;margin-top:8px"><button class="btn dark" style="flex:1" onclick="Chi.bot('token')">Lưu & kết nối bot</button></div></div>`;
+    return `<div class="bg"><div style="font-size:16px;font-weight:800">🤖 Bot Zalo "${esc(j.bot_name || 'Chi tiêu')}" <span class="ok">✓ đã kết nối</span></div>
+      <div class="use">
+        <div>🧾 <b>Biên lai:</b> chuyển khoản xong → mở ảnh "Giao dịch thành công" → <b>Chia sẻ</b> → chọn bot. Bot đọc số tiền, người nhận, giờ (khoảng 1 phút) rồi trả lời "✅ Đã lưu".</div>
+        <div>🎤 <b>Nói / gõ:</b> trong khung chat với bot, bấm <b>micro</b> trên bàn phím và nói, ví dụ <i>"mua sơn 2 triệu"</i>, <i>"trả tiền thợ 1 triệu rưỡi"</i>, <i>"thu tiền phòng 5 triệu"</i> → bot ghi từng khoản (tiền ra / tiền vào).</div>
+        <div>💬 <b>Lệnh:</b> nhắn <b>"tháng này"</b> = tổng tháng · <b>"tháng trước"</b> · <b>"xóa"</b> = bỏ khoản vừa lưu · gửi ảnh kèm chữ <b>"riêng"</b> → vào 🔒 Riêng tôi.</div>
+        <div>📅 Ngày 1 mỗi tháng bot tự gửi tổng tháng trước cho mọi người đã kết nối.</div>
+      </div>
+      ${j.chats.length ? '<div class="mut" style="margin-top:10px">Được gửi biên lai:</div>' + j.chats.map((c) => `<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><b style="flex:1;font-size:14px">${esc(c.name)}</b><button class="x" onclick="Chi.bot('remove','${esc(c.id)}')">Bỏ</button></div>`).join('') : ''}
+      ${j.open ? '<div class="warn">Đang mở 30 phút: ai nhắn "alo" cho bot lúc này sẽ được gửi biên lai.</div>'
+               : (j.chats.length ? '' : '<div class="warn">Chưa ai kết nối. Bấm "Cho thêm người" rồi nhắn "alo" cho bot trong Zalo.</div>')}
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" onclick="Chi.bot('open')">Cho thêm người</button><button class="btn" onclick="Chi.bot('off')">Bỏ bot này</button></div></div>`;
+  }
   function drawBot(j) {
-    if (CFG.tenant) { $('bot').innerHTML = ''; $('bot').style.display = 'none'; return; }   // 👩 a sổ riêng has no Zalo bot (yet)
+    if (CFG.tenant) { $('bot').innerHTML = botGuide(j); return; }   // 👩 its own bot, with the whole guide
     if (!j.bot) {
       $('bot').innerHTML = `<div style="font-size:15px;font-weight:800">🤖 Cài bot Zalo "Chi tiêu" (1 lần)</div>
         <div style="font-size:13.5px;color:#475569;line-height:1.5;margin-top:4px">Mở <b>Zalo Bot Creator</b> → <b>tạo bot mới</b> (vd "Chi tiêu") → <b>Thiết lập chung</b> → copy <b>Bot Token</b> → dán vào đây.</div>
@@ -1715,6 +1748,7 @@
     bc: (b, k, c) => { const same = BOOK === b && F.kind === k && F.cat === c;
       BOOK = same ? null : b; F = { ...F, kind: same ? null : k, cat: same ? null : c, apt: null, payer: null, day: null, todo: false }; SEL = null; draw(); drawStat(); },
     bko: (b, open) => { BKO[b] = open; },
+    botGo: () => { tab('chi'); const b = $('bot'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     gsel: (g) => { GSEL = GSEL === g ? null : g; if (GSEL) BOOK = null; drawBooks(); },
     catGo: (k, c, b) => { BOOK = b || null; GSEL = null; F = { ...F, kind: k, cat: c, apt: null, payer: null, day: null, todo: false, q: '' }; SEL = null; tab('chi'); draw(); drawStat();
       const l = $('list'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); },

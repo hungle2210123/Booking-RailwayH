@@ -309,7 +309,9 @@ CHI_APT_WORDS = {'Thọ Nhuộm': r'tho ?nhuom|19 ?tn\b', 'Hàng Muối': r'hang
 
 
 def chi_book_of_apt(apt):
-    """The thu chi book (Sổ) of a căn: Thọ Nhuộm / Hàng Muối / 3 căn chung, '' = not known."""
+    """The thu chi book (Sổ) of a căn: Thọ Nhuộm / Hàng Muối / 3 căn chung, '' = not known. A p23 sổ riêng: its place."""
+    if sr_cfg():
+        return sr_cfg()['places'][0]['name']
     return {'Thọ Nhuộm': 'Thọ Nhuộm', 'Hàng Muối': 'Hàng Muối', '3 căn chung': '3 căn chung', 'Hàng Bạc': '3 căn chung',
             'Hàng Bè': '3 căn chung', 'Hội Vũ': '3 căn chung'}.get(apt or '', '')
 
@@ -417,7 +419,10 @@ def _chi_autocat(_xdb, rid):
 
 
 def chi_apt(*texts):
-    """Apartment named in the words (place / note / caption) → one of CHI_APTS, '' when none or several."""
+    """Apartment named in the words (place / note / caption) → one of CHI_APTS, '' when none or several.
+    A p23 sổ riêng has one place → always that one."""
+    if sr_cfg():
+        return chi_apts()[0]
     f = ' '.join(_fold(str(t or '')) for t in texts)
     found = [a for a, w in CHI_APT_WORDS.items() if re.search(w, f)]
     if len(found) > 1 and all(chi_book_of_apt(a) == '3 căn chung' for a in found):
@@ -527,7 +532,8 @@ def chi_handle(_xdb, m):
     if cid not in chats:
         until = float(_zbot_get(_xdb, 'zbot3_open_until') or 0)
         if time.time() > until:
-            return 'Bot chi tiêu riêng của chủ nhà. Muốn dùng: chủ nhà mở trang Chi tiêu → bấm "Cho thêm người" rồi nhắn lại.'
+            return (f"Bot chi tiêu của {sr_cfg()['title']}. Muốn dùng: người giữ sổ mở trang sổ → bấm \"Cho thêm người\" rồi nhắn lại."
+                    if sr_cfg() else 'Bot chi tiêu riêng của chủ nhà. Muốn dùng: chủ nhà mở trang Chi tiêu → bấm "Cho thêm người" rồi nhắn lại.')
         chats[cid] = {'name': sender or (m.get('chat') or {}).get('chat_type') or ''}
         _zbot_put(_xdb, 'zbot3_chats', chats)
         if not m.get('photo_url'):
@@ -647,7 +653,7 @@ def zbot3_hook():
         if m.get('photo_url') and cid in (_zbot_get(_xdb, 'zbot3_chats', {}) or {}):
             # owner, Nov 23: "gửi hình nhưng hệ thống không phân tích" — the read takes ~1 min and the bot said nothing meanwhile
             _chi_say(_xdb, cid, '⏳ Em đang đọc biên lai… khoảng 1 phút.')
-        threading.Thread(target=_chi_run, args=(m,), daemon=True).start()
+        threading.Thread(target=_chi_run, args=(m, None, sr_slug()), daemon=True).start()   # p23: same sổ in the thread
     else:
         _chi_run(m, _xdb)
     return jsonify({'ok': True})
@@ -657,14 +663,18 @@ CHI_BACKGROUND = True      # tests switch it off to read the answer at once
 CHI_SEEN = set()
 
 
-def _chi_run(m, _xdb=None):
+def _chi_run(m, _xdb=None, slug=None):
     if _xdb is None:
         from core.models import db as _xdb
-        with app.app_context():
-            try:
-                return _chi_run(m, _xdb)
-            finally:
-                _xdb.session.remove()
+        tok = _SR_CTX.set(slug)                      # p23 sổ riêng: its schema for every connection of this thread
+        try:
+            with app.app_context():
+                try:
+                    return _chi_run(m, _xdb)
+                finally:
+                    _xdb.session.remove()
+        finally:
+            _SR_CTX.reset(tok)
     try:
         reply = chi_handle(_xdb, m)
     except Exception as e:
@@ -1070,6 +1080,8 @@ def chi_bot():
             return jsonify({'success': False, 'error': 'Mã quá ngắn — copy cả ô Bot Token'})
         if tok in (_zbot_token(), _zbot2_token(_xdb)):
             return jsonify({'success': False, 'error': 'Đây là mã của bot dọn phòng / bot đặt phòng — cần tạo một bot MỚI'})
+        if tok in sr_bot_tokens_elsewhere(_xdb):    # p23: the owner's "Chi tiêu" bot or another sổ riêng's bot
+            return jsonify({'success': False, 'error': 'Mã này là bot của một sổ khác — cần tạo một bot MỚI cho sổ này'})
         me = _chi_call(_xdb, 'getMe', token=tok)
         # an old page glued the whole message into one line → letters of "Lưu ý…" stuck to the end of the token
         # (owner, Nov 23: "Unauthorized") → try it with a few trailing letters removed
@@ -1081,7 +1093,7 @@ def chi_bot():
                 me = _chi_call(_xdb, 'getMe', token=tok)
         if not me.get('ok'):
             return jsonify({'success': False, 'error': 'Zalo chưa nhận mã này: ' + str(me.get('description') or '')[:80]})
-        url = 'https://' + request.host_url.split('://', 1)[1].rstrip('/') + '/zalo-bot3/hook'
+        url = 'https://' + request.host_url.split('://', 1)[1].rstrip('/') + request.script_root + '/zalo-bot3/hook'
         r = _chi_call(_xdb, 'setWebhook', {'url': url, 'secret_token': _zbot_secret(_xdb) + '3'}, token=tok)
         if not r.get('ok'):
             return jsonify({'success': False, 'error': str(r.get('description') or r)[:200]})

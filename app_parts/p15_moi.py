@@ -922,6 +922,11 @@ def zbot_tick():
             chi_month_report(now)
         except Exception as e:
             print(f'⚠️ chi month report: {e}')
+        for _s in list(SO_RIENG):                # p23: each sổ riêng's own bot, its own book
+            try:
+                sr_run_in(_s, chi_month_report, now)
+            except Exception as e:
+                print(f'⚠️ chi month report {_s}: {e}')
     if not (8 <= now.hour < 10 or 12 <= now.hour < 14):
         return False
     from core.models import db as _xdb

@@ -3,7 +3,7 @@
 Owner: "thêm một phần riêng biệt chỉ có một căn của chị Thảo … căn mới chưa có dữ liệu … tách biệt hoàn toàn với 3 căn hiện
 tại … link khác tách biệt … đừng liên quan tới app quản lý của tôi … tất cả tính năng giao diện đều phải y chang".
 Owner's answers (Dec 10): **same server + its own link** (not a 2nd Railway service) · **chị Thảo uses it herself, own PIN** ·
-lãi **100% chị Thảo for now** (đổi tỉ lệ on the page) · **no Zalo receipt bot yet**.
+lãi **100% chị Thảo for now** (đổi tỉ lệ on the page) · Zalo bot: first "not yet", then asked for the same day (below).
 
 ## What chị Thảo gets
 - Link **`/so/thao/`** = the whole Nộp & Chi (chi.html, same code): overview (Tổng vào − Tổng ra = Còn lại, Gồm, detail panel),
@@ -13,6 +13,22 @@ lãi **100% chị Thảo for now** (đổi tỉ lệ on the page) · **no Zalo r
 - One place "Căn chị Thảo" (no place bar), one pot; no 💳 guests' transfers (they come from the hotel's bookings); no bot
   card; no ‹ back to the hotel app. Set-up hạng mục (vật tư, thợ, nội thất…) = vốn, paid back first (a new place, like
   Hàng Muối) — `st_von_units`.
+
+## 🤖 Its own Zalo bot + quick buttons (owner Dec 10, 2nd ask: "sổ chị Thảo cũng cần thêm thu chi bằng Zalo hoặc thủ công …
+kèm hướng dẫn cách cài đặt chi tiết nhất")
+- Overview of a sổ riêng: **`.qact`** buttons right under the totals — ➕ Thêm thu / chi (`Chi.add`) · 💵 Ghi tiền nộp
+  (`Chi.nopAdd`) · 🤖 Bot Zalo (`Chi.botGo` → the bot card, ✓ when connected).
+- Bot card = `botGuide(j)`: not set → 5 numbered steps (Zalo Bot Creator → Tạo bot → copy the "Khởi tạo Bot thành công" message /
+  Bot Token → paste → Lưu & kết nối → within 30 min nhắn "alo"; Cho thêm người) + ⚠️ must be a NEW bot; set → how to use
+  (biên lai → Chia sẻ → bot; micro / gõ "mua sơn 2 triệu", "thu tiền phòng 5 triệu"; lệnh tháng này / tháng trước / xóa / "riêng";
+  day-1 report) + people + Cho thêm người / Bỏ bot.
+- Server: the same p18 bot code inside the sổ — `/so/<slug>/zalo-bot3/hook` (in `_SR_ALLOW`; gate-open like the owner's),
+  its own token / chats / secret in its moi_settings; setWebhook URL includes `request.script_root`. `_chi_run(m, None, slug)`:
+  the reading THREAD sets `_SR_CTX` (a new thread has no context = would write into the owner's book). `sr_bot_tokens_elsewhere`
+  refuses a token already used by another sổ (owner's or another sổ riêng — taking it would move its webhook). In a sổ riêng
+  `chi_apt` / `chi_book_of_apt` = its one place; unknown chat → "Bot chi tiêu của <title>…". Day 1: `sr_run_in(slug,
+  chi_month_report, now)` for each sổ (p15 timer). Test `test_own_zalo_bot` (own secret, reply as the sổ, thread path, owner
+  token refused, guide + buttons on the page).
 
 ## How it is kept apart (p23_so_rieng.py)
 - **Own Postgres schema** `so_thao` (`SO_RIENG[slug]['schema']`): chi_receipts, cash_deposits (+log), so_tien, so_tien_cover,

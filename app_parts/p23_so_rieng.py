@@ -33,8 +33,9 @@ SO_RIENG = {
 }
 _SR_CTX = _sr_cv.ContextVar('so_rieng', default=None)
 # the addresses a sổ riêng link may reach (after /so/<slug>): its Nộp & Chi page + the APIs that page calls + its lock
-_SR_ALLOW = ('/chi-tieu', '/chi/xem/', '/api/chi/', '/api/moi/deposits', '/api/sotien', '/khoa', '/api/khoa', '/static/')
-_SR_DENY = ('/api/chi/bot',)                       # the Zalo receipt bot belongs to the owner's book
+_SR_ALLOW = ('/chi-tieu', '/chi/xem/', '/api/chi/', '/api/moi/deposits', '/api/sotien', '/khoa', '/api/khoa', '/static/',
+             '/zalo-bot3/hook')                     # its own Zalo receipt bot (owner Dec 10: "thêm phần Zalo")
+_SR_DENY = ()
 
 
 def sr_slug():
@@ -103,6 +104,34 @@ def chi_page_cfg():
                        {'k': 'hm', 'name': 'Hàng Muối', 'apt': 'Hàng Muối', 'color': '#0D9488'},
                        {'k': 'chung', 'name': '3 căn chung', 'apt': '3 căn chung', 'color': '#8B5CF6'}],
             'pots': [k for k, _, _ in DEPOSIT_POTS], 'def': 'hm', 'all': 'Cả 3 sổ'}
+
+
+def sr_bot_tokens_elsewhere(_xdb):
+    """The "Chi tiêu" bot tokens of every OTHER sổ (the owner's + each sổ riêng's) — schema-qualified reads, so a sổ can
+    never take over another sổ's bot (setting its webhook would move that bot's receipts into this sổ)."""
+    here = _sr_schema()
+    out = set()
+    for sch in ['public'] + [c['schema'] for c in SO_RIENG.values()]:
+        if sch == here:
+            continue
+        try:
+            if _xdb.session.execute(text("SELECT to_regclass(:t)"), {'t': f'{sch}.moi_settings'}).scalar():
+                v = _xdb.session.execute(text(f"SELECT value FROM {sch}.moi_settings WHERE key = 'zbot3_token'")).scalar()
+                if v:
+                    out.add(str(json.loads(v) if v.startswith('"') else v).strip())
+        except Exception:
+            _xdb.session.rollback()
+    return out
+
+
+def sr_run_in(slug, fn, *a):
+    """Run a background job (its own app context) inside a sổ riêng — e.g. the day-1 bot report."""
+    so_rieng_ready(slug)
+    tok = _SR_CTX.set(slug)
+    try:
+        return fn(*a)
+    finally:
+        _SR_CTX.reset(tok)
 
 
 # ── the DB connection follows the request's sổ ────────────────────────────────────────────────────────────────────────

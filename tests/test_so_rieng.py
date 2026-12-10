@@ -31,7 +31,7 @@ def test_routes_and_blocked_pages(client, sr):
     assert r.status_code == 200 and 'Sổ ZZ TEST' in h and '"tenant": "zztest"' in h and f'"base": "/so/{SLUG}"' in h
     assert 'title="Sổ riêng của chị Thảo"' not in h and 'aria-label="Về trang chính"' not in h      # no way back into the owner's app
     # nothing of the hotel app through a sổ riêng link
-    for p in ('/moi', '/may-tinh', '/api/moi/data', '/api/chi/bot', '/api/so-rieng', '/so-tien', '/api/dashboard/overview',
+    for p in ('/moi', '/may-tinh', '/api/moi/data', '/api/so-rieng', '/so-tien', '/api/dashboard/overview', '/zalo-bot/hook',
               '/api/templates', '/journey', '/tin-nhanh'):
         assert client.get(f'/so/{SLUG}{p}').status_code == 404, p
     assert client.get('/so/khong-co/').status_code == 404
@@ -123,3 +123,36 @@ def test_page_scripts_parse(client, sr):
                 assert r.returncode == 0, f'{url} script #{i}: {r.stderr[:400]}'
             finally:
                 os.unlink(f.name)
+
+
+def test_own_zalo_bot(client, sr, db, monkeypatch):
+    """Owner Dec 10 ("sổ chị Thảo cũng cần thêm thu chi bằng Zalo … kèm hướng dẫn cài đặt"): the sổ riêng has ITS OWN bot —
+    its hook /so/<slug>/zalo-bot3/hook checks ITS secret, the reading thread stays in its sổ, another sổ's bot token is
+    refused (it would move that bot's receipts), and the page has the step-by-step guide + quick buttons."""
+    A = sr
+    said = []
+    monkeypatch.setattr(A, '_chi_say', lambda _db, cid, msg: said.append((cid, msg)))
+    monkeypatch.setattr(A, 'CHI_BACKGROUND', False)
+    assert client.post(f'/so/{SLUG}/zalo-bot3/hook', json={'message': {}}, headers={'X-Bot-Api-Secret-Token': 'sai'}).status_code == 403
+    client.get(f'/so/{SLUG}/')                                        # the sổ's tables
+    with A.sr_use(SLUG) as _db:
+        sec = A._zbot_secret(_db) + '3'
+    with A.app.app_context():
+        own = A._zbot_secret(db) + '3'
+    assert sec != own                                                  # its own secret
+    m = {'message_id': 'zz-test-1', 'chat': {'id': 'zz-chat'}, 'text': 'alo'}
+    assert client.post(f'/so/{SLUG}/zalo-bot3/hook', json={'message': m}, headers={'X-Bot-Api-Secret-Token': sec}).status_code == 200
+    assert said and 'Sổ ZZ TEST' in said[-1][1]                         # answered as the sổ riêng's bot (not the owner's)
+    # the background path (a new thread has no context): run like the thread does
+    said.clear()
+    A._chi_run({'message_id': 'zz-test-2', 'chat': {'id': 'zz-chat'}, 'text': 'alo'}, None, SLUG)
+    assert said and 'Sổ ZZ TEST' in said[-1][1]
+    # the owner's own bot token is refused in the sổ riêng (no call to Zalo is made before this check)
+    with A.app.app_context():
+        owner_tok = A._chi_token(db)
+    if owner_tok:
+        j = client.post(f'/so/{SLUG}/api/chi/bot', json={'action': 'token', 'token': owner_tok}).get_json()
+        assert not j['success'] and 'sổ khác' in j['error']
+    h = client.get(f'/so/{SLUG}/').get_data(as_text=True)
+    for w in ('function botGuide(j)', 'Zalo Bot Creator', 'Khởi tạo Bot thành công', 'Chi.botGo()', 'Chi.nopAdd()', 'class="qact"'):
+        assert w in h, w
