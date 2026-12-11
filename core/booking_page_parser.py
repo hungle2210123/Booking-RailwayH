@@ -263,7 +263,8 @@ def hotel_id_of(url):
 
 def _property_ok(name):
     n = re.sub(r'\s+', ' ', str(name or '')).strip(' ·-|')
-    if not (4 <= len(n) <= 150) or not re.search(r'[^\W\d_]{3}', n) or _fold(n) in ('booking.com', 'extranet'):
+    if not (4 <= len(n) <= 150) or not re.search(r'[^\W\d_]{3}', n) or _fold(n) in ('booking.com', 'extranet') \
+            or _is_rate_line(n):        # Dec 11: "Non-refundable Rate-Family Room-01, Country Rate …" is a price, not a name
         return None
     return n
 

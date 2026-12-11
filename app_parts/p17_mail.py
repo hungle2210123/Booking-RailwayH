@@ -564,7 +564,7 @@ def _pending_query(_xdb):
     return _xdb.session.execute(text("""
         SELECT m.booking_id, MAX(m.prop), MIN(COALESCE(m.fetch_tries, 0)), MAX(p.hotel_id), MAX(m.fetch_pids), MAX(m.fetch_at)
         FROM mail_alerts m
-        LEFT JOIN booking_properties p ON lower(p.name) = lower(m.prop)
+        LEFT JOIN booking_properties p ON """ + _prop_eq('p.name', 'm.prop') + """
         -- 'msg' too (owner, Nov 22, Sanka Silva 6437146610): Booking's "đặt phòng mới" mail never reached the app, only the
         -- guest's message mail (same booking number, arriving today) → that alone is enough to open + save the guest
         WHERE m.kind IN ('last', 'new', 'msg') AND m.day = :d AND m.booking_id <> ''
@@ -714,6 +714,20 @@ def _chat_ensure(_xdb):
 ASK_WA_EN, ASK_WA_VI = 'Hỏi WhatsApp qua Booking (EN)', 'Hỏi WhatsApp qua Booking (VI)'
 
 
+def _hotel_by_room(_xdb, bid, room):
+    """Last resort (Dec 11): the room type ("Studio with Terrace (101 - 103 TN)") belongs to one Booking property → the
+    property id of the other bookings of that room type (saved id, else their listing name)."""
+    parts = [re.sub(r'^\s*\d+\s+', '', x).strip() for x in str(room or '').split(' + ') if x.strip()]
+    if not parts:
+        return None
+    return _xdb.session.execute(text("""
+        SELECT h FROM (
+            SELECT COALESCE(b.hotel_id, (SELECT MIN(p.hotel_id) FROM booking_properties p
+                                         WHERE """ + _prop_eq('p.name', 'b.property_name') + """)) AS h
+            FROM bookings b WHERE b.booking_id <> :b AND b.accommodation_name ILIKE '%' || :r || '%') x
+        WHERE h IS NOT NULL GROUP BY h ORDER BY COUNT(*) DESC LIMIT 1"""), {'b': bid, 'r': parts[0][:120]}).scalar()
+
+
 def _ask_wa_text(_xdb, bid):
     """(job fields, error) for the 'ask for a number' Booking-chat message of this booking."""
     _ensure_partner_column()
@@ -726,9 +740,10 @@ def _ask_wa_text(_xdb, bid):
         print(f'⚠️ property from mail: {e}')
     r = _xdb.session.execute(text("""
         SELECT COALESCE(g.full_name, b.guest_name), b.checkin_date, b.checkout_date, b.accommodation_name,
-               b.property_name, b.booking_status, p.hotel_id
+               b.property_name, b.booking_status,
+               COALESCE(b.hotel_id, (SELECT MIN(p.hotel_id) FROM booking_properties p
+                                     WHERE """ + _prop_eq('p.name', 'b.property_name') + """))
         FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id
-        LEFT JOIN booking_properties p ON lower(p.name) = lower(b.property_name)
         WHERE b.booking_id = :b"""), {'b': bid}).fetchone()
     if not r:
         return None, 'Không thấy đặt phòng này'
@@ -736,6 +751,9 @@ def _ask_wa_text(_xdb, bid):
         return None, 'Đặt phòng này đã hủy'
     if not re.fullmatch(r'\d{6,12}', bid):
         return None, 'Không phải đặt phòng Booking (không có mã số Booking)'
+    if r and not r[6]:
+        r = list(r)
+        r[6] = _hotel_by_room(_xdb, bid, r[3])
     if not r[6]:
         return None, 'Chưa biết chỗ nghỉ Booking của khách này — mở đặt phòng này trên máy tính một lần'
     name = r[0] or ''
@@ -746,7 +764,7 @@ def _ask_wa_text(_xdb, bid):
     own = {n: {'name': n, 'content': c} for n, c in _xdb.session.execute(text(
         "SELECT template_name, template_content FROM message_templates WHERE template_name = ANY(:n)"),
         {'n': [ASK_WA_EN, ASK_WA_VI]}).fetchall()}
-    vn = _is_vn_guest(name)
+    vn = _is_vn_guest(name) or _vn_guest_name(name)   # Dec 11: a Vietnamese name without the 'vn' tag (/moi says Tiếng Việt)
     t = (tpls.get(AUTO_MSG_ZH_NAME) if _is_chinese_guest(name) else None) \
         or own.get(ASK_WA_VI if vn else ASK_WA_EN) \
         or tpls.get(AUTO_MSG_PARTNER_VI_NAME if vn else AUTO_MSG_PARTNER_NAME)
@@ -1205,7 +1223,7 @@ def ext_mai():
         _ensure_shot_table()
         seen = set()
         for r in _xdb.session.execute(text("""SELECT b.booking_id, b.property_name, p.hotel_id FROM bookings b
-                JOIN booking_properties p ON lower(p.name) = lower(b.property_name)
+                JOIN booking_properties p ON """ + _prop_eq('p.name', 'b.property_name') + """
                 LEFT JOIN guests g ON g.guest_id = b.guest_id
                 WHERE b.checkin_date = :d AND p.hotel_id = ANY(:h) AND b.booking_id ~ '^[0-9]{8,12}(-[0-9]+)?$'
                   AND (b.booking_id NOT LIKE '9990%' OR NOT :live) AND b.via_partner IS NOT TRUE

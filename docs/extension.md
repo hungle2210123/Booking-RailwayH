@@ -316,6 +316,12 @@ never a note field; opens "Trò chuyện với khách" if needed), types, `chatS
 for it to be SENT — one guest per tap, never bulk), sent = box emptied → `/api/ext/chat_done` {ok, clicked, final}
 → Zalo line; tab closes. Not finished in 10 min → offered again (2 tries); once Gửi was clicked it is never re-sent.
 Test `test_ask_whatsapp_from_phone` (Zalo stubbed).
+**Dec 11 fix** (Kim Dung 6373767596, 2 rooms Thọ Nhuộm → "Chưa biết chỗ nghỉ Booking"): a rate-plan line
+("Non-refundable Rate-Family Room-01, Country Rate …") was read as the listing name and OVERWROTE property 17144562's name
+→ every Thọ Nhuộm guest lost its property. Now: rate lines are never a name (`_property_ok`, `_prop_bad`); the page URL's
+property id is kept on the booking (`bookings.hotel_id`, `_set_property(.., hotel_id)`); names match when one is the start
+of the other (`_prop_eq`: mail-cut "… 'Le", page "… UJ"); last resort = the property of the same room type
+(`_hotel_by_room`); a Vietnamese name (no 'vn' tag) gets the VI message. Test `test_ask_wa_rate_line_never_a_property`.
 Nov 27 (owner: "nút đấy nằm ở đâu" — a Không liên lạc được guest WITH a number had none): the button also shows on the
 Nhắn khách cards (`msgCard`) and the guest card when the guest has no number, OR is Không liên lạc được, OR Không dùng WhatsApp.
 Nov 27 (owner: the button's message is for guests we could not reach): `_ask_wa_text` uses its OWN templates

@@ -364,6 +364,8 @@ def _ensure_property_column():
     from core.models import db as _xdb
     try:
         _xdb.session.execute(text("ALTER TABLE bookings ADD COLUMN IF NOT EXISTS property_name VARCHAR(200)"))
+        # Dec 11: the Booking property id itself (from the page URL) — never lost when the listing name is mis-read
+        _xdb.session.execute(text("ALTER TABLE bookings ADD COLUMN IF NOT EXISTS hotel_id VARCHAR(20)"))
         _xdb.session.execute(text("""CREATE TABLE IF NOT EXISTS booking_properties (
             hotel_id VARCHAR(20) PRIMARY KEY, name VARCHAR(200) NOT NULL, updated_at TIMESTAMP DEFAULT NOW())"""))
         _xdb.session.commit()
@@ -373,10 +375,28 @@ def _ensure_property_column():
         print(f"[property] column setup failed: {e}")
 
 
+def _prop_bad(name):
+    """Owner Dec 11 (Nguyễn Thị Kim Dung 6373767596, 2 rooms, 'Hỏi WhatsApp qua Booking' → "Chưa biết chỗ nghỉ Booking"):
+    a rate-plan line ("Non-refundable Rate-Family Room-01, Country Rate: International(20%), Genius …") was read as the
+    listing name and OVERWROTE the name of property 17144562 → every Thọ Nhuộm guest lost its property. Never a name."""
+    from core.booking_page_parser import _is_rate_line
+    n = str(name or '').strip()
+    return not n or _is_rate_line(n)
+
+
+def _prop_eq(p, x):
+    """SQL: listing name p (booking_properties.name) is the one written x — same, or one is the start of the other
+    (Booking mails cut it: "Cozy Homestay in Hanoi Center 'Le"; the page adds icon letters: "… UJ")."""
+    return (f"(lower({p}) = lower({x}) OR (length({x}) >= 12 AND starts_with(lower({p}), lower(rtrim({x}, '. '))))"
+            f" OR (length({p}) >= 12 AND starts_with(lower({x}), lower({p}))))")
+
+
 def _property_for(hotel_id, name=None):
     """Learn / recall the listing name of a Booking property id."""
     from core.models import db as _xdb
     _ensure_property_column()
+    if _prop_bad(name):
+        name = None
     if hotel_id and name:
         _xdb.session.execute(text("""INSERT INTO booking_properties (hotel_id, name, updated_at) VALUES (:h, :n, NOW())
             ON CONFLICT (hotel_id) DO UPDATE SET name = EXCLUDED.name, updated_at = NOW()"""), {'h': hotel_id, 'n': name})
@@ -387,11 +407,19 @@ def _property_for(hotel_id, name=None):
     return name
 
 
-def _set_property(booking_id, name):
+def _set_property(booking_id, name, hotel_id=None):
     from core.models import db as _xdb
-    if not (booking_id and name):
+    if not booking_id:
         return
     _ensure_property_column()
+    hid = str(hotel_id or '').strip()
+    if hid.isdigit():
+        _xdb.session.execute(text("""UPDATE bookings SET hotel_id = :h
+            WHERE (booking_id = :b OR booking_id LIKE :b || '-%') AND hotel_id IS DISTINCT FROM :h"""),
+            {'h': hid, 'b': str(booking_id).split('-')[0]})
+        _xdb.session.commit()
+    if _prop_bad(name):
+        return
     _xdb.session.execute(text("""UPDATE bookings SET property_name = :n
         WHERE booking_id = :b AND property_name IS DISTINCT FROM :n"""), {'n': name[:200], 'b': booking_id})
     _xdb.session.commit()
@@ -527,7 +555,9 @@ def _ext_save_one(d):
     result, code = _ext_save_one_core(d)
     if result.get('success') and result.get('booking_id'):
         try:
-            _set_property(result['booking_id'], str(d.get('property_name') or '').strip() or _property_for(d.get('hotel_id')))
+            _pn = str(d.get('property_name') or '').strip()
+            _set_property(result['booking_id'], (None if _prop_bad(_pn) else _pn) or _property_for(d.get('hotel_id')),
+                          d.get('hotel_id'))
         except Exception as e:
             print(f"[property] not saved: {e}")
     return result, code
@@ -854,7 +884,7 @@ def ext_booking_phone():
         bid = p.get('booking_id')
         p['property_name'] = _property_for(p.get('hotel_id'), p.get('property_name'))
         try:
-            _set_property(bid, p['property_name'])
+            _set_property(bid, p['property_name'], p.get('hotel_id'))
         except Exception:
             pass
 

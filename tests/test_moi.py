@@ -1164,6 +1164,32 @@ def test_ask_whatsapp_from_phone(client, db, booking, app_module):
         db.session.commit()
 
 
+@pytest.mark.db_write
+def test_ask_wa_rate_line_never_a_property(client, db, booking, app_module):
+    """Owner Dec 11 (Nguyễn Thị Kim Dung 6373767596, 2 rooms Thọ Nhuộm → "Chưa biết chỗ nghỉ Booking"): the rate plan
+    "Non-refundable Rate-Family Room-01, Country Rate …" was read as the listing name and overwrote property 17144562.
+    A rate line is never learned as a name; the saved property id / a cut name / the room type still find the property;
+    a Vietnamese name gets the VI message."""
+    A = app_module
+    from core.booking_page_parser import _property_ok
+    rate = 'Non-refundable Rate-Family Room-01, Country Rate: International(20%), Giảm giá Genius 11%'
+    assert _property_ok(rate) is None and _property_ok('Cozy Homestay in Hanoi Center') == 'Cozy Homestay in Hanoi Center'
+    hid = db.session.execute(text("SELECT hotel_id, name FROM booking_properties WHERE length(name) >= 20 ORDER BY hotel_id LIMIT 1")).fetchone()
+    assert A._property_for(hid[0], rate) == hid[1]                     # not learned, the real name is kept
+    assert db.session.execute(text("SELECT name FROM booking_properties WHERE hotel_id = :h"), {'h': hid[0]}).scalar() == hid[1]
+    try:
+        b1 = booking(guest_name='Nguyễn Thị Zed', property_name=rate)
+        A._set_property(b1, rate, hid[0])                                # the page URL's property id is kept on the booking
+        j, err = A._ask_wa_text(db, b1)
+        assert not err and j['hotel_id'] == hid[0], err
+        assert 'VI' in j['tpl'] or 'vi' in j['tpl'].lower(), j['tpl']
+        b2 = booking(guest_name='Zed Cut', property_name=hid[1][:-4] + '...')   # Booking mail cuts the name
+        assert A._ask_wa_text(db, b2)[0]['hotel_id'] == hid[0]
+    finally:
+        db.session.execute(text("DELETE FROM ext_chat_jobs WHERE booking_id LIKE '9990%'"))
+        db.session.commit()
+
+
 def test_day_view_empty_rooms_and_iphone_bar_fix():
     """Owner Nov 29: (1) a room nobody slept in the night before still gets a line in "Trả" ("101 · Trống đêm qua") so
     Trả and Đến can be matched room by room; (2) the bottom bar / Tải lại / Tìm khách floated half-way up the iPhone
