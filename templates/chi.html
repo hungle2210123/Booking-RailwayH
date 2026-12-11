@@ -269,6 +269,12 @@
   .dsub { margin-top:12px; min-width:0; } .dmt { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; margin-top:4px; }
   .dmt th { font-size:11.5px; color:#64748B; text-align:right; padding:4px; } .dmt th:first-child, .dmt td:first-child { text-align:left; }
   .dmt td { padding:4px; border-top:1px solid #F1F3F6; text-align:right; } .dmt td.neg { color:#B91C1C; }
+  .ovm tr.sec td { background:none; border-top:0; padding:12px 4px 2px; font-size:12.5px; font-weight:800; color:#0E1525; cursor:default; }
+  .ovm tr.sum td { font-size:13px; color:#475569; cursor:default; } .ovm th.bk { cursor:pointer; white-space:nowrap; }
+  .ovm td:not(:first-child) { white-space:nowrap; } .ovm td:first-child { min-width:0; }
+  @media (max-width:600px) { .ovm td:first-child { width:40%; } .ovm th.bk { white-space:normal; line-height:1.3; }
+    .ovm td { padding:8px 3px; font-size:13px; } .ovm th { padding:4px 3px; } }
+  .ov3 small.ovx { display:block; font-size:11px; font-weight:600; color:#64748B; margin-top:3px; line-height:1.35; }
   .ovg td small { display:block; font-size:11px; font-weight:600; color:#94A3B8; margin-top:2px; }
   .ovg tr.on td { background:#F1F5F9; } .ovt tr.tot td { border-top:2px solid #0E1525; font-weight:800; cursor:default; }
   .ovf { margin-top:6px; font-size:13px; font-weight:700; } .ovf button { border:0; background:none; font:inherit; font-weight:800; color:#2563EB; cursor:pointer; }
@@ -1172,23 +1178,30 @@
     const fm = innerWidth < 600 ? mshort : money, sg = (v) => (v < 0 ? '−' : '') + fm(Math.abs(v)), sgB = (v) => (v < 0 ? '−' : '') + money(Math.abs(v));
     let h = `<div class="ovh"><b>${PL === 'x' ? '⚠️ Chưa rõ sổ' : esc(plName())} · ${esc(per)}</b>${!RO && PLN[PL] && $('tLai') ? `<button onclick="Chi.tab('lai')">🤝 Lãi & chia ›</button>` : ''}</div>
       ${PL === 'x' ? '<div class="mut" style="line-height:1.5;margin-top:6px">Các khoản này chưa thuộc sổ nào. Bấm 🏠 Chọn căn ở từng khoản bên dưới (Thọ Nhuộm / Hàng Muối / 3 căn chung).</div>' : ''}
-      <div class="ov3"><div><span>⬇️ Tổng tiền vào</span><b class="num">${money(C.vao)}</b></div><div><span>⬆️ Tổng tiền ra</span><b class="num">${money(C.ra)}</b></div>
+      <div class="ov3"><div><span>⬇️ Tổng tiền vào</span><b class="num">${money(C.vao)}</b><small class="ovx">Doanh thu ${mshort(C.g.pot.vao)} · Vốn góp ${mshort(C.g.nha.vao + C.g.ps.vao)}</small></div><div><span>⬆️ Tổng tiền ra</span><b class="num">${money(C.ra)}</b></div>
         <div class="lai"><span>= Còn lại (vào − ra)</span><b class="num ${C.con < 0 ? 'neg' : ''}">${sgB(C.con)}</b></div></div>
       ${CFG.tenant && !RO ? `<div class="qact"><button class="btn dark" onclick="Chi.add()">➕ Thêm thu / chi</button><button class="btn" onclick="Chi.nopAdd()">💵 Ghi tiền nộp</button><button class="btn" onclick="Chi.botGo()">🤖 Bot Zalo${J.bot ? ' ✓' : ''}</button></div>` : ''}`;
-    // several books → one row each (tap = only that book)
-    if (keys.length > 1) {
-      h += `<table class="ovt"><tr><th>Sổ</th><th>Vào</th><th>Ra</th><th>Còn lại</th></tr>${keys.map((k) => { const x = cashOf([k]);
-        return `<tr onclick="Chi.only('${k}')"><td><i class="pdot" style="background:${PLC[k]}">${PKEYS.indexOf(k) + 1}</i>${PLN[k]}</td><td>${fm(x.vao)}</td><td>${fm(x.ra)}</td><td class="${x.con < 0 ? 'neg' : ''}"><b>${sg(x.con)}</b></td></tr>`; }).join('')}</table>`;
-    }
-    // "Gồm": what the totals are made of — the rows add up to the totals
-    const gr = (key, lbl, sub, on, click) => { const x = C.g[key]; if (!x.vao && !x.ra && key === 'pot') return '';
-      return `<tr class="${on ? 'on' : ''}" onclick="${click}"><td>${lbl}<small>${sub}</small></td><td>${x.vao ? fm(x.vao) : '–'}</td><td>${x.ra ? fm(x.ra) : '–'}</td><td class="${x.vao - x.ra < 0 ? 'neg' : ''}"><b>${sg(x.vao - x.ra)}</b></td></tr>`; };
+    // owner Dec 11 ("tiền nộp vào là doanh thu thì cần ghi rõ … Hàng Muối 464tr, Thọ Nhuộm 65tr … ghi rõ tiền doanh thu riêng
+    // và tiền đầu tư riêng … phía dưới ghi vậy chung quá"): ONE table, a column per book (+ Tổng), money in split into
+    // 💵 Doanh thu (tiền phòng khách trả) and 💰 Vốn góp (tiền nhà góp / đầu tư góp, vay), money out into 🏠 / 🔨, then Còn lại.
+    // A row = tap to see it on the right / in the list; a book's name = only that book.
+    const cols = keys.length > 1 ? keys.map((k) => ({ k, x: cashOf([k]) })) : [];
+    const cell = (v, neg) => `<td class="${neg && v < 0 ? 'neg' : ''}">${v ? (neg ? sg(v) : fm(v)) : '–'}</td>`;
+    const vrow = (cls, lbl, sub, f, on, click, neg) => `<tr class="${cls}${on ? ' on' : ''}"${click ? ` onclick="${click}"` : ''}><td>${lbl}${sub ? `<small>${sub}</small>` : ''}</td>`
+      + cols.map((c) => cell(f(c.x), neg)).join('') + (neg ? `<td class="${f(C) < 0 ? 'neg' : ''}"><b>${sg(f(C))}</b></td>` : `<td><b>${f(C) ? fm(f(C)) : '–'}</b></td>`) + '</tr>';
+    const hdr = (t) => `<tr class="sec"><td colspan="${cols.length + 2}">${t}</td></tr>`;
     h += `<div class="ovs">Gồm những gì <span class="mut">· bấm một dòng để xem riêng</span></div>
-      <table class="ovt ovg"><tr><th></th><th>Vào</th><th>Ra</th><th>Còn lại</th></tr>
-        ${gr('pot', '💵 Tiền phòng khách trả', 'tiền mặt nộp + chuyển khoản', GSEL === 'pot', "Chi.gsel('pot')")}
-        ${gr('nha', '🏠 Tiền nhà', 'thuê, cọc nhà, môi giới · khách thuê, gia đình góp', BOOK === 'nha', "Chi.book('nha')")}
-        ${gr('ps', '🔨 Đầu tư phát sinh', 'vật tư, thợ, mộc, nội thất… · vốn, vay', BOOK === 'ps', "Chi.book('ps')")}
-        <tr class="tot"><td>Tổng</td><td>${fm(C.vao)}</td><td>${fm(C.ra)}</td><td class="${C.con < 0 ? 'neg' : ''}"><b>${sg(C.con)}</b></td></tr></table>
+      <table class="ovt ovg ovm"><tr><th></th>${cols.map((c) => `<th class="bk" onclick="Chi.only('${c.k}')"><i class="pdot" style="background:${PLC[c.k]}">${PKEYS.indexOf(c.k) + 1}</i>${PLN[c.k]}</th>`).join('')}<th>${cols.length ? 'Tổng' : 'Số tiền'}</th></tr>
+        ${hdr('⬇️ Tiền vào')}
+        ${vrow('', '💵 Doanh thu', 'tiền phòng khách trả: tiền mặt nộp + chuyển khoản', (x) => x.g.pot.vao, GSEL === 'pot', "Chi.gsel('pot')")}
+        ${vrow('', '🏠 Góp vào tiền nhà', 'gia đình góp, khách thuê trả, cọc', (x) => x.g.nha.vao, BOOK === 'nha', "Chi.book('nha')")}
+        ${vrow('', '🔨 Vốn góp đầu tư', 'vốn bỏ vào, tiền vay', (x) => x.g.ps.vao, BOOK === 'ps', "Chi.book('ps')")}
+        ${vrow('sum', 'Cộng tiền vào', '', (x) => x.vao)}
+        ${hdr('⬆️ Tiền ra')}
+        ${vrow('', '🏠 Trả tiền nhà', 'tiền thuê, cọc nhà, môi giới', (x) => x.g.nha.ra, BOOK === 'nha', "Chi.book('nha')")}
+        ${vrow('', '🔨 Chi đầu tư phát sinh', 'vật tư, thợ, mộc, nội thất…', (x) => x.g.ps.ra, BOOK === 'ps', "Chi.book('ps')")}
+        ${vrow('sum', 'Cộng tiền ra', '', (x) => x.ra)}
+        ${vrow('tot', '= Còn lại (vào − ra)', '', (x) => x.con, false, '', true)}</table>
       ${BOOK && BOOK !== 'rieng' ? `<div class="ovf">Đang xem riêng ${esc(bookLbl(BOOK))} · <button onclick="Chi.book(null)">✕ Xem tất cả</button></div>` : ''}`;
     // every hạng mục, in and out — tap = only those items in the list
     const side = (k) => { const m = new Map(); for (const r of C.R.filter((x) => x.kind === k)) m.set(r.cat || '', (m.get(r.cat || '') || 0) + r.amount);

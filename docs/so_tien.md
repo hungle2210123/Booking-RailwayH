@@ -129,3 +129,11 @@ Owner's answers (Dec 6): **6/4 for Thọ Nhuộm + Hàng Muối**, 3 căn chung 
   so their lãi is only the money received until the owner types them.
 - Tests: `tests/test_so_tien.py` (spread, places, a full month with payback + split + rent status, page + links, add / delete /
   cover / pct on the real DB with `ZZ TEST` rows), `tests/test_khoa.py` (locked).
+
+### Dec 11 — doanh thu ≠ vốn góp (owner: "Hàng Muối 464tr, Thọ Nhuộm 65tr … ghi rõ tiền doanh thu riêng và tiền đầu tư riêng")
+- Overview "Gồm những gì" = ONE table, a column per book ticked (+ Tổng; book name = only that book):
+  ⬇️ Tiền vào: 💵 Doanh thu (tiền phòng: cash + transfers) · 🏠 Góp vào tiền nhà · 🔨 Vốn góp đầu tư → Cộng tiền vào;
+  ⬆️ Tiền ra: 🏠 Trả tiền nhà · 🔨 Chi đầu tư phát sinh → Cộng tiền ra; = Còn lại. The old per-book table is gone.
+  "Tổng tiền vào" box shows "Doanh thu … · Vốn góp …" under it.
+- Data: the 78 Thu chi rows on/before 4/12 with no căn (books nha / ps) were set to apt 'Hàng Muối' (owner asked);
+  the 'rieng' rows and the 6/12 thu 2tr were left as they were.

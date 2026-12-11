@@ -89,7 +89,9 @@ def test_page_script_and_links(client):
     html = client.get('/chi-tieu').get_data(as_text=True)
     assert 'href="/so-tien' not in html
     # the overview = ONE way of counting (owner Dec 7 evening): Tổng vào − Tổng ra = Còn lại, "Gồm" rows + every hạng mục
-    for w in ('Tổng tiền vào', 'Tổng tiền ra', 'Còn lại (vào − ra)', 'Gồm những gì', "gr('nha', '🏠 Tiền nhà'", "gr('ps', '🔨 Đầu tư phát sinh'",
+    for w in ('Tổng tiền vào', 'Tổng tiền ra', 'Còn lại (vào − ra)', 'Gồm những gì', "'💵 Doanh thu'", "'🏠 Góp vào tiền nhà'", "'🔨 Vốn góp đầu tư'", "'🏠 Trả tiền nhà'",
+              "'🔨 Chi đầu tư phát sinh'", 'Doanh thu ${mshort(C.g.pot.vao)} · Vốn góp', "Chi.only('${c.k}')",  # owner Dec 11: doanh thu ≠ vốn, a column per book
+
               'Chi.catGo(', 'Lãi kinh doanh từ đầu'):
         assert w in html, w
     # owner Dec 8: the left column = the 2 books in detail (Vào / Ra / Còn lại + every hạng mục, tap = those items)
