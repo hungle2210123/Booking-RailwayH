@@ -153,6 +153,12 @@ icon tokens OCR'd at both ends ("4 ZHI Li 0" → "ZHI Li").
 The extension's list page and detail page also find the provisional booking (row shows "mã tạm … → <real>", a
 reservation cancelled on Booking cancels it instead of being skipped as 'skip_cancelled').
 
+### 💈 Barbershop voucher (owner Dec 11)
+Templates 453 "💈 Barbershop · giảm 50k (đầy đủ)" + 455 "(ngắn)" (category "4 · Tiện ích khi ở", 1 picture each = the
+voucher, source `voucher_barbershop/` local only) pinned in 📌 Hay dùng. An ARRIVED guest's send sheet (money buttons only)
+also keeps the pinned templates of category "4 · Tiện ích khi ở" (`journey_guest`, only_pay) — test
+`test_send_sheet_arrived_guest_only_money_messages`.
+
 ### **⚡ /tin-nhanh — iPhone home-screen "app" (`quick_page`, `templates/quick.html`)**
 Standalone page (no base layout) + `/tin-nhanh.webmanifest` + apple-touch-icon `static/images/quick-icon-180.png`
 (512 too): Safari → Chia sẻ → Thêm vào MH chính opens it full screen (hint shown in Safari when not installed).

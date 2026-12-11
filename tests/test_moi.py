@@ -1007,7 +1007,14 @@ def test_send_sheet_arrived_guest_only_money_messages(app, db, client, booking):
         db.session.execute(appmod.text("UPDATE bookings SET checkin_status = 'confirmed' WHERE booking_id = :b"), {'b': bid})
         db.session.commit()
     j = client.get(f'/api/journey/guest/{bid}').get_json()
-    assert j['arrived_only'] and [s['key'] for s in j['steps']] == ['payment', 'pay_remind'] and not j['favorites']
+    assert j['arrived_only'] and [s['key'] for s in j['steps']] == ['payment', 'pay_remind']
+    # owner Dec 11: only the pinned "4 · Tiện ích khi ở" templates (💈 Barbershop voucher) stay with the money buttons
+    with app.app_context():
+        stay = {r[0] for r in db.session.execute(appmod.text(
+            "SELECT template_id FROM message_templates WHERE category LIKE '4 ·%'")).fetchall()}
+    assert all(f.get('id') in stay for f in j['favorites']), j['favorites']
+    pinned = {f.get('id') for f in client.get(f'/api/journey/guest/{bid}?all=1').get_json()['favorites']}
+    assert {f['id'] for f in j['favorites']} == pinned & stay
     rem = j['steps'][1]
     assert 'payment with us today' in rem['text'] and '{' not in rem['text'] and j['recommended'] == 'payment'
     assert client.post('/api/journey/sent', json={'booking_id': bid, 'step': 'pay_remind'}).get_json()['success']

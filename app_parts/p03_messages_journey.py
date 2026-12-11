@@ -899,7 +899,12 @@ def journey_guest(booking_id):
         if only_pay:
             rem = pay_remind_step(_xdb, J, b, booking_id, sent)          # p15
             steps = [s for s in steps if s['key'] == 'payment'] + ([rem] if rem else [])
-            favs, hidden = [], []
+            # owner Dec 11 (💈 Barbershop voucher "thêm vào cho mỗi khách ở đây"): pinned templates of the "during the stay"
+            # group (category "4 · Tiện ích khi ở") stay next to the money buttons — that is when a staying guest needs them
+            stay = {r[0] for r in _xdb.session.execute(text(
+                "SELECT template_id FROM message_templates WHERE template_id = ANY(:i) AND category LIKE '4 ·%'"),
+                {'i': [f['id'] for f in favs if f.get('id')]}).fetchall()} if favs else set()
+            favs, hidden = [f for f in favs if f.get('id') in stay], []
             rec = 'pay_remind' if rem and sent.get('payment') else 'payment'
         return jsonify({'success': True, 'steps': steps, 'hidden': hidden, 'favorites': favs, 'arrived_only': only_pay,
                         'recommended': rec,

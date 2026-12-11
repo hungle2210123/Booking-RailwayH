@@ -65,7 +65,7 @@ _p01_health_cancellations — health, cancellations centre, OK status, auto-sync
 - app_parts/p02_pages_extension.py:872 `ext_booking_phone` ← `/api/ext/booking/phone` POST — A reservation page now shows the guest phone (the owner clicked Booking's own
 - app_parts/p02_pages_extension.py:954 `_typed_phone` — A number the owner typed / pasted ("0905 123 456", "+33 6 12 34 56 78", "0033…") → '+<digits>' or ''.
 
-## app_parts/p03_messages_journey.py (1377 lines)
+## app_parts/p03_messages_journey.py (1382 lines)
 _p03_messages_journey — phone from chat screenshots, /api/messages/phone, auto messages, AI reply, Booking screenshots, journey, Thu tiền (pay), /tin-nhanh, /messages_
 - app_parts/p03_messages_journey.py:13 `_owner_numbers` — Last 9 digits of every number written in the message templates (the owner's WhatsApp / WeChat / hotline).
 - app_parts/p03_messages_journey.py:25 `parse_chat_shot`
@@ -107,26 +107,26 @@ _p03_messages_journey — phone from chat screenshots, /api/messages/phone, auto
 - app_parts/p03_messages_journey.py:842 `_journey_tpl` — The template as the send sheet gets it: id, name and its Vietnamese text (for 🔵 Zalo), filled in.
 - app_parts/p03_messages_journey.py:851 `_vn_guest_name` — Vietnamese guest: country code 'vn' after the name, or Vietnamese letters in it.
 - app_parts/p03_messages_journey.py:857 `journey_guest` ← `/api/journey/guest/<booking_id>` — Everything the 'send' sheet needs for one guest: each step's message (for the guest's apartment),
-- app_parts/p03_messages_journey.py:918 `journey_templates` ← `/api/journey/templates`
-- app_parts/p03_messages_journey.py:924 `journey_compose` ← `/api/journey/compose` — Any Mẫu Câu template, filled in for this guest ('➕ Tin khác').
-- app_parts/p03_messages_journey.py:947 `journey_template_vi` ← `/api/journey/vi/<int:template_id>` GET,POST — The Vietnamese text of a template (raw, with tokens) — read / saved from the send sheet's ✏️ Sửa mẫu gốc.
-- app_parts/p03_messages_journey.py:962 `journey_sent` ← `/api/journey/sent` POST
-- app_parts/p03_messages_journey.py:981 `_ensure_pay_table`
-- app_parts/p03_messages_journey.py:996 `_vnd`
-- app_parts/p03_messages_journey.py:1000 `_vn_now`
-- app_parts/p03_messages_journey.py:1004 `_pay_items`
-- app_parts/p03_messages_journey.py:1067 `pay_mark` ← `/api/pay/mark` POST — 🙋 khách báo đã trả (method) / bỏ · 📝 note · 🙈 không cần thu / bỏ.
-- app_parts/p03_messages_journey.py:1095 `pay_collect` ← `/api/pay/collect` POST — 💰 the money actually gathered for a booking: added to collected_amount (an undo sends the same amount
-- app_parts/p03_messages_journey.py:1138 `_pay_by_apartment` — [{apt, n, left, max_over, items}] — one block per apartment (unplaced last). Inside: the guest who has owed th
-- app_parts/p03_messages_journey.py:1169 `quick_page` ← `/tin-nhanh` · `/quick`
-- app_parts/p03_messages_journey.py:1235 `_quick_custom` — The owner's own /tin-nhanh groups (owner, Oct 30: "thêm được các mục tùy muốn") — journey_prefs 'quick_groups'
-- app_parts/p03_messages_journey.py:1247 `_quick_groups`
-- app_parts/p03_messages_journey.py:1251 `_quick_extra` — {group key: [template ids]} added by the owner to /tin-nhanh groups (journey_prefs 'quick_extra'), or with
-- app_parts/p03_messages_journey.py:1264 `quick_extra_set` ← `/api/quick/extra` POST — Add / remove a template in one /tin-nhanh group (📌 Hay dùng uses the journey favorites instead).
-- app_parts/p03_messages_journey.py:1291 `_quick_labels` — {template id (str): title shown in Tin nhanh} — journey_prefs 'quick_labels' (🏷 Đổi tên, owner Nov 7).
-- app_parts/p03_messages_journey.py:1302 `quick_label_set` ← `/api/quick/label` POST — 🏷 Đổi tên: {id, label} — the title of that sentence in Tin nhanh; the template's own name (Mẫu Câu) follows.
-- app_parts/p03_messages_journey.py:1327 `quick_group_set` ← `/api/quick/group` POST — The owner's own Tin nhanh groups: {action: 'add', title} · {action: 'rename', key, title} · {action: 'delete',
-- app_parts/p03_messages_journey.py:1367 `quick_manifest` ← `/tin-nhanh.webmanifest`
+- app_parts/p03_messages_journey.py:923 `journey_templates` ← `/api/journey/templates`
+- app_parts/p03_messages_journey.py:929 `journey_compose` ← `/api/journey/compose` — Any Mẫu Câu template, filled in for this guest ('➕ Tin khác').
+- app_parts/p03_messages_journey.py:952 `journey_template_vi` ← `/api/journey/vi/<int:template_id>` GET,POST — The Vietnamese text of a template (raw, with tokens) — read / saved from the send sheet's ✏️ Sửa mẫu gốc.
+- app_parts/p03_messages_journey.py:967 `journey_sent` ← `/api/journey/sent` POST
+- app_parts/p03_messages_journey.py:986 `_ensure_pay_table`
+- app_parts/p03_messages_journey.py:1001 `_vnd`
+- app_parts/p03_messages_journey.py:1005 `_vn_now`
+- app_parts/p03_messages_journey.py:1009 `_pay_items`
+- app_parts/p03_messages_journey.py:1072 `pay_mark` ← `/api/pay/mark` POST — 🙋 khách báo đã trả (method) / bỏ · 📝 note · 🙈 không cần thu / bỏ.
+- app_parts/p03_messages_journey.py:1100 `pay_collect` ← `/api/pay/collect` POST — 💰 the money actually gathered for a booking: added to collected_amount (an undo sends the same amount
+- app_parts/p03_messages_journey.py:1143 `_pay_by_apartment` — [{apt, n, left, max_over, items}] — one block per apartment (unplaced last). Inside: the guest who has owed th
+- app_parts/p03_messages_journey.py:1174 `quick_page` ← `/tin-nhanh` · `/quick`
+- app_parts/p03_messages_journey.py:1240 `_quick_custom` — The owner's own /tin-nhanh groups (owner, Oct 30: "thêm được các mục tùy muốn") — journey_prefs 'quick_groups'
+- app_parts/p03_messages_journey.py:1252 `_quick_groups`
+- app_parts/p03_messages_journey.py:1256 `_quick_extra` — {group key: [template ids]} added by the owner to /tin-nhanh groups (journey_prefs 'quick_extra'), or with
+- app_parts/p03_messages_journey.py:1269 `quick_extra_set` ← `/api/quick/extra` POST — Add / remove a template in one /tin-nhanh group (📌 Hay dùng uses the journey favorites instead).
+- app_parts/p03_messages_journey.py:1296 `_quick_labels` — {template id (str): title shown in Tin nhanh} — journey_prefs 'quick_labels' (🏷 Đổi tên, owner Nov 7).
+- app_parts/p03_messages_journey.py:1307 `quick_label_set` ← `/api/quick/label` POST — 🏷 Đổi tên: {id, label} — the title of that sentence in Tin nhanh; the template's own name (Mẫu Câu) follows.
+- app_parts/p03_messages_journey.py:1332 `quick_group_set` ← `/api/quick/group` POST — The owner's own Tin nhanh groups: {action: 'add', title} · {action: 'rename', key, title} · {action: 'delete',
+- app_parts/p03_messages_journey.py:1372 `quick_manifest` ← `/tin-nhanh.webmanifest`
 
 ## app_parts/p04_bookings_expenses.py (335 lines)
 _p04_bookings_expenses — /bookings list + add/edit/cancel/delete, manual entry, expenses API, save extracted_
@@ -806,15 +806,15 @@ _p23_so_rieng — 👩 Sổ riêng: Nộp & Chi for someone else's place, fully 
 
 # Templates (inline JS functions)
 
-## templates/chi.html (1817 lines)
-- templates/chi.html: 583 `desk` · 625 `det` · 648 `catColor` · 653 `sumBy` · 658 `donut` · 670 `legend` · 674 `dayChart` · 716 `groups`
-- templates/chi.html: 726 `drawGroups` · 751 `drawStat` · 790 `tab` · 803 `pfig` · 814 `potView` · 822 `drawPlaces` · 838 `drawLai` · 878 `laiSave`
-- templates/chi.html: 885 `vonList` · 891 `laiSheet` · 919 `coverSheet` · 929 `pctSheet` · 944 `nopCkAll` · 953 `nopEvery` · 970 `nopStrip` · 974 `nopAllView`
-- templates/chi.html: 1013 `drawNop` · 1022 `nopAdd` · 1042 `drawNopIn` · 1136 `view` · 1143 `breakdown` · 1160 `cashOf` · 1169 `drawBooks` · 1210 `detailPanel`
-- templates/chi.html: 1262 `potDetail` · 1279 `bookPanel` · 1303 `draw` · 1356 `load` · 1386 `photoField` · 1396 `usePhoto` · 1402 `pasteClip` · 1419 `photoWire`
-- templates/chi.html: 1427 `shrink` · 1437 `form` · 1442 `bookField` · 1449 `pinInline` · 1470 `bookWire` · 1479 `kindField` · 1485 `catField` · 1490 `kindWire`
-- templates/chi.html: 1500 `add` · 1540 `nopEdit` · 1566 `edit` · 1603 `pick` · 1620 `save` · 1627 `pinSheet` · 1662 `soRieng` · 1682 `share`
-- templates/chi.html: 1695 `copy` · 1701 `botGuide` · 1726 `drawBot` · 1742 `post`
+## templates/chi.html (1830 lines)
+- templates/chi.html: 589 `desk` · 631 `det` · 654 `catColor` · 659 `sumBy` · 664 `donut` · 676 `legend` · 680 `dayChart` · 722 `groups`
+- templates/chi.html: 732 `drawGroups` · 757 `drawStat` · 796 `tab` · 809 `pfig` · 820 `potView` · 828 `drawPlaces` · 844 `drawLai` · 884 `laiSave`
+- templates/chi.html: 891 `vonList` · 897 `laiSheet` · 925 `coverSheet` · 935 `pctSheet` · 950 `nopCkAll` · 959 `nopEvery` · 976 `nopStrip` · 980 `nopAllView`
+- templates/chi.html: 1019 `drawNop` · 1028 `nopAdd` · 1048 `drawNopIn` · 1142 `view` · 1149 `breakdown` · 1166 `cashOf` · 1175 `drawBooks` · 1223 `detailPanel`
+- templates/chi.html: 1275 `potDetail` · 1292 `bookPanel` · 1316 `draw` · 1369 `load` · 1399 `photoField` · 1409 `usePhoto` · 1415 `pasteClip` · 1432 `photoWire`
+- templates/chi.html: 1440 `shrink` · 1450 `form` · 1455 `bookField` · 1462 `pinInline` · 1483 `bookWire` · 1492 `kindField` · 1498 `catField` · 1503 `kindWire`
+- templates/chi.html: 1513 `add` · 1553 `nopEdit` · 1579 `edit` · 1616 `pick` · 1633 `save` · 1640 `pinSheet` · 1675 `soRieng` · 1695 `share`
+- templates/chi.html: 1708 `copy` · 1714 `botGuide` · 1739 `drawBot` · 1755 `post`
 
 ## templates/desk.html (1480 lines)
 - templates/desk.html: 254 `shotErr` · 344 `load` · 357 `loadRev` · 370 `needRev` · 388 `D.tab` · 389 `D.set` · 390 `D.q` · 391 `Mai.onDone`
