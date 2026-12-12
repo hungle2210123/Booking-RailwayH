@@ -1172,6 +1172,45 @@ def test_ask_whatsapp_from_phone(client, db, booking, app_module):
 
 
 @pytest.mark.db_write
+def test_last_minute_cancel_message_from_phone(client, db, booking, app_module):
+    """Owner Dec 12: besides 📩 Hỏi WhatsApp, a 🚫 Nhắn báo hủy phút chót button → job kind 'huy' with the Mẫu Câu template
+    'Room Unavailable - HỦY PHÒNG PHÚT CHÓT' → the PC types it into Booking's chat and presses Gửi → Zalo line.
+    Its own job: a waiting / sent WhatsApp job of the same guest does not block it, and the reverse."""
+    import pathlib
+    A = app_module
+    src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
+    assert src.count("M.askHuy('${b.id}')") == 2 and "kind: 'huy'" in src and 'confirm(' in src.split('M.askHuy = ')[1][:400]
+    tpl = A._huy_template(db)
+    assert tpl and 'PHÚT CHÓT' in tpl['name'] and tpl['content'].strip()
+    hid = db.session.execute(text("SELECT hotel_id, name FROM booking_properties ORDER BY hotel_id LIMIT 1")).fetchone()
+    bid = booking(guest_name='Zed Huy', property_name=hid[1])
+    told, real = [], A.mail_notify
+    A.mail_notify = lambda _db, msg: told.append(msg)
+    try:
+        wa = client.post('/api/moi/ask_wa', json={'booking_id': bid}).get_json()
+        assert wa['success'] and wa['job']['status'] == 'wait'
+        r = client.post('/api/moi/ask_wa', json={'booking_id': bid, 'kind': 'huy'}).get_json()
+        assert r['success'] and not r.get('queued') and r['job']['id'] != wa['job']['id'], r   # not the WA job
+        assert r['job']['tpl'] == tpl['name']
+        assert client.post('/api/moi/ask_wa', json={'booking_id': bid, 'kind': 'huy'}).get_json()['queued']
+        body = db.session.execute(text("SELECT body, kind FROM ext_chat_jobs WHERE id = :i"), {'i': r['job']['id']}).fetchone()
+        assert body[1] == 'huy' and body[0].strip() and '{ten}' not in body[0]
+        db.session.execute(text("UPDATE ext_chat_jobs SET status = 'sent', done_at = NOW() WHERE id = :i"), {'i': wa['job']['id']})
+        db.session.commit()
+        jobs = client.post('/api/ext/chat_jobs', json={'hotels': [hid[0]], 'pid': 'zz-test'}).get_json()['jobs']
+        assert jobs and jobs[0]['job'] == r['job']['id'] and jobs[0]['text'] == body[0]
+        assert client.post('/api/ext/chat_done', json={'job': jobs[0]['job'], 'ok': True}).get_json()['status'] == 'sent'
+        assert 'báo hủy phút chót' in told[-1] and bid in told[-1]
+        again = client.post('/api/moi/ask_wa', json={'booking_id': bid, 'kind': 'huy'}).get_json()
+        assert not again['success'] and again['already']                                             # asks first
+        assert client.post('/api/moi/ask_wa', json={'booking_id': bid}).get_json()['already']         # WA kept apart
+    finally:
+        A.mail_notify = real
+        db.session.execute(text("DELETE FROM ext_chat_jobs WHERE booking_id LIKE '9990%'"))
+        db.session.commit()
+
+
+@pytest.mark.db_write
 def test_ask_wa_rate_line_never_a_property(client, db, booking, app_module):
     """Owner Dec 11 (Nguyễn Thị Kim Dung 6373767596, 2 rooms Thọ Nhuộm → "Chưa biết chỗ nghỉ Booking"): the rate plan
     "Non-refundable Rate-Family Room-01, Country Rate …" was read as the listing name and overwrote property 17144562.

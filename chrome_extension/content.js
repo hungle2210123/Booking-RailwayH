@@ -1793,7 +1793,7 @@
     const done = async (ok, why, extra = {}) => {
       await Promise.race([api('/api/ext/chat_done', { job: job.job, ok, why, ...extra }).catch(() => {}), wait(8000)]);
       try { sessionStorage.removeItem(key); sessionStorage.removeItem(key + '_busy'); } catch (e) {}
-      toast(ok ? '✅ Đã nhắn hỏi WhatsApp' : '⚠️ Chưa nhắn được: ' + esc(why), ok ? 'ok' : 'err', 4000);
+      toast(ok ? '✅ Đã nhắn khách qua Booking' : '⚠️ Chưa nhắn được: ' + esc(why), ok ? 'ok' : 'err', 4000);
       chrome.runtime.sendMessage({ type: 'chat-done' }).catch(() => {});
     };
     if (resId() !== String(job.bid)) {

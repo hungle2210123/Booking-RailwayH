@@ -328,6 +328,13 @@ Nov 27 (owner: the button's message is for guests we could not reach): `_ask_wa_
 'Hỏi WhatsApp qua Booking (EN)' / '(VI)' (category 'Hỏi WhatsApp qua Booking', DB only — they hold the owner's WhatsApp
 number + wa.me link, editable in Mẫu Câu); Chinese guests keep WeChat; 'Xin số …' only as a fallback.
 
+**Dec 12 (ext 1.72) — 🚫 Nhắn báo hủy phút chót** (owner: "thêm một nút nữa … bấm một cái là máy tính ở nhà tự bấm gửi"):
+on every Booking guest (numeric id) the /moi Nhắn khách card (beside 📩 Hỏi WhatsApp, under the phone row) and the guest
+card have `M.askHuy` → confirm (name + mã) → POST `/api/moi/ask_wa` {kind:'huy'} → `ext_chat_jobs.kind='huy'` with the
+Mẫu Câu template `HUY_PHUT_CHOT` 'Room Unavailable - HỦY PHÒNG PHÚT CHÓT' (`_huy_template`; any name with 'PHÚT CHÓT' as
+fallback) → same PC road (types + Gửi) → Zalo "✅ Đã nhắn báo hủy phút chót qua Booking". Jobs of the 2 kinds never block
+each other ("already sent" asked per kind). It does NOT mark the booking Báo hủy. Test `test_last_minute_cancel_message_from_phone`.
+
 ### 1.59 (owner Nov 28) — 💬 Chọn khách để nhắn bằng cách bấm vào khách
 On a Booking reservations list, every guest the owner OPENS (click / Ctrl+click / middle click on the name or booking
 number — capture-phase listeners, `pickBid`: res_id of the link, else the 10-digit number of its row) → POST
