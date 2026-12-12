@@ -296,6 +296,62 @@ def test_pending_new_guests(client, db, app_module, throwaway, monkeypatch):
 
 
 # ── 💬 Hỏi thăm khách đã trả phòng (owner, Nov 19) ─────────────────────────────────────────────────────────────
+# 🔁 Lấy lại đặt phòng (owner Dec 12): booking numbers picked by hand / read from a Zalo screenshot → the PC fetches them
+def test_redo_refetch_by_hand(client, db, app_module, booking, throwaway):
+    """Owner Dec 12: "có lúc không lấy được đặt phòng mới — chụp màn hình tin Zalo bot báo đặt phòng mới, hệ thống lấy lại
+    chính xác những đặt phòng đó". Numbers are read from the bot's text, queued as 'redo' and handed to the profile of that
+    Booking property whatever the arrival day; saved → done; never shown in the mail list."""
+    import io as _io
+    A = app_module
+    hdr = {'X-Hotel-Token': os.getenv('EXTENSION_TOKEN', '')}
+    zalo = ('🆕 ĐẶT PHÒNG MỚI — đến 14/12\n👤 Kim Dung · 0912 345 678 · +84912345678\n⏱ Đặt lúc 10:21 hôm nay\n'
+            'Thợ Nhuộm · Cozy Homestay\nMã 6373767596\n12/12 2,500,000đ\nMã 5312 674826\nMã 6083139863 13/12')
+    nums = A.redo_numbers(zalo)
+    assert nums == ['6373767596', '5312674826', '6083139863'], nums
+    hid = db.session.execute(text("SELECT hotel_id, name FROM booking_properties WHERE length(name) >= 12 ORDER BY hotel_id LIMIT 1")).fetchone()
+    A._mail_ensure(db)
+    pause = A._zbot_get(db, 'ext_pause_until')
+    A._zbot_put(db, 'ext_pause_until', '')
+    b1, b2 = booking(guest_name='Zed Redo'), throwaway()            # b1 in the app (2030, no phone) · b2 only a number
+    try:
+        A._set_property(b1, hid[1], hid[0])
+        it = client.get('/api/moi/redo?bids=' + b1).get_json()['items'][0]
+        assert it['in_app'] and it['hotel_id'] == hid[0] and not it['phone'] and not it['st']
+        j = client.post('/api/moi/redo', json={'bids': [b1, b2]}).get_json()
+        assert j['queued'] == [b1] and j['need_hotel'] == [b2]           # property unknown → the owner picks it
+        j = client.post('/api/moi/redo', json={'bids': [b2], 'hotels': {b2: hid[0]}}).get_json()
+        assert j['queued'] == [b2]
+        got = {i['bid']: i for i in client.post('/api/ext/pending', json={'hotels': [hid[0]], 'take': True, 'pid': 'zz-redo'},
+                                                headers=hdr).get_json()['items']}
+        assert b1 in got and b2 in got and got[b1]['hotel_id'] == hid[0]   # arrival 2030 — any day once asked by hand
+        assert not [i for i in client.post('/api/ext/pending', json={'hotels': ['1'], 'pid': 'zz-x'}, headers=hdr).get_json()['items']
+                    if i['bid'] in (b1, b2)]                               # never another Booking account
+        st = {i['bid']: i['st'] for i in client.get(f'/api/moi/redo?bids={b1},{b2}').get_json()['items']}
+        assert st == {b1: 'run', b2: 'run'}
+        A.mail_fetched(b1)                                                 # the extension saved it
+        assert client.get('/api/moi/redo?bids=' + b1).get_json()['items'][0]['st'] == 'done'
+        assert b1 not in {r[0] for r in A._pending_query(db)} and b2 in {r[0] for r in A._pending_query(db)}
+        assert b2 in [i['bid'] for i in client.get('/api/moi/redo').get_json()['items']]   # today's requests are listed
+        assert not [m for m in client.get('/api/moi/mail_list').get_json()['mails'] if m['kind'] == 'redo']
+        # a screenshot of the Zalo message → its booking number
+        from PIL import Image, ImageDraw, ImageFont
+        im = Image.new('RGB', (900, 260), 'white')
+        try:
+            font = ImageFont.truetype('arial.ttf', 44)
+        except OSError:
+            font = ImageFont.load_default()
+        ImageDraw.Draw(im).text((30, 40), 'Hang Bac · Studio', fill='black', font=font)
+        ImageDraw.Draw(im).text((30, 140), 'Mã ' + b2, fill='black', font=font)
+        buf = _io.BytesIO(); im.save(buf, 'PNG'); buf.seek(0)
+        r = client.post('/api/moi/redo/read', data={'img': (buf, 'zalo.png')}, content_type='multipart/form-data').get_json()
+        assert r['success'] and [i['bid'] for i in r['items']] == [b2], r
+    finally:
+        A._zbot_put(db, 'ext_pause_until', pause or '')
+        db.session.execute(text("DELETE FROM mail_alerts WHERE booking_id = ANY(:b)"), {'b': [b1, b2]})
+        db.session.commit()
+
+
+
 def test_after_stay_list_fill_and_mark(client, db, booking):
     from datetime import datetime, timedelta
     today = (datetime.utcnow() + timedelta(hours=7)).date()

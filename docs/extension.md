@@ -376,6 +376,16 @@ The web is PIN-locked since Dec 5 (p20): each browser keeps a device cookie `hp_
 website data of the profile after a Booking sign-out loop) now passes `excludeOrigins: [server origin]`, so that Chrome
 profile is not asked for the PIN again after each reset. Booking's data is still cleared completely.
 
+### Dec 12 (server + page only, no extension change) — 🔁 Lấy lại đặt phòng (mã / ảnh Zalo)
+Owner: "có lúc không lấy được đặt phòng mới — chụp màn hình tin Zalo bot báo, hệ thống lấy lại chính xác". Button under the
+two 📥 buttons (`static/js/redo.js`, `Redo.open()`): list = Booking mails of 3 days whose guest is not in the app / lacks phone
+or picture (`_redo_candidates`, not-in-app ones pre-ticked) + 📷 screenshots of the bot's messages (`/api/moi/redo/read`,
+RapidOCR `chi_ocr_lines` → `redo_numbers`: "Mã 6373767596" first, else 9–11 digits not starting with 0) + typed numbers.
+"Lấy lại" → `/api/moi/redo` POST → one `mail_alerts` row kind **'redo'** (prop = the Booking property; unknown property →
+the owner picks it in an amber select) → `_pending_query` hands it to the profile of that property for 24 h (`REDO_HOURS`),
+ANY arrival day, even when the app already has phone + picture, 3 tries → saved = `mail_fetched` → done (the usual Zalo
+line). 'redo' rows never show in the mail list / alert bar. Test: `test_redo_refetch_by_hand`.
+
 ### 1.68 (owner Dec 5) — 📥 + Khách hôm nay (by hand when the automatic fetch did not get it)
 Two buttons "Khách hôm nay" / "Khách ngày mai" (`Mai.html`, slots `mai_req0` / `mai_req1`); amber line = mails of bookings for today not
 in the app (`_mai_missing`). The buttons also work while `hpWaitLogin` / `hpBlockUntil` stop the automatic fetching.

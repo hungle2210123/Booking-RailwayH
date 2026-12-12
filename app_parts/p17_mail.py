@@ -307,7 +307,7 @@ def moi_mail_list():
     rows = _xdb.session.execute(text("""SELECT m.id, m.at, m.kind, m.booking_id, m.prop, m.apt, m.day, m.seen,
                EXISTS (SELECT 1 FROM bookings b WHERE b.booking_id = m.booking_id)
                , m.guest, m.body, m.co, m.subject
-        FROM mail_alerts m WHERE (m.at > :t AND (m.day IS NULL OR m.day = m.at::date))     -- only same-day arrivals (owner)
+        FROM mail_alerts m WHERE (m.at > :t AND (m.day IS NULL OR m.day = m.at::date) AND m.kind <> 'redo')   -- same-day arrivals (owner)
            OR (m.kind IN ('cancel', 'cupd') AND m.at >= :k)
         ORDER BY m.at DESC LIMIT 300"""), {'t': start, 'k': keep}).fetchall()
     today = _vn_now().date()
@@ -567,11 +567,16 @@ def _pending_query(_xdb):
         LEFT JOIN booking_properties p ON """ + _prop_eq('p.name', 'm.prop') + """
         -- 'msg' too (owner, Nov 22, Sanka Silva 6437146610): Booking's "đặt phòng mới" mail never reached the app, only the
         -- guest's message mail (same booking number, arriving today) → that alone is enough to open + save the guest
-        WHERE m.kind IN ('last', 'new', 'msg') AND m.day = :d AND m.booking_id <> ''
+        WHERE m.booking_id <> ''
           -- test rows (9990…, written by the tests on the real DB) are never fetched: Nov 23 the extension opened the
           -- test booking 9990088001 during a test run → "⚠️ Chưa lấy được 9990088001" reached the owner's Zalo
           AND (m.booking_id NOT LIKE '9990%' OR NOT :live)
           AND COALESCE(m.fetch_tries, 0) < 3
+          AND (
+          -- 🔁 Lấy lại (owner Dec 12): asked by hand → opened again whatever its arrival day / what the app already has,
+          -- until saved (fetched_at) or 3 tries, for REDO_HOURS
+          (m.kind = 'redo' AND m.fetched_at IS NULL AND m.at > :since) OR
+          (m.kind IN ('last', 'new', 'msg') AND m.day = :d
           AND NOT EXISTS (SELECT 1 FROM mail_alerts c WHERE c.kind = 'cancel' AND c.booking_id = m.booking_id)
           -- owner, Nov 21 ("phải lấy được hình ảnh, số điện thoại, thông tin đầy đủ"): done = saved WITH a phone AND the
           -- booking picture. Saved but one of them missing → fetched again (≤ 3 tries) even if the run's report never
@@ -582,9 +587,9 @@ def _pending_query(_xdb):
                             AND COALESCE(s.method, '') <> 'dom')   -- 1.49: only a DRAWN picture → try for a real one
           -- a partner booking never shows the guest's phone → once saved with its picture it is done
           AND NOT EXISTS (SELECT 1 FROM bookings b JOIN booking_screenshots s ON s.booking_id = b.booking_id
-                          WHERE b.booking_id = m.booking_id AND b.via_partner IS TRUE)
+                          WHERE b.booking_id = m.booking_id AND b.via_partner IS TRUE)))
         GROUP BY m.booking_id ORDER BY m.booking_id"""),
-        {'d': _vn_now().date(), 'live': is_railway}).fetchall()   # the tests run locally
+        {'d': _vn_now().date(), 'live': is_railway, 'since': _vn_now() - timedelta(hours=REDO_HOURS)}).fetchall()   # the tests run locally
 
 
 def mail_fetched(bid):
@@ -1241,3 +1246,145 @@ def ext_mai():
                     + ''.join(f"\n  · {x.get('name')}" for x in new[:15]))
     _zbot_put(_xdb, f'mai_acc{rd}_{k}', a)
     return jsonify({'success': True, 'items': items})
+
+
+# ── 🔁 Lấy lại đặt phòng (owner Dec 12: "có những lúc không lấy được những đặt phòng mới — có nút nào, hoặc tôi chụp màn hình
+# những đặt phòng mới được gửi thông báo qua Zalo bot, và hệ thống lấy lại chính xác những đặt phòng đó"). The owner picks
+# booking numbers: from the list of Booking mails whose guest is not (fully) in the app, from screenshots of the Zalo bot's
+# messages ("Mã 6373767596", read on the server by RapidOCR — the reader of Nộp & Chi's receipts) or typed by hand → one
+# `mail_alerts` row kind 'redo' per booking (prop = the Booking property) → `_pending_query` hands it to the Chrome profile
+# whose Booking account has that property, ANY arrival day, for REDO_HOURS, 3 tries → the extension opens + saves it like a
+# new guest (no extension change) → mail_fetched marks it done → the usual "✅ … khách mới" Zalo line.
+REDO_HOURS = 24
+_REDO_ID = re.compile(r'^\d{8,12}$')
+
+
+def redo_numbers(txt):
+    """Booking numbers in a text (OCR of a Zalo screenshot / typed): 'Mã 6373767596' first, else any 9–11 digit number not
+    starting with 0 (a phone starts with 0 / +84; times and money have separators)."""
+    t = str(txt or '')
+    out = []
+    for m in re.finditer(r'(?<!\w)(?:M[aã](?:\s*s[oố])?|booking|đặt phòng)\s*[:#]?\s*((?:\d[\s.]?){8,11}\d)', t, re.I):
+        n = re.sub(r'\D', '', m.group(1))
+        n = n[:10] if len(n) > 11 else n          # the next number on the line was glued on ('Mã 6373767596 12/12')
+        if 9 <= len(n) <= 11 and n not in out:
+            out.append(n)
+    for m in re.finditer(r'(?<![\d+.,:/])([1-9]\d{8,10})(?![\d.,:/])', t):
+        if m.group(1) not in out:
+            out.append(m.group(1))
+    return out[:30]
+
+
+def _redo_info(_xdb, bid):
+    """What the app knows of one booking number: guest, stay, place, whether it is complete, its Booking property (hotel_id,
+    name — None when unknown → the owner picks it) and the state of a 'Lấy lại' request."""
+    _ensure_property_column(); _ensure_shot_table()
+    r = _xdb.session.execute(text("""
+        SELECT b.booking_id, b.guest_name, b.checkin_date, b.checkout_date, b.hotel_id, b.property_name, b.actual_apartment,
+               COALESCE(g.phone, ''), EXISTS (SELECT 1 FROM booking_screenshots s WHERE s.booking_id = b.booking_id),
+               b.via_partner IS TRUE, b.accommodation_name, COALESCE(b.checkin_status, ''), COALESCE(b.booking_status, '')
+        FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id
+        WHERE b.booking_id = :b OR b.booking_id LIKE :b || '-%' ORDER BY b.booking_id LIMIT 1"""), {'b': bid}).fetchone()
+    m = _xdb.session.execute(text("""SELECT MAX(prop), MAX(apt), MAX(day), MAX(guest), BOOL_OR(kind = 'cancel')
+        FROM mail_alerts WHERE booking_id = :b AND kind <> 'redo'"""), {'b': bid}).fetchone()
+    hid = (r[4] if r else None) or None
+    for name in ([r[5]] if r else []) + [m[0]]:
+        if not hid and name and not _prop_bad(name):
+            hid = _xdb.session.execute(text("SELECT MIN(p.hotel_id) FROM booking_properties p WHERE " + _prop_eq('p.name', ':n')),
+                                       {'n': name}).scalar()
+    if not hid and r and r[10]:
+        hid = _hotel_by_room(_xdb, r[0], r[10])
+    pname = _xdb.session.execute(text("SELECT name FROM booking_properties WHERE hotel_id = :h"), {'h': hid}).scalar() if hid else None
+    apt = str((r[6] if r else '') or (m[1] or ''))
+    q = _xdb.session.execute(text("""SELECT at, COALESCE(fetch_tries, 0), fetched_at FROM mail_alerts
+        WHERE kind = 'redo' AND booking_id = :b AND at > :t ORDER BY id DESC LIMIT 1"""),
+        {'b': bid, 't': _vn_now() - timedelta(hours=REDO_HOURS)}).fetchone()
+    st = '' if not q else 'done' if q[2] else 'fail' if q[1] >= 3 else 'run' if q[1] else 'wait'
+    ci, co = (r[2], r[3]) if r else (m[2], None)
+    return {'bid': bid, 'in_app': bool(r), 'guest': (r[1] if r else '') or (m[3] or ''),
+            'stay': ' → '.join(f'{d.day}/{d.month}' for d in (ci, co) if d),
+            'place': MOI_STREET.get(int(apt)) if apt.isdigit() and int(apt) in MOI_STREET else '',
+            'phone': bool(r and r[7]), 'pic': bool(r and r[8]), 'partner': bool(r and r[9]),
+            'cancel': bool(m[4]) or bool(r and (r[11] in ('cancelling', 'no_show') or r[12] in ('cancelled', 'deleted'))),
+            'mail': m[0] is not None or m[2] is not None or bool(m[3]),
+            'hotel_id': hid, 'prop': pname or '', 'st': st,
+            'st_at': (q[2] or q[0]).strftime('%H:%M') if q else ''}
+
+
+def _redo_candidates(_xdb):
+    """Booking numbers worth offering: mails of the last 3 days (new / last-minute / change / guest message) whose guest is
+    not in the app or lacks phone / picture (arrival today or later), and today's requests."""
+    _mail_ensure(_xdb)
+    now = _vn_now()
+    rows = _xdb.session.execute(text("""
+        SELECT m.booking_id FROM mail_alerts m
+        WHERE m.booking_id ~ '^[0-9]{8,12}$' AND (m.booking_id NOT LIKE '9990%' OR NOT :live)
+          AND ((m.kind = 'redo' AND m.at > :since)
+            OR (m.kind IN ('new', 'last', 'change', 'msg') AND m.at > :t AND (m.day IS NULL OR m.day >= :d)
+                AND NOT EXISTS (SELECT 1 FROM mail_alerts c WHERE c.kind = 'cancel' AND c.booking_id = m.booking_id)
+                AND NOT EXISTS (SELECT 1 FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id
+                                WHERE (b.booking_id = m.booking_id OR b.booking_id LIKE m.booking_id || '-%')
+                                  AND (COALESCE(g.phone, '') <> '' OR b.via_partner IS TRUE)
+                                  AND EXISTS (SELECT 1 FROM booking_screenshots s WHERE s.booking_id = b.booking_id))))
+        GROUP BY m.booking_id ORDER BY MAX(m.at) DESC LIMIT 30"""),
+        {'live': is_railway, 'since': now - timedelta(hours=REDO_HOURS), 't': now - timedelta(days=3), 'd': now.date()}).fetchall()
+    return [r[0] for r in rows]
+
+
+@app.route('/api/moi/redo', methods=['GET', 'POST'])
+def moi_redo():
+    """GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those numbers only ·
+    POST {bids: [...], hotels: {bid: hotel_id}} → queue 'Lấy lại' for each (a number without a known property needs one)."""
+    from core.models import db as _xdb
+    _moi_ensure(); _mail_ensure(_xdb)
+    if request.method == 'POST':
+        d = request.get_json(silent=True) or {}
+        chosen = {str(k): str(v) for k, v in (d.get('hotels') or {}).items() if str(v).isdigit()}
+        done, need = [], []
+        for bid in [re.sub(r'\D', '', str(x)) for x in (d.get('bids') or [])][:30]:
+            if not _REDO_ID.match(bid) or bid in done:
+                continue
+            info = _redo_info(_xdb, bid)
+            hid = chosen.get(bid) or info['hotel_id']
+            name = _xdb.session.execute(text("SELECT name FROM booking_properties WHERE hotel_id = :h"), {'h': hid}).scalar() if hid else None
+            if not name:
+                need.append(bid)
+                continue
+            apt = _xdb.session.execute(text("SELECT MAX(apt) FROM mail_alerts WHERE booking_id = :b"), {'b': bid}).scalar() or ''
+            # one live request per booking: a new tap starts it again (3 fresh tries)
+            _xdb.session.execute(text("DELETE FROM mail_alerts WHERE kind = 'redo' AND booking_id = :b"), {'b': bid})
+            _xdb.session.execute(text("""INSERT INTO mail_alerts (at, kind, booking_id, prop, apt, subject, seen)
+                VALUES (:at, 'redo', :b, :p, :a, 'Lấy lại (bấm tay)', TRUE)"""), {'at': _vn_now(), 'b': bid, 'p': name, 'a': apt})
+            done.append(bid)
+        _xdb.session.commit()
+        return jsonify({'success': True, 'queued': done, 'need_hotel': need,
+                        'items': [_redo_info(_xdb, b) for b in done + need]})
+    if request.args.get('bids') is not None:
+        bids = [b for b in dict.fromkeys(re.sub(r'\D', '', x) for x in request.args['bids'].split(',')) if _REDO_ID.match(b)][:30]
+    else:
+        bids = _redo_candidates(_xdb)
+    props = [{'hotel_id': r[0], 'name': r[1]} for r in _xdb.session.execute(text(
+        "SELECT hotel_id, name FROM booking_properties ORDER BY name")).fetchall() if not _prop_bad(r[1])]
+    pause = str(_zbot_get(_xdb, 'ext_pause_until') or '')
+    return jsonify({'success': True, 'items': [_redo_info(_xdb, b) for b in bids], 'props': props,
+                    'paused': pause if pause and _vn_now().strftime('%Y-%m-%d %H:%M') < pause else ''})
+
+
+@app.route('/api/moi/redo/read', methods=['POST'])
+def moi_redo_read():
+    """Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app knows)."""
+    from core.models import db as _xdb
+    _moi_ensure(); _mail_ensure(_xdb)
+    found, read = [], 0
+    for f in request.files.getlist('img')[:8]:
+        img = f.read()
+        if not img or len(img) > 15 * 1024 * 1024:
+            continue
+        lines = chi_ocr_lines(img)
+        read += bool(lines)
+        for n in redo_numbers('\n'.join(lines)):
+            if n not in found:
+                found.append(n)
+    if not read:
+        return jsonify({'success': False, 'error': 'Chưa đọc được ảnh — chụp lại rõ hơn hoặc gõ mã đặt phòng.'})
+    return jsonify({'success': True, 'items': [_redo_info(_xdb, b) for b in found]})
