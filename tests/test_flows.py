@@ -331,7 +331,14 @@ def test_redo_refetch_by_hand(client, db, app_module, booking, throwaway):
         A.mail_fetched(b1)                                                 # the extension saved it
         assert client.get('/api/moi/redo?bids=' + b1).get_json()['items'][0]['st'] == 'done'
         assert b1 not in {r[0] for r in A._pending_query(db)} and b2 in {r[0] for r in A._pending_query(db)}
-        assert b2 in [i['bid'] for i in client.get('/api/moi/redo').get_json()['items']]   # today's requests are listed
+        # owner Dec 12: the list = announced by Zalo but NOT in the app (b1 is in the app → hidden; b2 still missing → shown)
+        db.session.execute(text("""INSERT INTO mail_alerts (at, mail_id, kind, booking_id, prop, day, subject, seen)
+            VALUES (:at, :m, 'new', :b, :p, :d, 'ZZ TEST', TRUE)"""), [{'at': A._vn_now(), 'm': 'zz-r' + b, 'b': b, 'p': hid[1],
+                                                                    'd': A._vn_now().date()} for b in (b1, b2)])
+        db.session.commit()
+        cand = [i['bid'] for i in client.get('/api/moi/redo').get_json()['items']]
+        assert b2 in cand and b1 not in cand
+        assert client.get('/api/moi/mai').get_json()['redo_n'] >= 1
         assert not [m for m in client.get('/api/moi/mail_list').get_json()['mails'] if m['kind'] == 'redo']
         # a screenshot of the Zalo message → its booking number
         from PIL import Image, ImageDraw, ImageFont

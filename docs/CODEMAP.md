@@ -317,7 +317,7 @@ _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bo
 - app_parts/p16_staff.py:949 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
 - app_parts/p16_staff.py:1020 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
 
-## app_parts/p17_mail.py (1390 lines)
+## app_parts/p17_mail.py (1388 lines)
 _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận được mail thì hệ thống tự cập nhật trên app là đang có_
 - app_parts/p17_mail.py:21 `_mail_ensure`
 - app_parts/p17_mail.py:37 `_mail_token`
@@ -368,9 +368,9 @@ _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận �
 - app_parts/p17_mail.py:1206 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
 - app_parts/p17_mail.py:1262 `redo_numbers` — Booking numbers in a text (OCR of a Zalo screenshot / typed): 'Mã 6373767596' first, else any 9–11 digit numbe
 - app_parts/p17_mail.py:1278 `_redo_info` — What the app knows of one booking number: guest, stay, place, whether it is complete, its Booking property (ho
-- app_parts/p17_mail.py:1314 `_redo_candidates` — Booking numbers worth offering: mails of the last 3 days (new / last-minute / change / guest message) whose gu
-- app_parts/p17_mail.py:1335 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
-- app_parts/p17_mail.py:1374 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
+- app_parts/p17_mail.py:1314 `_redo_candidates` — Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, 
+- app_parts/p17_mail.py:1333 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
+- app_parts/p17_mail.py:1372 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
 
 ## app_parts/p18_chi.py (1115 lines)
 _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zalo "Chi tiêu" (owner, Nov 22 2026:_

@@ -18,7 +18,7 @@
     const miss = (J && J.missing) || [];
     return `${miss.length ? `<div style="font-size:13px;font-weight:700;color:#92400E;background:#FFFBEB;border:1px solid #FCD34D;border-radius:10px;padding:8px 10px;margin-bottom:8px">${miss.length} đặt phòng hôm nay chưa vào app${miss[0].apt ? ': ' + miss.map((m) => esc(m.apt)).join(', ') : ''}. Bấm "Lấy khách hôm nay".</div>` : ''}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn(0, 'hôm nay')}${btn(1, 'ngày mai')}</div>
-      ${window.Redo ? `<button type="button" onclick="Redo.open()" style="width:100%;min-height:48px;margin-top:8px;border-radius:12px;border:1px solid #D5DAE1;background:#fff;color:#0E1525;font:inherit;font-size:14px;font-weight:800;cursor:pointer">🔁 Lấy lại đặt phòng (mã / ảnh Zalo)</button>` : ''}${line(0, 'Hôm nay')}${line(1, 'Ngày mai')}
+      ${window.Redo ? `<button type="button" onclick="Redo.open()" style="width:100%;min-height:48px;margin-top:8px;border-radius:12px;border:1px solid #D5DAE1;background:#fff;color:#0E1525;font:inherit;font-size:14px;font-weight:800;cursor:pointer">🔁 Lấy lại đặt phòng (mã / ảnh Zalo)${J && J.redo_n ? ` <span style="display:inline-block;margin-left:4px;background:#DC2626;color:#fff;border-radius:999px;padding:1px 8px;font-size:12.5px">${J.redo_n} chưa có trong app</span>` : ''}</button>` : ''}${line(0, 'Hôm nay')}${line(1, 'Ngày mai')}
       ${err ? `<div style="font-size:12.5px;font-weight:700;color:#B91C1C;margin-top:8px">${err}</div>` : ''}`;
   }
   const paint = () => document.querySelectorAll('[data-mai]').forEach((b) => { b.innerHTML = inner(); });

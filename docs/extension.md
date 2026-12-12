@@ -378,8 +378,8 @@ profile is not asked for the PIN again after each reset. Booking's data is still
 
 ### Dec 12 (server + page only, no extension change) — 🔁 Lấy lại đặt phòng (mã / ảnh Zalo)
 Owner: "có lúc không lấy được đặt phòng mới — chụp màn hình tin Zalo bot báo, hệ thống lấy lại chính xác". Button under the
-two 📥 buttons (`static/js/redo.js`, `Redo.open()`): list = Booking mails of 3 days whose guest is not in the app / lacks phone
-or picture (`_redo_candidates`, not-in-app ones pre-ticked) + 📷 screenshots of the bot's messages (`/api/moi/redo/read`,
+two 📥 buttons (`static/js/redo.js`, `Redo.open()`): list = Booking mails (3 days) of guests ARRIVING TODAY that are NOT in
+the app (owner: already in the app → not listed; later days → not listed; `_redo_candidates`, count on the button `redo_n`) + 📷 screenshots of the bot's messages (`/api/moi/redo/read`,
 RapidOCR `chi_ocr_lines` → `redo_numbers`: "Mã 6373767596" first, else 9–11 digits not starting with 0) + typed numbers.
 "Lấy lại" → `/api/moi/redo` POST → one `mail_alerts` row kind **'redo'** (prop = the Booking property; unknown property →
 the owner picks it in an amber select) → `_pending_query` hands it to the profile of that property for 24 h (`REDO_HOURS`),

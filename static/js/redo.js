@@ -61,7 +61,7 @@
     if (!ov) return;
     const n = Object.keys(picked).filter((b) => picked[b]).length;
     ov.querySelector('.rd-list').innerHTML = items.length ? items.map(row).join('')
-      : '<div class="rd-empty">Không thấy đặt phòng nào báo qua Zalo mà còn thiếu trong app (3 ngày gần đây). Chọn ảnh chụp tin Zalo hoặc gõ mã đặt phòng ở trên.</div>';
+      : '<div class="rd-empty">✅ Khách đến hôm nay mà Zalo đã báo đều đã có trong app. Cần lấy đặt phòng khác → chọn ảnh chụp tin Zalo hoặc gõ mã ở trên.</div>';
     const m = ov.querySelector('.rd-msg');
     m.innerHTML = (paused ? `<span style="color:#B91C1C">Booking đang chặn nên máy tính tạm dừng mở khách tới ${esc(paused.slice(11))}.</span><br>` : '') + msg;
     m.className = 'rd-msg' + (/^⚠️|Chưa/.test(msg) ? ' err' : '');
@@ -119,7 +119,7 @@
         <div class="rd-add"><label>📷 Ảnh chụp tin Zalo<input type="file" accept="image/*" multiple hidden onchange="Redo.pics(this.files);this.value=''"></label>
           <button type="button" onclick="Redo.typing()">⌨️ Gõ mã đặt phòng</button></div>
         <div class="rd-type"><input inputmode="numeric" placeholder="VD: 6373767596" aria-label="Mã đặt phòng" onkeydown="if(event.key==='Enter')Redo.add()"><button type="button" onclick="Redo.add()">Thêm</button></div>
-        <div class="rd-msg"></div><div class="rd-h">Đặt phòng</div><div class="rd-list"></div>
+        <div class="rd-msg"></div><div class="rd-h">Khách đến hôm nay · Zalo đã báo · app chưa có</div><div class="rd-list"></div>
         <button type="button" class="rd-go" onclick="Redo.go()">Chọn đặt phòng cần lấy lại</button></div>`;
       document.body.appendChild(ov);
       ov.addEventListener('click', (e) => { if (e.target === ov) window.Redo.close(); });

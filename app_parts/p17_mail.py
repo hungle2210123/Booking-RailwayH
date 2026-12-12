@@ -1199,7 +1199,7 @@ def moi_mai():
                 st = 'done'
             accs.append({'name': name, 'st': st, 'rows': a.get('rows', 0), 'new': a.get('new', 0)})
         reqs.append({'day': q.get('day') or '', 'age': round(_mai_min(q.get('at')), 1) if q else 9999, 'accs': accs})
-    return jsonify({'success': True, 'reqs': reqs, 'missing': _mai_missing(_xdb)})
+    return jsonify({'success': True, 'reqs': reqs, 'missing': _mai_missing(_xdb), 'redo_n': len(_redo_candidates(_xdb))})
 
 
 @app.route('/api/ext/mai', methods=['POST'])
@@ -1312,20 +1312,18 @@ def _redo_info(_xdb, bid):
 
 
 def _redo_candidates(_xdb):
-    """Booking numbers worth offering: mails of the last 3 days (new / last-minute / change / guest message) whose guest is
-    not in the app or lacks phone / picture (arrival today or later), and today's requests."""
+    """Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, arrival
+    TODAY only — owner Dec 12: "chỉ lấy trong ngày thôi, không lấy của những ngày hôm sau" — not cancelled) that are NOT in the app — owner Dec 12: "đã có trên web app rồi thì không cần liệt kê
+    nữa … Zalo báo là có nhưng trên app chưa có thì mới hiện ra". A request still running stays until the guest is in."""
     _mail_ensure(_xdb)
     now = _vn_now()
     rows = _xdb.session.execute(text("""
         SELECT m.booking_id FROM mail_alerts m
         WHERE m.booking_id ~ '^[0-9]{8,12}$' AND (m.booking_id NOT LIKE '9990%' OR NOT :live)
+          AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.booking_id = m.booking_id OR b.booking_id LIKE m.booking_id || '-%')
           AND ((m.kind = 'redo' AND m.at > :since)
-            OR (m.kind IN ('new', 'last', 'change', 'msg') AND m.at > :t AND (m.day IS NULL OR m.day >= :d)
-                AND NOT EXISTS (SELECT 1 FROM mail_alerts c WHERE c.kind = 'cancel' AND c.booking_id = m.booking_id)
-                AND NOT EXISTS (SELECT 1 FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id
-                                WHERE (b.booking_id = m.booking_id OR b.booking_id LIKE m.booking_id || '-%')
-                                  AND (COALESCE(g.phone, '') <> '' OR b.via_partner IS TRUE)
-                                  AND EXISTS (SELECT 1 FROM booking_screenshots s WHERE s.booking_id = b.booking_id))))
+            OR (m.kind IN ('new', 'last', 'change', 'msg') AND m.at > :t AND m.day = :d
+                AND NOT EXISTS (SELECT 1 FROM mail_alerts c WHERE c.kind = 'cancel' AND c.booking_id = m.booking_id)))
         GROUP BY m.booking_id ORDER BY MAX(m.at) DESC LIMIT 30"""),
         {'live': is_railway, 'since': now - timedelta(hours=REDO_HOURS), 't': now - timedelta(days=3), 'd': now.date()}).fetchall()
     return [r[0] for r in rows]
