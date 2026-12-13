@@ -237,7 +237,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.73.0';
+const BG_VER = '1.74.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -508,6 +508,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg?.type === 'cal-job') {                      // 1.73: is this tab the "Giá & phòng Booking" tab?
     chrome.storage.local.get('hpCal').then(({ hpCal }) => sendResponse(hpCal && hpCal.tabId === sender.tab?.id ? hpCal.job : null));
+    return true;
+  }
+  if (msg?.type === 'cal-render') {                   // 1.74: the calendar grid is drawn only when Chrome draws the tab
+    (async () => { if (sender.tab?.id != null) await cdpShot(sender.tab.id); })().then(() => sendResponse({ ok: true }));
     return true;
   }
   if (msg?.type === 'cal-done') {

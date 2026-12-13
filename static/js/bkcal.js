@@ -110,7 +110,7 @@
     const what = j.kind === 'read' ? `📖 Đọc lịch <b>${esc(short(p ? p.name : j.hotel_id))}</b>`
       : `🏷️ <b>${esc(j.room)}</b> · ${esc(j.range)} · ${esc(j.changes)}<br><span style="color:#64748B">${esc(short(p ? p.name : j.hotel_id))}</span>`;
     return `<div class="bc-job"><div>${what}<br><span class="bc-tag ${tag[1]}">${tag[0]}</span> <span style="color:#94A3B8">${esc(j.at)}</span>
-      ${j.status === 'fail' && j.note ? `<br><span style="color:#B91C1C">${esc(j.note)}</span>` : ''}</div>
+      ${j.note && (j.status === 'fail' || j.kind === 'read') ? `<br><span style="color:${j.status === 'fail' ? '#B91C1C' : '#64748B'}">${esc(j.note)}</span>` : ''}</div>
       ${j.status === 'wait' ? `<button type="button" onclick="BkCal.cancel(${j.id})">Hủy</button>` : ''}</div>`;
   }
   function paint() {

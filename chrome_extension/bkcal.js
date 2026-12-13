@@ -101,7 +101,7 @@
     }
     return r;
   }
-  function readGrid() {
+  function readGeo() {
     const bx = boxes();
     const cols = columns(bx);
     if (!cols) return null;
@@ -146,13 +146,84 @@
     });
     return { rooms, from: cols[0].iso, to: cols[cols.length - 1].iso, cols: cols.length };
   }
+  // 1.74 (real page Dec 13, bk_cal_snaps 5): Booking's grid is a Vue list with test ids — a room block
+  // [data-test-id="room-<Số ID phòng>"] holding status-row / rooms-to-sell-row / net-booked-row / rate (main-occupancy),
+  // each with one [data-test-id="cell-YYYY-MM-DD"] per day. Read straight from them; the screen-position reader is the
+  // fallback. The cells can be EMPTY for a while (drawn only when Chrome draws the page) → `empty`, rooms still known.
+  const CELL_RE = /^cell-(\d{4}-\d\d-\d\d)$/;
+  const cellsOf = (row) => row ? [...row.querySelectorAll('[data-test-id^="cell-"]')]
+    .map((c) => [CELL_RE.exec(c.getAttribute('data-test-id') || ''), c]).filter(([m]) => m).map(([m, c]) => ({ d: m[1], el: c, t: (c.textContent || '').replace(/\s+/g, ' ').trim() })) : [];
+  function readTest(doc = document) {
+    const blocks = [...doc.querySelectorAll('[data-test-id^="room-"]')].filter((b) => /^room-\d{6,12}$/.test(b.getAttribute('data-test-id'))
+      && b.querySelector('[data-test-id="status-row"], [data-test-id="rooms-to-sell-row"], [data-test-id="rate"]'));
+    if (!blocks.length) return null;
+    const names = {};
+    doc.querySelectorAll('#room-selector-control option, select[aria-label] option').forEach((o) => { if (/^\d{6,12}$/.test(o.value)) names[o.value] = o.textContent.trim(); });
+    let loaded = false, from = '', to = '';
+    const rooms = blocks.map((b) => {
+      const id = b.getAttribute('data-test-id').slice(5);
+      const head = [...b.querySelectorAll('span, div, h2, h3')].find((e) => /\(\s*(so )?id phong|room id/.test(fold(e.textContent)) && e.textContent.length < 160);
+      const name = names[id] || (head ? head.textContent.replace(/\s*\([^()]*\)\s*$/, '').trim() : id);
+      const byDay = {};
+      const day = (d) => (byDay[d] = byDay[d] || { d, prices: {} });
+      const st = cellsOf(b.querySelector('[data-test-id="status-row"]'));
+      let prev = null;
+      const bars = st.filter((c) => STATUS_RE.test(fold(c.t)));
+      st.forEach((c) => {
+        let v = c.t ? statusOf(fold(c.t)) : null;
+        if (!v && bars.length) {                       // one bar for several days: the bar whose box covers this cell
+          const r = c.el.getBoundingClientRect(), x = r.left + r.width / 2;
+          const wide = (k) => [k.el, ...k.el.querySelectorAll('*')].map((e) => e.getBoundingClientRect()).reduce((a, q) => q.width > a.width ? q : a);
+          const cov = r.width ? bars.find((k) => { const q = wide(k); return q.width && q.left - 2 <= x && x <= q.right + 2; }) : null;
+          v = cov ? statusOf(fold(cov.t)) : prev;
+        }
+        if (c.t) loaded = true;
+        if (v) { day(c.d).status = v; prev = v; }
+      });
+      const nums = (tid, key) => {
+        const cs = cellsOf(b.querySelector(`[data-test-id="${tid}"]`)), any = cs.some((c) => c.t);
+        cs.forEach((c) => { const m = /\d{1,3}/.exec(c.t); if (m) day(c.d)[key] = +m[0]; else if (any && key === 'booked') day(c.d)[key] = 0; });
+        if (any) loaded = true;
+      };
+      nums('rooms-to-sell-row', 'to_sell');
+      nums('net-booked-row', 'booked');
+      b.querySelectorAll('[data-test-id="rate"]').forEach((rt) => {
+        const nm = ((rt.querySelector('.av-cal-list-rate-name, [data-test-id="first-cell"]') || {}).textContent || '').replace(/\s+/g, ' ').trim().replace(/…$/, '');
+        const row = rt.querySelector('[data-test-id="main-occupancy"]') || rt.querySelector('[data-test-id="row"]');
+        cellsOf(row).forEach((c) => {
+          const v = c.t.replace(/vnd|₫|đ/gi, '').replace(/\s/g, '');
+          if (nm && /^[\d.,]+$/.test(v) && +digits(v) >= 1000) { day(c.d).prices[nm] = +digits(v); loaded = true; }
+        });
+      });
+      const all = cellsOf(b.querySelector('[data-test-id="status-row"]') || b.querySelector('[data-test-id="row"]'));
+      if (all.length) { from = from && from < all[0].d ? from : all[0].d; to = to > all[all.length - 1].d ? to : all[all.length - 1].d; }
+      const days = Object.values(byDay).filter((d) => d.status || d.to_sell != null || d.booked != null || Object.keys(d.prices).length).sort((a, b) => a.d < b.d ? -1 : 1);
+      return { room_id: id, name, days };
+    });
+    return { rooms, from, to, cols: 0, empty: !loaded };
+  }
+  function readGrid() {
+    const t = readTest();
+    if (t && !t.empty) return t;
+    const g = readGeo();
+    if (g && g.rooms.some((r) => r.days.length)) return g;
+    return t || g;
+  }
+  const hasData = (g) => !!g && !g.empty && g.rooms.some((r) => r.days.length);
+  // the grid draws its cells only while Chrome draws the page: scroll a little, and ask background.js for one real
+  // picture of the tab (DevTools protocol, like the reservation pictures) — that makes Chrome draw it even unattended
   async function waitGrid(ms) {
+    let g = null, asked = 0;
     for (let t = 0; t < ms; t += 1500) {
-      const g = readGrid();
-      if (g && g.rooms.some((r) => r.days.length)) return g;
+      g = readGrid();
+      if (hasData(g)) return g;
+      const sc = document.querySelector('[data-test-id="scroll-sync"]');
+      if (sc) { sc.scrollLeft += 1; sc.scrollLeft -= 1; sc.dispatchEvent(new Event('scroll')); }
+      window.scrollBy(0, 1); window.scrollBy(0, -1); window.dispatchEvent(new Event('resize'));
+      if (EXT && t >= 6000 && t % 6000 < 1500 && asked < 4) { asked += 1; try { await chrome.runtime.sendMessage({ type: 'cal-render' }); } catch (e) {} }
       await wait(1500);
     }
-    return null;
+    return g;
   }
 
   // ── a trimmed copy of the page (for fixing the reading rules from the REAL page) ───────────────────────────────
@@ -192,6 +263,9 @@
     return clickables().filter((b) => /^(luu|save)$/.test(fold(b.textContent)) && !b.disabled && b.getAttribute('aria-disabled') !== 'true');
   }
   function findPanel() {
+    const sub = document.querySelector('[data-test-id="list-av-management-submit"]');
+    const am = sub && (sub.closest('[data-test-id="av-management"], [data-test-id="sidebar-content"]'));
+    if (am && shown(sub)) return { root: am, save: sub.disabled ? null : sub };
     for (const b of saveBtn()) {
       let p = b.parentElement;
       for (let i = 0; i < 14 && p; i++, p = p.parentElement) {
@@ -235,7 +309,7 @@
       pats.some((p) => new RegExp('(^|\\D)' + p + '(\\D|$)').test(fold(e.getAttribute('aria-label'))))) || null;
   }
   async function pickDates(root, a, b) {
-    const inp = [...root.querySelectorAll('input, [role="combobox"], button')].find((e) => shown(e) &&
+    const inp = [root.querySelector('#list-av-management-date-selector')].find((e) => e && shown(e)) || [...root.querySelectorAll('input, [role="combobox"], button')].find((e) => shown(e) &&
       /\d{1,2} thang \d{1,2},? \d{4}|[a-z]{3,9} \d{1,2},? \d{4}/.test(fold(e.value || e.textContent)));
     if (!inp) return { why: 'không thấy ô chọn ngày trong khung "Ngày & giá"' };
     if (dateOk(inp, a, b)) return { inp };
@@ -298,6 +372,23 @@
     press(tgt);
     if (!r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); r.dispatchEvent(new Event('click', { bubbles: true })); }
   }
+  const roomTitle = (root) => fold((root.querySelector('[data-test-id="av-management-status-title"]') || {}).textContent || '');
+  // the panel's "Tất cả các phòng" listbox button → this room only; checked by the title above Mở / Đóng
+  async function pickRoom(root, btn, job) {
+    const want = fold(job.room);
+    if (roomTitle(root) === want) return true;
+    const opts = () => [...document.querySelectorAll('[role="option"], [role="menuitemradio"], [role="menuitemcheckbox"]')].filter((e) => shown(e) && !ours(e));
+    const on = (o) => o.getAttribute('aria-selected') === 'true' || o.getAttribute('aria-checked') === 'true' || !!o.querySelector('input:checked');
+    press(btn); await wait(800);
+    const o = opts().find((x) => fold(x.textContent) === want) || opts().find((x) => fold(x.textContent).startsWith(want));
+    if (!o) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return false; }
+    if (!on(o)) { press(o); await wait(600); }
+    for (const x of opts()) if (fold(x.textContent) !== want && on(x)) { press(x); await wait(500); }   // a multi-choice list: only this room
+    if (opts().length) { btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
+    for (let i = 0; i < 8 && roomTitle(root) !== want; i++) await wait(400);
+    if (roomTitle(root) !== want && opts().length) { press(btn); await wait(500); }
+    return roomTitle(root) === want;
+  }
   async function applyPanel(job, names, beforeSave) {
     const pn = await openPanel();
     if (!pn) return { why: 'không mở được khung "Ngày & giá" bên phải lịch' };
@@ -314,23 +405,30 @@
     } else if (!/thu 2 ?[-–] ?chu nhat|monday ?[-–] ?sunday/.test(fold(root.textContent))) return { why: 'khung chọn thứ không phải "Thứ 2 – Chủ Nhật"' };
     // the room selector: this room type only (Mở/Đóng of "Tất cả các phòng" would close every room)
     const rs = [...root.querySelectorAll('select')].find((s) => [...s.options].some((o) => /tat ca cac phong|all rooms/.test(fold(o.text))));
-    if (rs) {
+    const rbtn = root.querySelector('[data-test-id="list-av-management-room-selector"]');
+    if (!rs && rbtn && job.open !== null && job.open !== undefined) {
+      if (!await pickRoom(root, rbtn, job)) return { why: `không chọn được loại phòng "${job.room}" trong khung "Ngày & giá"` };
+    } else if (rs) {
       const o = [...rs.options].find((x) => fold(x.text) === fold(job.room)) || [...rs.options].find((x) => fold(x.text).startsWith(fold(job.room)));
       if (!o) return { why: `không thấy loại phòng "${job.room}" trong khung "Ngày & giá"` };
       if (rs.value !== o.value) { setVal(rs, o.value); await wait(1200); }
       if (rs.value !== o.value) return { why: `không chọn được loại phòng "${job.room}"` };
-    } else if (job.open !== null && job.open !== undefined) return { why: 'không thấy ô chọn loại phòng — không Mở/Đóng để tránh đổi cả chỗ nghỉ' };
+    } else if (!rbtn && job.open !== null && job.open !== undefined) return { why: 'không thấy ô chọn loại phòng — không Mở/Đóng để tránh đổi cả chỗ nghỉ' };
     const checks = [];
     if (job.open !== null && job.open !== undefined) {
-      const r = openRadios(root);
+      const ro = root.querySelector('input[data-test-id="room-status-open"]'), rc = root.querySelector('input[data-test-id="room-status-closed"]');
+      const r = ro && rc ? { mo: ro, dong: rc } : openRadios(root);
       if (!r) return { why: 'không thấy nút Mở / Đóng' };
       pickRadio(job.open ? r.mo : r.dong);
       await wait(400);
       checks.push(() => (job.open ? r.mo : r.dong).checked || 'Mở/Đóng chưa đúng');
+      if (rbtn) checks.push(() => roomTitle(root) === fold(job.room) || 'khung đang chọn "' + roomTitle(root) + '", không phải ' + job.room);
     }
     for (const [sec, v, label] of [['avail', job.to_sell, 'Phòng trống'], ['price', job.price, 'Giá']]) {
       if (v === null || v === undefined) continue;
-      const inp = sectionInput(root, sec, job, names);
+      const inp = (sec === 'avail' ? document.getElementById('av-management-inventory-input-' + job.room_id)
+        : [...root.querySelectorAll('input[data-test-id="price-input"]')].find((i) => i.id.startsWith(job.room_id + '-')))
+        || sectionInput(root, sec, job, names);
       if (!inp) return { why: `không thấy ô "${label}" của ${job.room}` };
       setVal(inp, String(v));
       await wait(400);
@@ -400,7 +498,7 @@
     const save = () => { try { sessionStorage.setItem(key, JSON.stringify(st)); } catch (e) {} };
     const done = async (ok, why, extra = {}) => {
       banner(ok ? '✅ Xong: ' + (why || 'đã đổi trên Booking') : '⚠️ ' + why, ok ? 'ok' : 'err');
-      await Promise.race([api('/api/ext/bkcal_done', { job: job.job, ok, why: ok ? '' : why, ...extra }).catch(() => {}), wait(8000)]);
+      await Promise.race([api('/api/ext/bkcal_done', { job: job.job, ok, why, ...extra }).catch(() => {}), wait(8000)]);
       try { sessionStorage.removeItem(key); } catch (e) {}
       chrome.runtime.sendMessage({ type: 'cal-done' }).catch(() => {});
       return true;
@@ -419,12 +517,20 @@
       return true;
     }
     banner(job.kind === 'read' ? '🏷️ Đang đọc lịch Booking cho điện thoại…' : `🏷️ Lệnh từ điện thoại: ${job.room} · ${job.from} → ${job.to} — đang làm, đừng bấm gì…`);
-    const g = await waitGrid(30000);
-    if (g) await api('/api/ext/bkcal_grid', { hotel_id: hotelId(), rooms: g.rooms }).catch(() => {});
+    const g = await waitGrid(45000);
+    if (g && g.rooms.length) await api('/api/ext/bkcal_grid', { hotel_id: hotelId(), rooms: g.rooms }).catch(() => {});
+    const diag = `vis=${document.visibilityState} focus=${document.hasFocus()}`;
     if (job.kind === 'read') {
-      if (!g) await snapshot('fail', 'read: grid not found');
-      else snapshot('grid', 'read job');
-      return done(!!g, g ? `đọc ${g.rooms.length} loại phòng` : 'không đọc được lịch (Booking đổi giao diện?)', { final: true, checked: g ? g.rooms.length : 0 });
+      if (!g || !g.rooms.length) {
+        await snapshot('fail', 'read: grid not found | ' + diag);
+        return done(false, 'không thấy lưới lịch trên trang Booking — đã lưu ảnh trang để sửa', { final: true });
+      }
+      if (!hasData(g)) {
+        await snapshot('fail', 'read: cells empty | ' + diag);
+        return done(true, `đọc được ${g.rooms.length} loại phòng; Booking chưa hiện số trong lưới (máy tính khóa màn hình?) — giá / phòng trống hiện tại chưa có`, { final: true, checked: 0 });
+      }
+      snapshot('grid', 'read job | ' + diag);
+      return done(true, `đọc ${g.rooms.length} loại phòng`, { final: true, checked: g.rooms.length });
     }
     if (st.saved) {                                   // back after Lưu + reload → compare
       const c = compare(job, g);
@@ -453,6 +559,7 @@
     const g = readGrid();
     if (!g || !g.rooms.length) return;
     const sig = JSON.stringify(g.rooms);
+    if (g.empty && !g.rooms.length) return;
     if (sig !== lastSent) { lastSent = sig; api('/api/ext/bkcal_grid', { hotel_id: hotelId(), rooms: g.rooms }).catch(() => {}); }
     // a copy of the page now and then (grid: every 6 h per property; the open panel: once a day)
     const k = (findPanel() ? 'panel' : 'grid') + ':' + hotelId();
@@ -464,7 +571,7 @@
       snapshot(k.split(':')[0], 'passive');
     }
   }
-  window.__hpCal = { readGrid, applyPanel, compare, findPanel, snapshot, fold };
+  window.__hpCal = { readGrid, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold };
   if (EXT && /admin\.booking\.com$/.test(location.hostname)) {
     setTimeout(async () => {
       if (await calJob()) return;

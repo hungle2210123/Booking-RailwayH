@@ -133,3 +133,31 @@ def test_bkcal_hidden_closed_properties(client, app_module, db, prop):
         else:
             db.session.execute(text("UPDATE moi_settings SET value = :v WHERE key = 'bkcal_hidden'"), {'v': keep})
         db.session.commit()
+
+
+def test_bkcal_reads_real_booking_page():
+    """Owner Dec 13 08:46: 'Đọc lịch' failed on the REAL page — its grid is a Vue list with test ids and the cells were
+    still empty. bkcal.js must read the room types (ids + names) from it, say `empty`, find every panel part the writer
+    uses, and read per-day values once the cells are drawn (tests/bkcal_dom_check.js, jsdom)."""
+    import json
+    node = shutil.which('node')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if not node or subprocess.run([node, '-e', "require('jsdom')"], cwd=root, capture_output=True).returncode:
+        pytest.skip('node + jsdom not installed')
+    r = subprocess.run([node, os.path.join(root, 'tests', 'bkcal_dom_check.js')], cwd=root, capture_output=True, text=True, encoding='utf-8')
+    assert r.returncode == 0, r.stderr
+    o = json.loads(r.stdout)
+    assert o['empty']['empty'] is True
+    assert o['empty']['rooms'] == [['1714456201', '102 Tho Nhuom', 0], ['1714456202', '101 - 103 TN', 0], ['1714456203', '104 TN', 0]]
+    assert (o['empty']['from'], o['empty']['to']) == ('2026-12-13', '2027-01-12')
+    p = o['panel']
+    assert p['submit'] and p['roomBtn'] and p['open'] and p['closed'] and all(p['inv']) and all(p['price'])
+    assert p['date'] == '13 tháng 12, 2026 – 12 tháng 1, 2027' and p['title'] == 'Tất cả các phòng'
+    f = o['filled']
+    assert f['empty'] is False and f['n'] == 31
+    assert f['d13'] == {'d': '2026-12-13', 'status': 'open', 'to_sell': 1, 'booked': 0,
+                        'prices': {'Standard Rate': 1000000, 'Non-refundable Rate-Family Room-1714456201': 900000, 'Giá theo tuần': 800000}}
+    assert f['d14']['status'] == 'open' and f['d15']['status'] == 'soldout' and f['d15']['booked'] == 1
+    assert f['d18']['prices']['Standard Rate'] == 1900000
+    assert o['compare'] == {'checked': 2, 'bad': []}
+    assert o['compareBad']['checked'] == 1 and o['compareBad']['bad']

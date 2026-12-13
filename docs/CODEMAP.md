@@ -842,9 +842,10 @@ _-------------------------------------------------------------------------------
 - chrome_extension/background.js: 357 `calCheck` · 381 `monthRange` · 387 `maiCheck` · 405 `maiListed` · 412 `monthCheck` · 434 `logoutLoop` · 449 `cookieReset`
 
 ## chrome_extension/bkcal.js
-- chrome_extension/bkcal.js: 34 `boxes` · 51 `columns` · 78 `roomHeads` · 95 `bar` · 104 `readGrid` · 149 `waitGrid` · 160 `snapshot` · 191 `saveBtn`
-- chrome_extension/bkcal.js: 194 `findPanel` · 204 `openPanel` · 214 `setVal` · 222 `press` · 229 `dayCell` · 237 `pickDates` · 265 `sectionInput` · 285 `openRadios`
-- chrome_extension/bkcal.js: 296 `pickRadio` · 301 `applyPanel` · 360 `compare` · 378 `banner` · 392 `calJob` · 451 `passive`
+- chrome_extension/bkcal.js: 34 `boxes` · 51 `columns` · 78 `roomHeads` · 95 `bar` · 104 `readGeo` · 156 `readTest` · 205 `readGrid` · 215 `waitGrid`
+- chrome_extension/bkcal.js: 231 `snapshot` · 262 `saveBtn` · 265 `findPanel` · 278 `openPanel` · 288 `setVal` · 296 `press` · 303 `dayCell` · 311 `pickDates`
+- chrome_extension/bkcal.js: 339 `sectionInput` · 359 `openRadios` · 370 `pickRadio` · 377 `pickRoom` · 392 `applyPanel` · 458 `compare` · 476 `banner` · 490 `calJob`
+- chrome_extension/bkcal.js: 557 `passive`
 
 # Templates (inline JS functions)
 

@@ -378,6 +378,25 @@ error / cancel and by a 15 s timer (after it a late guest picture is refused). V
 Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
 there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
+### 1.74 (owner Dec 13 08:46, "Bị lỗi rồi") — the REAL calendar page
+- First real "📖 Đọc lịch" (Cozy Homestay 17144562) failed: the page DID load (right account, list view, panel open), but every
+  grid cell was EMPTY (`<!---->`) after 30 s — Booking draws the cells only while Chrome draws the tab (PC unattended /
+  locked). The old reader needed cell texts → "không đọc được lịch". Real room ids: 1714456201/02/03 (not …4362…).
+- Real page = Vue with test ids → `readTest()` reads them first: room block `[data-test-id="room-<id>"]`, rows `status-row`,
+  `rooms-to-sell-row`, `net-booked-row`, `rate` → `main-occupancy` (name `.av-cal-list-rate-name`), cells
+  `[data-test-id="cell-YYYY-MM-DD"]`; names from `#room-selector-control` options. Screen-position reader = fallback.
+- Cells still empty → the job still saves the ROOM TYPES (the sheet can be used) and reports "Booking chưa hiện số trong
+  lưới"; while waiting (45 s) it scrolls a pixel and asks background.js `cal-render` → one DevTools picture of the tab
+  (forces Chrome to draw it, as for reservation pictures). Snapshot note carries `vis=… focus=…`.
+- Panel (real): date input `#list-av-management-date-selector` ("13 tháng 12, 2026 – 12 tháng 1, 2027"), picker cells
+  `[data-date]` + "Tháng sau"; weekday + room selectors are listbox BUTTONS (`list-av-management-weekday-selector` /
+  `list-av-management-room-selector`) → `pickRoom` picks the option and checks the title
+  `av-management-status-title` = the room (else no Lưu); radios `room-status-open|closed`; inputs
+  `#av-management-inventory-input-<room id>` and `input[data-test-id="price-input"][id^="<room id>-"]`; Lưu =
+  `list-av-management-submit`.
+- Test: `tests/mock_bkcal_real.html` (the real page, trimmed: no owner details / menus) + `tests/bkcal_dom_check.js` (jsdom)
+  ← `test_bkcal_reads_real_booking_page`.
+
 ### 1.73 (owner Dec 13) — 🏷️ Giá & phòng Booking (price / Mở-Đóng / Phòng trống from the phone)
 - Owner: one tidy all-round button to change the price, open/close a room type and set "phòng trống" (rooms to sell) per
   room type and days. Owner accepts the account risk of this NEW kind of write on Booking (one confirmed tap = one job, never
