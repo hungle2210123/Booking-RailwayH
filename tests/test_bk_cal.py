@@ -308,3 +308,28 @@ def test_bkcal_sheet_counts_and_flags():
     assert o['cls'] == ['risk', '', 'gap']                          # day 1: 1 for sale, 0 free · day 3: 2 free, 0 for sale
     assert 'ZZ Khách A' in o['card'] and 'Trả phòng' in o['card'] and 'nhận trùng' in o['card']
     assert o['att'].count('🔴') == 1 and o['att'].count('🟡') == 1
+
+
+def test_bkcal_click_the_rooms_day_cell():
+    """Owner Dec 14 00:25: "nhấp thẳng vào cái giá tiền của ngày hôm đó của phòng đó … nhiều ngày thì … nút màu xanh … kéo
+    sang" — 1.81 selects the room + days by clicking that room's day cell on the grid and dragging the selection's grip,
+    on the REAL English page (tests/bkcal_cell_check.js plays Booking's answer). Lưu only when the panel works on THAT room
+    only (its own boxes) and the field shows exactly the days."""
+    import json
+    node = shutil.which('node')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if not node or subprocess.run([node, '-e', "require('jsdom')"], cwd=root, capture_output=True).returncode:
+        pytest.skip('node + jsdom not installed')
+    r = subprocess.run([node, os.path.join(root, 'tests', 'bkcal_cell_check.js')], cwd=root, capture_output=True, text=True, encoding='utf-8')
+    assert r.returncode == 0, r.stderr
+    o = json.loads(r.stdout)
+    c1 = o['close1']
+    assert c1['ok'] and c1['saved'] == 1 and c1['why'] == ''
+    assert c1['field'] == '14 Dec 2026 – 14 Dec 2026' and c1['rooms'] == ['1698025203'] and c1['closed'] is True
+    p3 = o['price3']
+    assert p3['ok'] and p3['saved'] == 1 and p3['field'] == '15 Dec 2026 – 17 Dec 2026'
+    assert p3['rooms'] == ['1698025201'] and p3['price'] == '1500000' and p3['closed'] is False
+    assert any('nút xanh' in t for t in p3['trace'])                       # the blue grip was dragged
+    assert o['far']['saved'] == 0 and o['far']['why']                      # last day off screen + no typing → stop
+    w = o['wrong']
+    assert w['saved'] == 0 and 'không chỉ còn phòng này' in ' '.join(w['trace'])   # Booking on another room → no Lưu

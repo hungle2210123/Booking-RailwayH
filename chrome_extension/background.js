@@ -138,6 +138,21 @@ async function calDbg(msg, tabId) {
   if (msg.op === 'text' && calDbgTab === tabId && /^[\d\s—–-]{10,40}$/.test(msg.text || '')) {
     try { await chrome.debugger.sendCommand(t, 'Input.insertText', { text: msg.text }); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
   }
+  // 1.81: drag on Booking's calendar grid (the selection's blue grip → the last day): press, move in steps, release
+  if (msg.op === 'drag' && calDbgTab === tabId && [msg.x1, msg.y1, msg.x2, msg.y2].every(Number.isFinite)) {
+    const ev = (p) => chrome.debugger.sendCommand(t, 'Input.dispatchMouseEvent', p);
+    try {
+      await ev({ type: 'mouseMoved', x: msg.x1, y: msg.y1, button: 'none', buttons: 0 });
+      await ev({ type: 'mousePressed', x: msg.x1, y: msg.y1, button: 'left', buttons: 1, clickCount: 1 });
+      for (let i = 1; i <= 8; i++) {
+        await new Promise(r => setTimeout(r, 50));
+        await ev({ type: 'mouseMoved', x: Math.round(msg.x1 + (msg.x2 - msg.x1) * i / 8), y: Math.round(msg.y1 + (msg.y2 - msg.y1) * i / 8), button: 'left', buttons: 1 });
+      }
+      await new Promise(r => setTimeout(r, 80));
+      await ev({ type: 'mouseReleased', x: msg.x2, y: msg.y2, button: 'left', buttons: 0, clickCount: 1 });
+      return { ok: true };
+    } catch (e) { return { ok: false, error: e.message }; }
+  }
   if (msg.op === 'move' && calDbgTab === tabId && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
     try {
       await chrome.debugger.sendCommand(t, 'Input.dispatchMouseEvent', { type: 'mouseMoved', x: msg.x, y: msg.y, button: 'none', buttons: 0 });
@@ -289,7 +304,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.80.0';
+const BG_VER = '1.81.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

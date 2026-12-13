@@ -378,6 +378,20 @@ error / cancel and by a 15 s timer (after it a late guest picture is refused). V
 Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
 there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
+### 1.81 (owner Dec 14 00:25 "nhấp thẳng vào cái giá tiền … nút màu xanh … kéo sang") — click the room's day cell
+- 1.80 trace (snapshot 34, 00:19): picking days in the panel's calendar + click beside / Enter never took; TYPING the range
+  took ("14 tháng 12, 2026 – 14 tháng 12, 2026"); then the room list failed (after "Xóa" no room ticked → "Chọn phòng").
+- Now as a person does it (owner's screenshot): `pickByCell` scrolls the grid to the room's day cell (first rate's price
+  cell, else Phòng để bán) and REAL-clicks it → Booking selects that room + day: the panel shows only that room's boxes
+  (`roomOnly(rid)`: inventory `av-management-inventory-input-<id>` / price `<id>-…` ids, no other room's — real English
+  page 09:05) and the field = that day. Several days: drag the selection's `grip-right` (or the cell) to the last day when
+  it is on screen (`gridDrag`, DevTools `drag` op), else type the range (proven). Each step checked; fallback = the old
+  panel way (typing first now). Every order checks `roomOnly` before Lưu (language-free).
+- `onGrid` = on screen, right of the sticky room-name column, left of the panel; `bringCell` centres the cell, then moves
+  it left when the grid's scroller is known.
+- Test: `tests/bkcal_cell_check.js` on the real English page with Booking's answer played (one day close, 3 days by the
+  grip, last day off screen → stop, Booking on another room → no Lưu).
+
 ### 1.80 (owner Dec 13 23:52, job 88 "không chọn được ngày … (khung đang là 2026-12-14 → 2026-12-14)") — close = click beside
 - 1.79's real clicks OPENED the calendar and ticked 14 → 14 (snapshot 30), but the field went back to "13/12 – 12/1": the
   calendar was closed with Esc, which on Booking = CANCEL. The field takes the range when the calendar is closed by a

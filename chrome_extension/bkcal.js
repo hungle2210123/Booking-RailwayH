@@ -508,6 +508,135 @@
     }
     return cell;
   }
+  // ── 1.81 (owner Dec 14 00:25: "nhấp thẳng vào cái giá tiền của ngày hôm đó của phòng đó … bảng bên này sẽ hiện ra …
+  // nhiều ngày thì có cái nút màu xanh … kéo sang"): the way a person does it on the real page. A click on a room's day
+  // cell in the grid selects THAT room and THAT day — the "Ngày & giá" panel then shows only that room's boxes (real
+  // English page 09:05: "Selected rooms", one inventory box av-management-inventory-input-<id>, one price box <id>-…);
+  // more days = drag the selection's blue grip (grip-right) to the last day, or — the last day off screen — type the
+  // range into the date field (that typing is proven on the real page: 1.80 trace 00:19). No room list, no calendar.
+  const invIds = () => [...document.querySelectorAll('[id^="av-management-inventory-input-"]')].filter((e) => !ours(e)).map((e) => e.id.slice(30));
+  const priceIds = () => [...document.querySelectorAll('input[data-test-id="price-input"]')].map((e) => String(e.id || '').split('-')[0]).filter(Boolean);
+  // the panel works on THIS room only: its own boxes and no other room's
+  const roomOnly = (rid) => { const a = [...new Set([...invIds(), ...priceIds()])]; return a.length > 0 && a.every((x) => x === String(rid)); };
+  const panelRooms = () => [...new Set([...invIds(), ...priceIds()])].join(',') || 'không ô nào';
+  function gridCell(rid, d) {
+    const b = document.querySelector(`[data-test-id="room-${rid}"]`);
+    if (!b) return null;
+    return b.querySelector(`[data-test-id="rate"] [data-test-id="main-occupancy"] [data-test-id="cell-${d}"]`)
+      || b.querySelector(`[data-test-id="rooms-to-sell-row"] [data-test-id="cell-${d}"]`);
+  }
+  const stickyW = () => { const f = document.querySelector('[data-test-id="room-"] [data-test-id="first-cell"], [data-test-id="first-cell"]'); return f ? f.getBoundingClientRect().width : 0; };
+  const gridRect = () => { const sc = document.querySelector('[data-test-id="scroll-sync"]'); return sc ? sc.getBoundingClientRect() : { left: 0, right: innerWidth }; };
+  function onGrid(el) {                        // on screen, right of the sticky room-name column, left of the panel
+    const r = el.getBoundingClientRect(), g = gridRect(), sc = hScroller(el);
+    const side = document.querySelector('[data-test-id="sidebar"], [data-test-id="sidebar-wrapper"]');
+    const sl = side ? side.getBoundingClientRect().left : 0;
+    const right = Math.min(innerWidth, g.right, sc ? sc.getBoundingClientRect().right : innerWidth, sl > 0 ? sl : innerWidth);
+    const left = Math.max(g.left, sc ? sc.getBoundingClientRect().left : 0) + stickyW();
+    return r.width > 0 && r.height > 0 && r.left >= left - 2 && r.right <= right + 2 && r.top >= 0 && r.bottom <= innerHeight;
+  }
+  function hScroller(el) {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (p.scrollWidth > p.clientWidth + 4 && /(auto|scroll)/.test(cs.overflowX || '')) return p;
+    }
+    return null;
+  }
+  async function bringCell(c) {                // the day just right of the room-name column, the row mid-screen
+    // centre first (never under the sticky room-name column, whatever scrolls the grid), then — when the grid's own
+    // scroller is known — move it left so more of the following days are on screen for a drag
+    try { c.scrollIntoView({ block: 'center', inline: 'center' }); } catch (e) { c.scrollIntoView(); }
+    await wait(250);
+    const sc = hScroller(c);
+    if (sc) {
+      const want = Math.max(gridRect().left, sc.getBoundingClientRect().left) + stickyW() + 6, r = c.getBoundingClientRect();
+      if (Math.abs(r.left - want) > 4) { sc.scrollLeft += Math.round(r.left - want); await wait(300); }
+      if (!onGrid(c)) { try { c.scrollIntoView({ block: 'center', inline: 'center' }); } catch (e) {} await wait(250); }   // back to the centre
+    }
+  }
+  const mid = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; };
+  // a click ON THE GRID: a real click at the cell's centre (whatever layer of Booking's grid lies on top takes it, as for
+  // a hand); without DevTools a script mouse sequence with the same coordinates
+  async function gridClick(el) {
+    const p = mid(el);
+    if (dbg) {
+      const r = await dbgSend({ op: 'click', x: Math.round(p.x * kx), y: Math.round(p.y * ky) });
+      if (r && r.ok) return 'real';
+    }
+    const o = { bubbles: true, cancelable: true, view: window, clientX: p.x, clientY: p.y, button: 0, buttons: 1 };
+    const t = document.elementFromPoint(p.x, p.y) || el;
+    for (const k of ['pointerdown', 'mousedown']) t.dispatchEvent(new MouseEvent(k, o));
+    for (const k of ['pointerup', 'mouseup', 'click']) t.dispatchEvent(new MouseEvent(k, { ...o, buttons: 0 }));
+    return 'script';
+  }
+  async function gridDrag(from, to) {          // press on `from`, move to `to` (several steps), release
+    const a = mid(from), b = mid(to);
+    if (dbg) {
+      const r = await dbgSend({ op: 'drag', x1: Math.round(a.x * kx), y1: Math.round(a.y * ky), x2: Math.round(b.x * kx), y2: Math.round(a.y * ky) });
+      if (r && r.ok) return 'real';
+    }
+    const o = (x, y, buttons) => ({ bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0, buttons });
+    const t0 = document.elementFromPoint(a.x, a.y) || from;
+    t0.dispatchEvent(new MouseEvent('pointerdown', o(a.x, a.y, 1))); t0.dispatchEvent(new MouseEvent('mousedown', o(a.x, a.y, 1)));
+    for (let i = 1; i <= 6; i++) {
+      const x = Math.round(a.x + (b.x - a.x) * i / 6), t = document.elementFromPoint(x, a.y) || document;
+      t.dispatchEvent(new MouseEvent('pointermove', o(x, a.y, 1))); t.dispatchEvent(new MouseEvent('mousemove', o(x, a.y, 1)));
+      await wait(60);
+    }
+    const t1 = document.elementFromPoint(b.x, a.y) || to;
+    t1.dispatchEvent(new MouseEvent('pointerup', o(b.x, a.y, 0))); t1.dispatchEvent(new MouseEvent('mouseup', o(b.x, a.y, 0)));
+    return 'script';
+  }
+  async function pickByCell(root, job) {
+    const a = job.from, b = job.to, rid = String(job.room_id);
+    let c = gridCell(rid, a);
+    if (!c) return `không thấy ô ngày ${a} của phòng này trên lưới lịch`;
+    await bringCell(c);
+    c = gridCell(rid, a) || c;
+    if (!onGrid(c)) return `ô ngày ${a} không lên được màn hình`;
+    const good1 = () => roomOnly(rid) && dateOk(fieldNow(null), a, a);
+    // the price text itself (what the owner clicks); then the cell's "VND" corner if that did not select it
+    const tries = [c.querySelector('[data-test-id="placeholder"]'), c.querySelector('.av-cal-list-cell__caption'), c].filter(Boolean);
+    for (const t of tries) {
+      const how = await gridClick(t);
+      for (let k = 0; k < 12 && !good1(); k++) await wait(300);
+      trace.push(`ô ${a} (${how}): "${fieldTxt(null)}" · phòng ${panelRooms()}`);
+      if (good1()) break;
+    }
+    if (!roomOnly(rid)) return `bấm ô ${a} nhưng khung bên phải không chỉ còn phòng này (đang: ${panelRooms()})`;
+    if (!dateOk(fieldNow(null), a, a)) return `bấm ô ${a} nhưng ô ngày đang là "${fieldTxt(null)}"`;
+    if (b === a) return '';
+    // several days: drag the blue grip of the selection (or the cell itself) to the last day — when it is on screen
+    const last = gridCell(rid, b);
+    if (last && onGrid(last)) {
+      const cy = mid(c).y;
+      const grips = [...document.querySelectorAll('[data-test-id="grip-right"]')].filter((g) => { const r = g.getBoundingClientRect(); return r.width > 0 || r.height > 0; });
+      const grip = grips.sort((p, q) => Math.abs(mid(p).y - cy) - Math.abs(mid(q).y - cy))[0];
+      const how = await gridDrag(grip && onGrid(grip) ? grip : c, last);
+      for (let k = 0; k < 10 && !dateOk(fieldNow(null), a, b); k++) await wait(300);
+      trace.push(`kéo → ${b} (${how}${grip ? ', nút xanh' : ''}): "${fieldTxt(null)}" · phòng ${panelRooms()}`);
+      if (dateOk(fieldNow(null), a, b) && roomOnly(rid)) return '';
+    }
+    // the last day off screen / the drag did not take: type the range into the date field
+    const t = await typeDates(root, a, b);
+    trace.push(`gõ ${a} — ${b}: "${fieldTxt(null)}" · phòng ${panelRooms()}${t ? ' · ' + t : ''}`);
+    if (!dateOk(fieldNow(null), a, b)) return `không đặt được ngày ${a} → ${b} (ô ngày đang là "${fieldTxt(null)}")`;
+    if (!roomOnly(rid)) return `sau khi đặt ngày, khung không còn chỉ phòng này (đang: ${panelRooms()})`;
+    return '';
+  }
+  // type "YYYY-MM-DD — YYYY-MM-DD" into the date field (real select-all + typing + Enter), then close it beside
+  async function typeDates(root, a, b) {
+    if (!dbg) return 'không gõ được (không có chuột / phím thật)';
+    const f = fieldNow(null);
+    if (!f) return 'không thấy ô ngày';
+    await press(f); await wait(400);
+    if (!await realKey('SelectAll')) return 'không chọn được chữ trong ô ngày';
+    await dbgSend({ op: 'text', text: `${a} — ${b}` }); await wait(400);
+    await realKey('Enter'); await wait(600);
+    await closeCal((findPanel() || {}).root || root); await wait(400);
+    return '';
+  }
+
   // 1.80 (owner Dec 13 23:52, job 88: the calendar opened with REAL clicks and showed 14 → 14 ticked, but the field went
   // back to "13/12 – 12/1": the calendar was closed with Esc = Booking's CANCEL). A person closes it by clicking beside
   // it. Three ways, each checked on the FIELD itself (never Lưu on a wrong range): (1) click start, end, click beside ·
@@ -558,10 +687,16 @@
     const inp = [root.querySelector('#list-av-management-date-selector'), document.getElementById('list-av-management-date-selector')].find((e) => e && shown(e))
       || [...root.querySelectorAll('input, [role="combobox"], button')].find((e) => shown(e) && datesIn(e.value || e.textContent).length);
     if (!inp) return { why: 'không thấy ô chọn ngày trong khung "Ngày & giá"' };
-    trace = [`đầu: "${fieldTxt(inp)}"`, dbg ? 'chuột thật' : 'chuột script'];
+    trace.push(`ô ngày lúc đầu: "${fieldTxt(inp)}"`);
     if (dateOk(inp, a, b)) return { inp };
     const ok = () => !calOpen() && dateOk(fieldNow(inp), a, b);
     let why = '';
+    // 1.81: typing first — the only way that took on the real page (1.80 trace 00:19)
+    if (dbg) {
+      const t = await typeDates(root, a, b);
+      trace.push(`gõ: "${fieldTxt(inp)}"${t ? ' · ' + t : ''}`);
+      if (ok()) return { inp: fieldNow(inp) };
+    }
     // (1) click the days, then click beside
     why = await clickRange(inp, a, b);
     trace.push(`1: ${why || 'lịch ' + (calRange() || ['?']).join('→')}`);
@@ -679,8 +814,16 @@
     const pn = await openPanel();
     if (!pn) return { why: 'không mở được khung "Ngày & giá" bên phải lịch' };
     let root = pn.root;
-    const d = await pickDates(root, job.from, job.to);
-    if (d.why) return d;
+    trace = [`đầu: "${fieldTxt(null)}" · phòng ${panelRooms()}`, dbg ? 'chuột thật' : 'chuột script'];
+    const cellWhy = await pickByCell(root, job);
+    trace.push('ô lưới: ' + (cellWhy || 'được'));
+    const viaCell = !cellWhy;
+    root = (findPanel() || {}).root || root;
+    let d = { inp: fieldNow(null) };
+    if (!viaCell) {                                  // fallback: the panel's own date field + room list
+      d = await pickDates(root, job.from, job.to);
+      if (d.why) return { why: `${cellWhy}; ${d.why}` };
+    }
     await wait(500);
     // the weekday box must hold every weekday the range has (a narrower choice would skip days). Booking narrows it by
     // itself to the days of a short range (one Sunday → "Sunday" / "Chủ Nhật"); a week or more → "Thứ 2 – Chủ Nhật".
@@ -702,7 +845,9 @@
     let picked = '';
     // 1.77: EVERY order picks its room (Booking keeps the last choice: after "Đóng 104 TN" the panel shows only 104 TN's
     // boxes, so a price for 102 had no box) — and a price / Phòng trống then touches that one room only
-    if (!rs && rbtn) {
+    if (viaCell) {
+      picked = 'cell';                               // the grid click chose the room: checked below by its own boxes
+    } else if (!rs && rbtn) {
       picked = await pickRoom(root, rbtn, job);
       if (!picked) return { why: `không chọn được loại phòng "${job.room}" (ID ${job.room_id}) trong khung "Ngày & giá"` };
       root = (findPanel() || {}).root || root;       // the panel may be drawn again after the room choice
@@ -721,7 +866,9 @@
       await wait(400);
       checks.push(() => (job.open ? r.mo : r.dong).checked || 'Mở/Đóng chưa đúng');
     }
-    if (rbtn && !rs) checks.push(() => { const t = fold(selText(roomBtn() || rbtn)); return (!!picked && t === picked) || 'ô chọn phòng đang là "' + selText(roomBtn() || rbtn) + '", không phải ' + job.room; });
+    // the panel must work on THIS room only (its own boxes, no other room's) — language-free, for every way
+    checks.push(() => roomOnly(job.room_id) || `khung bên phải không chỉ còn phòng ${job.room} (đang: ${panelRooms()})`);
+    if (!viaCell && rbtn && !rs) checks.push(() => { const t = fold(selText(roomBtn() || rbtn)); return (!!picked && t === picked) || 'ô chọn phòng đang là "' + selText(roomBtn() || rbtn) + '", không phải ' + job.room; });
     for (const [sec, v, label] of [['avail', job.to_sell, 'Phòng trống'], ['price', job.price, 'Giá']]) {
       if (v === null || v === undefined) continue;
       const inp = (sec === 'avail' ? document.getElementById('av-management-inventory-input-' + job.room_id)
@@ -734,7 +881,7 @@
       checks.push(() => digits(inp.value) === String(v) || `ô ${label} đang là "${inp.value}", không phải ${v}`);
     }
     await wait(800);
-    checks.push(() => dateOk((d.inp.isConnected ? d.inp : document.getElementById('list-av-management-date-selector')) || d.inp, job.from, job.to) || 'ngày trong khung bị đổi');
+    checks.push(() => dateOk(fieldNow(d.inp), job.from, job.to) || `ngày trong khung bị đổi ("${fieldTxt(d.inp)}")`);
     for (const c of checks) { const r = c(); if (r !== true) return { why: r }; }
     const sv = findPanel()?.save;
     if (!sv) return { why: 'nút "Lưu" bị khóa sau khi điền — Booking không nhận số này' };
@@ -896,7 +1043,7 @@
       snapshot(k.split(':')[0], 'passive');
     }
   }
-  window.__hpCal = { trace: () => trace, press, keepStatus, readGrid, readAll, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold, datesIn, rangeOf, calRange, dateOk, pickDates, saidSaved, weekdaysIn, weekdaysOf, selText, pageLang, statusOf };
+  window.__hpCal = { trace: () => trace, roomOnly, gridCell, pickByCell, press, keepStatus, readGrid, readAll, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold, datesIn, rangeOf, calRange, dateOk, pickDates, saidSaved, weekdaysIn, weekdaysOf, selText, pageLang, statusOf };
   if (EXT && /admin\.booking\.com$/.test(location.hostname)) {
     setTimeout(async () => {
       if (await calJob()) return;
