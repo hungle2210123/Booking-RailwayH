@@ -64,6 +64,7 @@ def _bkcal_props(_xdb):
             by[h]['read_at'] = max(by[h].get('read_at') or s, s)
     hidden = _bkcal_hidden(_xdb)
     for p in props:
+        p['read_iso'] = (p['read_at'] - timedelta(hours=7)).isoformat() + 'Z' if p.get('read_at') else ''   # VN time → UTC
         p['read_at'] = p['read_at'].strftime('%H:%M %d/%m') if p.get('read_at') else ''
         p['hidden'] = p['hotel_id'] in hidden
     props.sort(key=lambda p: (not p['rooms'], p['name']))       # properties already read first

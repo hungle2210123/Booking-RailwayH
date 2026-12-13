@@ -161,3 +161,14 @@ def test_bkcal_reads_real_booking_page():
     assert f['d18']['prices']['Standard Rate'] == 1900000
     assert o['compare'] == {'checked': 2, 'bad': []}
     assert o['compareBad']['checked'] == 1 and o['compareBad']['bad']
+    # 09:18 real page (owner: "không chọn được loại phòng Deluxe King Studio"): status / booked are bars over the cells;
+    # only the room on screen has numbers (the others are scrolled to by readAll); the panel's room list = checkboxes
+    # with the room ID (its name is the page-language one, not the job's "Deluxe King Studio")
+    r2 = o['real2']
+    assert r2['empty'] is False and r2['rooms'][0] == ['1698025201', 'Studio Deluxe Có Giường Cỡ King', 31]
+    assert [x[0] for x in r2['rooms']] == ['1698025201', '1698025202', '1698025203', '1698025204']
+    assert r2['days'][0] == ['12-13', 'open', 1, 1, 800000]
+    assert r2['days'][6] == ['12-19', 'soldout', 0, 1, 1690000] and r2['days'][10][1] == 'soldout'
+    assert r2['days'][7][1] == 'open'
+    assert r2['rates'] == ['Standard Rate', 'Non-refundable Rate-Deluxe King Studio-1698025201', 'Weekly Rate-Deluxe King Studio-1698025201']
+    assert r2['box'] == [True, 'Studio Deluxe Có Giường Cỡ King']

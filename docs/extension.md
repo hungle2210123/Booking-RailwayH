@@ -378,6 +378,24 @@ error / cancel and by a 15 s timer (after it a late guest picture is refused). V
 Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
 there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
+### 1.75 (owner Dec 13 09:18 + "thao tác nhanh gọn nhất") — room by ID, bars, every room, a faster sheet
+- "Đóng phòng" failed: "không chọn được loại phòng 'Deluxe King Studio'". Room NAMES follow the page language (English page
+  "Deluxe King Studio", Vietnamese page "Studio Deluxe Có Giường Cỡ King") → everything goes by Số ID phòng. The panel's room
+  list (`list-av-management-room-selector`) = checkboxes `input[type=checkbox][value=<room id>]` (all ticked = Tất cả các
+  phòng) + "Xóa" / "Xong" → `pickRoom`: Xóa, tick this ID, check no other is ticked, Xong, then the title
+  `av-management-status-title` must be that checkbox's label (never "Tất cả các phòng") or no Lưu. Panel elements are found
+  again after each redraw.
+- Status "Đặt được / Đã bán hết" and the booked numbers are bars `[data-test-id="sausages"] > div` over the cells → a day
+  takes the bar covering the middle of its cell. Rate name = the `expand-toggle` text (not "× 2 Chỉnh sửa").
+- Booking draws a room's numbers only while it is ON SCREEN → `readAll` scrolls to each room block and reads it.
+- Dates on an English page ("13 Dec 2026") accepted too.
+- Sheet v2 (`static/js/bkcal.js`): opens the last property by itself (localStorage `bkcal_last`) with a grid room types ×
+  14 days (price short "800k / 1,49tr", "còn n" / Hết red / Đóng grey; ‹ › = 14 days earlier / later). Tap a day = that night,
+  tap a 2nd day in the same row = the nights between (tap the same day again = unselect). Then ONE button: 🔒 Đóng phòng ·
+  🔓 Mở bán · Đổi giá (price box shows the current price) · Phòng trống − n + Đặt → one confirm (+ the 2nd one only for a
+  > 30 % price jump). A property never read is read by itself on open. Server props carry `read_iso`.
+- Test: `tests/mock_bkcal_real2.html` (the 09:18 page, trimmed) in `tests/bkcal_dom_check.js` (boxes from data-hp-r).
+
 ### 1.74 (owner Dec 13 08:46, "Bị lỗi rồi") — the REAL calendar page
 - First real "📖 Đọc lịch" (Cozy Homestay 17144562) failed: the page DID load (right account, list view, panel open), but every
   grid cell was EMPTY (`<!---->`) after 30 s — Booking draws the cells only while Chrome draws the tab (PC unattended /

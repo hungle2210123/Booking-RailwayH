@@ -166,29 +166,40 @@
       const name = names[id] || (head ? head.textContent.replace(/\s*\([^()]*\)\s*$/, '').trim() : id);
       const byDay = {};
       const day = (d) => (byDay[d] = byDay[d] || { d, prices: {} });
-      const st = cellsOf(b.querySelector('[data-test-id="status-row"]'));
+      // 1.75 (real page 09:18): "Đặt được / Đã bán hết" and the booked numbers are BARS ("sausages") drawn over the day
+      // cells, outside them → a day takes the bar whose box covers the middle of its cell
+      const midX = (c) => { const r = c.el.getBoundingClientRect(); return r.width ? r.left + r.width / 2 : null; };
+      const sausages = (row) => row ? [...row.querySelectorAll('[data-test-id="sausages"] > *')]
+        .map((e) => ({ t: (e.textContent || '').replace(/\s+/g, ' ').trim(), r: e.getBoundingClientRect() })).filter((x) => x.t && x.r.width) : [];
+      const over = (ss, x) => x == null ? null : ss.find((k) => k.r.left - 2 <= x && x <= k.r.right + 2) || null;
+      const stRow = b.querySelector('[data-test-id="status-row"]');
+      const st = cellsOf(stRow), stBars = sausages(stRow);
       let prev = null;
       const bars = st.filter((c) => STATUS_RE.test(fold(c.t)));
       st.forEach((c) => {
         let v = c.t ? statusOf(fold(c.t)) : null;
-        if (!v && bars.length) {                       // one bar for several days: the bar whose box covers this cell
+        if (!v && stBars.length) { const k = over(stBars, midX(c)); if (k) v = statusOf(fold(k.t)); }
+        else if (!v && bars.length) {                  // a bar inside one cell, wider than it
           const r = c.el.getBoundingClientRect(), x = r.left + r.width / 2;
           const wide = (k) => [k.el, ...k.el.querySelectorAll('*')].map((e) => e.getBoundingClientRect()).reduce((a, q) => q.width > a.width ? q : a);
           const cov = r.width ? bars.find((k) => { const q = wide(k); return q.width && q.left - 2 <= x && x <= q.right + 2; }) : null;
           v = cov ? statusOf(fold(cov.t)) : prev;
         }
-        if (c.t) loaded = true;
-        if (v) { day(c.d).status = v; prev = v; }
+        if (v) { day(c.d).status = v; prev = v; loaded = true; }
       });
       const nums = (tid, key) => {
-        const cs = cellsOf(b.querySelector(`[data-test-id="${tid}"]`)), any = cs.some((c) => c.t);
-        cs.forEach((c) => { const m = /\d{1,3}/.exec(c.t); if (m) day(c.d)[key] = +m[0]; else if (any && key === 'booked') day(c.d)[key] = 0; });
+        const row = b.querySelector(`[data-test-id="${tid}"]`), cs = cellsOf(row), ss = sausages(row), any = cs.some((c) => c.t) || ss.length > 0;
+        cs.forEach((c) => {
+          const k = ss.length ? over(ss, midX(c)) : null, m = /\d{1,3}/.exec(k ? k.t : c.t);
+          if (m) day(c.d)[key] = +m[0]; else if (any && key === 'booked') day(c.d)[key] = 0;
+        });
         if (any) loaded = true;
       };
       nums('rooms-to-sell-row', 'to_sell');
       nums('net-booked-row', 'booked');
       b.querySelectorAll('[data-test-id="rate"]').forEach((rt) => {
-        const nm = ((rt.querySelector('.av-cal-list-rate-name, [data-test-id="first-cell"]') || {}).textContent || '').replace(/\s+/g, ' ').trim().replace(/…$/, '');
+        const ne = rt.querySelector('.av-cal-list-rate-name') || rt.querySelector('[data-test-id="expand-toggle"]') || rt.querySelector('[data-test-id="first-cell"]');
+        const nm = ((ne || {}).textContent || '').replace(/\s+/g, ' ').trim().replace(/…$/, '').replace(/\s*×.*$/, '');
         const row = rt.querySelector('[data-test-id="main-occupancy"]') || rt.querySelector('[data-test-id="row"]');
         cellsOf(row).forEach((c) => {
           const v = c.t.replace(/vnd|₫|đ/gi, '').replace(/\s/g, '');
@@ -224,6 +235,30 @@
       await wait(1500);
     }
     return g;
+  }
+
+  // 1.75 (real page 09:18): Booking draws a room's numbers only while that room is ON SCREEN (the rooms below were
+  // empty) → scroll to each room block in turn, wait for its numbers, keep the best read of each room
+  async function readAll(ms) {
+    let g = await waitGrid(ms);
+    if (!g || !g.rooms.length || !document.querySelector('[data-test-id^="room-"]')) return g;
+    const best = {};
+    const keep = (x) => (x ? x.rooms : []).forEach((r) => { if (!best[r.room_id] || r.days.length > best[r.room_id].days.length) best[r.room_id] = r; });
+    keep(g);
+    for (const r of g.rooms) {
+      if (best[r.room_id].days.length) continue;
+      const b = document.querySelector(`[data-test-id="room-${r.room_id}"]`);
+      if (!b) continue;
+      b.scrollIntoView({ block: 'start' });
+      for (let i = 0; i < 8 && !best[r.room_id].days.length; i++) {
+        await wait(700);
+        if (i === 3 && EXT) { try { await chrome.runtime.sendMessage({ type: 'cal-render' }); } catch (e) {} }
+        keep(readTest());
+      }
+    }
+    window.scrollTo(0, 0);
+    const rooms = g.rooms.map((r) => best[r.room_id] || r);
+    return { ...g, rooms, empty: !rooms.some((r) => r.days.length) };
   }
 
   // ── a trimmed copy of the page (for fixing the reading rules from the REAL page) ───────────────────────────────
@@ -299,7 +334,11 @@
     el.click();
   }
   const VI_DATE = (s) => { const [y, m, d] = s.split('-').map(Number); return `${d} tháng ${m}, ${y}`; };
-  const dateOk = (inp, a, b) => { const f = fold(inp.value || inp.textContent); return f.includes(fold(VI_DATE(a))) && f.includes(fold(VI_DATE(b))); };
+  const dateOk = (inp, a, b) => {             // "13 tháng 12, 2026" (Vietnamese page) or "13 Dec 2026" / "Dec 13, 2026"
+    const f = fold(inp.value || inp.textContent);
+    const has = (s) => { const [y, m, d] = s.split('-').map(Number), mo = EN_M[m - 1];
+      return f.includes(fold(VI_DATE(s))) || new RegExp(`(^|\\D)${d} ${mo}[a-z]* ${y}|${mo}[a-z]* ${d},? ${y}`).test(f); };
+    return has(a) && has(b); };
   function dayCell(s) {
     const [y, m, d] = s.split('-').map(Number);
     const el = [...document.querySelectorAll(`[data-date="${s}"], [data-day="${s}"], [data-value="${s}"]`)].find((e) => shown(e) && !ours(e));
@@ -372,27 +411,43 @@
     press(tgt);
     if (!r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); r.dispatchEvent(new Event('click', { bubbles: true })); }
   }
-  const roomTitle = (root) => fold((root.querySelector('[data-test-id="av-management-status-title"]') || {}).textContent || '');
+  const roomTitle = (root) => fold(((root.isConnected ? root : document).querySelector('[data-test-id="av-management-status-title"]') || {}).textContent || '');
+  const roomBtn = () => document.querySelector('[data-test-id="list-av-management-room-selector"]');
   // the panel's "Tất cả các phòng" listbox button → this room only; checked by the title above Mở / Đóng
+  // 1.75 (real page 09:18): the panel's room list = checkboxes value="<Số ID phòng>" (all ticked) + "Xóa" / "Xong" —
+  // the room is found by its ID (its NAME changes with the page language: "Deluxe King Studio" / "Studio Deluxe Có …")
+  const roomBox = (id) => [...document.querySelectorAll(`input[type="checkbox"][value="${id}"]`)].find((i) => !ours(i) && (shown(i) || (i.labels && i.labels[0] && shown(i.labels[0])))) || null;
+  const boxName = (i) => fold(i && i.labels && i.labels[0] ? i.labels[0].textContent : '');
   async function pickRoom(root, btn, job) {
-    const want = fold(job.room);
-    if (roomTitle(root) === want) return true;
-    const opts = () => [...document.querySelectorAll('[role="option"], [role="menuitemradio"], [role="menuitemcheckbox"]')].filter((e) => shown(e) && !ours(e));
-    const on = (o) => o.getAttribute('aria-selected') === 'true' || o.getAttribute('aria-checked') === 'true' || !!o.querySelector('input:checked');
-    press(btn); await wait(800);
-    const o = opts().find((x) => fold(x.textContent) === want) || opts().find((x) => fold(x.textContent).startsWith(want));
-    if (!o) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return false; }
-    if (!on(o)) { press(o); await wait(600); }
-    for (const x of opts()) if (fold(x.textContent) !== want && on(x)) { press(x); await wait(500); }   // a multi-choice list: only this room
-    if (opts().length) { btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
-    for (let i = 0; i < 8 && roomTitle(root) !== want; i++) await wait(400);
-    if (roomTitle(root) !== want && opts().length) { press(btn); await wait(500); }
-    return roomTitle(root) === want;
+    const id = String(job.room_id);
+    let want = '';
+    const done = () => { const t = roomTitle(root), sel = fold((roomBtn() || btn).textContent); return !!want && (t === want || sel === want); };
+    const tick = async (i, on) => { if (i.checked !== on) { press(i.labels && i.labels[0] && shown(i.labels[0]) ? i.labels[0] : i); await wait(350); } };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!roomBox(id)) { press(roomBtn() || btn); for (let k = 0; k < 10 && !roomBox(id); k++) await wait(300); }
+      const me = roomBox(id);
+      if (!me) return false;
+      want = boxName(me);
+      const box = me.closest('fieldset') || me.parentElement.parentElement;
+      const pop = box.parentElement && box.closest('div[id]') || document;
+      const clear = [...pop.querySelectorAll('button')].find((x) => /^(xoa|clear|bo chon tat ca|clear all)$/.test(fold(x.textContent)) && shown(x));
+      if (clear) { press(clear); await wait(400); }
+      const list = () => { const m = roomBox(id); const f = m && (m.closest('fieldset') || m.parentElement.parentElement); return f ? [...f.querySelectorAll('input[type="checkbox"]')] : []; };
+      for (const i of list()) if (i.value !== id) await tick(i, false);
+      await tick(roomBox(id) || me, true);
+      const others = list().filter((i) => i.value !== id && i.checked);
+      if (!(roomBox(id) || me).checked || others.length) return false;
+      const ok = [...pop.querySelectorAll('button')].find((x) => /^(xong|done|ap dung|apply)$/.test(fold(x.textContent)) && shown(x));
+      if (ok) press(ok); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      for (let k = 0; k < 10 && !done(); k++) await wait(400);
+      if (done()) return true;
+    }
+    return false;
   }
   async function applyPanel(job, names, beforeSave) {
     const pn = await openPanel();
     if (!pn) return { why: 'không mở được khung "Ngày & giá" bên phải lịch' };
-    const root = pn.root;
+    let root = pn.root;
     const d = await pickDates(root, job.from, job.to);
     if (d.why) return d;
     await wait(500);
@@ -408,6 +463,7 @@
     const rbtn = root.querySelector('[data-test-id="list-av-management-room-selector"]');
     if (!rs && rbtn && job.open !== null && job.open !== undefined) {
       if (!await pickRoom(root, rbtn, job)) return { why: `không chọn được loại phòng "${job.room}" trong khung "Ngày & giá"` };
+      root = (findPanel() || {}).root || root;       // the panel may be drawn again after the room choice
     } else if (rs) {
       const o = [...rs.options].find((x) => fold(x.text) === fold(job.room)) || [...rs.options].find((x) => fold(x.text).startsWith(fold(job.room)));
       if (!o) return { why: `không thấy loại phòng "${job.room}" trong khung "Ngày & giá"` };
@@ -422,7 +478,7 @@
       pickRadio(job.open ? r.mo : r.dong);
       await wait(400);
       checks.push(() => (job.open ? r.mo : r.dong).checked || 'Mở/Đóng chưa đúng');
-      if (rbtn) checks.push(() => roomTitle(root) === fold(job.room) || 'khung đang chọn "' + roomTitle(root) + '", không phải ' + job.room);
+      if (rbtn) checks.push(() => !/^(tat ca cac phong|all rooms)$/.test(roomTitle(root)) && (!roomBox(job.room_id) || boxName(roomBox(job.room_id)) === roomTitle(root)) || 'khung đang chọn "' + roomTitle(root) + '", không phải ' + job.room);
     }
     for (const [sec, v, label] of [['avail', job.to_sell, 'Phòng trống'], ['price', job.price, 'Giá']]) {
       if (v === null || v === undefined) continue;
@@ -436,7 +492,7 @@
       checks.push(() => digits(inp.value) === String(v) || `ô ${label} đang là "${inp.value}", không phải ${v}`);
     }
     await wait(800);
-    checks.push(() => dateOk(d.inp, job.from, job.to) || 'ngày trong khung bị đổi');
+    checks.push(() => dateOk((d.inp.isConnected ? d.inp : document.getElementById('list-av-management-date-selector')) || d.inp, job.from, job.to) || 'ngày trong khung bị đổi');
     for (const c of checks) { const r = c(); if (r !== true) return { why: r }; }
     const sv = findPanel()?.save;
     if (!sv) return { why: 'nút "Lưu" bị khóa sau khi điền — Booking không nhận số này' };
@@ -517,7 +573,7 @@
       return true;
     }
     banner(job.kind === 'read' ? '🏷️ Đang đọc lịch Booking cho điện thoại…' : `🏷️ Lệnh từ điện thoại: ${job.room} · ${job.from} → ${job.to} — đang làm, đừng bấm gì…`);
-    const g = await waitGrid(45000);
+    const g = await readAll(45000);
     if (g && g.rooms.length) await api('/api/ext/bkcal_grid', { hotel_id: hotelId(), rooms: g.rooms }).catch(() => {});
     const diag = `vis=${document.visibilityState} focus=${document.hasFocus()}`;
     if (job.kind === 'read') {
@@ -571,7 +627,7 @@
       snapshot(k.split(':')[0], 'passive');
     }
   }
-  window.__hpCal = { readGrid, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold };
+  window.__hpCal = { readGrid, readAll, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold };
   if (EXT && /admin\.booking\.com$/.test(location.hostname)) {
     setTimeout(async () => {
       if (await calJob()) return;

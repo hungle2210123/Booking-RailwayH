@@ -65,31 +65,42 @@ function grid() {
 }
 const P = { from: '2026-12-13', to: '2027-01-12', room: '', open: 'mo', sell: {}, price: {} };
 const vi = (s) => { const [y, m, d] = s.split('-').map(Number); return `${d} tháng ${m}, ${y}`; };
+// the panel as on the REAL page (snapshots Dec 13): test ids, a room list of checkboxes (value = room id, all ticked =
+// "Tất cả các phòng") with Xóa / Xong, the title above Mở / Đóng, inputs av-management-inventory-input-<id> / price-input
+let ROOMSEL = ROOMS.map((r) => r[0]), roomPop = false;
 function panel() {
-  const show = P.room ? ROOMS.filter((r) => r[0] === P.room) : ROOMS;
-  document.getElementById('panel').innerHTML = `
-    <input type="text" id="dr" readonly value="${vi(P.from)} – ${vi(P.to)}">
-    <select id="wk"><option value="all">Thứ 2 – Chủ Nhật</option><option value="we">Thứ 7 – Chủ Nhật</option></select>
-    <select id="rs"><option value="">Tất cả các phòng</option>${ROOMS.map(([id, n]) => `<option value="${id}" ${P.room === id ? 'selected' : ''}>${n}</option>`).join('')}</select>
-    <h4>${P.room ? show[0][1] : 'Tất cả các phòng'}</h4>
-    <label><input type="radio" name="ro" value="mo" ${P.open === 'mo' ? 'checked' : ''}> Mở</label>
-    <label><input type="radio" name="ro" value="dong" ${P.open === 'dong' ? 'checked' : ''}> Đóng</label>
+  const show = ROOMSEL.length === ROOMS.length ? ROOMS : ROOMS.filter((r) => ROOMSEL.includes(r[0]));
+  const title = ROOMSEL.length === ROOMS.length ? 'Tất cả các phòng' : show.map((r) => r[1]).join(', ');
+  P.room = ROOMSEL.length === 1 ? ROOMSEL[0] : '';
+  document.getElementById('panel').innerHTML = `<div data-test-id="av-management">
+    <input type="text" id="list-av-management-date-selector" readonly value="${vi(P.from)} – ${vi(P.to)}">
+    <button type="button" data-test-id="list-av-management-weekday-selector"><span>Thứ 2 – Chủ Nhật</span></button>
+    <button type="button" data-test-id="list-av-management-room-selector" aria-haspopup="listbox"><span>${title}</span></button>
+    ${roomPop ? `<div id="v-pop"><fieldset>${ROOMS.map(([id, n]) => `<div><input id="cb${id}" type="checkbox" value="${id}" ${ROOMSEL.includes(id) ? 'checked' : ''}><label for="cb${id}"><span>${n}</span></label></div>`).join('')}</fieldset>
+      <div><button type="button" id="xoa">Xóa</button> <button type="button" id="xong">Xong</button></div></div>` : ''}
+    <h3 data-test-id="av-management-status-title">${title}</h3>
+    <label><input type="radio" name="room-status" value="OPEN" data-test-id="room-status-open" ${P.open === 'mo' ? 'checked' : ''}> Mở</label>
+    <label><input type="radio" name="room-status" value="CLOSED" data-test-id="room-status-closed" ${P.open === 'dong' ? 'checked' : ''}> Đóng</label>
     <div>Standard Rate <label><input type="radio" name="rp1" checked> Mở</label><label><input type="radio" name="rp1"> Đóng</label></div>
-    <h4>Phòng trống</h4>${show.map(([id, n]) => `<div>${n}</div><div>ID phòng: ${id}</div><input type="text" data-k="sell" data-r="${id}" placeholder="0 – 1">`).join('')}
-    <h4>Giá</h4>${show.map(([id, n]) => `<div>${n}</div><div>ID phòng: ${id}</div><input type="text" data-k="price" data-r="${id}" placeholder="VND 1000000 – 1900000">`).join('')}
-    <div style="margin-top:12px"><button id="luu" type="button">Lưu</button> <button type="button">Hủy bỏ</button></div><div id="msg"></div>`;
-  document.getElementById('rs').addEventListener('change', (e) => { P.room = e.target.value; panel(); });
-  document.querySelectorAll('[name=ro]').forEach((r) => r.addEventListener('change', (e) => { P.open = e.target.value; }));
+    <h4>Phòng trống</h4>${show.map(([id, n]) => `<label for="av-management-inventory-input-${id}">${n}</label><div>ID phòng: ${id}</div><input type="number" id="av-management-inventory-input-${id}" data-k="sell" data-r="${id}" placeholder="0 – 1">`).join('')}
+    <h4>Giá</h4>${show.map(([id, n]) => `<label for="${id}-6863-4">${n}</label><input type="number" id="${id}-6863-4" data-test-id="price-input" data-k="price" data-r="${id}" placeholder="1000000 – 1900000">`).join('')}
+    <div style="margin-top:12px"><button id="luu" type="submit" data-test-id="list-av-management-submit">Lưu</button> <button type="button">Hủy bỏ</button></div><div id="msg"></div></div>`;
+  document.querySelector('[data-test-id="list-av-management-room-selector"]').addEventListener('click', () => { roomPop = !roomPop; panel(); });
+  if (roomPop) {
+    document.querySelectorAll('#v-pop input').forEach((c) => c.addEventListener('change', () => { ROOMSEL = [...document.querySelectorAll('#v-pop input:checked')].map((x) => x.value); }));
+    document.getElementById('xoa').onclick = () => { document.querySelectorAll('#v-pop input').forEach((c) => { c.checked = false; }); ROOMSEL = []; };
+    document.getElementById('xong').onclick = () => { if (!ROOMSEL.length) ROOMSEL = ROOMS.map((r) => r[0]); roomPop = false; panel(); };
+  }
+  document.querySelectorAll('[name=room-status]').forEach((r) => r.addEventListener('change', (e) => { P.open = e.target.value === 'OPEN' ? 'mo' : 'dong'; }));
   document.querySelectorAll('[data-k]').forEach((i) => i.addEventListener('input', (e) => { P[e.target.dataset.k][e.target.dataset.r] = e.target.value; }));
-  document.getElementById('dr').addEventListener('click', pop);
+  document.getElementById('list-av-management-date-selector').addEventListener('click', pop);
   document.getElementById('luu').addEventListener('click', () => {
-    let a = new Date(P.from), b = new Date(P.to);
-    const rooms = P.room ? [P.room] : ROOMS.map((r) => r[0]);
+    const rooms = ROOMSEL;
     for (let d = new Date(P.from + 'T00:00'); iso(d) <= P.to; d.setDate(d.getDate() + 1)) {
       rooms.forEach((r) => { const v = DATA[r][iso(d)]; if (!v) return;
         v.open = P.open === 'mo'; if (P.sell[r]) v.sell = +P.sell[r]; if (P.price[r]) v.price = +P.price[r]; });
     }
-    SAVES.push({ ...P }); localStorage.setItem('mockSaves', JSON.stringify(SAVES));
+    SAVES.push({ ...P, rooms }); localStorage.setItem('mockSaves', JSON.stringify(SAVES));
     localStorage.setItem('mockCal', JSON.stringify(DATA)); document.getElementById('msg').textContent = 'Đã lưu thay đổi'; grid();
   });
 }
@@ -103,7 +114,7 @@ function pop() {
     el.querySelector('#nx').onclick = () => { vm = m === 11 ? [y + 1, 0] : [y, m + 1]; draw(); };
     el.querySelector('#pv').onclick = () => { vm = m === 0 ? [y - 1, 11] : [y, m - 1]; draw(); };
     el.querySelectorAll('.d').forEach((d) => d.onclick = () => { pick.push(d.dataset.date);
-      if (pick.length === 2) { [P.from, P.to] = pick.sort(); el.className = ''; document.getElementById('dr').value = `${vi(P.from)} – ${vi(P.to)}`; } });
+      if (pick.length === 2) { [P.from, P.to] = pick.sort(); el.className = ''; document.getElementById('list-av-management-date-selector').value = `${vi(P.from)} – ${vi(P.to)}`; } });
   };
   draw();
 }

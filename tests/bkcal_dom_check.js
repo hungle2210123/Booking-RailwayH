@@ -49,4 +49,27 @@ const day = (s) => r.days.find((x) => x.d === s);
 out.filled = { empty: g.empty, n: r.days.length, d13: day('2026-12-13'), d14: day('2026-12-14'), d15: day('2026-12-15'), d18: day('2026-12-18') };
 out.compare = w.__hpCal.compare({ room_id: '1714456203', from: '2026-12-13', to: '2026-12-14', open: true, to_sell: 1, price: 1000000 }, g);
 out.compareBad = w.__hpCal.compare({ room_id: '1714456203', from: '2026-12-18', to: '2026-12-18', open: null, to_sell: null, price: 1250000 }, g);
+// 3) the real page of 09:18 (cells drawn; status + booked are bars over the cells). jsdom has no layout → boxes come from
+//    the saved data-hp-r (screen box of each text) and, for a day cell, the x of that day's header / first text in it
+const html2 = fs.readFileSync(path.join(__dirname, 'mock_bkcal_real2.html'), 'utf8');
+w = load(html2);
+const X = {};
+w.document.querySelectorAll('[data-test-id^="cell-"]').forEach((c) => {
+  const d = (c.getAttribute('data-test-id').match(/^cell-(\d{4}-\d\d-\d\d)$/) || [])[1];
+  const t = c.querySelector('[data-hp-r]');
+  if (d && t && X[d] == null) { const [l, , wd] = t.getAttribute('data-hp-r').split(',').map(Number); X[d] = l + wd / 2; }
+});
+w.Element.prototype.getBoundingClientRect = function () {
+  const r = this.getAttribute('data-hp-r');
+  if (r) { const [l, t, wd, h] = r.split(',').map(Number); return { left: l, top: t, width: wd, height: h, right: l + wd, bottom: t + h }; }
+  const d = ((this.getAttribute('data-test-id') || '').match(/^cell-(\d{4}-\d\d-\d\d)$/) || [])[1];
+  if (d && X[d] != null) return { left: X[d] - 30, right: X[d] + 30, width: 60, top: 0, bottom: 20, height: 20 };
+  return { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 };
+};
+g = w.__hpCal.readTest();
+const r1 = g.rooms.find((x) => x.room_id === '1698025201');
+out.real2 = { empty: g.empty, rooms: g.rooms.map((x) => [x.room_id, x.name, x.days.length]),
+  days: r1.days.slice(0, 12).map((x) => [x.d.slice(5), x.status, x.to_sell, x.booked, x.prices['Standard Rate']]),
+  rates: Object.keys(r1.days[0].prices),
+  box: (() => { const i = w.document.querySelector('input[type="checkbox"][value="1698025201"]'); return i ? [i.checked, i.labels && i.labels[0] ? i.labels[0].textContent.trim() : ''] : null; })() };
 console.log(JSON.stringify(out));
