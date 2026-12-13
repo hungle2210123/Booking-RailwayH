@@ -86,6 +86,77 @@ def _bkcal_days(_xdb, hotel_id, d_from, d_to, room_id=None):
     return out
 
 
+def _bkcal_apt_of(_xdb, hid):
+    """The app apartment a Booking property's guests stay in: moi_settings 'bkcal_apt' {hotel_id: apartment id} if the
+    owner set one, else where most of that property's guests were placed (bookings.actual_apartment — never a guess from
+    names). 16980252 Cozy Studio → 506 (25 Hội Vũ), 17144562 → 877 (19 Thọ Nhuộm), 16496275 → 1, 16332093 → 2."""
+    fixed = _zbot_get(_xdb, 'bkcal_apt', {}) or {}
+    if isinstance(fixed, dict) and str(fixed.get(hid) or '').isdigit():
+        return int(fixed[hid])
+    name = _xdb.session.execute(text("SELECT name FROM booking_properties WHERE hotel_id = :h"), {'h': hid}).scalar()
+    apt = _xdb.session.execute(text("""SELECT actual_apartment FROM bookings
+        WHERE (hotel_id = :h OR (CAST(:n AS TEXT) IS NOT NULL AND property_name = :n)) AND actual_apartment ~ '^[0-9]+$'
+          AND COALESCE(booking_status, '') NOT IN ('cancelled', 'deleted')
+        GROUP BY actual_apartment ORDER BY COUNT(*) DESC, actual_apartment LIMIT 1"""), {'h': hid, 'n': name}).scalar()
+    return int(apt) if apt else None
+
+
+def _bkcal_app(_xdb, hid, a, b):
+    """Owner Dec 13: 'ngày mai căn Hội Vũ có bao nhiêu khách trả, trên app đã có mấy khách book' — what the APP knows of
+    the apartment behind a Booking property, every channel: per day {occ, total, free, arr, dep, stay, pend} (booking ids)
+    + the guests. Same rules as the vacancy page (core/occupancy.night_status): placed guests only, confirmed from their
+    arrival day, Báo hủy / no-show out; 'pend' = this apartment's unconfirmed guests + this property's unplaced ones."""
+    from core.occupancy import load_apartments, night_status, guest_shown_on, apartment_abbr, IGNORED_CHECKIN_STATUSES
+    apt_id = _bkcal_apt_of(_xdb, hid)
+    apts = load_apartments(_xdb.session, text)
+    if apt_id not in apts:
+        return None
+    apt = apts[apt_id]
+    name = _xdb.session.execute(text("SELECT name FROM booking_properties WHERE hotel_id = :h"), {'h': hid}).scalar()
+    rows = _xdb.session.execute(text("""SELECT booking_id, guest_name, checkin_date, checkout_date, checkin_status,
+            actual_apartment, accommodation_name, room_no, hotel_id, property_name
+        FROM bookings WHERE checkin_date <= :b AND checkout_date >= :a
+          AND COALESCE(booking_status, '') NOT IN ('cancelled', 'deleted')
+          AND (actual_apartment = :apt OR ((actual_apartment IS NULL OR actual_apartment = '')
+               AND (hotel_id = :h OR (CAST(:n AS TEXT) IS NOT NULL AND property_name = :n))))
+        ORDER BY checkin_date, booking_id"""), {'a': a, 'b': b, 'apt': str(apt_id), 'h': hid, 'n': name}).fetchall()
+    bks = [{'booking_id': r[0], 'guest_name': r[1] or r[0], 'checkin_date': r[2], 'checkout_date': r[3],
+            'checkin_status': r[4], 'actual_apartment': r[5], 'accommodation_name': r[6] or ''} for r in rows]
+    room_no = {r[0]: r[7] for r in rows}
+    today = _vn_now().date()
+    active = set(apts.keys())
+    guests, days = {}, {}
+    d = a
+    while d <= b:
+        x = {'occ': 0, 'total': apt['capacity'], 'arr': [], 'dep': [], 'stay': [], 'pend': []}
+        for bk in bks:
+            bid, ci, co, st = bk['booking_id'], bk['checkin_date'], bk['checkout_date'], bk['checkin_status']
+            here = str(bk['actual_apartment'] or '') == str(apt_id)
+            kind, val = night_status(bk, d, today, active)
+            if kind == 'apt' and val == apt_id:
+                x['stay'].append(bid)
+            elif kind == 'pending':
+                x['pend'].append(bid)
+            if st not in IGNORED_CHECKIN_STATUSES:
+                if ci == d and (kind != 'ignore'):
+                    x['arr'].append(bid)
+                if co == d and here and guest_shown_on(d, ci, st, today):
+                    x['dep'].append(bid)
+            if bid in x['stay'] or bid in x['pend'] or bid in x['arr'] or bid in x['dep']:
+                if bid not in guests:
+                    acc = bk['accommodation_name']
+                    m = re.search(r'\(([^()]+)\)\s*$', acc)
+                    guests[bid] = {'name': bk['guest_name'], 'ci': ci.isoformat(), 'co': co.isoformat(),
+                                   'nights': (co - ci).days, 'room': (m.group(1) if m else acc)[:40],
+                                   'no': room_no.get(bid), 'placed': here, 'ok': st == 'confirmed'}
+        x['occ'] = len(x['stay'])
+        x['free'] = max(x['total'] - x['occ'], 0)
+        days[d.isoformat()] = x
+        d += timedelta(days=1)
+    return {'apt': {'id': apt_id, 'name': apt['name'], 'abbr': apartment_abbr(apt['name']), 'total': apt['capacity']},
+            'days': days, 'guests': guests}
+
+
 def _bkcal_fmt_vnd(v):
     return f"{int(v):,}".replace(',', '.') + 'đ'
 
@@ -215,6 +286,7 @@ def moi_bkcal():
             {'old': _vn_now() - timedelta(days=7)}).fetchall()]
         return jsonify({'success': True, 'today': today.isoformat(), 'props': _bkcal_props(_xdb),
                         'days': _bkcal_days(_xdb, hid, a, b) if hid.isdigit() else {}, 'jobs': jobs,
+                        'app': _bkcal_app(_xdb, hid, a, b) if hid.isdigit() else None,
                         'limits': {'min': BKCAL_PRICE_MIN, 'max': BKCAL_PRICE_MAX, 'days': BKCAL_MAX_DAYS}})
     d = request.get_json(silent=True) or {}
     now = _vn_now()
@@ -300,8 +372,8 @@ def ext_bkcal_jobs():
     stale = _xdb.session.execute(text("""UPDATE bk_cal_jobs SET status = CASE WHEN tries >= 2 THEN 'fail' ELSE 'wait' END,
             note = CASE WHEN tries >= 2 THEN 'máy tính không mở được lịch Booking (2 lần)' ELSE note END,
             done_at = CASE WHEN tries >= 2 THEN :now ELSE done_at END
-        WHERE status = 'taken' AND taken_at < :old RETURNING id, status, kind"""),
-        {'now': now, 'old': now - timedelta(minutes=12)}).fetchall()
+        WHERE status = 'taken' AND (taken_at < :old OR (kind = 'read' AND taken_at < :old_read)) RETURNING id, status, kind"""),
+        {'now': now, 'old': now - timedelta(minutes=12), 'old_read': now - timedelta(minutes=4)}).fetchall()   # 1.78: a read tab gives up after 3 min
     # never picked up within 6 h (PC off) → dropped: an old price order must not run tomorrow by surprise
     late = _xdb.session.execute(text("""UPDATE bk_cal_jobs SET status = 'fail', note = 'máy tính không nhận lệnh trong 6 giờ — gửi lại nếu vẫn cần',
             done_at = :now WHERE status = 'wait' AND created_at < :young RETURNING id, kind"""),
@@ -315,9 +387,12 @@ def ext_bkcal_jobs():
                 AND (hotel_id NOT LIKE '9990%' OR NOT :live) ORDER BY id LIMIT 1"""),
                 {'h': hotels, 'live': is_railway}).fetchone()
     if row and d.get('take', True):
-        _xdb.session.execute(text("UPDATE bk_cal_jobs SET status = 'taken', taken_at = :now, tries = tries + 1, pid = :p WHERE id = :i"),
-                             {'now': now, 'p': pid, 'i': row[0]})
+        # 1.78: two checks of the same PC (30-s alarm + 1-min check) or two profiles may ask at once -> only one gets it
+        got = _xdb.session.execute(text("""UPDATE bk_cal_jobs SET status = 'taken', taken_at = :now, tries = tries + 1, pid = :p
+            WHERE id = :i AND status = 'wait' RETURNING id"""), {'now': now, 'p': pid, 'i': row[0]}).scalar()
         _xdb.session.commit()
+        if not got:
+            row = None
     jobs = []
     if row:
         j = _bkcal_job_info(row)

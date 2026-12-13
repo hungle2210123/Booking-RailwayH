@@ -1,0 +1,47 @@
+// node tests/bkcal_sheet_check.js — the phone sheet static/js/bkcal.js in jsdom with a fake /api/moi/bkcal answer.
+// Run by tests/test_bk_cal.py (test_bkcal_sheet_counts_and_flags); prints JSON.
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('jsdom');
+const code = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'bkcal.js'), 'utf8');
+const dom = new JSDOM('<!DOCTYPE html><body></body>', { runScripts: 'outside-only', url: 'http://localhost/moi' });
+const w = dom.window;
+const T = '2031-03-10', D2 = '2031-03-11', D3 = '2031-03-12';
+const day = (status, to_sell, booked, price) => ({ status, to_sell, booked, price, prices: {}, read_at: '10:00 10/03' });
+const ans = {
+  success: true, today: T, limits: { min: 300000, max: 8000000, days: 31 }, jobs: [],
+  props: [{ hotel_id: '1', name: 'ZZ Prop', rooms: [{ room_id: 'r1', name: 'Room 1' }, { room_id: 'r2', name: 'Room 2' }],
+    read_at: '10:00 10/03', read_iso: new Date().toISOString() }],
+  days: {
+    r1: { [T]: day('open', 1, 1, 1000000), [D2]: day('closed', 1, 0, 1000000), [D3]: day('closed', 1, 0, 900000) },
+    r2: { [T]: day('soldout', 0, 1, 1000000), [D2]: day('open', 1, 0, 1000000), [D3]: day('soldout', 0, 0, 900000) },
+  },
+  app: { apt: { id: 9, name: 'ZZ Apt', abbr: 'ZZ', total: 2 },
+    guests: { g1: { name: 'ZZ Khách A', ci: '2031-03-08', co: T, nights: 2, room: 'Room 1', placed: true },
+              g2: { name: 'ZZ Khách B', ci: '2031-03-09', co: D2, nights: 2, room: 'Room 2', placed: true },
+              g3: { name: 'ZZ Khách C', ci: T, co: D2, nights: 1, room: 'Room 1', placed: true },
+              g4: { name: 'ZZ Khách D', ci: D2, co: D3, nights: 1, room: 'Room 2', placed: false } },
+    days: { [T]: { occ: 2, total: 2, free: 0, arr: ['g3'], dep: ['g1'], stay: ['g2', 'g3'], pend: [] },
+            [D2]: { occ: 0, total: 2, free: 2, arr: ['g4'], dep: [], stay: [], pend: ['g4'] },
+            [D3]: { occ: 0, total: 2, free: 2, arr: [], dep: [], stay: [], pend: [] } } },
+};
+w.fetch = async () => ({ json: async () => ans });
+w.localStorage.setItem('bkcal_last', '1');
+w.eval(code);
+(async () => {
+  w.BkCal.open();
+  await new Promise((r) => setTimeout(r, 200));
+  const d = w.document, rows = [...d.querySelectorAll('.bc-g tr')];
+  const cellsOf = (tr) => [...tr.querySelectorAll('.bc-c')];
+  const out = {};
+  // Booking cells of the first day for Room 1 / Room 2, then the second day
+  out.cells = [cellsOf(rows[2])[0], cellsOf(rows[3])[0], cellsOf(rows[2])[1], cellsOf(rows[3])[1]].map((b) => b.querySelector('small').textContent);
+  const ap = cellsOf(rows[1]).slice(0, 3);
+  out.app = ap.map((b) => [b.querySelector('b').textContent, b.querySelector('small').textContent]);
+  out.cls = ap.map((b) => (b.classList.contains('risk') ? 'risk' : b.classList.contains('gap') ? 'gap' : ''));
+  out.att = (d.querySelector('.bc-att') || {}).textContent || '';
+  w.BkCal.day(T);
+  out.card = (d.querySelector('.bc-act') || {}).textContent || '';
+  process.stdout.write(JSON.stringify(out));
+  w.close();
+})().catch((e) => { console.error(e); process.exit(1); });

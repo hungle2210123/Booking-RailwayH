@@ -258,3 +258,53 @@ def test_bkcal_price_on_mixed_open_closed_days_refused(client, app_module, db, p
     assert r['success'], r
     j = client.post('/api/ext/bkcal_jobs', json={'hotels': [HID], 'pid': 'test'}).get_json()['jobs'][0]
     assert j['open'] is None and j['before']['status'] == ['closed'] and j['before']['days'] == j['before']['of'] == 2
+
+
+@pytest.mark.db_write
+def test_bkcal_app_row_guests_of_the_apartment(client, app_module, db, prop, booking):
+    """Owner Dec 13 evening: 'ngày mai căn Hội Vũ có bao nhiêu khách trả, trên app đã có mấy khách book' → the sheet's
+    '🏠 Trong app' row: the apartment behind the Booking property (where its guests were placed), every channel, the
+    vacancy rules (placed + confirmed, Báo hủy out); unplaced guests of the property are 'pend'."""
+    def mk(ci, co, apt, status='confirmed', hid=HID, name='ZZ TEST'):
+        bid = booking(checkin_date=ci, checkout_date=co, guest_name=name)
+        db.session.execute(text("""UPDATE bookings SET hotel_id = :h, actual_apartment = :a, checkin_status = :s,
+            booking_status = 'confirmed', accommodation_name = 'Studio (ZZ Room)' WHERE booking_id = :b"""),
+                           {'h': hid, 'a': apt, 's': status, 'b': bid})
+        db.session.commit()
+        return bid
+    a = mk('2031-03-10', '2031-03-12', '506', name='ZZ A')       # 2 nights
+    b = mk('2031-03-11', '2031-03-13', '506', name='ZZ B')
+    c = mk('2031-03-11', '2031-03-12', None, None, name='ZZ C')  # this property's guest, not placed yet
+    x = mk('2031-03-11', '2031-03-14', '506', 'cancelling', name='ZZ X')   # Báo hủy → never counted
+    j = client.get(f'/api/moi/bkcal?hotel_id={HID}&from=2031-03-10&to=2031-03-13').get_json()
+    app = j['app']
+    assert app['apt']['id'] == 506 and app['apt']['total'] >= 1
+    d10, d11, d12, d13 = (app['days'][k] for k in ('2031-03-10', '2031-03-11', '2031-03-12', '2031-03-13'))
+    assert a in d10['arr'] and a in d10['stay'] and a not in d10['dep']
+    assert b in d11['arr'] and c in d11['arr'] and c in d11['pend'] and c not in d11['stay']
+    assert a in d11['stay'] and b in d11['stay']
+    assert a in d12['dep'] and a not in d12['stay'] and b in d12['stay']
+    assert b in d13['dep']
+    assert all(x not in d[k] for d in (d10, d11, d12, d13) for k in ('arr', 'dep', 'stay', 'pend'))
+    assert app['guests'][a]['name'] == 'ZZ A' and app['guests'][a]['nights'] == 2 and app['guests'][a]['room'] == 'ZZ Room'
+    assert app['guests'][c]['placed'] is False
+    assert d11['occ'] >= 2 and d11['free'] == max(d11['total'] - d11['occ'], 0)
+
+
+def test_bkcal_sheet_counts_and_flags():
+    """The phone sheet (static/js/bkcal.js in jsdom): Booking's 'Phòng để bán' IS what is left (never minus booked — the
+    real page of 20/12: Bookable, to sell 1, booked 1); the 🏠 row = guests needing a room / rooms; red when Booking sells
+    more rooms than are free, amber when free rooms are not sold; tapping a day lists its guests."""
+    import json
+    node = shutil.which('node')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if not node or subprocess.run([node, '-e', "require('jsdom')"], cwd=root, capture_output=True).returncode:
+        pytest.skip('node + jsdom not installed')
+    r = subprocess.run([node, os.path.join(root, 'tests', 'bkcal_sheet_check.js')], cwd=root, capture_output=True, text=True, encoding='utf-8')
+    assert r.returncode == 0, r.stderr
+    o = json.loads(r.stdout)
+    assert o['cells'] == ['còn 1', 'Hết', 'Đóng', 'còn 1']          # 20/12-like day: open, to sell 1, booked 1 → còn 1
+    assert o['app'] == [['2/2', '↓1 ↑1'], ['1/2', '↓1'], ['0/2', 'trống 2']]     # 1 placed + 1 unplaced on day 2
+    assert o['cls'] == ['risk', '', 'gap']                          # day 1: 1 for sale, 0 free · day 3: 2 free, 0 for sale
+    assert 'ZZ Khách A' in o['card'] and 'Trả phòng' in o['card'] and 'nhận trùng' in o['card']
+    assert o['att'].count('🔴') == 1 and o['att'].count('🟡') == 1

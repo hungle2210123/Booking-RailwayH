@@ -378,6 +378,24 @@ error / cancel and by a 15 s timer (after it a late guest picture is refused). V
 Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
 there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
+### 1.78 (owner Dec 13 evening) — faster reads + "🏠 Trong app" row (the app's guests next to Booking's numbers)
+- Owner: "tốc độ đọc khá là chậm" + "xem ngày mai căn Hội Vũ có bao nhiêu khách trả, trên app đã có mấy khách book … giám
+  sát, bao quát … mở trước những ngày hoặc giảm giá". Measured: the read itself 15–27 s; the WAIT for the PC 21 s … 3 min
+  (1-minute check, behind a new-guest tab of up to 12 min) → own 30-s alarm `hp-cal` (`calTick`, held back only by sign-out
+  / block / the 7:00 run / cookie reset), `calBusy` lock + server take is atomic (`UPDATE … WHERE status='wait'`), the tab
+  opens the property's calendar page directly (no group page first), a read tab is given up after 3 min (server: 4 min).
+  The sheet reads by itself when the last read is older than 3 h (once per opening).
+- p24 `_bkcal_apt_of` (moi_settings `bkcal_apt` {hotel_id: apt} else where most of the property's guests were placed) +
+  `_bkcal_app` → GET /api/moi/bkcal `app` = per day {occ, total, free, arr, dep, stay, pend} + guests, with
+  core/occupancy's rules (placed + confirmed from the arrival day, Báo hủy / no-show out; pend = unconfirmed here +
+  unplaced guests of this property).
+- Sheet: row "🏠 Trong app" = (placed + pend) / rooms, ↓ arrivals ↑ check-outs; tap = that day's guests (Đến / Trả phòng /
+  Đang ở / Chờ xếp) + Booking's numbers. Red border = Booking sells more rooms than are free (double booking risk → Đóng),
+  amber = free rooms Booking does not sell (→ Mở); "Cần chú ý" chips (also 🔵 = this week half free → lower the price).
+- FIX: Booking's "Phòng để bán" IS what is left (Booking lowers it at each booking; real page 20/12: Bookable, to sell 1,
+  net booked 1) — the sheet showed "Hết" by subtracting booked again. A day without a status bar but 0 to sell = none.
+- Tests: `test_bkcal_app_row_guests_of_the_apartment` (throwaway 2031 bookings), `tests/bkcal_sheet_check.js` (jsdom).
+
 ### 1.77 (owner Dec 13 "lúc thì tiếng Anh, lúc thì tiếng Việt — làm thật chuẩn") — both languages, same result
 - Real ENGLISH page saved (bk_cal_snaps 7 → `tests/mock_bkcal_en.html`): "Bookable / Sold out", "(Room ID: …)", panel "Dates &
   rates": title over Open / Close = **"Selected rooms"** (never the room name) → the room is checked on the room button's own

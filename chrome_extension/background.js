@@ -237,7 +237,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.77.0';
+const BG_VER = '1.78.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -354,10 +354,19 @@ async function chatCheck(hotels) {
 // trống of one room type for some days, or only "read the calendar") → the profile whose Booking account has that property
 // opens the calendar in a visible window; bkcal.js fills the "Ngày & giá" panel, presses Lưu, reloads, reads the grid back,
 // reports /api/ext/bkcal_done (→ Zalo) and the tab closes. One job at a time; a stuck tab is closed after 9 minutes.
+// 1.78 (owner Dec 13 "tốc độ đọc khá là chậm" — read jobs waited 21 s … 3 min for the 1-minute check, behind a new-guest
+// tab that may stay 12 min): its own 30-second alarm 'hp-cal' (below), not behind the other jobs; the calendar page is
+// opened straight away (no group overview first); a read tab is given up after 3 min (a price job after 9).
+let calBusy = false;
 async function calCheck(hotels) {
+  if (calBusy) return true;
+  calBusy = true;
+  try { return await calCheck2(hotels); } finally { calBusy = false; }
+}
+async function calCheck2(hotels) {
   const { hpCal } = await chrome.storage.local.get('hpCal');
   if (hpCal) {
-    if (Date.now() - hpCal.at < 9 * 60000) { try { await chrome.tabs.get(hpCal.tabId); return true; } catch (e) {} }
+    if (Date.now() - hpCal.at < (hpCal.job?.kind === 'read' ? 3 : 9) * 60000) { try { await chrome.tabs.get(hpCal.tabId); return true; } catch (e) {} }
     try { await chrome.tabs.remove(hpCal.tabId); } catch (e) {}
     await chrome.storage.local.remove('hpCal');
   }
@@ -367,11 +376,22 @@ async function calCheck(hotels) {
   const job = r?.jobs?.[0];
   if (!job) return false;
   stayAwake(10);
+  // straight to the property's "Lịch" page (Booking adds its session itself, like the group page; bkcal.js goes on from
+  // wherever Booking lands — the sign-in, the group page — with the session in hand)
+  const url = `https://admin.booking.com/hotel/hoteladmin/extranet_ng/manage/calendar/index.html?hotel_id=${encodeURIComponent(job.hotel_id)}&lang=vi`;
   let tab = null;
-  try { tab = (await chrome.windows.create({ url: GROUP_URL, focused: true, state: 'normal' })).tabs[0]; } catch (e) {}
-  if (!tab) tab = await openTab(GROUP_URL, true);
+  try { tab = (await chrome.windows.create({ url, focused: true, state: 'normal' })).tabs[0]; } catch (e) {}
+  if (!tab) tab = await openTab(url, true);
   await chrome.storage.local.set({ hpCal: { at: Date.now(), tabId: tab.id, job } });
   return true;
+}
+// the 30-second check: only what must not run at the same time as a Booking job holds it back (signed out / blocked,
+// the 7:00 run — its pages start on any Booking tab, a cookie reset)
+async function calTick() {
+  const st = await chrome.storage.local.get(['hpResetJob', 'hpWaitLogin', 'hpBlockUntil', 'hpAutoRunUntil', 'hpRunBusy', 'hpHotels']);
+  if (st.hpResetJob || st.hpWaitLogin || (st.hpBlockUntil && Date.now() < st.hpBlockUntil)) return;
+  if ((st.hpAutoRunUntil && Date.now() < st.hpAutoRunUntil) || (st.hpRunBusy && Date.now() - st.hpRunBusy < 180000)) return;
+  await calCheck(st.hpHotels || []);
 }
 // 📅 1.55 (owner Nov 25: "lấy cả tháng … để có cái nhìn bao quát hơn về lịch"): once a day, after the morning run, read
 // Booking's reservation LIST of every property of this profile (Nhận phòng from today → end of the month — the end of
@@ -429,6 +449,7 @@ async function monthCheck(hotels) {
   return true;
 }
 ensureAlarm('hp-pending', 1);
+ensureAlarm('hp-cal', 0.5);                            // 1.78 🏷️ Giá & phòng Booking: every 30 s (Chrome's shortest)
 // Booking signs out each time a reservation opens (content.js logoutLoop): clear Booking's cookies of this profile
 // (= what fixed it by hand on Nov 18), sign in again (Tampermonkey; SMS code via Zalo) and run again. Once a day.
 async function logoutLoop(tab) {
@@ -476,6 +497,7 @@ chrome.alarms.onAlarm.addListener(a => {
   if (a.name === 'hp-signout') signedOutAlert();
   if (a.name === 'hp-pending') selfUpdate().then(r => { if (!r) pendingCheck(); });   // new files first, then the check
   if (a.name === 'hp-cookie-reset') cookieReset();
+  if (a.name === 'hp-cal') calTick();
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
