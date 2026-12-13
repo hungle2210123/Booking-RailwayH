@@ -378,6 +378,25 @@ error / cancel and by a 15 s timer (after it a late guest picture is refused). V
 Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
 there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
+### 1.77 (owner Dec 13 "lúc thì tiếng Anh, lúc thì tiếng Việt — làm thật chuẩn") — both languages, same result
+- Real ENGLISH page saved (bk_cal_snaps 7 → `tests/mock_bkcal_en.html`): "Bookable / Sold out", "(Room ID: …)", panel "Dates &
+  rates": title over Open / Close = **"Selected rooms"** (never the room name) → the room is checked on the room button's own
+  chosen text (`selText`, `aria-labelledby` span) = the ticked box's label (same language, both by Booking).
+- Weekday box: Booking narrows it to the days of the range (one Sunday → "Sunday" / "Chủ Nhật"; a week+ → "Thứ 2 – Chủ
+  Nhật"). Old check wanted "Thứ 2 – Chủ Nhật" → every order shorter than a week would have stopped. Now `weekdaysIn` reads
+  VI/EN names, short forms, ranges, lists; required = `weekdaysOf(from, to)`.
+- Status words both languages + "Bị nhiều giới hạn"/"Restricted" (= open), "Không đặt được"/"Not bookable" (= closed), also
+  on the server (`_bkcal_status`).
+- EVERY order picks its room by ID (Booking keeps the last room choice: after "Đóng 104 TN" a price for 102 had no box).
+- Price / Phòng trống keep Mở/Đóng: the panel always has Mở ticked (all real snapshots) and Lưu applies it to the range →
+  `keepStatus` ticks what the days are (fresh grid, else `job.before` from the phone); mixed open+closed → the phone refuses
+  at once ("chọn riêng từng đoạn"), unknown → stop before Lưu; the read-back checks the status too.
+- Date picker goes BACK a month when it opens on a later month; a range already right in the field ends the clicking.
+- Room names: `bk_cal_rooms.name_en` (English page) + `name` (Vietnamese) — the app shows the English one when known, so a
+  room keeps ONE name (`pageLang()` sent with the grid).
+- Mock `tools/bk-lich/mock/lich.html?lang=en` = English panel (Selected rooms, narrowed weekdays, Clear/Done, Save):
+  close 104 one day / price 102 three days / open + 2 rooms 101-103 across the month → all saved + compare OK.
+
 ### 1.76 (owner Dec 13 21:21 + 13:42) — exact date range, "Đã lưu" = success
 - The "Ngày & giá" date field is a RANGE picker (`#list-av-management-date-selector__calendar`, day cells
   `role=checkbox data-date`, `aria-checked` = inside the range). Its text is "13 tháng 12, 2026 – 12 tháng 1, 2027" closed

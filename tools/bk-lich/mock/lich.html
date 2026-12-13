@@ -28,6 +28,10 @@
 <div id="panel"></div>
 <div id="pop"></div>
 <script>
+// ?lang=en = the ENGLISH page (snap 7, 09:05): status words, "(Room ID: …)", panel "Selected rooms" title, weekday box
+// narrowed by Booking to the days of the range ("Sunday"), Clear / Done, Open / Close, Save, "13 Dec 2026 – 13 Dec 2026"
+const EN = new URL(location.href).searchParams.get('lang') === 'en';
+const T = (vi, en) => EN ? en : vi;
 const ROOMS = [['1714436201', '102 Tho Nhuom', 1], ['1714436202', '101 - 103 TN', 3], ['1714436203', '104 TN', 1]];
 const RATES = [['Standard Rate', 1], ['Non-refundable Rate-Family Ro…', 0.9], ['Giá theo tuần', 0.85]];
 const START = new Date(2026, 11, 13), N = 31, WDN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -44,13 +48,13 @@ function grid() {
   h += '<div class="hdr"><div class="lab"></div>' + Array.from({ length: N }, (_, i) => `<div class="cell"><div>${WDN[day(i).getDay()]}</div><div>${day(i).getDate()}</div></div>`).join('') + '</div>';
   ROOMS.forEach(([id, name]) => {
     const D = DATA[id];
-    h += `<div class="room"><div class="rh">${name} <small>(Số ID phòng: ${id})</small></div>`;
+    h += `<div class="room"><div class="rh">${name} <small>(${T('Số ID phòng', 'Room ID')}: ${id})</small></div>`;
     // status bars spanning runs of days with the same status
     let bars = '', i = 0;
     while (i < N) {
       const s = (x) => { const v = D[iso(day(x))]; return !v.open ? 'cl' : v.sell - v.booked <= 0 ? 'so' : 'ok'; };
       let j = i; while (j + 1 < N && s(j + 1) === s(i)) j++;
-      bars += `<div class="bar ${s(i)}" style="left:${150 + i * 39}px;width:${(j - i + 1) * 39 - 4}px">${{ ok: 'Đặt được', so: 'Đã bán hết', cl: 'Đã đóng' }[s(i)]}</div>`;
+      bars += `<div class="bar ${s(i)}" style="left:${150 + i * 39}px;width:${(j - i + 1) * 39 - 4}px">${{ ok: T('Đặt được', 'Bookable'), so: T('Đã bán hết', 'Sold out'), cl: T('Đã đóng', 'Closed') }[s(i)]}</div>`;
       i = j + 1;
     }
     h += `<div class="row st"><div class="lab">Trạng thái phòng</div>${bars}</div>`;
@@ -64,27 +68,36 @@ function grid() {
   document.getElementById('grid').innerHTML = h;
 }
 const P = { from: '2026-12-13', to: '2027-01-12', room: '', open: 'mo', sell: {}, price: {} };
-const vi = (s) => { const [y, m, d] = s.split('-').map(Number); return `${d} tháng ${m}, ${y}`; };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const vi = (s) => { const [y, m, d] = s.split('-').map(Number); return EN ? `${d} ${MON[m - 1]} ${y}` : `${d} tháng ${m}, ${y}`; };
+// Booking narrows the weekday box to the days the range has (a week or more = every day)
+function wdText() {
+  const names = EN ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] : ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];
+  const have = new Set();
+  for (let d = new Date(P.from + 'T00:00'); iso(d) <= P.to && have.size < 7; d.setDate(d.getDate() + 1)) have.add((d.getDay() + 6) % 7);
+  return have.size === 7 ? names[0] + ' – ' + names[6] : [...have].sort().map((k) => names[k]).join(', ');
+}
 // the panel as on the REAL page (snapshots Dec 13): test ids, a room list of checkboxes (value = room id, all ticked =
 // "Tất cả các phòng") with Xóa / Xong, the title above Mở / Đóng, inputs av-management-inventory-input-<id> / price-input
 let ROOMSEL = ROOMS.map((r) => r[0]), roomPop = false;
 function panel() {
   const show = ROOMSEL.length === ROOMS.length ? ROOMS : ROOMS.filter((r) => ROOMSEL.includes(r[0]));
-  const title = ROOMSEL.length === ROOMS.length ? 'Tất cả các phòng' : show.map((r) => r[1]).join(', ');
+  const sel = ROOMSEL.length === ROOMS.length ? T('Tất cả các phòng', 'All rooms') : show.map((r) => r[1]).join(', ');
+  const title = ROOMSEL.length === ROOMS.length ? T('Tất cả các phòng', 'All rooms') : EN ? 'Selected rooms' : sel;
   P.room = ROOMSEL.length === 1 ? ROOMSEL[0] : '';
   document.getElementById('panel').innerHTML = `<div data-test-id="av-management">
     <input type="text" id="list-av-management-date-selector" readonly value="${vi(P.from)} – ${vi(P.to)}">
-    <button type="button" data-test-id="list-av-management-weekday-selector"><span>Thứ 2 – Chủ Nhật</span></button>
-    <button type="button" data-test-id="list-av-management-room-selector" aria-haspopup="listbox"><span>${title}</span></button>
+    <button type="button" data-test-id="list-av-management-weekday-selector" aria-labelledby="wd-sel"><span id="wd-sel">${wdText()}</span></button>
+    <button type="button" data-test-id="list-av-management-room-selector" aria-haspopup="listbox" aria-labelledby="rm-sel"><span id="rm-sel">${sel}</span></button>
     ${roomPop ? `<div id="v-pop"><fieldset>${ROOMS.map(([id, n]) => `<div><input id="cb${id}" type="checkbox" value="${id}" ${ROOMSEL.includes(id) ? 'checked' : ''}><label for="cb${id}"><span>${n}</span></label></div>`).join('')}</fieldset>
-      <div><button type="button" id="xoa">Xóa</button> <button type="button" id="xong">Xong</button></div></div>` : ''}
+      <div><button type="button" id="xoa">${T('Xóa', 'Clear')}</button> <button type="button" id="xong">${T('Xong', 'Done')}</button></div></div>` : ''}
     <h3 data-test-id="av-management-status-title">${title}</h3>
-    <label><input type="radio" name="room-status" value="OPEN" data-test-id="room-status-open" ${P.open === 'mo' ? 'checked' : ''}> Mở</label>
-    <label><input type="radio" name="room-status" value="CLOSED" data-test-id="room-status-closed" ${P.open === 'dong' ? 'checked' : ''}> Đóng</label>
+    <label><input type="radio" name="room-status" value="OPEN" data-test-id="room-status-open" ${P.open === 'mo' ? 'checked' : ''}> ${T('Mở', 'Open')}</label>
+    <label><input type="radio" name="room-status" value="CLOSED" data-test-id="room-status-closed" ${P.open === 'dong' ? 'checked' : ''}> ${T('Đóng', 'Close')}</label>
     <div>Standard Rate <label><input type="radio" name="rp1" checked> Mở</label><label><input type="radio" name="rp1"> Đóng</label></div>
-    <h4>Phòng trống</h4>${show.map(([id, n]) => `<label for="av-management-inventory-input-${id}">${n}</label><div>ID phòng: ${id}</div><input type="number" id="av-management-inventory-input-${id}" data-k="sell" data-r="${id}" placeholder="0 – 1">`).join('')}
-    <h4>Giá</h4>${show.map(([id, n]) => `<label for="${id}-6863-4">${n}</label><input type="number" id="${id}-6863-4" data-test-id="price-input" data-k="price" data-r="${id}" placeholder="1000000 – 1900000">`).join('')}
-    <div style="margin-top:12px"><button id="luu" type="submit" data-test-id="list-av-management-submit">Lưu</button> <button type="button">Hủy bỏ</button></div><div id="msg"></div></div>`;
+    <h4>${T('Phòng trống', 'Inventory')}</h4>${show.map(([id, n]) => `<label for="av-management-inventory-input-${id}">${n}</label><div>${T('ID phòng', 'Room ID')}: ${id}</div><input type="number" id="av-management-inventory-input-${id}" data-k="sell" data-r="${id}" placeholder="0 – 1">`).join('')}
+    <h4>${T('Giá', 'Price')}</h4>${show.map(([id, n]) => `<label for="${id}-6863-4">${n}</label><input type="number" id="${id}-6863-4" data-test-id="price-input" data-k="price" data-r="${id}" placeholder="1000000 – 1900000">`).join('')}
+    <div style="margin-top:12px"><button id="luu" type="submit" data-test-id="list-av-management-submit">${T('Lưu', 'Save')}</button> <button type="button">${T('Hủy bỏ', 'Discard')}</button></div><div id="msg"></div></div>`;
   document.querySelector('[data-test-id="list-av-management-room-selector"]').addEventListener('click', () => { roomPop = !roomPop; panel(); });
   if (roomPop) {
     document.querySelectorAll('#v-pop input').forEach((c) => c.addEventListener('change', () => { ROOMSEL = [...document.querySelectorAll('#v-pop input:checked')].map((x) => x.value); }));
@@ -101,7 +114,7 @@ function panel() {
         v.open = P.open === 'mo'; if (P.sell[r]) v.sell = +P.sell[r]; if (P.price[r]) v.price = +P.price[r]; });
     }
     SAVES.push({ ...P, rooms }); localStorage.setItem('mockSaves', JSON.stringify(SAVES));
-    localStorage.setItem('mockCal', JSON.stringify(DATA)); document.getElementById('msg').textContent = 'Đã lưu thay đổi'; grid();
+    localStorage.setItem('mockCal', JSON.stringify(DATA)); document.getElementById('msg').textContent = T('Đã lưu thay đổi', 'Changes saved'); grid();
   });
 }
 let pick = [], vm = [2026, 11];
@@ -109,15 +122,16 @@ function pop() {
   const el = document.getElementById('pop'); el.className = 'on'; pick = [];
   const draw = () => {
     const [y, m] = vm, n = new Date(y, m + 1, 0).getDate();
-    el.innerHTML = `<div><button type="button" aria-label="Tháng trước" id="pv">‹</button> <b>tháng ${m + 1} ${y}</b> <button type="button" aria-label="Tháng sau" id="nx">›</button></div>` +
+    el.innerHTML = `<div><button type="button" aria-label="Tháng trước" id="pv">‹</button> <b>tháng ${m + 1} ${y}</b> <button type="button" aria-label="${T('Tháng sau', 'Next month')}" id="nx">›</button></div>` +
       Array.from({ length: n }, (_, i) => `<span class="d" data-date="${iso(new Date(y, m, i + 1))}">${i + 1}</span>`).join('');
     el.querySelector('#nx').onclick = () => { vm = m === 11 ? [y + 1, 0] : [y, m + 1]; draw(); };
     el.querySelector('#pv').onclick = () => { vm = m === 0 ? [y - 1, 11] : [y, m - 1]; draw(); };
     el.querySelectorAll('.d').forEach((d) => d.onclick = () => { pick.push(d.dataset.date);
-      if (pick.length === 2) { [P.from, P.to] = pick.sort(); el.className = ''; document.getElementById('list-av-management-date-selector').value = `${vi(P.from)} – ${vi(P.to)}`; } });
+      if (pick.length === 2) { [P.from, P.to] = pick.sort(); el.className = ''; panel(); } });
   };
   draw();
 }
+document.getElementById('tabNG').textContent = T('Ngày & giá', 'Dates & rates');
 document.getElementById('tabNG').onclick = () => { document.getElementById('panel').classList.add('on'); panel(); };
 grid();
 </script>

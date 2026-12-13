@@ -28,6 +28,14 @@
   const hotelId = () => new URL(location.href).searchParams.get('hotel_id') || '';
   const api = (path, body) => EXT ? chrome.runtime.sendMessage({ type: 'api', path, body }) : Promise.resolve({ success: false });
   const digits = (s) => String(s || '').replace(/[^\d]/g, '');
+  // 1.77: the page's language ("en" / "vi" / …) — sent with the grid so a room keeps ONE name in the app (Booking writes
+  // "Deluxe King Studio" on an English page, "Studio Deluxe Có Giường Cỡ King" on a Vietnamese one)
+  const pageLang = () => {
+    const t = document.body ? document.body.textContent : '';
+    if (/\(Room ID:/.test(t)) return 'en';
+    if (/\((Số )?ID phòng/.test(t)) return 'vi';
+    return ((document.documentElement.lang || new URL(location.href).searchParams.get('lang') || '').toLowerCase().split(/[-_]/)[0]) || '';
+  };
 
   // ── reading the grid ──────────────────────────────────────────────────────────────────────────────────────────
   // small text boxes of the page: elements with little inside (a cell, a label, a pill), with their screen box
@@ -89,8 +97,12 @@
   }
   const ROW = [['status', /^trang thai phong$|^room status$/], ['to_sell', /^phong de ban$|^rooms to sell$/],
     ['booked', /^so phong duoc dat( thuc te)?$|^net booked$|^rooms booked$/]];
-  const STATUS_RE = /^(dat duoc|da ban het|ban het|da dong|dong|bookable|sold out|closed)\b/;
-  const statusOf = (f) => /ban het|sold out/.test(f) ? 'soldout' : /dong|closed/.test(f) ? 'closed' : /dat duoc|bookable/.test(f) ? 'open' : null;
+  // 1.77 (owner Dec 13 "lúc tiếng Anh lúc tiếng Việt"): every word in BOTH languages — real pages: VI "Đặt được / Đã bán hết /
+  // Bị nhiều giới hạn", EN "Bookable / Sold out" (+ Booking's "Closed / Not bookable / Restricted")
+  const STATUS_RE = /^(dat duoc|da ban het|ban het|da dong|dong|khong (the )?dat duoc|bi (nhieu )?gioi han|bookable|sold out|closed|not bookable|unbookable|restricted|(multiple|several) restrictions)\b/;
+  const statusOf = (f) => /ban het|sold out/.test(f) ? 'soldout'
+    : /khong (the )?dat duoc|not bookable|unbookable|\bdong\b|closed/.test(f) ? 'closed'
+      : /dat duoc|bookable|gioi han|restrict/.test(f) ? 'open' : null;
   // the widest box of a status text (Booking draws one bar for several days; the text sits at its start)
   function bar(b) {
     let el = b.el, r = b.r;
@@ -353,6 +365,46 @@
     }
     return out;
   }
+  // 1.77 the "Thứ" (weekday) box. Real pages: VI "Thứ 2 – Chủ Nhật", EN "Sunday" (Booking narrows it to the days of a short
+  // range: one Sunday → "Sunday"). Read in both languages → the set of weekdays (0 = Monday … 6 = Sunday), or null.
+  const WDAYS = [[/^(thu (2|hai)|t2|monday|mon)$/, 0], [/^(thu (3|ba)|t3|tuesday|tues?)$/, 1], [/^(thu (4|tu)|t4|wednesday|wed)$/, 2],
+    [/^(thu (5|nam)|t5|thursday|thurs?|thu)$/, 3], [/^(thu (6|sau)|t6|friday|fri)$/, 4], [/^(thu (7|bay)|t7|saturday|sat)$/, 5],
+    [/^(chu nhat|cn|sunday|sun)$/, 6]];
+  function weekdaysIn(text) {
+    const f = fold(text).replace(/\./g, '');
+    if (!f) return null;
+    if (/^(tat ca|moi ngay|hang ngay|ca tuan|all|all days|every day|everyday|daily)( (cac )?ngay)?$/.test(f)) return [0, 1, 2, 3, 4, 5, 6];
+    const toks = f.match(/thu (2|3|4|5|6|7|hai|ba|tu|nam|sau|bay)|chu nhat|\bt[2-7]\b|\bcn\b|[a-z]+|[-–—]|\bden\b|\bto\b/g) || [];
+    const seq = [];
+    for (const t of toks) {
+      if (/^([-–—]|den|to)$/.test(t)) { seq.push('-'); continue; }
+      const w = WDAYS.find(([re]) => re.test(t));
+      if (w) seq.push(w[1]);
+      else if (!/^(and|va|thu|chu|nhat|ngay|and)$/.test(t)) return null;     // a word we do not know → do not guess
+    }
+    const out = new Set();
+    for (let i = 0; i < seq.length; i++) {
+      if (seq[i] === '-') continue;
+      if (seq[i + 1] === '-' && typeof seq[i + 2] === 'number') {
+        for (let k = seq[i]; ; k = (k + 1) % 7) { out.add(k); if (k === seq[i + 2]) break; }
+        i += 2;
+      } else out.add(seq[i]);
+    }
+    return out.size ? [...out].sort() : null;
+  }
+  // the weekdays a range really has (a week or more = all 7)
+  function weekdaysOf(a, b) {
+    const out = new Set();
+    const t0 = Date.UTC(...a.split('-').map((x, i) => +x - (i === 1 ? 1 : 0)));
+    const t1 = Date.UTC(...b.split('-').map((x, i) => +x - (i === 1 ? 1 : 0)));
+    for (let t = t0; t <= t1 && out.size < 7; t += 86400000) out.add((new Date(t).getUTCDay() + 6) % 7);
+    return [...out].sort();
+  }
+  const selText = (btn) => {                  // a Booking listbox button's chosen text ("Sunday", "Phòng Thường Hội Vũ")
+    if (!btn) return '';
+    const sp = (btn.getAttribute('aria-labelledby') || '').split(/\s+/).map((i) => i && document.getElementById(i)).find((e) => e && btn.contains(e));
+    return (sp || btn).textContent.replace(/\s+/g, ' ').trim();
+  };
   const rangeOf = (inp) => { const ds = datesIn(inp ? (inp.value || inp.textContent) : ''); return ds.length ? [ds[0], ds[ds.length - 1]] : null; };
   const calBox = () => document.getElementById('list-av-management-date-selector__calendar');
   // the range the open calendar shows: first and last ticked day, and every day between ticked (one block)
@@ -382,10 +434,14 @@
   const calOpen = () => { const b = calBox(); return !!b && shown(b) && !!b.querySelector('[data-date]'); };
   async function showMonth(s) {               // move the open calendar until the day is on screen
     let cell = dayCell(s);
+    const NX = /thang sau|thang tiep|next month|^next$|tiep theo/, PV = /thang truoc|previous month|prev month|^previous$|^prev$/;
     for (let i = 0; i < 14 && !cell; i++) {
       const box = calBox() || document;
-      const nx = [...box.querySelectorAll('button, [role="button"]')].find((e) => shown(e) && /thang sau|thang tiep|next month|^next$|tiep theo/.test(fold(e.getAttribute('aria-label') || e.textContent)))
-        || clickables().find((e) => /thang sau|thang tiep|next month|^next$|tiep theo/.test(fold(e.getAttribute('aria-label') || e.textContent)));
+      // 1.77: the calendar may show a LATER month (it opens where the last range was) → go back first
+      const seen = [...box.querySelectorAll('[data-date]')].filter((e) => !ours(e) && shown(e)).map((e) => e.getAttribute('data-date')).sort();
+      const re = seen.length && s < seen[0] ? PV : NX;
+      const nx = [...box.querySelectorAll('button, [role="button"]')].find((e) => shown(e) && re.test(fold(e.getAttribute('aria-label') || e.textContent)))
+        || clickables().find((e) => re.test(fold(e.getAttribute('aria-label') || e.textContent)));
       if (!nx) break;
       press(nx); await wait(450); cell = dayCell(s);
     }
@@ -408,6 +464,7 @@
       press(cb); await wait(600);
       const c = calRange();
       if (c && c[0] === a && c[1] === b) break;
+      if (!c && dateOk(document.getElementById('list-av-management-date-selector') || inp, a, b)) break;   // no ticked cells to read → the field says it
     }
     const ap = [...(calBox() || document).querySelectorAll('button')].find((e) => shown(e) && /^(ap dung|xong|chon|apply|done)$/.test(fold(e.textContent)));
     if (ap) { press(ap); await wait(500); }
@@ -467,7 +524,9 @@
   async function pickRoom(root, btn, job) {
     const id = String(job.room_id);
     let want = '';
-    const done = () => { const t = roomTitle(root), sel = fold((roomBtn() || btn).textContent); return !!want && (t === want || sel === want); };
+    // chosen = the room button's own chosen text equals the ticked box's name (both written by Booking in the SAME
+    // language). The title above Mở / Đóng is NOT used: on an English page it says "Selected rooms", not the name.
+    const done = () => { const t = roomTitle(root), sel = fold(selText(roomBtn() || btn)); return !!want && (sel === want || t === want); };
     const tick = async (i, on) => { if (i.checked !== on) { press(i.labels && i.labels[0] && shown(i.labels[0]) ? i.labels[0] : i); await wait(350); } };
     for (let attempt = 0; attempt < 2; attempt++) {
       if (!roomBox(id)) { press(roomBtn() || btn); for (let k = 0; k < 10 && !roomBox(id); k++) await wait(300); }
@@ -476,17 +535,18 @@
       want = boxName(me);
       const box = me.closest('fieldset') || me.parentElement.parentElement;
       const pop = box.parentElement && box.closest('div[id]') || document;
-      const clear = [...pop.querySelectorAll('button')].find((x) => /^(xoa|clear|bo chon tat ca|clear all)$/.test(fold(x.textContent)) && shown(x));
+      const clear = [...pop.querySelectorAll('button')].find((x) => /^(xoa|xoa het|xoa tat ca|bo chon|bo chon tat ca|clear|clear all|deselect all|unselect all|reset)$/.test(fold(x.textContent)) && shown(x));
       if (clear) { press(clear); await wait(400); }
       const list = () => { const m = roomBox(id); const f = m && (m.closest('fieldset') || m.parentElement.parentElement); return f ? [...f.querySelectorAll('input[type="checkbox"]')] : []; };
       for (const i of list()) if (i.value !== id) await tick(i, false);
       await tick(roomBox(id) || me, true);
       const others = list().filter((i) => i.value !== id && i.checked);
       if (!(roomBox(id) || me).checked || others.length) return false;
-      const ok = [...pop.querySelectorAll('button')].find((x) => /^(xong|done|ap dung|apply)$/.test(fold(x.textContent)) && shown(x));
+      const ok = [...pop.querySelectorAll('button')].find((x) => /^(xong|done|ap dung|apply|ok|xac nhan|confirm|chon|select)$/.test(fold(x.textContent)) && shown(x));
       if (ok) press(ok); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      for (let k = 0; k < 10 && !done(); k++) await wait(400);
-      if (done()) return true;
+      for (let k = 0; k < 6 && !done(); k++) await wait(400);
+      if (!done() && roomBox(id)) { press(roomBtn() || btn); for (let k = 0; k < 6 && !done(); k++) await wait(400); }   // the button again closes the list
+      if (done()) return want;
     }
     return false;
   }
@@ -500,18 +560,29 @@
     const d = await pickDates(root, job.from, job.to);
     if (d.why) return d;
     await wait(500);
-    // Thứ 2 – Chủ Nhật = every day of the week (a narrower choice would skip days)
-    const wk = [...root.querySelectorAll('select')].find((s) => [...s.options].some((o) => /chu nhat|sunday/.test(fold(o.text))) && [...s.options].some((o) => /thu 2|monday/.test(fold(o.text))));
-    if (wk) {
-      const all = [...wk.options].find((o) => /thu 2 ?[-–] ?chu nhat|monday ?[-–] ?sunday|tat ca cac ngay|all days/.test(fold(o.text)));
+    // the weekday box must hold every weekday the range has (a narrower choice would skip days). Booking narrows it by
+    // itself to the days of a short range (one Sunday → "Sunday" / "Chủ Nhật"); a week or more → "Thứ 2 – Chủ Nhật".
+    const need = weekdaysOf(job.from, job.to);
+    const wkOk = (have) => !!have && need.every((k) => have.includes(k));
+    const wk = [...root.querySelectorAll('select')].find((s) => [...s.options].some((o) => weekdaysIn(o.text) && weekdaysIn(o.text).length === 1));
+    const wkb = document.querySelector('[data-test-id="list-av-management-weekday-selector"]');
+    if (wkb) {
+      for (let k = 0; k < 6 && !wkOk(weekdaysIn(selText(wkb))); k++) await wait(400);
+      if (!wkOk(weekdaysIn(selText(wkb)))) return { why: `ô chọn thứ đang là "${selText(wkb)}" — không đủ các thứ của ${job.from} → ${job.to}` };
+    } else if (wk) {
+      const all = [...wk.options].find((o) => wkOk(weekdaysIn(o.text)) && weekdaysIn(o.text).length === 7) || [...wk.options].find((o) => wkOk(weekdaysIn(o.text)));
       if (all && wk.value !== all.value) setVal(wk, all.value);
-      if (!all || wk.value !== all.value) return { why: 'không chọn được "Thứ 2 – Chủ Nhật" (mọi ngày trong tuần)' };
-    } else if (!/thu 2 ?[-–] ?chu nhat|monday ?[-–] ?sunday/.test(fold(root.textContent))) return { why: 'khung chọn thứ không phải "Thứ 2 – Chủ Nhật"' };
+      if (!all || wk.value !== all.value) return { why: 'không chọn được đủ các thứ trong tuần cho khoảng ngày này' };
+    } else return { why: 'không thấy ô chọn thứ trong khung "Ngày & giá"' };
     // the room selector: this room type only (Mở/Đóng of "Tất cả các phòng" would close every room)
     const rs = [...root.querySelectorAll('select')].find((s) => [...s.options].some((o) => /tat ca cac phong|all rooms/.test(fold(o.text))));
     const rbtn = root.querySelector('[data-test-id="list-av-management-room-selector"]');
-    if (!rs && rbtn && job.open !== null && job.open !== undefined) {
-      if (!await pickRoom(root, rbtn, job)) return { why: `không chọn được loại phòng "${job.room}" trong khung "Ngày & giá"` };
+    let picked = '';
+    // 1.77: EVERY order picks its room (Booking keeps the last choice: after "Đóng 104 TN" the panel shows only 104 TN's
+    // boxes, so a price for 102 had no box) — and a price / Phòng trống then touches that one room only
+    if (!rs && rbtn) {
+      picked = await pickRoom(root, rbtn, job);
+      if (!picked) return { why: `không chọn được loại phòng "${job.room}" (ID ${job.room_id}) trong khung "Ngày & giá"` };
       root = (findPanel() || {}).root || root;       // the panel may be drawn again after the room choice
     } else if (rs) {
       const o = [...rs.options].find((x) => fold(x.text) === fold(job.room)) || [...rs.options].find((x) => fold(x.text).startsWith(fold(job.room)));
@@ -527,8 +598,8 @@
       pickRadio(job.open ? r.mo : r.dong);
       await wait(400);
       checks.push(() => (job.open ? r.mo : r.dong).checked || 'Mở/Đóng chưa đúng');
-      if (rbtn) checks.push(() => !/^(tat ca cac phong|all rooms)$/.test(roomTitle(root)) && (!roomBox(job.room_id) || boxName(roomBox(job.room_id)) === roomTitle(root)) || 'khung đang chọn "' + roomTitle(root) + '", không phải ' + job.room);
     }
+    if (rbtn && !rs) checks.push(() => { const t = fold(selText(roomBtn() || rbtn)); return (!!picked && t === picked) || 'ô chọn phòng đang là "' + selText(roomBtn() || rbtn) + '", không phải ' + job.room; });
     for (const [sec, v, label] of [['avail', job.to_sell, 'Phòng trống'], ['price', job.price, 'Giá']]) {
       if (v === null || v === undefined) continue;
       const inp = (sec === 'avail' ? document.getElementById('av-management-inventory-input-' + job.room_id)
@@ -561,6 +632,19 @@
       if (i >= 7 && (!root.isConnected || !findPanel() || /da luu|da cap nhat|thanh cong/.test(fold(root.textContent)))) break;
     }
     return { saved: true };
+  }
+  // Mở / Đóng of the job's days as they are now: from the fresh grid, else the phone's last read (job.before)
+  function keepStatus(job, g) {
+    const n = Math.round((Date.parse(job.to) - Date.parse(job.from)) / 86400000) + 1;
+    const room = g && g.rooms.find((r) => r.room_id === String(job.room_id));
+    const ds = room ? room.days.filter((x) => x.d >= job.from && x.d <= job.to && x.status) : [];
+    let st = null;
+    if (ds.length >= n) st = [...new Set(ds.map((x) => x.status))];
+    else if (job.before && job.before.days >= job.before.of && (job.before.status || []).length) st = job.before.status;
+    if (!st) return { why: 'chưa đọc được Mở/Đóng hiện tại của những ngày này (Booking chưa hiện lưới — máy tính khóa màn hình?), không đổi để khỏi mở nhầm ngày đang đóng' };
+    const cl = st.includes('closed');
+    if (cl && st.length > 1) return { why: 'trong những ngày này có ngày đang Đóng và ngày đang mở — gửi riêng từng đoạn' };
+    return { open: !cl };
   }
   // after Lưu + reload: the grid of that room on those days must show the new values
   function compare(job, g) {
@@ -626,7 +710,7 @@
     }
     banner(job.kind === 'read' ? '🏷️ Đang đọc lịch Booking cho điện thoại…' : `🏷️ Lệnh từ điện thoại: ${job.room} · ${job.from} → ${job.to} — đang làm, đừng bấm gì…`);
     const g = await readAll(45000);
-    if (g && g.rooms.length) await api('/api/ext/bkcal_grid', { hotel_id: hotelId(), rooms: g.rooms }).catch(() => {});
+    if (g && g.rooms.length) await api('/api/ext/bkcal_grid', { hotel_id: hotelId(), lang: pageLang(), rooms: g.rooms }).catch(() => {});
     const diag = `vis=${document.visibilityState} focus=${document.hasFocus()}`;
     if (job.kind === 'read') {
       if (!g || !g.rooms.length) {
@@ -640,15 +724,24 @@
       snapshot('grid', 'read job | ' + diag);
       return done(true, `đọc ${g.rooms.length} loại phòng`, { final: true, checked: g.rooms.length });
     }
-    if (st.saved) {                                   // back after Lưu + reload → compare
-      const c = compare(job, g);
+    if (st.saved) {                                   // back after Lưu + reload → compare (+ Mở/Đóng kept as it was)
+      const c = compare(st.keep === undefined ? job : { ...job, open: st.keep }, g);
       if (c.bad.length) return done(false, 'đã bấm Lưu nhưng lịch đọc lại chưa khớp: ' + c.bad.slice(0, 4).join(', ') + ' — mở Booking xem giúp', { clicked: true, checked: c.checked, seen: { bad: c.bad } });
       return done(true, c.checked ? `đã kiểm tra ${c.checked} ngày trên lịch` : '', { clicked: true, checked: c.checked });
     }
     if (st.busy) return true;
     st.busy = 1; save();
     const names = g ? g.rooms.map((r) => r.name) : [];
-    const r = await applyPanel(job, names, async () => { st.saved = 1; save(); }).catch((e) => ({ why: 'lỗi: ' + e.message }));
+    // a price / Phòng trống only: Booking's panel always has Mở or Đóng ticked (Mở by default) and Lưu applies it to every
+    // day → tick what those days ARE now, so a closed day is never opened by a price change
+    let eff = job;
+    if (job.open === null || job.open === undefined) {
+      const k = keepStatus(job, g);
+      if (k.why) { await snapshot('fail', k.why); return done(false, k.why + ' — chưa bấm Lưu, Booking không đổi gì', { final: true }); }
+      eff = { ...job, open: k.open };
+      st.keep = k.open; save();
+    }
+    const r = await applyPanel(eff, names, async () => { st.saved = 1; save(); }).catch((e) => ({ why: 'lỗi: ' + e.message }));
     if (!r.saved) {
       await snapshot('fail', r.why);
       return done(false, r.why + ' — chưa bấm Lưu, Booking không đổi gì', { final: true });
@@ -668,7 +761,7 @@
     if (!g || !g.rooms.length) return;
     const sig = JSON.stringify(g.rooms);
     if (g.empty && !g.rooms.length) return;
-    if (sig !== lastSent) { lastSent = sig; api('/api/ext/bkcal_grid', { hotel_id: hotelId(), rooms: g.rooms }).catch(() => {}); }
+    if (sig !== lastSent) { lastSent = sig; api('/api/ext/bkcal_grid', { hotel_id: hotelId(), lang: pageLang(), rooms: g.rooms }).catch(() => {}); }
     // a copy of the page now and then (grid: every 6 h per property; the open panel: once a day)
     const k = (findPanel() ? 'panel' : 'grid') + ':' + hotelId();
     const { hpCalSnap } = await chrome.storage.local.get('hpCalSnap');
@@ -679,7 +772,7 @@
       snapshot(k.split(':')[0], 'passive');
     }
   }
-  window.__hpCal = { readGrid, readAll, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold, datesIn, rangeOf, calRange, dateOk, pickDates, saidSaved };
+  window.__hpCal = { keepStatus, readGrid, readAll, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold, datesIn, rangeOf, calRange, dateOk, pickDates, saidSaved, weekdaysIn, weekdaysOf, selText, pageLang, statusOf };
   if (EXT && /admin\.booking\.com$/.test(location.hostname)) {
     setTimeout(async () => {
       if (await calJob()) return;

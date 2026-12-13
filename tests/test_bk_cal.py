@@ -192,3 +192,69 @@ def test_bkcal_panel_dates_and_saved_toast():
     assert o['one']['why'] == '' and o['one']['ok'] is True and o['one']['cal'] == ['2026-12-14', '2026-12-14']
     assert o['two']['why'] == '' and o['two']['cal'] == ['2026-12-20', '2027-01-03']
     assert o['saved'] == [True, True, True, False, True]
+
+
+def test_bkcal_english_and_vietnamese_pages():
+    """Owner Dec 13: 'lúc thì hiển thị tiếng Anh, lúc thì tiếng Việt — cần phải làm thật là chuẩn'. On the REAL English page
+    (bk_cal_snaps 7, tests/mock_bkcal_en.html): the grid reads like the Vietnamese one; the panel's title over Mở / Đóng
+    says 'Selected rooms' (never the room name → the room is checked on the room button's own text); the weekday box says
+    'Sunday' for a one-day range (Booking narrows it → only the range's weekdays are required, in both languages)."""
+    import json
+    node = shutil.which('node')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if not node or subprocess.run([node, '-e', "require('jsdom')"], cwd=root, capture_output=True).returncode:
+        pytest.skip('node + jsdom not installed')
+    r = subprocess.run([node, os.path.join(root, 'tests', 'bkcal_dom_check.js')], cwd=root, capture_output=True, text=True, encoding='utf-8')
+    assert r.returncode == 0, r.stderr
+    o = json.loads(r.stdout)
+    en = o['en']
+    assert en['lang'] == 'en' and en['empty'] is False
+    assert en['rooms'] == [['1698025201', 'Deluxe King Studio', 31], ['1698025202', 'Phòng Thường Hội Vũ', 31],
+                           ['1698025203', '2 Giường Hội Vũ', 31], ['1698025204', 'VIP', 31]]
+    assert en['days'][0] == ['12-13', 'open', 1, 0, 800000]
+    assert en['days'][6] == ['12-19', 'soldout', 0, 1, 1690000]          # same day as the Vietnamese page of 09:18
+    assert en['date'] == ['2026-12-13', '2026-12-13']
+    assert en['weekday'] == ['Sunday', [6], [6]]
+    assert en['room'] == 'Phòng Thường Hội Vũ' and en['title'] == 'Selected rooms'
+    assert en['radios'] == [True, True] and en['save'] == 'Save'
+    A = [0, 1, 2, 3, 4, 5, 6]
+    assert o['words'] == [A, A, A, [6], [6], [0, 2], [4, 5], [0, 4, 5, 6], A, None]
+    assert o['status'] == ['open', 'soldout', 'open', 'open', 'soldout', 'closed', 'closed', 'closed', 'closed']
+    # the real page of 09:18 is Vietnamese
+    assert o['real2']['rooms'][0][1] == 'Studio Deluxe Có Giường Cỡ King'
+    # a price / Phòng trống order ticks what the days ARE (closed stays closed); mixed or unknown → stop before Lưu
+    assert o['keep'] == [False, True, True, 'why', 'why', False, 'why']
+
+
+@pytest.mark.db_write
+def test_bkcal_room_keeps_one_name(client, app_module, db, prop):
+    """An English page and a Vietnamese page name the same room differently → the app keeps showing ONE name."""
+    post = lambda lang, name: client.post('/api/ext/bkcal_grid', json={'hotel_id': HID, 'lang': lang,
+                                                                       'rooms': [{'room_id': ROOM, 'name': name, 'days': []}]})
+    shown = lambda: next(rm['name'] for p in client.get('/api/moi/bkcal?hotel_id=' + HID).get_json()['props']
+                         if p['hotel_id'] == HID for rm in p['rooms'] if rm['room_id'] == ROOM)
+    post('vi', 'Studio Deluxe Có Giường Cỡ King')
+    assert shown() == 'Studio Deluxe Có Giường Cỡ King'
+    post('en', 'Deluxe King Studio')
+    assert shown() == 'Deluxe King Studio'
+    post('vi', 'Studio Deluxe Có Giường Cỡ King')                      # flipping back does not change it
+    assert shown() == 'Deluxe King Studio'
+    post('', 'Deluxe King Studio')
+    assert shown() == 'Deluxe King Studio'
+
+
+@pytest.mark.db_write
+def test_bkcal_price_on_mixed_open_closed_days_refused(client, app_module, db, prop):
+    """Booking's panel always has Mở or Đóng ticked and Lưu sets it for the whole range → a price change over days that are
+    partly closed would open them (or close the open ones): the phone says so at once; all-closed is fine (kept closed)."""
+    today = app_module._vn_now().date()
+    d = [(today + timedelta(days=i + 3)).isoformat() for i in range(4)]
+    client.post('/api/ext/bkcal_grid', json={'hotel_id': HID, 'rooms': [{'room_id': ROOM, 'name': '104 TN', 'days': [
+        {'d': x, 'status': 'Đã đóng' if i < 2 else 'Đặt được', 'to_sell': 1, 'booked': 0, 'prices': {'Standard Rate': 1000000}}
+        for i, x in enumerate(d)]}]})
+    r = client.post('/api/moi/bkcal', json={'hotel_id': HID, 'room_id': ROOM, 'from': d[1], 'to': d[2], 'price': 1100000}).get_json()
+    assert not r['success'] and 'Đóng' in r['error']
+    r = client.post('/api/moi/bkcal', json={'hotel_id': HID, 'room_id': ROOM, 'from': d[0], 'to': d[1], 'price': 1100000}).get_json()
+    assert r['success'], r
+    j = client.post('/api/ext/bkcal_jobs', json={'hotels': [HID], 'pid': 'test'}).get_json()['jobs'][0]
+    assert j['open'] is None and j['before']['status'] == ['closed'] and j['before']['days'] == j['before']['of'] == 2

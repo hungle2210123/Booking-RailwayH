@@ -39,7 +39,10 @@ def _bkcal_ensure(_xdb):
                note TEXT, tries INTEGER NOT NULL DEFAULT 0, pid VARCHAR(40), created_at TIMESTAMP NOT NULL,
                taken_at TIMESTAMP, done_at TIMESTAMP, result JSONB)""",
         """CREATE TABLE IF NOT EXISTS bk_cal_snaps (id SERIAL PRIMARY KEY, hotel_id VARCHAR(20), kind VARCHAR(20),
-               url TEXT, html TEXT, at TIMESTAMP NOT NULL)"""):
+               url TEXT, html TEXT, at TIMESTAMP NOT NULL)""",
+        # owner Dec 13 "lúc tiếng Anh lúc tiếng Việt": Booking names a room in the PAGE's language ("Deluxe King Studio" /
+        # "Studio Deluxe Có Giường Cỡ King") → both kept, the app always shows ONE: the English one when known
+        "ALTER TABLE bk_cal_rooms ADD COLUMN IF NOT EXISTS name_en VARCHAR(200)"):
         _xdb.session.execute(text(q))
     _xdb.session.commit()
     _BKCAL_READY = True
@@ -58,7 +61,7 @@ def _bkcal_props(_xdb):
         {'live': is_railway}).fetchall()]
     by = {p['hotel_id']: p for p in props}
     for h, r, n, s in _xdb.session.execute(text(
-            "SELECT hotel_id, room_id, name, seen_at FROM bk_cal_rooms ORDER BY hotel_id, pos, name")).fetchall():
+            "SELECT hotel_id, room_id, COALESCE(NULLIF(name_en, ''), name), seen_at FROM bk_cal_rooms ORDER BY hotel_id, pos, name")).fetchall():
         if h in by:
             by[h]['rooms'].append({'room_id': r, 'name': n})
             by[h]['read_at'] = max(by[h].get('read_at') or s, s)
@@ -128,7 +131,7 @@ def _bkcal_check(_xdb, d, today):
         return None, 'Chọn chỗ nghỉ Booking', ''
     if hid in _bkcal_hidden(_xdb):
         return None, 'Chỗ nghỉ này đã ẩn (đã đóng) — hiện lại trước nếu vẫn kinh doanh', ''
-    room = _xdb.session.execute(text("SELECT name FROM bk_cal_rooms WHERE hotel_id = :h AND room_id = :r"),
+    room = _xdb.session.execute(text("SELECT COALESCE(NULLIF(name_en, ''), name) FROM bk_cal_rooms WHERE hotel_id = :h AND room_id = :r"),
                                 {'h': hid, 'r': rid}).scalar()
     if not room:
         return None, 'Chưa biết loại phòng này — bấm "Đọc lịch Booking" trước', ''
@@ -179,6 +182,11 @@ def _bkcal_check(_xdb, d, today):
                         f'{round(far * 100)}%.')
     if open_ is False and to_sell:
         return None, 'Đóng phòng thì không đặt Phòng trống — chọn một trong hai', ''
+    # 1.77: Booking's "Ngày & giá" panel always has Mở or Đóng ticked and Lưu applies it to the WHOLE range → a price /
+    # Phòng trống keeps each day's Mở/Đóng only when the range is all open or all closed (the PC re-checks it)
+    if open_ is None and 'closed' in before['status'] and len(before['status']) > 1:
+        return None, ('Trong những ngày này có ngày đang Đóng và ngày đang mở — Booking sẽ đặt Mở/Đóng chung cho cả '
+                      'khoảng khi Lưu. Chọn riêng đoạn ngày đang Đóng và đoạn đang mở.'), ''
     return {'hotel_id': hid, 'room_id': rid, 'room_name': room, 'd_from': a, 'd_to': b, 'set_open': open_,
             'to_sell': to_sell, 'price': price, 'before': before}, None, warn
 
@@ -314,7 +322,8 @@ def ext_bkcal_jobs():
     if row:
         j = _bkcal_job_info(row)
         jobs = [{'job': j['id'], 'kind': j['kind'], 'hotel_id': j['hotel_id'], 'room_id': j['room_id'], 'room': j['room'],
-                 'from': j['from'], 'to': j['to'], 'open': j['open'], 'to_sell': j['to_sell'], 'price': j['price']}]
+                 'from': j['from'], 'to': j['to'], 'open': j['open'], 'to_sell': j['to_sell'], 'price': j['price'],
+                 'before': j['before']}]
     return jsonify({'success': True, 'jobs': jobs})
 
 
@@ -366,8 +375,10 @@ def _bkcal_status(s):
         return None
     if 'ban het' in f or 'sold out' in f:
         return 'soldout'
-    if 'dong' in f or 'close' in f:
+    if 'dong' in f or 'close' in f or 'khong dat duoc' in f or 'khong the dat' in f or 'not bookable' in f or 'unbookable' in f:
         return 'closed'
+    if 'gioi han' in f or 'restrict' in f:          # "Bị nhiều giới hạn" / "Restricted" = still bookable
+        return 'open'
     if 'dat duoc' in f or 'bookable' in f or f in ('mo', 'open'):
         return 'open'
     return None
@@ -407,13 +418,18 @@ def ext_bkcal_grid():
         return jsonify({'success': True, 'days': 0, 'hidden': True})      # a closed property: nothing kept
     now = _vn_now()
     n = 0
+    en = str(d.get('lang') or '').lower().startswith('en')
     for pos, rm in enumerate((d.get('rooms') or [])[:20]):
         rid, name = str(rm.get('room_id') or '').strip(), str(rm.get('name') or '').strip()[:200]
         if not rid.isdigit() or not name:
             continue
-        _xdb.session.execute(text("""INSERT INTO bk_cal_rooms (hotel_id, room_id, name, pos, seen_at) VALUES (:h, :r, :n, :p, :now)
-            ON CONFLICT (hotel_id, room_id) DO UPDATE SET name = EXCLUDED.name, pos = EXCLUDED.pos, seen_at = EXCLUDED.seen_at"""),
-                             {'h': hid, 'r': rid, 'n': name, 'p': pos, 'now': now})
+        # an English page fills name_en; any other page the (Vietnamese) name — never one over the other
+        _xdb.session.execute(text("""INSERT INTO bk_cal_rooms (hotel_id, room_id, name, name_en, pos, seen_at)
+            VALUES (:h, :r, :n, :ne, :p, :now)
+            ON CONFLICT (hotel_id, room_id) DO UPDATE SET pos = EXCLUDED.pos, seen_at = EXCLUDED.seen_at,
+              name = CASE WHEN :en THEN bk_cal_rooms.name ELSE EXCLUDED.name END,
+              name_en = CASE WHEN :en THEN EXCLUDED.name_en ELSE bk_cal_rooms.name_en END"""),
+                             {'h': hid, 'r': rid, 'n': name, 'ne': name if en else None, 'en': en, 'p': pos, 'now': now})
         for x in (rm.get('days') or [])[:400]:
             try:
                 day = datetime.strptime(str(x.get('d') or ''), '%Y-%m-%d').date()

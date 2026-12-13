@@ -531,29 +531,29 @@ _p23_so_rieng — 👩 Sổ riêng: Nộp & Chi for someone else's place, fully 
 - app_parts/p23_so_rieng.py:372 `sr_khoa_api`
 - app_parts/p23_so_rieng.py:408 `so_rieng_api` ← `/api/so-rieng` GET,POST — GET → each sổ riêng: link, PIN set?, devices, how many rows. POST {slug, action: 'link'} → a one-time link (7 
 
-## app_parts/p24_bk_cal.py (457 lines)
+## app_parts/p24_bk_cal.py (473 lines)
 _---------------------------------------------------------------------------------------------------------------------_
 - app_parts/p24_bk_cal.py:24 `_bkcal_ensure`
-- app_parts/p24_bk_cal.py:48 `_bkcal_hidden`
-- app_parts/p24_bk_cal.py:53 `_bkcal_props` — Booking properties + the room types the calendar page showed for each (read by the extension); closed ones
-- app_parts/p24_bk_cal.py:74 `_bkcal_days` — {room_id: {iso day: {status, to_sell, booked, price, prices, read_at}}} as last read from the Booking grid.
-- app_parts/p24_bk_cal.py:86 `_bkcal_fmt_vnd`
-- app_parts/p24_bk_cal.py:90 `_bkcal_range`
-- app_parts/p24_bk_cal.py:94 `_bkcal_changes`
-- app_parts/p24_bk_cal.py:105 `_bkcal_job_info` — r = id, kind, hotel_id, room_id, room_name, d_from, d_to, set_open, to_sell, price, status, note, created_at, 
-- app_parts/p24_bk_cal.py:119 `_bkcal_prop_name`
-- app_parts/p24_bk_cal.py:123 `_bkcal_check` — (clean job fields, error, warn) — warn = a 2nd confirmation is needed (big price jump / unknown current price)
-- app_parts/p24_bk_cal.py:187 `moi_bkcal` ← `/api/moi/bkcal` GET,POST — GET ?hotel_id=&from=&to= → {props, days (that property, as last read), jobs (latest 10)}.
-- app_parts/p24_bk_cal.py:247 `moi_bkcal_hide` ← `/api/moi/bkcal/hide` POST — {hotel_id, hide: true|false} — a closed property out of the sheet (and of the extension's calendar work), or b
-- app_parts/p24_bk_cal.py:266 `moi_bkcal_cancel` ← `/api/moi/bkcal/cancel` POST — {id} — a job the PC has not taken yet is withdrawn.
-- app_parts/p24_bk_cal.py:278 `ext_bkcal_jobs` ← `/api/ext/bkcal_jobs` POST — The extension asks for ONE waiting calendar job of its Booking account's properties (and takes it).
-- app_parts/p24_bk_cal.py:321 `_bkcal_tell`
-- app_parts/p24_bk_cal.py:335 `ext_bkcal_done` ← `/api/ext/bkcal_done` POST — {job, ok, why, clicked (Lưu was pressed), final, checked (days compared on the grid), seen} → status + one Zal
-- app_parts/p24_bk_cal.py:363 `_bkcal_status`
-- app_parts/p24_bk_cal.py:376 `_fold_vi`
-- app_parts/p24_bk_cal.py:382 `_bkcal_main_price` — The price of the base rate plan: 'Standard Rate' / 'Giá tiêu chuẩn', else the first one read.
-- app_parts/p24_bk_cal.py:394 `ext_bkcal_grid` ← `/api/ext/bkcal_grid` POST — {hotel_id, rooms: [{room_id, name, days: [{d, status, to_sell, booked, prices: {rate name: VND}}]}]} — what th
-- app_parts/p24_bk_cal.py:438 `ext_bkcal_snap` ← `/api/ext/bkcal_snap` POST — {hotel_id, kind ('grid' | 'panel' | 'fail'), url, html} — a trimmed copy of the calendar page (no scripts / st
+- app_parts/p24_bk_cal.py:51 `_bkcal_hidden`
+- app_parts/p24_bk_cal.py:56 `_bkcal_props` — Booking properties + the room types the calendar page showed for each (read by the extension); closed ones
+- app_parts/p24_bk_cal.py:77 `_bkcal_days` — {room_id: {iso day: {status, to_sell, booked, price, prices, read_at}}} as last read from the Booking grid.
+- app_parts/p24_bk_cal.py:89 `_bkcal_fmt_vnd`
+- app_parts/p24_bk_cal.py:93 `_bkcal_range`
+- app_parts/p24_bk_cal.py:97 `_bkcal_changes`
+- app_parts/p24_bk_cal.py:108 `_bkcal_job_info` — r = id, kind, hotel_id, room_id, room_name, d_from, d_to, set_open, to_sell, price, status, note, created_at, 
+- app_parts/p24_bk_cal.py:122 `_bkcal_prop_name`
+- app_parts/p24_bk_cal.py:126 `_bkcal_check` — (clean job fields, error, warn) — warn = a 2nd confirmation is needed (big price jump / unknown current price)
+- app_parts/p24_bk_cal.py:195 `moi_bkcal` ← `/api/moi/bkcal` GET,POST — GET ?hotel_id=&from=&to= → {props, days (that property, as last read), jobs (latest 10)}.
+- app_parts/p24_bk_cal.py:255 `moi_bkcal_hide` ← `/api/moi/bkcal/hide` POST — {hotel_id, hide: true|false} — a closed property out of the sheet (and of the extension's calendar work), or b
+- app_parts/p24_bk_cal.py:274 `moi_bkcal_cancel` ← `/api/moi/bkcal/cancel` POST — {id} — a job the PC has not taken yet is withdrawn.
+- app_parts/p24_bk_cal.py:286 `ext_bkcal_jobs` ← `/api/ext/bkcal_jobs` POST — The extension asks for ONE waiting calendar job of its Booking account's properties (and takes it).
+- app_parts/p24_bk_cal.py:330 `_bkcal_tell`
+- app_parts/p24_bk_cal.py:344 `ext_bkcal_done` ← `/api/ext/bkcal_done` POST — {job, ok, why, clicked (Lưu was pressed), final, checked (days compared on the grid), seen} → status + one Zal
+- app_parts/p24_bk_cal.py:372 `_bkcal_status`
+- app_parts/p24_bk_cal.py:387 `_fold_vi`
+- app_parts/p24_bk_cal.py:393 `_bkcal_main_price` — The price of the base rate plan: 'Standard Rate' / 'Giá tiêu chuẩn', else the first one read.
+- app_parts/p24_bk_cal.py:405 `ext_bkcal_grid` ← `/api/ext/bkcal_grid` POST — {hotel_id, rooms: [{room_id, name, days: [{d, status, to_sell, booked, prices: {rate name: VND}}]}]} — what th
+- app_parts/p24_bk_cal.py:454 `ext_bkcal_snap` ← `/api/ext/bkcal_snap` POST — {hotel_id, kind ('grid' | 'panel' | 'fail'), url, html} — a trimmed copy of the calendar page (no scripts / st
 
 ## core/__init__.py (3 lines)
 
@@ -842,10 +842,10 @@ _-------------------------------------------------------------------------------
 - chrome_extension/background.js: 357 `calCheck` · 381 `monthRange` · 387 `maiCheck` · 405 `maiListed` · 412 `monthCheck` · 434 `logoutLoop` · 449 `cookieReset`
 
 ## chrome_extension/bkcal.js
-- chrome_extension/bkcal.js: 34 `boxes` · 51 `columns` · 78 `roomHeads` · 95 `bar` · 104 `readGeo` · 156 `readTest` · 216 `readGrid` · 226 `waitGrid`
-- chrome_extension/bkcal.js: 242 `readAll` · 266 `snapshot` · 297 `saveBtn` · 300 `findPanel` · 313 `openPanel` · 323 `setVal` · 331 `press` · 342 `datesIn`
-- chrome_extension/bkcal.js: 359 `calRange` · 371 `dayCell` · 383 `showMonth` · 394 `pickDates` · 424 `sectionInput` · 444 `openRadios` · 455 `pickRadio` · 467 `pickRoom`
-- chrome_extension/bkcal.js: 496 `applyPanel` · 566 `compare` · 584 `banner` · 598 `calJob` · 665 `passive`
+- chrome_extension/bkcal.js: 42 `boxes` · 59 `columns` · 86 `roomHeads` · 107 `bar` · 116 `readGeo` · 168 `readTest` · 228 `readGrid` · 238 `waitGrid`
+- chrome_extension/bkcal.js: 254 `readAll` · 278 `snapshot` · 309 `saveBtn` · 312 `findPanel` · 325 `openPanel` · 335 `setVal` · 343 `press` · 354 `datesIn`
+- chrome_extension/bkcal.js: 373 `weekdaysIn` · 396 `weekdaysOf` · 411 `calRange` · 423 `dayCell` · 435 `showMonth` · 450 `pickDates` · 481 `sectionInput` · 501 `openRadios`
+- chrome_extension/bkcal.js: 512 `pickRadio` · 524 `pickRoom` · 556 `applyPanel` · 637 `keepStatus` · 650 `compare` · 668 `banner` · 682 `calJob` · 758 `passive`
 
 # Templates (inline JS functions)
 
