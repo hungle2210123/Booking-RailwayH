@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'docs' / 'CODEMAP.md'
 PY = [ROOT / 'app.py'] + sorted((ROOT / 'app_parts').glob('p*.py')) + sorted((ROOT / 'core').glob('*.py'))
 JS = sorted((ROOT / 'static' / 'js').glob('*.js')) + [ROOT / 'chrome_extension' / 'content.js',
-                                                      ROOT / 'chrome_extension' / 'background.js']
+                                                      ROOT / 'chrome_extension' / 'background.js',
+                                                      ROOT / 'chrome_extension' / 'bkcal.js']
 TEMPLATES = sorted((ROOT / 'templates').glob('*.html'))
 
 # window.X = function / X.y = (...) => / function name( / const name = (...) =>

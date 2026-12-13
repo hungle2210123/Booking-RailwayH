@@ -378,6 +378,35 @@ error / cancel and by a 15 s timer (after it a late guest picture is refused). V
 Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
 there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
+### 1.73 (owner Dec 13) — 🏷️ Giá & phòng Booking (price / Mở-Đóng / Phòng trống from the phone)
+- Owner: one tidy all-round button to change the price, open/close a room type and set "phòng trống" (rooms to sell) per
+  room type and days. Owner accepts the account risk of this NEW kind of write on Booking (one confirmed tap = one job, never
+  bulk, never scheduled). A wrong price costs money → guards + read-back + Zalo report.
+- Page: `static/js/bkcal.js` (`BkCal.button()` / `BkCal.open()`) — /moi day view (own card under "Lấy khách") and /may-tinh
+  (own card under "Lấy khách từ Booking"). Sheet: chỗ nghỉ (booking_properties) → loại phòng (read from the calendar) → days
+  (Hôm nay / Ngày mai / Cuối tuần / 7 ngày + from–to) → table "Đang là trên Booking" → Mở/Đóng · Phòng trống 0…n · Giá/đêm →
+  "trước → sau" → confirm with read-back; "↻ Đọc lại lịch" / "📖 Đọc lịch Booking" = a read-only job.
+- Server `app_parts/p24_bk_cal.py`: `bk_cal_jobs` (kind set/read), `bk_cal_rooms` + `bk_cal_days` (grid as last read),
+  `bk_cal_snaps` (12 newest trimmed copies of the real page). `/api/moi/bkcal` GET/POST (+ `/cancel` while waiting);
+  extension: `/api/ext/bkcal_jobs` (this profile's hotels, one at a time; taken > 12 min → again, 2nd time fail; waiting
+  > 6 h → fail, an old price order never runs by surprise), `/api/ext/bkcal_done` (→ `mail_notify` one Zalo line),
+  `/api/ext/bkcal_grid`, `/api/ext/bkcal_snap`. Guards: price 300.000–8.000.000 đ, ≤ 31 days, today … +1 year, Đóng + phòng
+  trống refused, a price > 30 % away from the read price (or unknown) needs `sure` (the sheet asks a 2nd time).
+- Extension `chrome_extension/bkcal.js` (content script before content.js) + background `calCheck` (hpCal, 9-min tab,
+  messages cal-job / cal-done). It opens `…/extranet_ng/manage/calendar/index.html?hotel_id=…` (2nd try: the page's own
+  "Lịch" link). READ = by screen position: date header columns ("CN 13"… + "tháng 12/2026"), room blocks
+  "<name> (Số ID phòng: …)", row labels Trạng thái phòng / Phòng để bán / Số phòng được đặt thực tế / rate plans (VND).
+  WRITE = the "Ngày & giá" panel (opened from the right rail): date picker (`data-date` / aria-label cells, month arrows;
+  typed text as last try), "Thứ 2 – Chủ Nhật", room select (never "Tất cả các phòng" for Mở/Đóng), first Mở/Đóng radio pair,
+  the "Phòng trống" / "Giá" input under that room's "ID phòng: …". Every field is checked again before Lưu; anything missing
+  → stop WITHOUT Lưu + snapshot 'fail'. After Lưu: reload → grid read again → compare (status / to_sell / any rate = price).
+  The price typed is the panel's "Giá" (base = Standard Rate); Booking derives the other rate plans itself.
+- NOT yet seen on the real page (Claude cannot sign in to Booking): the selectors were written from the owner's screenshot
+  and tested on `tools/bk-lich/mock/lich.html` (launch.json "shot-mock" → http://127.0.0.1:8769/tools/bk-lich/mock/lich.html;
+  `window.__hpCal.readGrid()` / `applyPanel(job, names, beforeSave)` in the console). When the owner opens the calendar on the
+  PC the extension saves copies (`bk_cal_snaps` kind grid / panel / fail, with `data-hp-r` = screen boxes) → fix the rules
+  from there: `SELECT id, kind, at, length(html) FROM bk_cal_snaps ORDER BY id DESC`.
+
 ### 1.69 (owner Dec 6) — the sign-out data clear keeps the hotel web's own data
 The web is PIN-locked since Dec 5 (p20): each browser keeps a device cookie `hp_key`. `cookieReset` (1.54, clears ALL
 website data of the profile after a Booking sign-out loop) now passes `excludeOrigins: [server origin]`, so that Chrome

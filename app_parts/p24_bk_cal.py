@@ -1,0 +1,416 @@
+# ---------------------------------------------------------------------------------------------------------------------
+# 🏷️ Giá & phòng Booking (owner Dec 13 2026: "một nút gọn, đa năng: đổi giá, mở/đóng phòng, chọn loại phòng, phòng trống
+# còn mấy … cho từng căn"). The owner picks a Booking property + room type + days on /moi or /may-tinh and what to change
+# (Mở/Đóng, Phòng trống = rooms left to sell, Giá/đêm) → ONE job per confirmed tap in bk_cal_jobs → the home PC's Chrome
+# extension (chrome_extension/bkcal.js) opens that property's "Lịch" page in the owner's own signed-in Booking, fills the
+# "Ngày & giá" panel, presses Lưu, reloads and READS THE GRID BACK → /api/ext/bkcal_done → one Zalo line.
+# Never bulk, never scheduled: one tap = one job. Sanity guards here: price 300.000 – 8.000.000 đ, at most 31 days, from
+# today to one year ahead; a price 30 % away from what the grid showed (or an unknown current price) needs `sure`.
+# The extension also reads the grid whenever the calendar page is open (bk_cal_rooms / bk_cal_days = what the sheet shows
+# as "đang là"), and keeps trimmed HTML snapshots (bk_cal_snaps) so the page-reading rules can be fixed from real pages.
+# ---------------------------------------------------------------------------------------------------------------------
+_BKCAL_READY = False
+BKCAL_PRICE_MIN, BKCAL_PRICE_MAX = 300_000, 8_000_000
+BKCAL_MAX_DAYS, BKCAL_AHEAD_DAYS, BKCAL_JUMP = 31, 365, 0.30
+BKCAL_SNAP_KEEP, BKCAL_SNAP_MAX = 12, 900_000
+
+
+def _bkcal_ensure(_xdb):
+    global _BKCAL_READY
+    if _BKCAL_READY:
+        return
+    _ensure_property_column()          # booking_properties
+    for q in (
+        """CREATE TABLE IF NOT EXISTS bk_cal_rooms (hotel_id VARCHAR(20) NOT NULL, room_id VARCHAR(20) NOT NULL,
+               name VARCHAR(200) NOT NULL, pos INTEGER NOT NULL DEFAULT 0, seen_at TIMESTAMP NOT NULL,
+               PRIMARY KEY (hotel_id, room_id))""",
+        """CREATE TABLE IF NOT EXISTS bk_cal_days (hotel_id VARCHAR(20) NOT NULL, room_id VARCHAR(20) NOT NULL, day DATE NOT NULL,
+               status VARCHAR(10), to_sell INTEGER, booked INTEGER, price INTEGER, prices JSONB, read_at TIMESTAMP NOT NULL,
+               PRIMARY KEY (hotel_id, room_id, day))""",
+        """CREATE TABLE IF NOT EXISTS bk_cal_jobs (id SERIAL PRIMARY KEY, kind VARCHAR(10) NOT NULL DEFAULT 'set',
+               hotel_id VARCHAR(20) NOT NULL, room_id VARCHAR(20), room_name VARCHAR(200), d_from DATE, d_to DATE,
+               set_open BOOLEAN, to_sell INTEGER, price INTEGER, before JSONB, status VARCHAR(10) NOT NULL DEFAULT 'wait',
+               note TEXT, tries INTEGER NOT NULL DEFAULT 0, pid VARCHAR(40), created_at TIMESTAMP NOT NULL,
+               taken_at TIMESTAMP, done_at TIMESTAMP, result JSONB)""",
+        """CREATE TABLE IF NOT EXISTS bk_cal_snaps (id SERIAL PRIMARY KEY, hotel_id VARCHAR(20), kind VARCHAR(20),
+               url TEXT, html TEXT, at TIMESTAMP NOT NULL)"""):
+        _xdb.session.execute(text(q))
+    _xdb.session.commit()
+    _BKCAL_READY = True
+
+
+def _bkcal_props(_xdb):
+    """Booking properties + the room types the calendar page showed for each (read by the extension)."""
+    props = [{'hotel_id': h, 'name': n, 'rooms': []} for h, n in _xdb.session.execute(text(
+        "SELECT hotel_id, name FROM booking_properties WHERE hotel_id NOT LIKE '9990%' OR NOT :live ORDER BY name"),
+        {'live': is_railway}).fetchall()]
+    by = {p['hotel_id']: p for p in props}
+    for h, r, n, s in _xdb.session.execute(text(
+            "SELECT hotel_id, room_id, name, seen_at FROM bk_cal_rooms ORDER BY hotel_id, pos, name")).fetchall():
+        if h in by:
+            by[h]['rooms'].append({'room_id': r, 'name': n})
+            by[h]['read_at'] = max(by[h].get('read_at') or s, s)
+    for p in props:
+        p['read_at'] = p['read_at'].strftime('%H:%M %d/%m') if p.get('read_at') else ''
+    props.sort(key=lambda p: (not p['rooms'], p['name']))       # properties already read first
+    return props
+
+
+def _bkcal_days(_xdb, hotel_id, d_from, d_to, room_id=None):
+    """{room_id: {iso day: {status, to_sell, booked, price, prices, read_at}}} as last read from the Booking grid."""
+    rows = _xdb.session.execute(text("""SELECT room_id, day, status, to_sell, booked, price, prices, read_at FROM bk_cal_days
+        WHERE hotel_id = :h AND day BETWEEN :a AND :b AND (:r IS NULL OR room_id = :r) ORDER BY day"""),
+        {'h': hotel_id, 'a': d_from, 'b': d_to, 'r': room_id}).fetchall()
+    out = {}
+    for r in rows:
+        out.setdefault(r[0], {})[r[1].isoformat()] = {'status': r[2], 'to_sell': r[3], 'booked': r[4], 'price': r[5],
+                                                      'prices': r[6] or {}, 'read_at': r[7].strftime('%H:%M %d/%m')}
+    return out
+
+
+def _bkcal_fmt_vnd(v):
+    return f"{int(v):,}".replace(',', '.') + 'đ'
+
+
+def _bkcal_range(a, b):
+    return a.strftime('%d/%m') if a == b else f"{a.strftime('%d/%m')}–{b.strftime('%d/%m')}"
+
+
+def _bkcal_changes(open_, to_sell, price):
+    ch = []
+    if open_ is not None:
+        ch.append('Mở bán' if open_ else 'Đóng phòng')
+    if to_sell is not None:
+        ch.append(f'phòng trống {to_sell}')
+    if price is not None:
+        ch.append(f'giá {_bkcal_fmt_vnd(price)}/đêm')
+    return ', '.join(ch)
+
+
+def _bkcal_job_info(r):
+    """r = id, kind, hotel_id, room_id, room_name, d_from, d_to, set_open, to_sell, price, status, note, created_at, done_at, before, result"""
+    return {'id': r[0], 'kind': r[1], 'hotel_id': r[2], 'room_id': r[3] or '', 'room': r[4] or '',
+            'from': r[5].isoformat() if r[5] else '', 'to': r[6].isoformat() if r[6] else '',
+            'range': _bkcal_range(r[5], r[6]) if r[5] and r[6] else '',
+            'open': r[7], 'to_sell': r[8], 'price': r[9], 'changes': _bkcal_changes(r[7], r[8], r[9]),
+            'status': r[10], 'note': r[11] or '', 'at': r[12].strftime('%H:%M %d/%m'),
+            'done': r[13].strftime('%H:%M %d/%m') if r[13] else '', 'before': r[14] or {}, 'result': r[15] or {}}
+
+
+_BKCAL_JOB_COLS = ("id, kind, hotel_id, room_id, room_name, d_from, d_to, set_open, to_sell, price, status, note, "
+                   "created_at, done_at, before, result")
+
+
+def _bkcal_prop_name(_xdb, hotel_id):
+    return _xdb.session.execute(text("SELECT name FROM booking_properties WHERE hotel_id = :h"), {'h': hotel_id}).scalar() or hotel_id
+
+
+def _bkcal_check(_xdb, d, today):
+    """(clean job fields, error, warn) — warn = a 2nd confirmation is needed (big price jump / unknown current price)."""
+    hid = str(d.get('hotel_id') or '').strip()
+    rid = str(d.get('room_id') or '').strip()
+    if not hid.isdigit():
+        return None, 'Chọn chỗ nghỉ Booking', ''
+    room = _xdb.session.execute(text("SELECT name FROM bk_cal_rooms WHERE hotel_id = :h AND room_id = :r"),
+                                {'h': hid, 'r': rid}).scalar()
+    if not room:
+        return None, 'Chưa biết loại phòng này — bấm "Đọc lịch Booking" trước', ''
+    try:
+        a = datetime.strptime(str(d.get('from') or ''), '%Y-%m-%d').date()
+        b = datetime.strptime(str(d.get('to') or d.get('from') or ''), '%Y-%m-%d').date()
+    except ValueError:
+        return None, 'Chọn ngày', ''
+    if a < today:
+        return None, 'Không sửa được ngày đã qua', ''
+    if b < a:
+        return None, 'Ngày cuối phải sau ngày đầu', ''
+    if (b - a).days + 1 > BKCAL_MAX_DAYS:
+        return None, f'Tối đa {BKCAL_MAX_DAYS} ngày một lần', ''
+    if b > today + timedelta(days=BKCAL_AHEAD_DAYS):
+        return None, 'Chỉ sửa được trong vòng 1 năm tới', ''
+    open_ = d.get('open')
+    open_ = None if open_ in (None, '') else bool(open_)
+    to_sell = d.get('to_sell')
+    price = d.get('price')
+    try:
+        to_sell = None if to_sell in (None, '') else int(to_sell)
+        price = None if price in (None, '') else int(re.sub(r'[^\d]', '', str(price)) or 0)
+    except (TypeError, ValueError):
+        return None, 'Số không hợp lệ', ''
+    if to_sell is not None and not 0 <= to_sell <= 10:
+        return None, 'Phòng trống phải từ 0 đến 10', ''
+    if price is not None and not BKCAL_PRICE_MIN <= price <= BKCAL_PRICE_MAX:
+        return None, (f'Giá {_bkcal_fmt_vnd(price)} không hợp lý — phải từ {_bkcal_fmt_vnd(BKCAL_PRICE_MIN)} '
+                      f'đến {_bkcal_fmt_vnd(BKCAL_PRICE_MAX)} một đêm'), ''
+    if open_ is None and to_sell is None and price is None:
+        return None, 'Chưa chọn thay đổi nào (Mở/Đóng, Phòng trống hoặc Giá)', ''
+    cur = (_bkcal_days(_xdb, hid, a, b, rid).get(rid) or {})
+    prices = [v['price'] for v in cur.values() if v.get('price')]
+    before = {'days': len(cur), 'of': (b - a).days + 1,
+              'price_min': min(prices) if prices else None, 'price_max': max(prices) if prices else None,
+              'to_sell': sorted({v['to_sell'] for v in cur.values() if v.get('to_sell') is not None}),
+              'status': sorted({v['status'] for v in cur.values() if v.get('status')})}
+    warn = ''
+    if price is not None:
+        if not prices:
+            warn = 'Chưa biết giá hiện tại của những ngày này trên Booking.'
+        else:
+            far = max(abs(price - p) / p for p in prices)
+            if far > BKCAL_JUMP:
+                warn = (f'Giá mới {_bkcal_fmt_vnd(price)} khác giá hiện tại ({_bkcal_fmt_vnd(min(prices))}'
+                        f"{' – ' + _bkcal_fmt_vnd(max(prices)) if max(prices) != min(prices) else ''}) "
+                        f'{round(far * 100)}%.')
+    if open_ is False and to_sell:
+        return None, 'Đóng phòng thì không đặt Phòng trống — chọn một trong hai', ''
+    return {'hotel_id': hid, 'room_id': rid, 'room_name': room, 'd_from': a, 'd_to': b, 'set_open': open_,
+            'to_sell': to_sell, 'price': price, 'before': before}, None, warn
+
+
+@app.route('/api/moi/bkcal', methods=['GET', 'POST'])
+def moi_bkcal():
+    """GET ?hotel_id=&from=&to= → {props, days (that property, as last read), jobs (latest 10)}.
+    POST {hotel_id, room_id, from, to, open?, to_sell?, price?, sure?} → one job for the PC (confirm on the phone first);
+    POST {hotel_id, read: true} → the PC only opens the calendar and reads it (fresh "đang là" values)."""
+    from core.models import db as _xdb
+    _bkcal_ensure(_xdb)
+    today = _vn_now().date()
+    if request.method == 'GET':
+        hid = str(request.args.get('hotel_id') or '').strip()
+        try:
+            a = datetime.strptime(request.args.get('from') or '', '%Y-%m-%d').date()
+        except ValueError:
+            a = today
+        try:
+            b = datetime.strptime(request.args.get('to') or '', '%Y-%m-%d').date()
+        except ValueError:
+            b = a + timedelta(days=30)
+        b = min(max(a, b), a + timedelta(days=62))
+        jobs = [_bkcal_job_info(r) for r in _xdb.session.execute(text(
+            f"SELECT {_BKCAL_JOB_COLS} FROM bk_cal_jobs WHERE created_at > :old ORDER BY id DESC LIMIT 10"),
+            {'old': _vn_now() - timedelta(days=7)}).fetchall()]
+        return jsonify({'success': True, 'today': today.isoformat(), 'props': _bkcal_props(_xdb),
+                        'days': _bkcal_days(_xdb, hid, a, b) if hid.isdigit() else {}, 'jobs': jobs,
+                        'limits': {'min': BKCAL_PRICE_MIN, 'max': BKCAL_PRICE_MAX, 'days': BKCAL_MAX_DAYS}})
+    d = request.get_json(silent=True) or {}
+    now = _vn_now()
+    if d.get('read'):
+        hid = str(d.get('hotel_id') or '').strip()
+        if not hid.isdigit():
+            return jsonify({'success': False, 'error': 'Chọn chỗ nghỉ Booking'})
+        old = _xdb.session.execute(text("SELECT id FROM bk_cal_jobs WHERE kind = 'read' AND hotel_id = :h AND status IN ('wait', 'taken')"),
+                                   {'h': hid}).scalar()
+        if not old:
+            old = _xdb.session.execute(text("INSERT INTO bk_cal_jobs (kind, hotel_id, created_at) VALUES ('read', :h, :now) RETURNING id"),
+                                       {'h': hid, 'now': now}).scalar()
+            _xdb.session.commit()
+        return jsonify({'success': True, 'job': old})
+    job, err, warn = _bkcal_check(_xdb, d, today)
+    if err:
+        return jsonify({'success': False, 'error': err})
+    if warn and not d.get('sure'):
+        return jsonify({'success': False, 'need_sure': True, 'error': warn + ' Chắc chắn gửi giá này?'})
+    # the same order tapped twice (double tap / slow network) → the job already waiting
+    same = _xdb.session.execute(text("""SELECT id FROM bk_cal_jobs WHERE kind = 'set' AND status IN ('wait', 'taken')
+        AND hotel_id = :hotel_id AND room_id = :room_id AND d_from = :d_from AND d_to = :d_to
+        AND set_open IS NOT DISTINCT FROM :set_open AND to_sell IS NOT DISTINCT FROM :to_sell
+        AND price IS NOT DISTINCT FROM :price"""), {k: v for k, v in job.items() if k != 'before' and k != 'room_name'}).scalar()
+    if same:
+        return jsonify({'success': True, 'job': same, 'queued': True})
+    i = _xdb.session.execute(text("""INSERT INTO bk_cal_jobs (kind, hotel_id, room_id, room_name, d_from, d_to, set_open,
+            to_sell, price, before, created_at) VALUES ('set', :hotel_id, :room_id, :room_name, :d_from, :d_to, :set_open,
+            :to_sell, :price, CAST(:before AS JSONB), :now) RETURNING id"""),
+                             {**job, 'before': json.dumps(job['before']), 'now': now}).scalar()
+    _xdb.session.commit()
+    return jsonify({'success': True, 'job': i})
+
+
+@app.route('/api/moi/bkcal/cancel', methods=['POST'])
+def moi_bkcal_cancel():
+    """{id} — a job the PC has not taken yet is withdrawn."""
+    from core.models import db as _xdb
+    _bkcal_ensure(_xdb)
+    jid = int((request.get_json(silent=True) or {}).get('id') or 0)
+    n = _xdb.session.execute(text("UPDATE bk_cal_jobs SET status = 'cancel', done_at = :now WHERE id = :i AND status = 'wait'"),
+                             {'i': jid, 'now': _vn_now()}).rowcount
+    _xdb.session.commit()
+    return jsonify({'success': bool(n), 'error': '' if n else 'Máy tính đã nhận lệnh này rồi'})
+
+
+@app.route('/api/ext/bkcal_jobs', methods=['POST'])
+def ext_bkcal_jobs():
+    """The extension asks for ONE waiting calendar job of its Booking account's properties (and takes it)."""
+    err = _ext_auth_error()
+    if err:
+        return err
+    from core.models import db as _xdb
+    _bkcal_ensure(_xdb)
+    d = request.get_json(silent=True) or {}
+    hotels = [str(h) for h in (d.get('hotels') or []) if str(h).isdigit()]
+    pid = re.sub(r'[^\w-]', '', str(d.get('pid') or ''))[:40]
+    now = _vn_now()
+    # taken but never reported (tab closed, PC asleep …) → offered again; the 2nd time → failed + Zalo. A job whose Lưu
+    # was pressed reports itself (bkcal_done clicked) and is never repeated.
+    stale = _xdb.session.execute(text("""UPDATE bk_cal_jobs SET status = CASE WHEN tries >= 2 THEN 'fail' ELSE 'wait' END,
+            note = CASE WHEN tries >= 2 THEN 'máy tính không mở được lịch Booking (2 lần)' ELSE note END,
+            done_at = CASE WHEN tries >= 2 THEN :now ELSE done_at END
+        WHERE status = 'taken' AND taken_at < :old RETURNING id, status, kind"""),
+        {'now': now, 'old': now - timedelta(minutes=12)}).fetchall()
+    # never picked up within 6 h (PC off) → dropped: an old price order must not run tomorrow by surprise
+    late = _xdb.session.execute(text("""UPDATE bk_cal_jobs SET status = 'fail', note = 'máy tính không nhận lệnh trong 6 giờ — gửi lại nếu vẫn cần',
+            done_at = :now WHERE status = 'wait' AND created_at < :young RETURNING id, kind"""),
+        {'now': now, 'young': now - timedelta(hours=6)}).fetchall()
+    _xdb.session.commit()
+    for f in [x for x in stale if x[1] == 'fail' and x[2] == 'set'] + [x for x in late if x[1] == 'set']:
+        _bkcal_tell(_xdb, f[0], False, 'máy tính không làm được (máy tắt / Booking không mở) — Booking chưa đổi gì')
+    row = None
+    if hotels:
+        row = _xdb.session.execute(text(f"""SELECT {_BKCAL_JOB_COLS} FROM bk_cal_jobs WHERE status = 'wait' AND hotel_id = ANY(:h)
+                AND (hotel_id NOT LIKE '9990%' OR NOT :live) ORDER BY id LIMIT 1"""),
+                {'h': hotels, 'live': is_railway}).fetchone()
+    if row and d.get('take', True):
+        _xdb.session.execute(text("UPDATE bk_cal_jobs SET status = 'taken', taken_at = :now, tries = tries + 1, pid = :p WHERE id = :i"),
+                             {'now': now, 'p': pid, 'i': row[0]})
+        _xdb.session.commit()
+    jobs = []
+    if row:
+        j = _bkcal_job_info(row)
+        jobs = [{'job': j['id'], 'kind': j['kind'], 'hotel_id': j['hotel_id'], 'room_id': j['room_id'], 'room': j['room'],
+                 'from': j['from'], 'to': j['to'], 'open': j['open'], 'to_sell': j['to_sell'], 'price': j['price']}]
+    return jsonify({'success': True, 'jobs': jobs})
+
+
+def _bkcal_tell(_xdb, jid, ok, why='', checked=None):
+    r = _xdb.session.execute(text(f"SELECT {_BKCAL_JOB_COLS} FROM bk_cal_jobs WHERE id = :i"), {'i': jid}).fetchone()
+    if not r or r[1] != 'set':
+        return
+    j = _bkcal_job_info(r)
+    where = f"{_bkcal_prop_name(_xdb, j['hotel_id'])} · {j['room']} · {j['range']}"
+    if ok:
+        mail_notify(_xdb, f"🏷️ ✅ Đã đổi trên Booking: {where}: {j['changes']}"
+                          + (' — đã đọc lại lịch, khớp.' if checked else ' — đã Lưu (chưa đọc lại được lịch, mở Booking xem giúp).'))
+    else:
+        mail_notify(_xdb, f"🏷️ ⚠️ Chưa đổi được trên Booking: {where} ({j['changes']}) — {why or 'lỗi không rõ'}")
+
+
+@app.route('/api/ext/bkcal_done', methods=['POST'])
+def ext_bkcal_done():
+    """{job, ok, why, clicked (Lưu was pressed), final, checked (days compared on the grid), seen} → status + one Zalo line."""
+    err = _ext_auth_error()
+    if err:
+        return err
+    from core.models import db as _xdb
+    _bkcal_ensure(_xdb)
+    d = request.get_json(silent=True) or {}
+    jid = int(d.get('job') or 0)
+    r = _xdb.session.execute(text("SELECT status, tries, kind FROM bk_cal_jobs WHERE id = :i"), {'i': jid}).fetchone()
+    if not r:
+        return jsonify({'success': False, 'error': 'no job'}), 404
+    if r[0] in ('done', 'fail', 'cancel'):
+        return jsonify({'success': True, 'status': r[0]})
+    ok, why = bool(d.get('ok')), str(d.get('why') or '').strip()[:300]
+    checked = int(d.get('checked') or 0)
+    # not done and Lưu never pressed → offered again by the 12-minute rule; pressed / final / 2nd try → never again
+    st = 'done' if ok else ('fail' if d.get('clicked') or d.get('final') or (r[1] or 0) >= 2 else 'wait')
+    res = {'checked': checked, 'clicked': bool(d.get('clicked')), 'seen': d.get('seen') if isinstance(d.get('seen'), dict) else {}}
+    _xdb.session.execute(text("""UPDATE bk_cal_jobs SET status = :s, note = :n, done_at = :now, result = CAST(:r AS JSONB),
+                                 taken_at = CASE WHEN :s = 'wait' THEN NULL ELSE taken_at END WHERE id = :i"""),
+                         {'s': st, 'n': why, 'now': _vn_now(), 'r': json.dumps(res)[:20000], 'i': jid})
+    _xdb.session.commit()
+    if st in ('done', 'fail'):
+        _bkcal_tell(_xdb, jid, st == 'done', why, checked)
+    return jsonify({'success': True, 'status': st})
+
+
+def _bkcal_status(s):
+    f = _fold_vi(s) if s else ''
+    if not f:
+        return None
+    if 'ban het' in f or 'sold out' in f:
+        return 'soldout'
+    if 'dong' in f or 'close' in f:
+        return 'closed'
+    if 'dat duoc' in f or 'bookable' in f or f in ('mo', 'open'):
+        return 'open'
+    return None
+
+
+def _fold_vi(s):
+    import unicodedata
+    s = unicodedata.normalize('NFD', str(s or '')).replace('đ', 'd').replace('Đ', 'D')
+    return re.sub(r'\s+', ' ', ''.join(c for c in s if unicodedata.category(c) != 'Mn')).lower().strip()
+
+
+def _bkcal_main_price(prices):
+    """The price of the base rate plan: 'Standard Rate' / 'Giá tiêu chuẩn', else the first one read."""
+    if not isinstance(prices, dict) or not prices:
+        return None
+    for k, v in prices.items():
+        if re.search(r'standard|tieu chuan', _fold_vi(k)) and v:
+            return int(v)
+    v = next(iter(prices.values()))
+    return int(v) if v else None
+
+
+@app.route('/api/ext/bkcal_grid', methods=['POST'])
+def ext_bkcal_grid():
+    """{hotel_id, rooms: [{room_id, name, days: [{d, status, to_sell, booked, prices: {rate name: VND}}]}]} — what the
+    calendar page shows (read by the extension whenever that page is open) → bk_cal_rooms / bk_cal_days."""
+    err = _ext_auth_error()
+    if err:
+        return err
+    from core.models import db as _xdb
+    _bkcal_ensure(_xdb)
+    d = request.get_json(silent=True) or {}
+    hid = str(d.get('hotel_id') or '').strip()
+    if not hid.isdigit():
+        return jsonify({'success': False, 'error': 'hotel_id'}), 400
+    now = _vn_now()
+    n = 0
+    for pos, rm in enumerate((d.get('rooms') or [])[:20]):
+        rid, name = str(rm.get('room_id') or '').strip(), str(rm.get('name') or '').strip()[:200]
+        if not rid.isdigit() or not name:
+            continue
+        _xdb.session.execute(text("""INSERT INTO bk_cal_rooms (hotel_id, room_id, name, pos, seen_at) VALUES (:h, :r, :n, :p, :now)
+            ON CONFLICT (hotel_id, room_id) DO UPDATE SET name = EXCLUDED.name, pos = EXCLUDED.pos, seen_at = EXCLUDED.seen_at"""),
+                             {'h': hid, 'r': rid, 'n': name, 'p': pos, 'now': now})
+        for x in (rm.get('days') or [])[:400]:
+            try:
+                day = datetime.strptime(str(x.get('d') or ''), '%Y-%m-%d').date()
+            except ValueError:
+                continue
+            prices = {str(k)[:80]: int(v) for k, v in (x.get('prices') or {}).items()
+                      if str(v).isdigit() and 0 < int(v) < 1_000_000_000} if isinstance(x.get('prices'), dict) else {}
+            num = lambda v: int(v) if str(v).lstrip('-').isdigit() and 0 <= int(v) < 1000 else None
+            _xdb.session.execute(text("""INSERT INTO bk_cal_days (hotel_id, room_id, day, status, to_sell, booked, price, prices, read_at)
+                VALUES (:h, :r, :d, :s, :t, :b, :p, CAST(:ps AS JSONB), :now)
+                ON CONFLICT (hotel_id, room_id, day) DO UPDATE SET status = EXCLUDED.status, to_sell = EXCLUDED.to_sell,
+                    booked = EXCLUDED.booked, price = EXCLUDED.price, prices = EXCLUDED.prices, read_at = EXCLUDED.read_at"""),
+                                 {'h': hid, 'r': rid, 'd': day, 's': _bkcal_status(x.get('status')) or None,
+                                  't': num(x.get('to_sell')), 'b': num(x.get('booked')), 'p': _bkcal_main_price(prices),
+                                  'ps': json.dumps(prices), 'now': now})
+            n += 1
+    _xdb.session.commit()
+    return jsonify({'success': True, 'days': n})
+
+
+@app.route('/api/ext/bkcal_snap', methods=['POST'])
+def ext_bkcal_snap():
+    """{hotel_id, kind ('grid' | 'panel' | 'fail'), url, html} — a trimmed copy of the calendar page (no scripts / styles /
+    pictures, session ids removed) so the page-reading rules can be fixed from the real page. The newest 12 are kept."""
+    err = _ext_auth_error()
+    if err:
+        return err
+    from core.models import db as _xdb
+    _bkcal_ensure(_xdb)
+    d = request.get_json(silent=True) or {}
+    html = str(d.get('html') or '')[:BKCAL_SNAP_MAX]
+    if not html:
+        return jsonify({'success': False}), 400
+    url = re.sub(r'([?&]ses=)[^&]*', r'\1…', str(d.get('url') or ''))[:500]
+    _xdb.session.execute(text("INSERT INTO bk_cal_snaps (hotel_id, kind, url, html, at) VALUES (:h, :k, :u, :x, :now)"),
+                         {'h': str(d.get('hotel_id') or '')[:20], 'k': str(d.get('kind') or 'grid')[:20], 'u': url,
+                          'x': html, 'now': _vn_now()})
+    _xdb.session.execute(text("DELETE FROM bk_cal_snaps WHERE id NOT IN (SELECT id FROM bk_cal_snaps ORDER BY id DESC LIMIT :k)"),
+                         {'k': BKCAL_SNAP_KEEP})
+    _xdb.session.commit()
+    return jsonify({'success': True})

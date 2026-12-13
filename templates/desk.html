@@ -248,6 +248,7 @@ button.info.on{border-color:#0E1525;background:#fff}
 <script src="{{ asset('js/photo_import.js') }}"></script>
 <script src="{{ asset('js/redo.js') }}"></script>
 <script src="{{ asset('js/mai.js') }}"></script>
+<script src="{{ asset('js/bkcal.js') }}"></script>
 <script src="{{ asset('js/proxy_tool.js') }}"></script>
 <script>
 (function () {
@@ -778,6 +779,7 @@ button.info.on{border-color:#0E1525;background:#fff}
           <span class="pill" style="background:#F1F5F9;color:#334155">${wd(d)} ${dm(d)} · ${rel(d).toLowerCase()}</span></div></div>${apts}</section>
         <div class="r">
           <section class="card"><div class="ch"><h3>Lấy khách từ Booking</h3></div>${Mai.html('padding:10px 14px 14px')}</section>
+          ${window.BkCal ? `<section class="card"><div class="ch"><h3>Giá & phòng Booking</h3></div><div style="padding:10px 14px 14px">${BkCal.button()}</div></section>` : ''}
           <section class="card"><div class="ch"><h3>Việc cần nhắc · ${rems.length}</h3><span class="muted" style="font-size:12.5px">báo cả trên Lịch iPhone</span></div><div style="padding:6px 10px 10px">
             ${rems.map((r) => { const b = byId[r.booking_id]; return `<div class="remrow"><b class="num" style="width:64px;font-size:13.5px;color:${overdue(r) ? '#B91C1C' : '#0E1525'}">${remLabel(r.at)}</b>
               <button class="nameb" style="flex:1" onclick="${b ? `D.open('${esc(b.id)}')` : ''}"><div style="font-size:13.5px;font-weight:700">${esc(r.note)}</div><div class="gs">${b ? esc(b.name) + ' · ' + esc(where(b)) : 'khách không còn trong danh sách'}</div></button>

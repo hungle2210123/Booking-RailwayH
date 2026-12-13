@@ -1,0 +1,474 @@
+// 🏷️ Giá & phòng Booking (1.73, owner Dec 13 2026) — runs on admin.booking.com pages, next to content.js.
+// 1) READ (whenever Booking's "Lịch" calendar page is open, by the owner or by a job): the grid — per room type
+//    (Số ID phòng) and day: Trạng thái phòng, Phòng để bán, Số phòng được đặt thực tế, the VND price of each rate plan —
+//    → /api/ext/bkcal_grid (what the phone sheet shows as "đang là"). The grid is read by POSITION of the texts on the
+//    screen (date header columns × row labels), not by Booking's class names, so a restyle does not break it.
+//    A trimmed copy of the page (no scripts/styles/pictures, session id removed) → /api/ext/bkcal_snap now and then, and
+//    always when a job fails, so the reading rules can be fixed from the real page.
+// 2) WRITE — only a job the owner confirmed on /moi or /may-tinh (one tap = one job, never bulk, never scheduled):
+//    the right-hand "Ngày & giá" panel: dates, room, Mở/Đóng, Phòng trống, Giá → every field is READ BACK before "Lưu";
+//    anything not found / not matching → stop WITHOUT pressing Lưu (Booking unchanged). After Lưu the page is reloaded and
+//    the grid read again to compare → /api/ext/bkcal_done → one Zalo line. Never Booking APIs: the page's own UI only.
+(function () {
+  if (window.__hpCal) return;
+  const EXT = typeof chrome !== 'undefined' && !!chrome.runtime?.id;
+  const fold = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .toLowerCase().replace(/\s+/g, ' ').trim();
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const ours = (el) => !!(el.closest && el.closest('#hotel-pro-ext, #hp-cal-banner'));
+  const own = (el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join(' ').replace(/\s+/g, ' ').trim();
+  const shown = (el) => {
+    if (!el || !el.getClientRects().length) return false;
+    const s = getComputedStyle(el);
+    return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity !== 0;
+  };
+  const pad = (n) => String(n).padStart(2, '0');
+  const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+  const isCal = () => /calendar/i.test(location.pathname);
+  const hotelId = () => new URL(location.href).searchParams.get('hotel_id') || '';
+  const api = (path, body) => EXT ? chrome.runtime.sendMessage({ type: 'api', path, body }) : Promise.resolve({ success: false });
+  const digits = (s) => String(s || '').replace(/[^\d]/g, '');
+
+  // ── reading the grid ──────────────────────────────────────────────────────────────────────────────────────────
+  // small text boxes of the page: elements with little inside (a cell, a label, a pill), with their screen box
+  function boxes() {
+    const out = [];
+    for (const el of document.body.querySelectorAll('*')) {
+      if (el.childElementCount > 4 || /^(SCRIPT|STYLE|NOSCRIPT|SVG|PATH|OPTION|SELECT|TEMPLATE)$/i.test(el.tagName) || ours(el)) continue;
+      const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!t || t.length > 140) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      out.push({ el, t, f: fold(t), r, x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    }
+    return out;
+  }
+  const WD = /^(cn|t ?[2-7]|th ?[2-7]|thu ?[2-7]|chu nhat|mon|tue|wed|thu|fri|sat|sun)\.? ?(\d{1,2})$/;
+  const MONTH_VI = /^thang (\d{1,2})[/ ,.-]+(\d{4})$/;
+  const MONTH_EN = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d{4})$/;
+  const EN_M = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  // the date header: the row with the most "CN 13", "T2 14" … boxes; months from "tháng 12/2026" labels
+  function columns(bx) {
+    const hits = bx.filter((b) => WD.test(b.f) && b.r.width < 120);
+    if (hits.length < 5) return null;
+    const rows = {};
+    hits.forEach((b) => { const k = Math.round(b.y / 8); (rows[k] = rows[k] || []).push(b); });
+    let best = Object.values(rows).sort((a, b) => b.length - a.length)[0];
+    const seen = new Set();
+    best = best.sort((a, b) => a.x - b.x).filter((b) => { const k = Math.round(b.x / 4); if (seen.has(k)) return false; seen.add(k); return true; });
+    if (best.length < 5) return null;
+    const hy = best[0].r.top;
+    const months = bx.map((b) => { const m = MONTH_VI.exec(b.f) || MONTH_EN.exec(b.f); if (!m) return null;
+      const mo = /^\d/.test(m[1]) ? +m[1] : EN_M.indexOf(m[1].slice(0, 3)) + 1;
+      return mo >= 1 && mo <= 12 && b.r.top < hy + 4 && b.r.top > hy - 120 ? { mo, y: +m[2], left: b.r.left } : null; })
+      .filter(Boolean).sort((a, b) => a.left - b.left);
+    if (!months.length) return null;
+    const w = (best[best.length - 1].x - best[0].x) / Math.max(1, best.length - 1);
+    let mo = months[0].mo, y = months[0].y;
+    if (months[0].left > best[0].x + w / 2) { mo -= 1; if (!mo) { mo = 12; y -= 1; } }   // the first label is over a later column
+    let prev = 0;
+    return best.map((b) => {
+      const d = +WD.exec(b.f)[2];
+      if (prev && d < prev) { mo += 1; if (mo > 12) { mo = 1; y += 1; } }
+      prev = d;
+      return { x: b.x, w, iso: iso(y, mo, d) };
+    });
+  }
+  const ROOM_RE = /^(.{1,90}?)\s*\(\s*(?:so )?id phong\s*:?\s*(\d{6,12})\s*\)$|^(.{1,90}?)\s*\(\s*room id\s*:?\s*(\d{6,12})\s*\)$/;
+  function roomHeads(bx, left) {
+    const hs = bx.filter((b) => b.r.left < left && ROOM_RE.test(b.f));
+    const deep = hs.filter((b) => !hs.some((o) => o !== b && b.el.contains(o.el)));
+    const seen = new Set();
+    return deep.sort((a, b) => a.r.top - b.r.top).map((b) => {
+      const m = ROOM_RE.exec(b.f), id = m[2] || m[4];
+      const name = b.t.replace(/\s*\([^()]*\)\s*$/, '').trim();
+      if (seen.has(id)) return null;
+      seen.add(id);
+      return { id, name, top: b.r.top, bottom: b.r.bottom };
+    }).filter(Boolean);
+  }
+  const ROW = [['status', /^trang thai phong$|^room status$/], ['to_sell', /^phong de ban$|^rooms to sell$/],
+    ['booked', /^so phong duoc dat( thuc te)?$|^net booked$|^rooms booked$/]];
+  const STATUS_RE = /^(dat duoc|da ban het|ban het|da dong|dong|bookable|sold out|closed)\b/;
+  const statusOf = (f) => /ban het|sold out/.test(f) ? 'soldout' : /dong|closed/.test(f) ? 'closed' : /dat duoc|bookable/.test(f) ? 'open' : null;
+  // the widest box of a status text (Booking draws one bar for several days; the text sits at its start)
+  function bar(b) {
+    let el = b.el, r = b.r;
+    for (let i = 0; i < 4 && el.parentElement; i++) {
+      const p = el.parentElement, pr = p.getBoundingClientRect();
+      if (pr.height > Math.max(40, r.height * 2.2) || fold(p.textContent) !== b.f) break;
+      el = p; if (pr.width > r.width) r = pr;
+    }
+    return r;
+  }
+  function readGrid() {
+    const bx = boxes();
+    const cols = columns(bx);
+    if (!cols) return null;
+    const left = cols[0].x - cols[0].w / 2;
+    const heads = roomHeads(bx, left);
+    if (!heads.length) return null;
+    const rooms = heads.map((h, i) => {
+      const end = i + 1 < heads.length ? heads[i + 1].top : Infinity;
+      const inBlock = bx.filter((b) => b.y > h.bottom - 1 && b.y < end);
+      const labels = inBlock.filter((b) => b.r.right <= left + 6 && b.r.left < left && !/chinh sua|^\+|^\d+$/.test(b.f) && b.f.length >= 3)
+        .filter((b, _, all) => !all.some((o) => o !== b && o.el.contains(b.el) && o.f === b.f))     // one box per label
+        .sort((a, b) => a.r.top - b.r.top);
+      const rows = [];
+      labels.forEach((b) => {
+        if (rows.length && Math.abs(rows[rows.length - 1].top - b.r.top) < 6) return;              // same line
+        const k = ROW.find(([, re]) => re.test(b.f));
+        rows.push({ kind: k ? k[0] : 'rate', name: b.t.replace(/…$/, ''), top: b.r.top - 3 });
+      });
+      rows.forEach((r, j) => { r.bottom = j + 1 < rows.length ? rows[j + 1].top : end; });
+      const days = cols.map((c) => ({ d: c.iso, prices: {} }));
+      rows.forEach((row) => {
+        const band = inBlock.filter((b) => b.y >= row.top && b.y < row.bottom && b.r.right > left + 6);
+        cols.forEach((c, ci) => {
+          const day = days[ci];
+          if (row.kind === 'status') {
+            const s = band.filter((b) => STATUS_RE.test(b.f)).map((b) => ({ b, r: bar(b) }))
+              .filter(({ r }) => r.left - 2 <= c.x && c.x <= r.right + 2).sort((a, b) => a.r.width - b.r.width)[0];
+            if (s) day.status = statusOf(s.b.f);
+            return;
+          }
+          const inCol = band.filter((b) => Math.abs(b.x - c.x) < c.w / 2 && b.r.width < c.w * 1.6).sort((a, b) => a.r.width - b.r.width);
+          if (row.kind === 'rate') {
+            const p = inCol.map((b) => b.f.replace(/vnd|₫/g, '').replace(/\s/g, '')).find((v) => /^[\d.,]+$/.test(v) && +digits(v) >= 1000);
+            if (p) day.prices[row.name] = +digits(p);
+          } else {
+            const n = inCol.find((b) => /^\d{1,3}$/.test(b.f));
+            if (n) day[row.kind] = +n.f;
+          }
+        });
+      });
+      return { room_id: h.id, name: h.name, days: days.filter((d) => d.status || d.to_sell != null || d.booked != null || Object.keys(d.prices).length) };
+    });
+    return { rooms, from: cols[0].iso, to: cols[cols.length - 1].iso, cols: cols.length };
+  }
+  async function waitGrid(ms) {
+    for (let t = 0; t < ms; t += 1500) {
+      const g = readGrid();
+      if (g && g.rooms.some((r) => r.days.length)) return g;
+      await wait(1500);
+    }
+    return null;
+  }
+
+  // ── a trimmed copy of the page (for fixing the reading rules from the REAL page) ───────────────────────────────
+  const KEEP = /^(id|class|role|type|name|value|placeholder|for|title|disabled|checked|selected|href|tabindex|data-[\w-]+|aria-[\w-]+)$/;
+  function snapshot(kind, note) {
+    try {
+      const src = [document.body, ...document.body.querySelectorAll('*')];
+      const c = document.body.cloneNode(true), dst = [c, ...c.querySelectorAll('*')];
+      src.forEach((el, i) => {
+        const d = dst[i];
+        if (!d) return;
+        if (own(el)) { const r = el.getBoundingClientRect(); d.setAttribute('data-hp-r', [r.left, r.top, r.width, r.height].map(Math.round).join(',')); }
+        if (/^(INPUT|TEXTAREA)$/.test(el.tagName)) {
+          if (/^(checkbox|radio)$/i.test(el.type)) { if (el.checked) d.setAttribute('checked', ''); } else d.setAttribute('value', el.value);
+        }
+        if (el.tagName === 'SELECT' && d.options[el.selectedIndex]) d.options[el.selectedIndex].setAttribute('selected', '');
+      });
+      c.querySelectorAll('script, style, noscript, iframe, link, meta, template, #hotel-pro-ext, #hp-cal-banner').forEach((e) => e.remove());
+      c.querySelectorAll('svg').forEach((s) => { s.innerHTML = ''; });
+      for (const el of [c, ...c.querySelectorAll('*')]) {
+        for (const a of [...el.attributes]) {
+          if (a.name === 'data-hp-r') continue;
+          if (!KEEP.test(a.name)) el.removeAttribute(a.name);
+          else if (a.name === 'href') el.setAttribute('href', a.value.replace(/([?&]ses=)[^&]*/, '$1x'));
+        }
+      }
+      let html = c.outerHTML;
+      if (html.length > 880000) html = html.slice(0, 880000);
+      return api('/api/ext/bkcal_snap', { hotel_id: hotelId(), kind, url: location.href,
+        html: `<!-- ${String(note || '').replace(/--/g, '—')} | ${innerWidth}x${innerHeight} -->` + html }).catch(() => null);
+    } catch (e) { return Promise.resolve(null); }
+  }
+
+  // ── the "Ngày & giá" panel ────────────────────────────────────────────────────────────────────────────────────
+  const clickables = (root = document) => [...root.querySelectorAll('button, a, [role="button"], [role="tab"], label')].filter((e) => !ours(e) && shown(e));
+  function saveBtn() {
+    return clickables().filter((b) => /^(luu|save)$/.test(fold(b.textContent)) && !b.disabled && b.getAttribute('aria-disabled') !== 'true');
+  }
+  function findPanel() {
+    for (const b of saveBtn()) {
+      let p = b.parentElement;
+      for (let i = 0; i < 14 && p; i++, p = p.parentElement) {
+        const f = fold(p.textContent);
+        if (/phong trong|availability|rooms to sell/.test(f) && /\bgia\b|price|rate/.test(f)) return { root: p, save: b };
+      }
+    }
+    return null;
+  }
+  async function openPanel() {
+    let pn = findPanel();
+    if (pn) return pn;
+    const tab = clickables().find((e) => /^(ngay (&|va) gia|dates (&|and) (rates|prices))$/.test(fold(e.textContent || e.getAttribute('aria-label'))))
+      || [...document.querySelectorAll('[aria-label]')].find((e) => shown(e) && /ngay (&|va) gia|dates (&|and) (rates|prices)/.test(fold(e.getAttribute('aria-label'))));
+    if (tab) tab.click();
+    for (let i = 0; i < 16 && !pn; i++) { await wait(700); pn = findPanel(); }
+    return pn;
+  }
+  // React keeps its own copy of a field's value: set it through the native setter, then tell React (input + change)
+  function setVal(el, v) {
+    const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    el.focus();
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.blur();
+  }
+  function press(el) {
+    el.scrollIntoView({ block: 'center' });
+    for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window }));
+    el.click();
+  }
+  const VI_DATE = (s) => { const [y, m, d] = s.split('-').map(Number); return `${d} tháng ${m}, ${y}`; };
+  const dateOk = (inp, a, b) => { const f = fold(inp.value || inp.textContent); return f.includes(fold(VI_DATE(a))) && f.includes(fold(VI_DATE(b))); };
+  function dayCell(s) {
+    const [y, m, d] = s.split('-').map(Number);
+    const el = [...document.querySelectorAll(`[data-date="${s}"], [data-day="${s}"], [data-value="${s}"]`)].find((e) => shown(e) && !ours(e));
+    if (el) return el;
+    const pats = [`${d} thang ${m} ${y}`, `${d} thang ${m}, ${y}`, `ngay ${d} thang ${m} nam ${y}`, `${d} ${EN_M[m - 1]}`, `${EN_M[m - 1]}[a-z]* ${d},? ${y}`];
+    return [...document.querySelectorAll('[aria-label]')].find((e) => shown(e) && !ours(e) &&
+      pats.some((p) => new RegExp('(^|\\D)' + p + '(\\D|$)').test(fold(e.getAttribute('aria-label'))))) || null;
+  }
+  async function pickDates(root, a, b) {
+    const inp = [...root.querySelectorAll('input, [role="combobox"], button')].find((e) => shown(e) &&
+      /\d{1,2} thang \d{1,2},? \d{4}|[a-z]{3,9} \d{1,2},? \d{4}/.test(fold(e.value || e.textContent)));
+    if (!inp) return { why: 'không thấy ô chọn ngày trong khung "Ngày & giá"' };
+    if (dateOk(inp, a, b)) return { inp };
+    press(inp);
+    await wait(900);
+    for (const s of [a, b]) {
+      let cell = dayCell(s);
+      for (let i = 0; i < 14 && !cell; i++) {                      // move the date picker to the right month
+        const nx = clickables().find((e) => /thang sau|thang tiep|next month|^next$|tiep theo/.test(fold(e.getAttribute('aria-label') || e.textContent)));
+        if (!nx) break;
+        press(nx); await wait(450); cell = dayCell(s);
+      }
+      if (!cell) break;
+      press(cell); await wait(500);
+      if (a === b && dateOk(inp, a, b)) break;
+    }
+    const ap = clickables().find((e) => /^(ap dung|xong|chon|apply|done)$/.test(fold(e.textContent)));
+    if (ap && !dateOk(inp, a, b)) { press(ap); await wait(600); }
+    if (!dateOk(inp, a, b) && inp.tagName === 'INPUT') {             // last try: type the range the way the field shows it
+      setVal(inp, `${VI_DATE(a)} – ${VI_DATE(b)}`); await wait(600);
+    }
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await wait(300);
+    return dateOk(inp, a, b) ? { inp } : { why: `không chọn được ngày ${a} → ${b} trong khung "Ngày & giá"` };
+  }
+  // the inputs of one section (Phòng trống / Giá) of one room: walk the panel in page order
+  function sectionInput(root, sec, job, names) {
+    const want = fold(job.room), others = names.map(fold).filter((n) => n !== want);
+    let cur = '', curId = '', found = null;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    for (let el = w.currentNode; el && !found; el = w.nextNode()) {
+      const t = fold(own(el));
+      if (t) {
+        if (/^phong trong$|^availability$|^rooms to sell$/.test(t)) { cur = 'avail'; curId = ''; }
+        else if (/^gia$|^price$|^rates?$/.test(t)) { cur = 'price'; curId = ''; }
+        const id = /(?:id phong|room id)\s*:?\s*(\d{6,12})/.exec(t);
+        if (id) curId = id[1];
+        else if (t === want || (t.startsWith(want) && t.length < want.length + 4)) curId = curId === job.room_id ? curId : 'name:' + want;
+        else if (others.includes(t)) curId = 'name:' + t;
+      }
+      if (el.tagName === 'INPUT' && cur === sec && shown(el) && !/^(radio|checkbox|hidden)$/i.test(el.type)
+          && (curId === String(job.room_id) || curId === 'name:' + want)) found = el;
+    }
+    return found;
+  }
+  // Mở / Đóng: the first radio pair of the panel (the room-level one, above the rate plans)
+  function openRadios(root) {
+    const ins = [...root.querySelectorAll('input[type="radio"]')];
+    const lab = (i) => fold((i.labels && i.labels[0] ? i.labels[0].textContent : '') || i.getAttribute('aria-label') || i.parentElement?.textContent || '');
+    const byName = {};
+    ins.forEach((i) => { (byName[i.name || '_'] = byName[i.name || '_'] || []).push(i); });
+    for (const g of Object.values(byName)) {
+      const mo = g.find((i) => /^(mo|open)\b/.test(lab(i))), dong = g.find((i) => /^(dong|close)/.test(lab(i)));
+      if (mo && dong) return { mo, dong };
+    }
+    return null;
+  }
+  function pickRadio(r) {
+    const tgt = r.labels && r.labels[0] && shown(r.labels[0]) ? r.labels[0] : r;
+    press(tgt);
+    if (!r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); r.dispatchEvent(new Event('click', { bubbles: true })); }
+  }
+  async function applyPanel(job, names, beforeSave) {
+    const pn = await openPanel();
+    if (!pn) return { why: 'không mở được khung "Ngày & giá" bên phải lịch' };
+    const root = pn.root;
+    const d = await pickDates(root, job.from, job.to);
+    if (d.why) return d;
+    await wait(500);
+    // Thứ 2 – Chủ Nhật = every day of the week (a narrower choice would skip days)
+    const wk = [...root.querySelectorAll('select')].find((s) => [...s.options].some((o) => /chu nhat|sunday/.test(fold(o.text))) && [...s.options].some((o) => /thu 2|monday/.test(fold(o.text))));
+    if (wk) {
+      const all = [...wk.options].find((o) => /thu 2 ?[-–] ?chu nhat|monday ?[-–] ?sunday|tat ca cac ngay|all days/.test(fold(o.text)));
+      if (all && wk.value !== all.value) setVal(wk, all.value);
+      if (!all || wk.value !== all.value) return { why: 'không chọn được "Thứ 2 – Chủ Nhật" (mọi ngày trong tuần)' };
+    } else if (!/thu 2 ?[-–] ?chu nhat|monday ?[-–] ?sunday/.test(fold(root.textContent))) return { why: 'khung chọn thứ không phải "Thứ 2 – Chủ Nhật"' };
+    // the room selector: this room type only (Mở/Đóng of "Tất cả các phòng" would close every room)
+    const rs = [...root.querySelectorAll('select')].find((s) => [...s.options].some((o) => /tat ca cac phong|all rooms/.test(fold(o.text))));
+    if (rs) {
+      const o = [...rs.options].find((x) => fold(x.text) === fold(job.room)) || [...rs.options].find((x) => fold(x.text).startsWith(fold(job.room)));
+      if (!o) return { why: `không thấy loại phòng "${job.room}" trong khung "Ngày & giá"` };
+      if (rs.value !== o.value) { setVal(rs, o.value); await wait(1200); }
+      if (rs.value !== o.value) return { why: `không chọn được loại phòng "${job.room}"` };
+    } else if (job.open !== null && job.open !== undefined) return { why: 'không thấy ô chọn loại phòng — không Mở/Đóng để tránh đổi cả chỗ nghỉ' };
+    const checks = [];
+    if (job.open !== null && job.open !== undefined) {
+      const r = openRadios(root);
+      if (!r) return { why: 'không thấy nút Mở / Đóng' };
+      pickRadio(job.open ? r.mo : r.dong);
+      await wait(400);
+      checks.push(() => (job.open ? r.mo : r.dong).checked || 'Mở/Đóng chưa đúng');
+    }
+    for (const [sec, v, label] of [['avail', job.to_sell, 'Phòng trống'], ['price', job.price, 'Giá']]) {
+      if (v === null || v === undefined) continue;
+      const inp = sectionInput(root, sec, job, names);
+      if (!inp) return { why: `không thấy ô "${label}" của ${job.room}` };
+      setVal(inp, String(v));
+      await wait(400);
+      if (digits(inp.value) !== String(v)) { setVal(inp, String(v)); await wait(400); }
+      checks.push(() => digits(inp.value) === String(v) || `ô ${label} đang là "${inp.value}", không phải ${v}`);
+    }
+    await wait(800);
+    checks.push(() => dateOk(d.inp, job.from, job.to) || 'ngày trong khung bị đổi');
+    for (const c of checks) { const r = c(); if (r !== true) return { why: r }; }
+    const sv = findPanel()?.save;
+    if (!sv) return { why: 'nút "Lưu" bị khóa sau khi điền — Booking không nhận số này' };
+    const alerts = () => [...document.querySelectorAll('[role="alert"], [class*="error" i], [class*="critical" i]')]
+      .filter((e) => shown(e) && !ours(e) && e.textContent.trim()).map((e) => e.textContent.trim());
+    const was = new Set(alerts());
+    await beforeSave();
+    press(sv);
+    // Booking's answer: a NEW error box → stop; else wait at least 5 s (the save request must finish before the reload)
+    for (let i = 0; i < 20; i++) {
+      await wait(700);
+      const bad = alerts().find((t) => !was.has(t));
+      if (bad) return { why: 'Booking báo lỗi khi Lưu: ' + bad.slice(0, 140), saved: true };
+      if (i >= 7 && (!root.isConnected || !findPanel() || /da luu|da cap nhat|thanh cong/.test(fold(root.textContent)))) break;
+    }
+    return { saved: true };
+  }
+  // after Lưu + reload: the grid of that room on those days must show the new values
+  function compare(job, g) {
+    const room = g && g.rooms.find((r) => r.room_id === String(job.room_id));
+    if (!room) return { checked: 0, bad: [] };
+    const bad = [];
+    let checked = 0;
+    room.days.filter((x) => x.d >= job.from && x.d <= job.to).forEach((x) => {
+      checked += 1;
+      const dd = x.d.slice(8) + '/' + x.d.slice(5, 7);
+      if (job.open === true && x.status === 'closed') bad.push(`${dd} vẫn đóng`);
+      if (job.open === false && x.status && x.status !== 'closed') bad.push(`${dd} chưa đóng`);
+      if (job.to_sell != null && x.to_sell != null && x.to_sell !== job.to_sell) bad.push(`${dd} phòng trống ${x.to_sell}`);
+      const ps = Object.values(x.prices || {});
+      if (job.price != null && ps.length && !ps.includes(job.price)) bad.push(`${dd} giá ${ps[0].toLocaleString('vi-VN')}`);
+    });
+    return { checked, bad };
+  }
+
+  // ── a small banner while a job runs (the owner may be looking at this PC) ──────────────────────────────────────
+  function banner(msg, tone) {
+    let b = document.getElementById('hp-cal-banner');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'hp-cal-banner';
+      b.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2147483647;max-width:560px;padding:10px 16px;border-radius:12px;font:700 14px/1.4 system-ui,sans-serif;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.3)';
+      document.documentElement.appendChild(b);
+    }
+    b.style.background = tone === 'err' ? '#B91C1C' : tone === 'ok' ? '#166534' : '#0F172A';
+    b.textContent = msg;
+  }
+
+  // ── the job (background.js opened this tab for ONE confirmed order) ─────────────────────────────────────────────
+  const calUrl = (h, ses) => `https://admin.booking.com/hotel/hoteladmin/extranet_ng/manage/calendar/index.html?hotel_id=${h}&lang=vi` + (ses ? '&ses=' + encodeURIComponent(ses) : '');
+  async function calJob() {
+    if (!EXT) return false;
+    let job = null;
+    try { job = await chrome.runtime.sendMessage({ type: 'cal-job' }); } catch (e) {}
+    if (!job) return false;
+    const key = 'hp_cal_' + job.job;
+    let st = {};
+    try { st = JSON.parse(sessionStorage.getItem(key) || '{}'); } catch (e) {}
+    const save = () => { try { sessionStorage.setItem(key, JSON.stringify(st)); } catch (e) {} };
+    const done = async (ok, why, extra = {}) => {
+      banner(ok ? '✅ Xong: ' + (why || 'đã đổi trên Booking') : '⚠️ ' + why, ok ? 'ok' : 'err');
+      await Promise.race([api('/api/ext/bkcal_done', { job: job.job, ok, why: ok ? '' : why, ...extra }).catch(() => {}), wait(8000)]);
+      try { sessionStorage.removeItem(key); } catch (e) {}
+      chrome.runtime.sendMessage({ type: 'cal-done' }).catch(() => {});
+      return true;
+    };
+    if (!isCal() || hotelId() !== String(job.hotel_id)) {
+      const n = st.nav || 0;
+      if (n >= 3) return done(false, 'Booking không mở được trang Lịch' + (st.saved ? ' sau khi Lưu — mở Booking xem giúp' : ' — Booking chưa đổi gì'), { final: true, clicked: !!st.saved });
+      await wait(2500);                          // the overview after the sign-in redirects carries `ses`
+      if (isCal() && hotelId() === String(job.hotel_id)) return calJob();
+      const ses = new URL(location.href).searchParams.get('ses') || '';
+      st.nav = n + 1; save();
+      // a 2nd try: Booking's own "Lịch" link of this property, if the address above is not the calendar any more
+      const link = n >= 1 && hotelId() === String(job.hotel_id) &&
+        [...document.querySelectorAll('a[href*="calendar"]')].find((a) => /^(lich|calendar)$/.test(fold(a.textContent)));
+      location.href = link ? link.href : calUrl(job.hotel_id, ses);
+      return true;
+    }
+    banner(job.kind === 'read' ? '🏷️ Đang đọc lịch Booking cho điện thoại…' : `🏷️ Lệnh từ điện thoại: ${job.room} · ${job.from} → ${job.to} — đang làm, đừng bấm gì…`);
+    const g = await waitGrid(30000);
+    if (g) await api('/api/ext/bkcal_grid', { hotel_id: hotelId(), rooms: g.rooms }).catch(() => {});
+    if (job.kind === 'read') {
+      if (!g) await snapshot('fail', 'read: grid not found');
+      else snapshot('grid', 'read job');
+      return done(!!g, g ? `đọc ${g.rooms.length} loại phòng` : 'không đọc được lịch (Booking đổi giao diện?)', { final: true, checked: g ? g.rooms.length : 0 });
+    }
+    if (st.saved) {                                   // back after Lưu + reload → compare
+      const c = compare(job, g);
+      if (c.bad.length) return done(false, 'đã bấm Lưu nhưng lịch đọc lại chưa khớp: ' + c.bad.slice(0, 4).join(', ') + ' — mở Booking xem giúp', { clicked: true, checked: c.checked, seen: { bad: c.bad } });
+      return done(true, c.checked ? `đã kiểm tra ${c.checked} ngày trên lịch` : '', { clicked: true, checked: c.checked });
+    }
+    if (st.busy) return true;
+    st.busy = 1; save();
+    const names = g ? g.rooms.map((r) => r.name) : [];
+    const r = await applyPanel(job, names, async () => { st.saved = 1; save(); }).catch((e) => ({ why: 'lỗi: ' + e.message }));
+    if (!r.saved) {
+      await snapshot('fail', r.why);
+      return done(false, r.why + ' — chưa bấm Lưu, Booking không đổi gì', { final: true });
+    }
+    if (r.why) { await snapshot('fail', r.why); return done(false, r.why, { clicked: true }); }
+    banner('🏷️ Đã bấm Lưu — đang tải lại lịch để kiểm tra…');
+    await wait(2500);
+    location.reload();
+    return true;
+  }
+
+  // ── reading while the owner looks at the calendar (every 2 minutes, only what changed) ──────────────────────────
+  let lastSent = '';
+  async function passive() {
+    if (!isCal() || !hotelId() || document.hidden) return;
+    const g = readGrid();
+    if (!g || !g.rooms.length) return;
+    const sig = JSON.stringify(g.rooms);
+    if (sig !== lastSent) { lastSent = sig; api('/api/ext/bkcal_grid', { hotel_id: hotelId(), rooms: g.rooms }).catch(() => {}); }
+    // a copy of the page now and then (grid: every 6 h per property; the open panel: once a day)
+    const k = (findPanel() ? 'panel' : 'grid') + ':' + hotelId();
+    const { hpCalSnap } = await chrome.storage.local.get('hpCalSnap');
+    const m = hpCalSnap || {};
+    if (Date.now() - (m[k] || 0) > (k.startsWith('panel') ? 24 : 6) * 3600000) {
+      m[k] = Date.now();
+      await chrome.storage.local.set({ hpCalSnap: m });
+      snapshot(k.split(':')[0], 'passive');
+    }
+  }
+  window.__hpCal = { readGrid, applyPanel, compare, findPanel, snapshot, fold };
+  if (EXT && /admin\.booking\.com$/.test(location.hostname)) {
+    setTimeout(async () => {
+      if (await calJob()) return;
+      if (isCal()) { setTimeout(passive, 6000); setInterval(passive, 120000); }
+    }, 2200);
+  }
+})();

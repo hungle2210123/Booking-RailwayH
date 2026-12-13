@@ -1,0 +1,105 @@
+"""🏷️ Giá & phòng Booking (owner Dec 13 2026): phone order → bk_cal_jobs → the PC's extension takes it, reports → Zalo.
+Throwaway Booking property 99900001 (never picked by the live extension: its hotels are real ids; Railway skips 9990…)."""
+import os
+import shutil
+import subprocess
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import text
+
+HID = '99900001'
+ROOM = '9990000101'
+
+
+def _clean(db):
+    for t in ('bk_cal_days', 'bk_cal_rooms', 'bk_cal_jobs', 'bk_cal_snaps', 'booking_properties'):
+        db.session.execute(text(f"DELETE FROM {t} WHERE hotel_id = :h"), {'h': HID})
+    db.session.commit()
+
+
+@pytest.fixture()
+def prop(app_module, db):
+    app_module._bkcal_ensure(db)
+    _clean(db)
+    db.session.execute(text("INSERT INTO booking_properties (hotel_id, name) VALUES (:h, 'ZZ TEST Prop')"), {'h': HID})
+    db.session.commit()
+    yield
+    _clean(db)
+
+
+@pytest.mark.db_write
+def test_bkcal_order_take_done(client, app_module, db, prop, monkeypatch):
+    said = []
+    monkeypatch.setattr(app_module, 'mail_notify', lambda _db, m: said.append(m))
+    today = app_module._vn_now().date()
+    d = [(today + timedelta(days=i)).isoformat() for i in range(5)]
+    # the extension read the calendar page
+    r = client.post('/api/ext/bkcal_grid', json={'hotel_id': HID, 'rooms': [{'room_id': ROOM, 'name': '104 TN', 'days': [
+        {'d': x, 'status': 'Đặt được', 'to_sell': 1, 'booked': 0,
+         'prices': {'Standard Rate': 1000000, 'Giá theo tuần': 850000}} for x in d]}]}).get_json()
+    assert r['success'] and r['days'] == 5
+    j = client.get(f'/api/moi/bkcal?hotel_id={HID}&from={d[0]}&to={d[4]}').get_json()
+    p = next(x for x in j['props'] if x['hotel_id'] == HID)
+    assert p['rooms'] == [{'room_id': ROOM, 'name': '104 TN'}]
+    assert j['days'][ROOM][d[1]]['price'] == 1000000 and j['days'][ROOM][d[1]]['status'] == 'open'
+
+    base = {'hotel_id': HID, 'room_id': ROOM, 'from': d[1], 'to': d[3]}
+    post = lambda **k: client.post('/api/moi/bkcal', json={**base, **k}).get_json()
+    # guards: absurd price, nothing to change, past day, too many days, unknown room, close + rooms
+    assert not post(price=12000)['success']
+    assert not post(price=90_000_000)['success']
+    assert not post()['success']
+    assert not post(price=1100000, **{'from': (today - timedelta(days=1)).isoformat()})['success']
+    assert not post(price=1100000, to=(today + timedelta(days=40)).isoformat())['success']
+    assert not post(price=1100000, room_id='123')['success']
+    assert not post(open=False, to_sell=2)['success']
+    # a big jump (+50 %) asks a 2nd time
+    big = post(price=1500000)
+    assert big.get('need_sure') and not big['success']
+    ok = post(price=1500000, sure=True)
+    assert ok['success']
+    assert post(price=1500000, sure=True).get('queued')              # double tap → same job
+    small = post(price=1100000, to_sell=1)                          # +10 % → no 2nd question
+    assert small['success']
+
+    # the extension of the RIGHT account takes one job at a time
+    assert client.post('/api/ext/bkcal_jobs', json={'hotels': ['12345678']}).get_json()['jobs'] == []
+    t = client.post('/api/ext/bkcal_jobs', json={'hotels': [HID], 'pid': 'test'}).get_json()['jobs'][0]
+    assert t['job'] == ok['job'] and t['price'] == 1500000 and t['room'] == '104 TN' and t['from'] == d[1] and t['to'] == d[3]
+    assert client.post('/api/ext/bkcal_done', json={'job': t['job'], 'ok': True, 'clicked': True, 'checked': 3}).get_json()['status'] == 'done'
+    assert said and '104 TN' in said[-1] and '1.500.000đ' in said[-1] and 'khớp' in said[-1]
+
+    # the 2nd job: not found on the page (Lưu never pressed) → offered again once, then failed + Zalo
+    t2 = client.post('/api/ext/bkcal_jobs', json={'hotels': [HID]}).get_json()['jobs'][0]
+    assert t2['job'] == small['job']
+    assert client.post('/api/ext/bkcal_done', json={'job': t2['job'], 'ok': False, 'why': 'x'}).get_json()['status'] == 'wait'
+    n = len(said)
+    client.post('/api/ext/bkcal_jobs', json={'hotels': [HID]})
+    st = client.post('/api/ext/bkcal_done', json={'job': t2['job'], 'ok': False, 'why': 'không thấy ô "Giá"', 'final': True}).get_json()
+    assert st['status'] == 'fail' and len(said) == n + 1 and 'Chưa đổi được' in said[-1]
+    jobs = client.get('/api/moi/bkcal').get_json()['jobs']
+    assert {x['id']: x['status'] for x in jobs if x['hotel_id'] == HID} == {ok['job']: 'done', small['job']: 'fail'}
+
+
+@pytest.mark.db_write
+def test_bkcal_read_cancel_snap(client, app_module, db, prop):
+    r1 = client.post('/api/moi/bkcal', json={'hotel_id': HID, 'read': True}).get_json()
+    r2 = client.post('/api/moi/bkcal', json={'hotel_id': HID, 'read': True}).get_json()
+    assert r1['success'] and r1['job'] == r2['job']                   # one read at a time
+    assert client.post('/api/moi/bkcal/cancel', json={'id': r1['job']}).get_json()['success']
+    assert not client.post('/api/moi/bkcal/cancel', json={'id': r1['job']}).get_json()['success']
+    assert client.post('/api/ext/bkcal_snap', json={'hotel_id': HID, 'kind': 'fail', 'html': '<div>Lưu</div>',
+                                                    'url': 'https://admin.booking.com/x?ses=SECRET&hotel_id=1'}).get_json()['success']
+    u = db.session.execute(text("SELECT url FROM bk_cal_snaps WHERE hotel_id = :h"), {'h': HID}).scalar()
+    assert 'SECRET' not in u
+
+
+def test_bkcal_scripts_parse():
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('node not installed')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for f in ('static/js/bkcal.js', 'chrome_extension/bkcal.js', 'chrome_extension/background.js'):
+        r = subprocess.run([node, '--check', os.path.join(root, f)], capture_output=True, text=True)
+        assert r.returncode == 0, f + r.stderr

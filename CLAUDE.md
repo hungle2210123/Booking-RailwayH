@@ -30,6 +30,8 @@ https://web-production-8f671.up.railway.app — **push straight to main** ("git 
   p23 **/so/thao/** = 👩 Sổ riêng of chị Thảo (owner Dec 10): the SAME Nộp & Chi on its own Postgres schema `so_thao`
   (WSGI prefix → `search_path`), own PIN / cookie `hpk_thao`, nothing else of the app reachable; owner's button 👩 Chị Thảo
   makes her one-time PIN link. Owner lists go through `dep_pots` / `st_units` / `chi_page_cfg` … (`docs/so_rieng.md`).
+  p24 **🏷️ Giá & phòng Booking** (owner Dec 13): phone order (price / Mở-Đóng / Phòng trống) → `bk_cal_jobs` → extension
+  `chrome_extension/bkcal.js` fills Booking's "Ngày & giá" panel, Lưu, reads the grid back → Zalo (`docs/extension.md` 1.73).
 - `core/`: `journey.py` (messaging steps), `revenue.py` (ALL revenue numbers), `occupancy.py` (vacancy), `booking_page_parser.py`
   (extension + screenshot parsing), `models.py`, `two_bedroom.py`. Front-end: `templates/*.html` (big, inline JS),
   `static/js/journey.js` (send sheet), `static/js/booking_card.js`, `chrome_extension/` (content.js, background.js).

@@ -237,7 +237,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.72.0';
+const BG_VER = '1.73.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -302,6 +302,7 @@ async function pendingCheck() {
     if (m >= h * 60 + mi && m < h * 60 + mi + 240) { await morningRun(true); return; }
   }
   if (await chatCheck(st.hpHotels || [])) return;   // 📩 1.58: a "Hỏi WhatsApp" tapped on the phone comes first
+  if (await calCheck(st.hpHotels || [])) return;    // 🏷️ 1.73: "Giá & phòng Booking" confirmed on the phone / computer
   if (await maiCheck(st.hpHotels || [])) return;    // 📥 1.67: "Lấy khách ngày mai" tapped on the phone / computer
   if (st.hpLastMorning !== today()) return;
   const hotels = st.hpHotels || [];
@@ -347,6 +348,29 @@ async function chatCheck(hotels) {
   try { tab = (await chrome.windows.create({ url: GROUP_URL, focused: true, state: 'normal' })).tabs[0]; } catch (e) {}
   if (!tab) tab = await openTab(GROUP_URL, true);
   await chrome.storage.local.set({ hpChat: { at: Date.now(), tabId: tab.id, job } });
+  return true;
+}
+// 🏷️ 1.73 Giá & phòng Booking (owner Dec 13): ONE job the owner confirmed on /moi or /may-tinh (price / Mở-Đóng / Phòng
+// trống of one room type for some days, or only "read the calendar") → the profile whose Booking account has that property
+// opens the calendar in a visible window; bkcal.js fills the "Ngày & giá" panel, presses Lưu, reloads, reads the grid back,
+// reports /api/ext/bkcal_done (→ Zalo) and the tab closes. One job at a time; a stuck tab is closed after 9 minutes.
+async function calCheck(hotels) {
+  const { hpCal } = await chrome.storage.local.get('hpCal');
+  if (hpCal) {
+    if (Date.now() - hpCal.at < 9 * 60000) { try { await chrome.tabs.get(hpCal.tabId); return true; } catch (e) {} }
+    try { await chrome.tabs.remove(hpCal.tabId); } catch (e) {}
+    await chrome.storage.local.remove('hpCal');
+  }
+  if (!hotels.length) return false;
+  let r, { hpPid } = await chrome.storage.local.get('hpPid');
+  try { r = await apiCall('/api/ext/bkcal_jobs', { hotels, pid: hpPid || '' }); } catch (e) { return false; }
+  const job = r?.jobs?.[0];
+  if (!job) return false;
+  stayAwake(10);
+  let tab = null;
+  try { tab = (await chrome.windows.create({ url: GROUP_URL, focused: true, state: 'normal' })).tabs[0]; } catch (e) {}
+  if (!tab) tab = await openTab(GROUP_URL, true);
+  await chrome.storage.local.set({ hpCal: { at: Date.now(), tabId: tab.id, job } });
   return true;
 }
 // 📅 1.55 (owner Nov 25: "lấy cả tháng … để có cái nhìn bao quát hơn về lịch"): once a day, after the morning run, read
@@ -479,6 +503,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (!hpChat || hpChat.tabId !== sender.tab?.id) return;
       await chrome.storage.local.remove('hpChat');
       setTimeout(() => chrome.tabs.remove(sender.tab.id).catch(() => {}), 4000);
+    });
+    return false;
+  }
+  if (msg?.type === 'cal-job') {                      // 1.73: is this tab the "Giá & phòng Booking" tab?
+    chrome.storage.local.get('hpCal').then(({ hpCal }) => sendResponse(hpCal && hpCal.tabId === sender.tab?.id ? hpCal.job : null));
+    return true;
+  }
+  if (msg?.type === 'cal-done') {
+    chrome.storage.local.get('hpCal').then(async ({ hpCal }) => {
+      if (!hpCal || hpCal.tabId !== sender.tab?.id) return;
+      await chrome.storage.local.remove('hpCal');
+      setTimeout(() => chrome.tabs.remove(sender.tab.id).catch(() => {}), 6000);
     });
     return false;
   }
