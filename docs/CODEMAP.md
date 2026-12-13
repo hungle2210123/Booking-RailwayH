@@ -839,16 +839,17 @@ _-------------------------------------------------------------------------------
 - chrome_extension/content.js: 1762 `chatBoxStrict` · 1769 `chatOpenSection` · 1775 `chatSendBtn` · 1786 `chatJob` · 1836 `learnHotels` · 1849 `runStep` · 1941 `autoMorning` · 2015 `startTab`
 
 ## chrome_extension/background.js
-- chrome_extension/background.js: 6 `settings` · 30 `shoot` · 88 `cdpShot` · 119 `morningTime` · 124 `scheduleMorning` · 133 `stayAwake` · 142 `openTab` · 149 `morningRun`
-- chrome_extension/background.js: 166 `checkSignedOut` · 177 `signedOutAlert` · 218 `selfUpdate` · 233 `ensureAlarm` · 252 `apiCall` · 265 `loginRetry` · 280 `pendingCheck` · 332 `chatCheck`
-- chrome_extension/background.js: 361 `calCheck` · 366 `calCheck2` · 390 `calTick` · 401 `monthRange` · 407 `maiCheck` · 425 `maiListed` · 432 `monthCheck` · 455 `logoutLoop`
-- chrome_extension/background.js: 470 `cookieReset`
+- chrome_extension/background.js: 6 `settings` · 30 `shoot` · 88 `cdpShot` · 114 `calDbg` · 157 `morningTime` · 162 `scheduleMorning` · 171 `stayAwake` · 180 `openTab`
+- chrome_extension/background.js: 187 `morningRun` · 204 `checkSignedOut` · 215 `signedOutAlert` · 256 `selfUpdate` · 271 `ensureAlarm` · 290 `apiCall` · 303 `loginRetry` · 318 `pendingCheck`
+- chrome_extension/background.js: 370 `chatCheck` · 399 `calCheck` · 404 `calCheck2` · 428 `calTick` · 439 `monthRange` · 445 `maiCheck` · 463 `maiListed` · 470 `monthCheck`
+- chrome_extension/background.js: 493 `logoutLoop` · 508 `cookieReset`
 
 ## chrome_extension/bkcal.js
 - chrome_extension/bkcal.js: 42 `boxes` · 59 `columns` · 86 `roomHeads` · 107 `bar` · 116 `readGeo` · 168 `readTest` · 228 `readGrid` · 238 `waitGrid`
-- chrome_extension/bkcal.js: 254 `readAll` · 278 `snapshot` · 309 `saveBtn` · 312 `findPanel` · 325 `openPanel` · 335 `setVal` · 343 `press` · 354 `datesIn`
-- chrome_extension/bkcal.js: 373 `weekdaysIn` · 396 `weekdaysOf` · 411 `calRange` · 423 `dayCell` · 435 `showMonth` · 450 `pickDates` · 481 `sectionInput` · 501 `openRadios`
-- chrome_extension/bkcal.js: 512 `pickRadio` · 524 `pickRoom` · 556 `applyPanel` · 637 `keepStatus` · 650 `compare` · 668 `banner` · 682 `calJob` · 758 `passive`
+- chrome_extension/bkcal.js: 254 `readAll` · 278 `snapshot` · 309 `saveBtn` · 312 `findPanel` · 325 `openPanel` · 335 `setVal` · 352 `calibrate` · 369 `dbgOn`
+- chrome_extension/bkcal.js: 376 `dbgOff` · 381 `realClick` · 401 `press` · 415 `datesIn` · 434 `weekdaysIn` · 457 `weekdaysOf` · 472 `calRange` · 484 `dayCell`
+- chrome_extension/bkcal.js: 496 `showMonth` · 511 `pickDates` · 550 `sectionInput` · 570 `openRadios` · 581 `pickRadio` · 594 `pickRoom` · 626 `applyPanel` · 707 `keepStatus`
+- chrome_extension/bkcal.js: 720 `compare` · 738 `banner` · 752 `calJob` · 830 `passive`
 
 # Templates (inline JS functions)
 

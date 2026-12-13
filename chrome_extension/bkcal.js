@@ -340,10 +340,71 @@
     el.dispatchEvent(new Event('change', { bubbles: true }));
     el.blur();
   }
-  function press(el) {
+  // 1.79 (owner Dec 13 23:19, job 72 "không thấy ngày 2026-12-14 trong lịch chọn ngày"): the date field's calendar never
+  // opened — the failure snapshot has every day cell 0×0. A script's el.click() does not FOCUS the field, and Booking's
+  // range picker opens on focus. While a job fills the panel, background.js keeps DevTools attached to this tab and every
+  // press is a REAL mouse click at the element's centre (Input.dispatchMouseEvent — the same as the owner's hand).
+  // Not possible (no DevTools, element covered / off screen) → the old script click + focus.
+  let dbg = false, kx = 1, ky = 1;
+  const dbgSend = (m) => chrome.runtime.sendMessage({ type: 'cal-dbg', ...m }).catch(() => null);
+  // the page may be zoomed (owner's Chrome shows the zoom icon): move the mouse (no click) to two points, read where the
+  // page got it → the factor between DevTools points and the page's own coordinates
+  async function calibrate() {
+    let got = null;
+    const h = (e) => { if (e.isTrusted) got = [e.clientX, e.clientY]; };
+    document.addEventListener('mousemove', h, true);
+    let sx = 0, sy = 0;
+    for (const [fx, fy] of [[0.5, 0.5], [0.45, 0.55]]) {
+      sx = Math.round(innerWidth * fx); sy = Math.round(innerHeight * fy); got = null;
+      await dbgSend({ op: 'move', x: sx, y: sy });
+      for (let k = 0; k < 6 && !got; k++) await wait(60);
+      if (got) break;
+    }
+    document.removeEventListener('mousemove', h, true);
+    kx = ky = 1;
+    if (got && got[0] > 0 && got[1] > 0) { kx = sx / got[0]; ky = sy / got[1]; }
+    if (!(kx > 0.25 && kx < 4 && ky > 0.25 && ky < 4)) kx = ky = 1;
+    return !!got;
+  }
+  async function dbgOn() {
+    if (!EXT) return false;
+    const r = await dbgSend({ op: 'on' });
+    dbg = !!(r && r.ok);
+    if (dbg) { await wait(800); if (!await calibrate()) { await dbgOff(); } }   // the "debugging" bar settles first
+    return dbg;
+  }
+  async function dbgOff() {
+    if (!dbg) return;
+    dbg = false;
+    try { await chrome.runtime.sendMessage({ type: 'cal-dbg', op: 'off' }); } catch (e) {}
+  }
+  async function realClick(el) {
+    if (!dbg) return false;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    const x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2);
+    if (x < 1 || y < 1 || x > innerWidth - 1 || y > innerHeight - 1) return false;
+    const hit = document.elementFromPoint(x, y);
+    const lab = hit && hit.closest && hit.closest('label');
+    if (hit && !(hit === el || el.contains(hit) || (lab && (lab === el || lab.control === el)) || (el.labels && [...el.labels].some((l) => l.contains(hit))))) return false;   // something lies over it
+    let down = null;
+    const h = (e) => { if (e.isTrusted) down = e.target; };
+    document.addEventListener('mousedown', h, true);
+    const res = await dbgSend({ op: 'click', x: Math.round(x * kx), y: Math.round(y * ky) });
+    for (let k = 0; k < 10 && !down; k++) await wait(40);
+    document.removeEventListener('mousedown', h, true);
+    if (!(res && res.ok)) return false;
+    const ok = !!down && (down === el || el.contains(down) || (down.closest && down.closest('label') && down.closest('label').control === el));
+    if (!ok) dbg = false;                       // the real click landed elsewhere → script clicks from now on
+    return ok;
+  }
+  async function press(el) {
     el.scrollIntoView({ block: 'center' });
+    if (await realClick(el)) return 'real';
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) { try { el.focus(); } catch (e) {} el.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); }
     for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window }));
     el.click();
+    return 'script';
   }
   // 1.76 (owner Dec 13 21:21 "không chọn được ngày 14/12"): the date field is a RANGE picker
   // (#list-av-management-date-selector__calendar, day cells role=checkbox data-date, aria-checked = inside the range).
@@ -443,7 +504,7 @@
       const nx = [...box.querySelectorAll('button, [role="button"]')].find((e) => shown(e) && re.test(fold(e.getAttribute('aria-label') || e.textContent)))
         || clickables().find((e) => re.test(fold(e.getAttribute('aria-label') || e.textContent)));
       if (!nx) break;
-      press(nx); await wait(450); cell = dayCell(s);
+      await press(nx); await wait(450); cell = dayCell(s);
     }
     return cell;
   }
@@ -454,24 +515,32 @@
     if (dateOk(inp, a, b)) return { inp };
     const seen = () => { const c = calRange(), r = rangeOf(inp); return c ? c.join(' → ') : r ? r.join(' → ') : '?'; };
     for (let attempt = 0; attempt < 2; attempt++) {
-      if (!calOpen()) { press(inp); for (let k = 0; k < 8 && !calOpen(); k++) await wait(300); }
+      if (!calOpen()) { await press(inp); for (let k = 0; k < 8 && !calOpen(); k++) await wait(300); }
+      if (!calOpen()) {                         // still shut → focus + ↓ (how a keyboard opens it), then one more click
+        try { inp.blur(); inp.focus(); } catch (e) {}   // blur first: an already focused field gets no new focus
+        inp.dispatchEvent(new FocusEvent('focus')); inp.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', bubbles: true }));
+        for (let k = 0; k < 6 && !calOpen(); k++) await wait(300);
+        if (!calOpen()) { await press(inp); for (let k = 0; k < 8 && !calOpen(); k++) await wait(300); }
+      }
+      if (!calOpen() && calBox()) return { why: `lịch chọn ngày của khung "Ngày & giá" không mở ra (${dbg ? 'đã bấm chuột thật' : 'không bấm chuột thật được'})` };
       // a range picker: 1st click = new start, 2nd click = end (the same day twice = that one day)
       const ca = await showMonth(a);
       if (!ca) return { why: `không thấy ngày ${a} trong lịch chọn ngày của khung "Ngày & giá"` };
-      press(ca); await wait(450);
+      await press(ca); await wait(450);
       const cb = await showMonth(b);
       if (!cb) return { why: `không thấy ngày ${b} trong lịch chọn ngày của khung "Ngày & giá"` };
-      press(cb); await wait(600);
+      await press(cb); await wait(600);
       const c = calRange();
       if (c && c[0] === a && c[1] === b) break;
       if (!c && dateOk(document.getElementById('list-av-management-date-selector') || inp, a, b)) break;   // no ticked cells to read → the field says it
     }
     const ap = [...(calBox() || document).querySelectorAll('button')].find((e) => shown(e) && /^(ap dung|xong|chon|apply|done)$/.test(fold(e.textContent)));
-    if (ap) { press(ap); await wait(500); }
+    if (ap) { await press(ap); await wait(500); }
     if (calOpen()) {                          // close the calendar the way a person does: Esc, then a click beside it
       inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await wait(300);
-      if (calOpen()) { const t = (root.querySelector('[data-test-id="av-management-status-title"]') || root); press(t); await wait(300); }
+      if (calOpen()) { const t = (root.querySelector('[data-test-id="av-management-status-title"]') || root); await press(t); await wait(300); }
     }
     await wait(300);
     const now = document.getElementById('list-av-management-date-selector') || inp;
@@ -509,9 +578,10 @@
     }
     return null;
   }
-  function pickRadio(r) {
+  async function pickRadio(r) {
     const tgt = r.labels && r.labels[0] && shown(r.labels[0]) ? r.labels[0] : r;
-    press(tgt);
+    await press(tgt);
+    await wait(250);
     if (!r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); r.dispatchEvent(new Event('click', { bubbles: true })); }
   }
   const roomTitle = (root) => fold(((root.isConnected ? root : document).querySelector('[data-test-id="av-management-status-title"]') || {}).textContent || '');
@@ -527,25 +597,25 @@
     // chosen = the room button's own chosen text equals the ticked box's name (both written by Booking in the SAME
     // language). The title above Mở / Đóng is NOT used: on an English page it says "Selected rooms", not the name.
     const done = () => { const t = roomTitle(root), sel = fold(selText(roomBtn() || btn)); return !!want && (sel === want || t === want); };
-    const tick = async (i, on) => { if (i.checked !== on) { press(i.labels && i.labels[0] && shown(i.labels[0]) ? i.labels[0] : i); await wait(350); } };
+    const tick = async (i, on) => { if (i.checked !== on) { await press(i.labels && i.labels[0] && shown(i.labels[0]) ? i.labels[0] : i); await wait(350); } };
     for (let attempt = 0; attempt < 2; attempt++) {
-      if (!roomBox(id)) { press(roomBtn() || btn); for (let k = 0; k < 10 && !roomBox(id); k++) await wait(300); }
+      if (!roomBox(id)) { await press(roomBtn() || btn); for (let k = 0; k < 10 && !roomBox(id); k++) await wait(300); }
       const me = roomBox(id);
       if (!me) return false;
       want = boxName(me);
       const box = me.closest('fieldset') || me.parentElement.parentElement;
       const pop = box.parentElement && box.closest('div[id]') || document;
       const clear = [...pop.querySelectorAll('button')].find((x) => /^(xoa|xoa het|xoa tat ca|bo chon|bo chon tat ca|clear|clear all|deselect all|unselect all|reset)$/.test(fold(x.textContent)) && shown(x));
-      if (clear) { press(clear); await wait(400); }
+      if (clear) { await press(clear); await wait(400); }
       const list = () => { const m = roomBox(id); const f = m && (m.closest('fieldset') || m.parentElement.parentElement); return f ? [...f.querySelectorAll('input[type="checkbox"]')] : []; };
       for (const i of list()) if (i.value !== id) await tick(i, false);
       await tick(roomBox(id) || me, true);
       const others = list().filter((i) => i.value !== id && i.checked);
       if (!(roomBox(id) || me).checked || others.length) return false;
       const ok = [...pop.querySelectorAll('button')].find((x) => /^(xong|done|ap dung|apply|ok|xac nhan|confirm|chon|select)$/.test(fold(x.textContent)) && shown(x));
-      if (ok) press(ok); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      if (ok) await press(ok); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       for (let k = 0; k < 6 && !done(); k++) await wait(400);
-      if (!done() && roomBox(id)) { press(roomBtn() || btn); for (let k = 0; k < 6 && !done(); k++) await wait(400); }   // the button again closes the list
+      if (!done() && roomBox(id)) { await press(roomBtn() || btn); for (let k = 0; k < 6 && !done(); k++) await wait(400); }   // the button again closes the list
       if (done()) return want;
     }
     return false;
@@ -595,7 +665,7 @@
       const ro = root.querySelector('input[data-test-id="room-status-open"]'), rc = root.querySelector('input[data-test-id="room-status-closed"]');
       const r = ro && rc ? { mo: ro, dong: rc } : openRadios(root);
       if (!r) return { why: 'không thấy nút Mở / Đóng' };
-      pickRadio(job.open ? r.mo : r.dong);
+      await pickRadio(job.open ? r.mo : r.dong);
       await wait(400);
       checks.push(() => (job.open ? r.mo : r.dong).checked || 'Mở/Đóng chưa đúng');
     }
@@ -620,7 +690,7 @@
       .filter((e) => shown(e) && !ours(e) && e.textContent.trim()).map((e) => e.textContent.trim().replace(/\s+/g, ' '));
     const was = new Set(alerts());
     await beforeSave();
-    press(sv);
+    await press(sv);
     // Booking's answer: a NEW error box → stop; else wait at least 5 s (the save request must finish before the reload)
     for (let i = 0; i < 20; i++) {
       await wait(700);
@@ -741,7 +811,9 @@
       eff = { ...job, open: k.open };
       st.keep = k.open; save();
     }
+    await dbgOn();                                    // 1.79: real mouse clicks while the panel is filled
     const r = await applyPanel(eff, names, async () => { st.saved = 1; save(); }).catch((e) => ({ why: 'lỗi: ' + e.message }));
+    await dbgOff();
     if (!r.saved) {
       await snapshot('fail', r.why);
       return done(false, r.why + ' — chưa bấm Lưu, Booking không đổi gì', { final: true });
@@ -772,7 +844,7 @@
       snapshot(k.split(':')[0], 'passive');
     }
   }
-  window.__hpCal = { keepStatus, readGrid, readAll, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold, datesIn, rangeOf, calRange, dateOk, pickDates, saidSaved, weekdaysIn, weekdaysOf, selText, pageLang, statusOf };
+  window.__hpCal = { press, keepStatus, readGrid, readAll, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold, datesIn, rangeOf, calRange, dateOk, pickDates, saidSaved, weekdaysIn, weekdaysOf, selText, pageLang, statusOf };
   if (EXT && /admin\.booking\.com$/.test(location.hostname)) {
     setTimeout(async () => {
       if (await calJob()) return;

@@ -106,7 +106,8 @@ function panel() {
   }
   document.querySelectorAll('[name=room-status]').forEach((r) => r.addEventListener('change', (e) => { P.open = e.target.value === 'OPEN' ? 'mo' : 'dong'; }));
   document.querySelectorAll('[data-k]').forEach((i) => i.addEventListener('input', (e) => { P[e.target.dataset.k][e.target.dataset.r] = e.target.value; }));
-  document.getElementById('list-av-management-date-selector').addEventListener('click', pop);
+  // like the REAL page (job 72, Dec 13 23:19): the range calendar opens on FOCUS — a script click() never opens it
+  document.getElementById('list-av-management-date-selector').addEventListener('focus', pop);
   document.getElementById('luu').addEventListener('click', () => {
     const rooms = ROOMSEL;
     for (let d = new Date(P.from + 'T00:00'); iso(d) <= P.to; d.setDate(d.getDate() + 1)) {

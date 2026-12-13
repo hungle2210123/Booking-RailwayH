@@ -378,6 +378,18 @@ error / cancel and by a 15 s timer (after it a late guest picture is refused). V
 Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
 there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
+### 1.79 (owner Dec 13 23:19, job 72 "không thấy ngày 2026-12-14 trong lịch chọn ngày") — REAL mouse clicks
+- The failure snapshot (bk_cal_snaps 26): the panel's range calendar was in the page but CLOSED (every day cell 0×0). A
+  script `el.click()` does not focus the field, and Booking's picker opens on focus. (1.76's jsdom test drew the cells as
+  always visible, so it never saw this.) Pick-up of that job took 29 s (1.78's 30-s alarm works).
+- Now, while `applyPanel` runs, background.js keeps DevTools attached to the job's tab (`cal-dbg` on/off; only the hpCal
+  tab) and every `press` is a real left click at the element's centre (`Input.dispatchMouseEvent`), the same as a hand.
+  The page may be zoomed (the owner's Chrome shows the zoom icon) → `calibrate()` moves the mouse (no click) and reads the
+  page's own coordinates → factor kx/ky; each real click is checked (trusted mousedown inside the element) — a miss turns
+  real clicks off. Not possible / covered / off screen → the old script click + focus; still shut → blur+focus+ArrowDown,
+  then "lịch chọn ngày … không mở ra" (stops before Lưu). `cdpShot` never detaches the job's DevTools.
+- Mock `tools/bk-lich/mock/lich.html`: the date field now opens on FOCUS like the real page (the old click does not open it).
+
 ### 1.78 (owner Dec 13 evening) — faster reads + "🏠 Trong app" row (the app's guests next to Booking's numbers)
 - Owner: "tốc độ đọc khá là chậm" + "xem ngày mai căn Hội Vũ có bao nhiêu khách trả, trên app đã có mấy khách book … giám
   sát, bao quát … mở trước những ngày hoặc giảm giá". Measured: the read itself 15–27 s; the WAIT for the PC 21 s … 3 min

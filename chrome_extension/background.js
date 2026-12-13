@@ -88,24 +88,62 @@ let cdpBusy = false;
 async function cdpShot(tabId, between) {
   if (cdpBusy) return null;
   cdpBusy = true;
-  const t = { tabId };
+  const t = { tabId }, mine = tabId === calDbgTab;        // 1.79: a calendar job holds DevTools → never detach it here
   const cap = async () => {
     const r = await Promise.race([chrome.debugger.sendCommand(t, 'Page.captureScreenshot', { format: 'png' }).catch(() => null),
                                   new Promise(res => setTimeout(() => res(null), 4000))]);
     return r?.data ? 'data:image/png;base64,' + r.data : null;
   };
   try {
-    try { await chrome.debugger.attach(t, '1.3'); } catch (e) { if (!/already attached/i.test(e.message || '')) return null; }
+    if (!mine) { try { await chrome.debugger.attach(t, '1.3'); } catch (e) { if (!/already attached/i.test(e.message || '')) return null; } }
     const full = await cap();
     if (!full) return null;
     let guest = null;
     if (between && await between()) { await new Promise(r => setTimeout(r, 200)); guest = await cap(); }
     return { full, guest };
   } finally {
-    try { await chrome.debugger.detach(t); } catch (e) {}
+    if (!mine) { try { await chrome.debugger.detach(t); } catch (e) {} }
     cdpBusy = false;
   }
 }
+// 1.79 🏷️ (owner Dec 13 23:19 "không thấy ngày 2026-12-14 trong lịch chọn ngày"): Booking's date-range calendar opens only
+// on a REAL click (a script click does not focus the field). While bkcal.js fills the "Ngày & giá" panel it asks for
+// DevTools on its own tab ('on'), real left clicks at CSS-pixel points of the page ('click'), then 'off'. Only the tab of
+// the running calendar job (hpCal), only clicks.
+let calDbgTab = null;
+async function calDbg(msg, tabId) {
+  const t = { tabId };
+  const { hpCal } = await chrome.storage.local.get('hpCal');
+  if (!hpCal || hpCal.tabId !== tabId) return { ok: false };
+  if (msg.op === 'on') {
+    try { await chrome.debugger.attach(t, '1.3'); } catch (e) { if (!/already attached/i.test(e.message || '')) return { ok: false, error: e.message }; }
+    calDbgTab = tabId;
+    return { ok: true };
+  }
+  if (msg.op === 'off') {
+    if (calDbgTab === tabId) { calDbgTab = null; try { await chrome.debugger.detach(t); } catch (e) {} }
+    return { ok: true };
+  }
+  if (msg.op === 'move' && calDbgTab === tabId && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+    try {
+      await chrome.debugger.sendCommand(t, 'Input.dispatchMouseEvent', { type: 'mouseMoved', x: msg.x, y: msg.y, button: 'none', buttons: 0 });
+      return { ok: true };
+    } catch (e) { return { ok: false, error: e.message }; }
+  }
+  if (msg.op === 'click' && calDbgTab === tabId && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+    const at = { x: msg.x, y: msg.y };
+    const send = (p) => chrome.debugger.sendCommand(t, 'Input.dispatchMouseEvent', { ...at, ...p });
+    try {
+      await send({ type: 'mouseMoved', button: 'none', buttons: 0 });
+      await send({ type: 'mousePressed', button: 'left', buttons: 1, clickCount: 1 });
+      await new Promise(r => setTimeout(r, 60));
+      await send({ type: 'mouseReleased', button: 'left', buttons: 0, clickCount: 1 });
+      return { ok: true };
+    } catch (e) { return { ok: false, error: e.message }; }
+  }
+  return { ok: false };
+}
+chrome.debugger.onDetach.addListener((src) => { if (src.tabId === calDbgTab) calDbgTab = null; });
 
 // ── ⏰ Every morning (owner, 17/11/2026): open Booking's home page at 7:00 and let "▶ Mở từng khách"
 // run by itself on the "Khách đến" list. PC off at 7:00 → it runs as soon as Chrome starts that day.
@@ -237,7 +275,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.78.0';
+const BG_VER = '1.79.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -530,6 +568,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg?.type === 'cal-job') {                      // 1.73: is this tab the "Giá & phòng Booking" tab?
     chrome.storage.local.get('hpCal').then(({ hpCal }) => sendResponse(hpCal && hpCal.tabId === sender.tab?.id ? hpCal.job : null));
+    return true;
+  }
+  if (msg?.type === 'cal-dbg') {
+    if (sender.tab?.id == null) return false;
+    calDbg(msg, sender.tab.id).then(sendResponse, () => sendResponse({ ok: false }));
     return true;
   }
   if (msg?.type === 'cal-render') {                   // 1.74: the calendar grid is drawn only when Chrome draws the tab
