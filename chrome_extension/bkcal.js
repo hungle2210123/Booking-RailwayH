@@ -333,46 +333,92 @@
     for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window }));
     el.click();
   }
+  // 1.76 (owner Dec 13 21:21 "không chọn được ngày 14/12"): the date field is a RANGE picker
+  // (#list-av-management-date-selector__calendar, day cells role=checkbox data-date, aria-checked = inside the range).
+  // Its text is "13 tháng 12, 2026 – 12 tháng 1, 2027" when closed but "2026-12-13 — 2027-01-12" while open/focused.
+  // The range is now READ exactly (first + last date), never "contains the day" (13/12 used to match the default
+  // range 13/12 → 12/1, i.e. a whole month), and checked on the calendar cells too. No more typing into the field.
   const VI_DATE = (s) => { const [y, m, d] = s.split('-').map(Number); return `${d} tháng ${m}, ${y}`; };
-  const dateOk = (inp, a, b) => {             // "13 tháng 12, 2026" (Vietnamese page) or "13 Dec 2026" / "Dec 13, 2026"
-    const f = fold(inp.value || inp.textContent);
-    const has = (s) => { const [y, m, d] = s.split('-').map(Number), mo = EN_M[m - 1];
-      return f.includes(fold(VI_DATE(s))) || new RegExp(`(^|\\D)${d} ${mo}[a-z]* ${y}|${mo}[a-z]* ${d},? ${y}`).test(f); };
-    return has(a) && has(b); };
+  function datesIn(text) {                    // every date written in the field, in order → ['2026-12-14', …]
+    const f = fold(text), out = [];
+    const re = /(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2}) thang (\d{1,2}),? (\d{4})|(\d{1,2}) ([a-z]{3})[a-z]*\.?,? (\d{4})|([a-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4})/g;
+    let m;
+    while ((m = re.exec(f))) {
+      let y, mo, d;
+      if (m[1]) [y, mo, d] = [m[1], m[2], m[3]];
+      else if (m[4]) [d, mo, y] = [m[4], m[5], m[6]];
+      else if (m[7]) [d, mo, y] = [m[7], EN_M.indexOf(m[8]) + 1, m[9]];
+      else [mo, d, y] = [EN_M.indexOf(m[10]) + 1, m[11], m[12]];
+      if (+mo >= 1 && +mo <= 12 && +d >= 1 && +d <= 31) out.push(iso(+y, +mo, +d));
+    }
+    return out;
+  }
+  const rangeOf = (inp) => { const ds = datesIn(inp ? (inp.value || inp.textContent) : ''); return ds.length ? [ds[0], ds[ds.length - 1]] : null; };
+  const calBox = () => document.getElementById('list-av-management-date-selector__calendar');
+  // the range the open calendar shows: first and last ticked day, and every day between ticked (one block)
+  function calRange() {
+    const box = calBox();
+    if (!box) return null;
+    const on = [...box.querySelectorAll('[role="checkbox"][data-date]')].filter((c) => c.getAttribute('aria-checked') === 'true').map((c) => c.getAttribute('data-date')).sort();
+    return on.length ? [on[0], on[on.length - 1]] : null;
+  }
+  const dateOk = (inp, a, b) => {
+    const r = rangeOf(inp);
+    if (r) return r[0] === a && r[1] === b;
+    const c = calRange();                     // field text not readable → trust the calendar
+    return !!c && c[0] === a && c[1] === b;
+  };
   function dayCell(s) {
     const [y, m, d] = s.split('-').map(Number);
+    const box = calBox();
+    const inBox = box && [...box.querySelectorAll(`[data-date="${s}"]`)].find((e) => !ours(e) && shown(e));
+    if (inBox) return inBox;
     const el = [...document.querySelectorAll(`[data-date="${s}"], [data-day="${s}"], [data-value="${s}"]`)].find((e) => shown(e) && !ours(e));
     if (el) return el;
     const pats = [`${d} thang ${m} ${y}`, `${d} thang ${m}, ${y}`, `ngay ${d} thang ${m} nam ${y}`, `${d} ${EN_M[m - 1]}`, `${EN_M[m - 1]}[a-z]* ${d},? ${y}`];
     return [...document.querySelectorAll('[aria-label]')].find((e) => shown(e) && !ours(e) &&
       pats.some((p) => new RegExp('(^|\\D)' + p + '(\\D|$)').test(fold(e.getAttribute('aria-label'))))) || null;
   }
+  const calOpen = () => { const b = calBox(); return !!b && shown(b) && !!b.querySelector('[data-date]'); };
+  async function showMonth(s) {               // move the open calendar until the day is on screen
+    let cell = dayCell(s);
+    for (let i = 0; i < 14 && !cell; i++) {
+      const box = calBox() || document;
+      const nx = [...box.querySelectorAll('button, [role="button"]')].find((e) => shown(e) && /thang sau|thang tiep|next month|^next$|tiep theo/.test(fold(e.getAttribute('aria-label') || e.textContent)))
+        || clickables().find((e) => /thang sau|thang tiep|next month|^next$|tiep theo/.test(fold(e.getAttribute('aria-label') || e.textContent)));
+      if (!nx) break;
+      press(nx); await wait(450); cell = dayCell(s);
+    }
+    return cell;
+  }
   async function pickDates(root, a, b) {
-    const inp = [root.querySelector('#list-av-management-date-selector')].find((e) => e && shown(e)) || [...root.querySelectorAll('input, [role="combobox"], button')].find((e) => shown(e) &&
-      /\d{1,2} thang \d{1,2},? \d{4}|[a-z]{3,9} \d{1,2},? \d{4}/.test(fold(e.value || e.textContent)));
+    const inp = [root.querySelector('#list-av-management-date-selector'), document.getElementById('list-av-management-date-selector')].find((e) => e && shown(e))
+      || [...root.querySelectorAll('input, [role="combobox"], button')].find((e) => shown(e) && datesIn(e.value || e.textContent).length);
     if (!inp) return { why: 'không thấy ô chọn ngày trong khung "Ngày & giá"' };
     if (dateOk(inp, a, b)) return { inp };
-    press(inp);
-    await wait(900);
-    for (const s of [a, b]) {
-      let cell = dayCell(s);
-      for (let i = 0; i < 14 && !cell; i++) {                      // move the date picker to the right month
-        const nx = clickables().find((e) => /thang sau|thang tiep|next month|^next$|tiep theo/.test(fold(e.getAttribute('aria-label') || e.textContent)));
-        if (!nx) break;
-        press(nx); await wait(450); cell = dayCell(s);
-      }
-      if (!cell) break;
-      press(cell); await wait(500);
-      if (a === b && dateOk(inp, a, b)) break;
+    const seen = () => { const c = calRange(), r = rangeOf(inp); return c ? c.join(' → ') : r ? r.join(' → ') : '?'; };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!calOpen()) { press(inp); for (let k = 0; k < 8 && !calOpen(); k++) await wait(300); }
+      // a range picker: 1st click = new start, 2nd click = end (the same day twice = that one day)
+      const ca = await showMonth(a);
+      if (!ca) return { why: `không thấy ngày ${a} trong lịch chọn ngày của khung "Ngày & giá"` };
+      press(ca); await wait(450);
+      const cb = await showMonth(b);
+      if (!cb) return { why: `không thấy ngày ${b} trong lịch chọn ngày của khung "Ngày & giá"` };
+      press(cb); await wait(600);
+      const c = calRange();
+      if (c && c[0] === a && c[1] === b) break;
     }
-    const ap = clickables().find((e) => /^(ap dung|xong|chon|apply|done)$/.test(fold(e.textContent)));
-    if (ap && !dateOk(inp, a, b)) { press(ap); await wait(600); }
-    if (!dateOk(inp, a, b) && inp.tagName === 'INPUT') {             // last try: type the range the way the field shows it
-      setVal(inp, `${VI_DATE(a)} – ${VI_DATE(b)}`); await wait(600);
+    const ap = [...(calBox() || document).querySelectorAll('button')].find((e) => shown(e) && /^(ap dung|xong|chon|apply|done)$/.test(fold(e.textContent)));
+    if (ap) { press(ap); await wait(500); }
+    if (calOpen()) {                          // close the calendar the way a person does: Esc, then a click beside it
+      inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await wait(300);
+      if (calOpen()) { const t = (root.querySelector('[data-test-id="av-management-status-title"]') || root); press(t); await wait(300); }
     }
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await wait(300);
-    return dateOk(inp, a, b) ? { inp } : { why: `không chọn được ngày ${a} → ${b} trong khung "Ngày & giá"` };
+    const now = document.getElementById('list-av-management-date-selector') || inp;
+    return dateOk(now, a, b) ? { inp: now } : { why: `không chọn được ngày ${a} → ${b} trong khung "Ngày & giá" (khung đang là ${seen()})` };
   }
   // the inputs of one section (Phòng trống / Giá) of one room: walk the panel in page order
   function sectionInput(root, sec, job, names) {
@@ -444,6 +490,9 @@
     }
     return false;
   }
+  // Booking's answer after Lưu: "Đã lưu" / "Đã cập nhật" / "Saved" … = done (not an error)
+  const saidSaved = (t) => /^(da luu|da cap nhat|luu thanh cong|cap nhat thanh cong|thanh cong|saved|changes saved|your changes (have been|were) saved|updated|success)\b/.test(fold(t))
+    && fold(t).length < 80;
   async function applyPanel(job, names, beforeSave) {
     const pn = await openPanel();
     if (!pn) return { why: 'không mở được khung "Ngày & giá" bên phải lịch' };
@@ -497,14 +546,17 @@
     const sv = findPanel()?.save;
     if (!sv) return { why: 'nút "Lưu" bị khóa sau khi điền — Booking không nhận số này' };
     const alerts = () => [...document.querySelectorAll('[role="alert"], [class*="error" i], [class*="critical" i]')]
-      .filter((e) => shown(e) && !ours(e) && e.textContent.trim()).map((e) => e.textContent.trim());
+      .filter((e) => shown(e) && !ours(e) && e.textContent.trim()).map((e) => e.textContent.trim().replace(/\s+/g, ' '));
     const was = new Set(alerts());
     await beforeSave();
     press(sv);
     // Booking's answer: a NEW error box → stop; else wait at least 5 s (the save request must finish before the reload)
     for (let i = 0; i < 20; i++) {
       await wait(700);
-      const bad = alerts().find((t) => !was.has(t));
+      const fresh = alerts().filter((t) => !was.has(t));
+      // 1.76 (owner Dec 13 13:42 "Booking báo lỗi khi Lưu: Đã lưu"): Booking's success toast is a role=alert too
+      if (fresh.some(saidSaved)) break;
+      const bad = fresh.find((t) => !saidSaved(t));
       if (bad) return { why: 'Booking báo lỗi khi Lưu: ' + bad.slice(0, 140), saved: true };
       if (i >= 7 && (!root.isConnected || !findPanel() || /da luu|da cap nhat|thanh cong/.test(fold(root.textContent)))) break;
     }
@@ -627,7 +679,7 @@
       snapshot(k.split(':')[0], 'passive');
     }
   }
-  window.__hpCal = { readGrid, readAll, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold };
+  window.__hpCal = { readGrid, readAll, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold, datesIn, rangeOf, calRange, dateOk, pickDates, saidSaved };
   if (EXT && /admin\.booking\.com$/.test(location.hostname)) {
     setTimeout(async () => {
       if (await calJob()) return;

@@ -378,6 +378,16 @@ error / cancel and by a 15 s timer (after it a late guest picture is refused). V
 Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
 there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
+### 1.76 (owner Dec 13 21:21 + 13:42) — exact date range, "Đã lưu" = success
+- The "Ngày & giá" date field is a RANGE picker (`#list-av-management-date-selector__calendar`, day cells
+  `role=checkbox data-date`, `aria-checked` = inside the range). Its text is "13 tháng 12, 2026 – 12 tháng 1, 2027" closed
+  but "2026-12-13 — 2027-01-12" while open → `datesIn` reads VI / ISO / EN; `dateOk` = first AND last date equal (the old
+  "contains the day" passed a 13/12 job on the default 13/12 → 12/1 month!); `calRange` checks the ticked cells.
+- `pickDates`: open the picker, click start then end (same day twice = one day), verify on the cells, Esc / click beside.
+  The old fallback that TYPED the range into the field is gone (it reset the clicked range).
+- After Lưu: Booking's toast `<div role="alert">Đã lưu</div>` = success (`saidSaved`), not "Booking báo lỗi".
+- Test: `tests/bkcal_panel_check.js` on `tests/mock_bkcal_panel.html` (real panel, bk_cal_snaps 15).
+
 ### 1.75 (owner Dec 13 09:18 + "thao tác nhanh gọn nhất") — room by ID, bars, every room, a faster sheet
 - "Đóng phòng" failed: "không chọn được loại phòng 'Deluxe King Studio'". Room NAMES follow the page language (English page
   "Deluxe King Studio", Vietnamese page "Studio Deluxe Có Giường Cỡ King") → everything goes by Số ID phòng. The panel's room

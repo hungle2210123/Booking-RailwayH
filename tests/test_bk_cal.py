@@ -172,3 +172,23 @@ def test_bkcal_reads_real_booking_page():
     assert r2['days'][7][1] == 'open'
     assert r2['rates'] == ['Standard Rate', 'Non-refundable Rate-Deluxe King Studio-1698025201', 'Weekly Rate-Deluxe King Studio-1698025201']
     assert r2['box'] == [True, 'Studio Deluxe Có Giường Cỡ King']
+
+
+def test_bkcal_panel_dates_and_saved_toast():
+    """Owner Dec 13: 21:21 'không chọn được ngày 2026-12-14' (the date field is a range picker; open it shows
+    '2026-12-13 — 2027-01-12') and 13:42 'Booking báo lỗi khi Lưu: Đã lưu' (Booking's success toast is role=alert).
+    Also the old check said a 13/12 job was fine on the default range 13/12 → 12/1 (a whole month)."""
+    import json
+    node = shutil.which('node')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if not node or subprocess.run([node, '-e', "require('jsdom')"], cwd=root, capture_output=True).returncode:
+        pytest.skip('node + jsdom not installed')
+    r = subprocess.run([node, os.path.join(root, 'tests', 'bkcal_panel_check.js')], cwd=root, capture_output=True, text=True, encoding='utf-8')
+    assert r.returncode == 0, r.stderr
+    o = json.loads(r.stdout)
+    assert o['before'] == '13 tháng 12, 2026 – 12 tháng 1, 2027'
+    assert o['datesIn'] == [['2026-12-13', '2027-01-12'], ['2026-12-14', '2026-12-14'], ['2026-12-14', '2026-12-15'], ['2026-12-14']]
+    assert o['falseOld'] is False and o['calStart'] == ['2026-12-13', '2027-01-12']
+    assert o['one']['why'] == '' and o['one']['ok'] is True and o['one']['cal'] == ['2026-12-14', '2026-12-14']
+    assert o['two']['why'] == '' and o['two']['cal'] == ['2026-12-20', '2027-01-03']
+    assert o['saved'] == [True, True, True, False, True]

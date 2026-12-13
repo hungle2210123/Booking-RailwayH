@@ -843,9 +843,9 @@ _-------------------------------------------------------------------------------
 
 ## chrome_extension/bkcal.js
 - chrome_extension/bkcal.js: 34 `boxes` · 51 `columns` · 78 `roomHeads` · 95 `bar` · 104 `readGeo` · 156 `readTest` · 216 `readGrid` · 226 `waitGrid`
-- chrome_extension/bkcal.js: 242 `readAll` · 266 `snapshot` · 297 `saveBtn` · 300 `findPanel` · 313 `openPanel` · 323 `setVal` · 331 `press` · 342 `dayCell`
-- chrome_extension/bkcal.js: 350 `pickDates` · 378 `sectionInput` · 398 `openRadios` · 409 `pickRadio` · 421 `pickRoom` · 447 `applyPanel` · 514 `compare` · 532 `banner`
-- chrome_extension/bkcal.js: 546 `calJob` · 613 `passive`
+- chrome_extension/bkcal.js: 242 `readAll` · 266 `snapshot` · 297 `saveBtn` · 300 `findPanel` · 313 `openPanel` · 323 `setVal` · 331 `press` · 342 `datesIn`
+- chrome_extension/bkcal.js: 359 `calRange` · 371 `dayCell` · 383 `showMonth` · 394 `pickDates` · 424 `sectionInput` · 444 `openRadios` · 455 `pickRadio` · 467 `pickRoom`
+- chrome_extension/bkcal.js: 496 `applyPanel` · 566 `compare` · 584 `banner` · 598 `calJob` · 665 `passive`
 
 # Templates (inline JS functions)
 
