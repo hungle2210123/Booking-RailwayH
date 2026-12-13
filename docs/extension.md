@@ -401,6 +401,11 @@ there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_pri
   the "Phòng trống" / "Giá" input under that room's "ID phòng: …". Every field is checked again before Lưu; anything missing
   → stop WITHOUT Lưu + snapshot 'fail'. After Lưu: reload → grid read again → compare (status / to_sell / any rate = price).
   The price typed is the panel's "Giá" (base = Standard Rate); Booking derives the other rate plans itself.
+- Closed properties (owner Dec 13: "chỉ lấy những căn hộ hiện tại"): moi_settings `bkcal_hidden` = Booking property ids
+  hidden from the sheet; their orders / reads refused, `bkcal_jobs` skips them, `bkcal_grid` keeps nothing. Hidden: 2 Double
+  Beds Heart of Hanoi (16993599), Ha Noi Apartment Thao (16113561), Ha Noi Old Quarter Apartment L'Thao (15428016), Hanoi
+  Vintage Studio (17394751). booking_properties rows stay. Sheet link "Hiện chỗ nghỉ đã đóng (n)" → Ẩn / Hiện lại
+  (`/api/moi/bkcal/hide`).
 - NOT yet seen on the real page (Claude cannot sign in to Booking): the selectors were written from the owner's screenshot
   and tested on `tools/bk-lich/mock/lich.html` (launch.json "shot-mock" → http://127.0.0.1:8769/tools/bk-lich/mock/lich.html;
   `window.__hpCal.readGrid()` / `applyPanel(job, names, beforeSave)` in the console). When the owner opens the calendar on the

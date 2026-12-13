@@ -103,3 +103,33 @@ def test_bkcal_scripts_parse():
     for f in ('static/js/bkcal.js', 'chrome_extension/bkcal.js', 'chrome_extension/background.js'):
         r = subprocess.run([node, '--check', os.path.join(root, f)], capture_output=True, text=True)
         assert r.returncode == 0, f + r.stderr
+
+
+@pytest.mark.db_write
+def test_bkcal_hidden_closed_properties(client, app_module, db, prop):
+    """Owner Dec 13: closed properties out of the sheet (and of the extension's calendar work); can be shown again."""
+    keep = db.session.execute(text("SELECT value FROM moi_settings WHERE key = 'bkcal_hidden'")).scalar()
+    try:
+        # the owner's 4 closed ones are hidden by default
+        db.session.execute(text("DELETE FROM moi_settings WHERE key = 'bkcal_hidden'"))
+        db.session.commit()
+        assert app_module._bkcal_hidden(db) == {'16993599', '16113561', '15428016', '17394751'}
+        client.post('/api/ext/bkcal_grid', json={'hotel_id': HID, 'rooms': [{'room_id': ROOM, 'name': '104 TN', 'days': []}]})
+        r = client.post('/api/moi/bkcal', json={'hotel_id': HID, 'read': True}).get_json()
+        assert r['success']
+        assert client.post('/api/moi/bkcal/hide', json={'hotel_id': HID, 'hide': True}).get_json()['success']
+        props = {p['hotel_id']: p for p in client.get('/api/moi/bkcal').get_json()['props']}
+        assert props[HID]['hidden'] and '17144562' not in app_module._bkcal_hidden(db)
+        assert db.session.execute(text("SELECT status FROM bk_cal_jobs WHERE id = :i"), {'i': r['job']}).scalar() == 'cancel'
+        assert not client.post('/api/moi/bkcal', json={'hotel_id': HID, 'read': True}).get_json()['success']
+        assert client.post('/api/ext/bkcal_grid', json={'hotel_id': HID, 'rooms': []}).get_json().get('hidden')
+        assert client.post('/api/ext/bkcal_jobs', json={'hotels': [HID]}).get_json()['jobs'] == []
+        assert client.post('/api/moi/bkcal/hide', json={'hotel_id': HID, 'hide': False}).get_json()['success']
+        props = {p['hotel_id']: p for p in client.get('/api/moi/bkcal').get_json()['props']}
+        assert not props[HID]['hidden']
+    finally:
+        if keep is None:
+            db.session.execute(text("DELETE FROM moi_settings WHERE key = 'bkcal_hidden'"))
+        else:
+            db.session.execute(text("UPDATE moi_settings SET value = :v WHERE key = 'bkcal_hidden'"), {'v': keep})
+        db.session.commit()

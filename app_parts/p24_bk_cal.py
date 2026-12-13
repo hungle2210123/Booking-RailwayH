@@ -13,6 +13,12 @@ _BKCAL_READY = False
 BKCAL_PRICE_MIN, BKCAL_PRICE_MAX = 300_000, 8_000_000
 BKCAL_MAX_DAYS, BKCAL_AHEAD_DAYS, BKCAL_JUMP = 31, 365, 0.30
 BKCAL_SNAP_KEEP, BKCAL_SNAP_MAX = 12, 900_000
+# owner Dec 13: "chỉ lấy những căn hộ hiện tại thôi, những căn đã đóng thì không nên lấy" → hidden in this sheet and never
+# read / changed by the extension. A list of Booking property ids in moi_settings 'bkcal_hidden' (the sheet's
+# "Chỗ nghỉ đã đóng" shows / unhides them). booking_properties rows stay (old bookings + property lookup need them).
+# Until the owner changes it: 2 Double Beds Heart of Hanoi · Ha Noi Apartment Thao · Ha Noi Old Quarter Apartment L'Thao ·
+# Hanoi Vintage Studio - Bathtub & Projector.
+BKCAL_HIDDEN_DEFAULT = ['16993599', '16113561', '15428016', '17394751']
 
 
 def _bkcal_ensure(_xdb):
@@ -39,8 +45,14 @@ def _bkcal_ensure(_xdb):
     _BKCAL_READY = True
 
 
+def _bkcal_hidden(_xdb):
+    v = _zbot_get(_xdb, 'bkcal_hidden', BKCAL_HIDDEN_DEFAULT)
+    return {str(x) for x in v} if isinstance(v, list) else set(BKCAL_HIDDEN_DEFAULT)
+
+
 def _bkcal_props(_xdb):
-    """Booking properties + the room types the calendar page showed for each (read by the extension)."""
+    """Booking properties + the room types the calendar page showed for each (read by the extension); closed ones
+    (bkcal_hidden) carry hidden=True."""
     props = [{'hotel_id': h, 'name': n, 'rooms': []} for h, n in _xdb.session.execute(text(
         "SELECT hotel_id, name FROM booking_properties WHERE hotel_id NOT LIKE '9990%' OR NOT :live ORDER BY name"),
         {'live': is_railway}).fetchall()]
@@ -50,8 +62,10 @@ def _bkcal_props(_xdb):
         if h in by:
             by[h]['rooms'].append({'room_id': r, 'name': n})
             by[h]['read_at'] = max(by[h].get('read_at') or s, s)
+    hidden = _bkcal_hidden(_xdb)
     for p in props:
         p['read_at'] = p['read_at'].strftime('%H:%M %d/%m') if p.get('read_at') else ''
+        p['hidden'] = p['hotel_id'] in hidden
     props.sort(key=lambda p: (not p['rooms'], p['name']))       # properties already read first
     return props
 
@@ -111,6 +125,8 @@ def _bkcal_check(_xdb, d, today):
     rid = str(d.get('room_id') or '').strip()
     if not hid.isdigit():
         return None, 'Chọn chỗ nghỉ Booking', ''
+    if hid in _bkcal_hidden(_xdb):
+        return None, 'Chỗ nghỉ này đã ẩn (đã đóng) — hiện lại trước nếu vẫn kinh doanh', ''
     room = _xdb.session.execute(text("SELECT name FROM bk_cal_rooms WHERE hotel_id = :h AND room_id = :r"),
                                 {'h': hid, 'r': rid}).scalar()
     if not room:
@@ -197,6 +213,8 @@ def moi_bkcal():
         hid = str(d.get('hotel_id') or '').strip()
         if not hid.isdigit():
             return jsonify({'success': False, 'error': 'Chọn chỗ nghỉ Booking'})
+        if hid in _bkcal_hidden(_xdb):
+            return jsonify({'success': False, 'error': 'Chỗ nghỉ này đã ẩn (đã đóng)'})
         old = _xdb.session.execute(text("SELECT id FROM bk_cal_jobs WHERE kind = 'read' AND hotel_id = :h AND status IN ('wait', 'taken')"),
                                    {'h': hid}).scalar()
         if not old:
@@ -224,6 +242,25 @@ def moi_bkcal():
     return jsonify({'success': True, 'job': i})
 
 
+@app.route('/api/moi/bkcal/hide', methods=['POST'])
+def moi_bkcal_hide():
+    """{hotel_id, hide: true|false} — a closed property out of the sheet (and of the extension's calendar work), or back."""
+    from core.models import db as _xdb
+    _bkcal_ensure(_xdb)
+    d = request.get_json(silent=True) or {}
+    hid = str(d.get('hotel_id') or '').strip()
+    if not hid.isdigit():
+        return jsonify({'success': False, 'error': 'hotel_id'})
+    hidden = _bkcal_hidden(_xdb)
+    (hidden.add if d.get('hide', True) else hidden.discard)(hid)
+    _zbot_put(_xdb, 'bkcal_hidden', sorted(hidden))
+    if hid in hidden:      # its waiting orders are dropped
+        _xdb.session.execute(text("UPDATE bk_cal_jobs SET status = 'cancel', done_at = :now WHERE hotel_id = :h AND status = 'wait'"),
+                             {'h': hid, 'now': _vn_now()})
+        _xdb.session.commit()
+    return jsonify({'success': True, 'hidden': sorted(hidden)})
+
+
 @app.route('/api/moi/bkcal/cancel', methods=['POST'])
 def moi_bkcal_cancel():
     """{id} — a job the PC has not taken yet is withdrawn."""
@@ -245,7 +282,8 @@ def ext_bkcal_jobs():
     from core.models import db as _xdb
     _bkcal_ensure(_xdb)
     d = request.get_json(silent=True) or {}
-    hotels = [str(h) for h in (d.get('hotels') or []) if str(h).isdigit()]
+    hidden = _bkcal_hidden(_xdb)
+    hotels = [str(h) for h in (d.get('hotels') or []) if str(h).isdigit() and str(h) not in hidden]
     pid = re.sub(r'[^\w-]', '', str(d.get('pid') or ''))[:40]
     now = _vn_now()
     # taken but never reported (tab closed, PC asleep …) → offered again; the 2nd time → failed + Zalo. A job whose Lưu
@@ -364,6 +402,8 @@ def ext_bkcal_grid():
     hid = str(d.get('hotel_id') or '').strip()
     if not hid.isdigit():
         return jsonify({'success': False, 'error': 'hotel_id'}), 400
+    if hid in _bkcal_hidden(_xdb):
+        return jsonify({'success': True, 'days': 0, 'hidden': True})      # a closed property: nothing kept
     now = _vn_now()
     n = 0
     for pos, rm in enumerate((d.get('rooms') or [])[:20]):

@@ -4,7 +4,7 @@
  * "trước → sau" → confirm (read-back; a big price jump asks twice) → /api/moi/bkcal → the home PC's Chrome extension does
  * it on Booking's "Lịch" page, reads the calendar back and the Zalo bot reports. Jobs below with their state. */
 (() => {
-  let ov = null, D = null, S = {}, days = {}, timer = 0, busy = false, msg = '', err = false;
+  let ov = null, D = null, S = {}, days = {}, timer = 0, busy = false, msg = '', err = false, manage = false;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const vnd = (n) => n == null || n === '' ? '' : Number(n).toLocaleString('vi-VN').replace(/,/g, '.') + 'đ';
   const pd = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
@@ -58,7 +58,9 @@
       .bc-warn{font-size:12px;color:#92400E;background:#FFFBEB;border:1px solid #FCD34D;border-radius:10px;padding:7px 10px;margin-top:10px;line-height:1.45}`;
     document.head.appendChild(s);
   }
-  const prop = () => (D && D.props || []).find((p) => p.hotel_id === S.hid);
+  // owner Dec 13: closed properties (server list bkcal_hidden) are hidden; "Chỗ nghỉ đã đóng (n)" shows / unhides them
+  const live = () => (D && D.props || []).filter((p) => !p.hidden);
+  const prop = () => live().find((p) => p.hotel_id === S.hid);
   const room = () => (prop() && prop().rooms || []).find((r) => r.room_id === S.rid);
   const short = (n) => String(n || '').length > 30 ? String(n).slice(0, 29) + '…' : String(n || '');
   function rangeDays() {
@@ -119,9 +121,16 @@
     let h = `<div class="bc-top"><div><div class="bc-t">🏷️ Giá & phòng Booking</div>
       <div class="bc-s">Máy tính ở nhà sửa trên lịch Booking, đọc lại để kiểm tra rồi báo Zalo. Sửa thật trên Booking — xem kỹ trước khi gửi.</div></div>
       <button class="bc-x" type="button" onclick="BkCal.close()" aria-label="Đóng">✕</button></div>`;
-    h += '<div class="bc-h">1 · Chỗ nghỉ Booking</div><div class="bc-chips">' + (D.props || []).map((x) =>
+    h += '<div class="bc-h">1 · Chỗ nghỉ Booking</div><div class="bc-chips">' + live().map((x) =>
       `<button type="button" class="bc-c ${x.hotel_id === S.hid ? 'on' : ''}" onclick="BkCal.hid('${esc(x.hotel_id)}')">${esc(short(x.name))}<small>${x.rooms.length ? x.rooms.map((y) => esc(y.name)).join(' · ') : 'chưa đọc lịch'}</small></button>`).join('') + '</div>';
-    if (!(D.props || []).length) h += '<div class="bc-empty">Chưa biết chỗ nghỉ Booking nào — mở một đặt phòng trên máy tính trước.</div>';
+    if (!live().length) h += '<div class="bc-empty">Chưa biết chỗ nghỉ Booking nào đang kinh doanh — mở một đặt phòng trên máy tính trước.</div>';
+    const nh = (D.props || []).filter((x) => x.hidden).length;
+    h += `<div style="margin-top:6px"><a onclick="BkCal.manage()" style="font-size:12.5px;font-weight:700;color:#64748B;cursor:pointer;text-decoration:underline">${manage ? 'Xong' : (nh ? `Hiện chỗ nghỉ đã đóng (${nh})` : 'Ẩn chỗ nghỉ đã đóng')}</a></div>`;
+    if (manage) {
+      h += '<div class="bc-empty" style="margin-top:6px">Chỗ nghỉ đã đóng thì ẩn đi: không hiện ở đây, máy tính không đọc / sửa lịch của nó. Không xóa gì.</div>' +
+        (D.props || []).map((x) => `<div class="bc-job"><div><b>${esc(x.name)}</b><br><span class="bc-tag ${x.hidden ? 'gry' : 'grn'}">${x.hidden ? 'Đã ẩn (đã đóng)' : 'Đang kinh doanh'}</span></div>
+          <button type="button" onclick="BkCal.hide('${esc(x.hotel_id)}', ${!x.hidden})">${x.hidden ? 'Hiện lại' : 'Ẩn'}</button></div>`).join('');
+    }
     if (p) {
       if (!p.rooms.length) {
         h += `<div class="bc-empty" style="margin-top:10px">Chưa đọc lịch của chỗ nghỉ này nên chưa biết các loại phòng.<br>Bấm nút dưới: máy tính mở trang <b>Lịch</b> trên Booking và đọc (không sửa gì).</div>
@@ -180,7 +189,8 @@
       const had = D;
       D = j;
       if (withDays) days = j.days || {};
-      if (!had && !S.hid && j.props.length === 1) S.hid = j.props[0].hotel_id;
+      if (!had && !S.hid && live().length === 1) S.hid = live()[0].hotel_id;
+      if (S.hid && !prop()) { S = {}; days = {}; }
     } catch (e) { msg = 'Không tải được — kiểm tra mạng rồi mở lại.'; err = true; }
     paint();
     clearTimeout(timer);
@@ -248,6 +258,13 @@
         err = false;
         S.open = null; S.sell = null; S.price = '';
       } else { msg = (j && j.error) || 'Chưa gửi được, bấm lại.'; err = true; }
+      load(false);
+    },
+    manage() { manage = !manage; paint(); },
+    async hide(h, yes) {
+      const j = await post('/api/moi/bkcal/hide', { hotel_id: h, hide: yes }).catch(() => null);
+      msg = j && j.success ? '' : 'Chưa lưu được, bấm lại.';
+      err = !(j && j.success);
       load(false);
     },
     async cancel(id) {
