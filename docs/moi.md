@@ -330,3 +330,9 @@ are real cancellations (Hàng Bè had 10).
 - 💳 3rd toggle "Chuyển khoản" (owner Dec 3: "chỉ xem lịch sử chuyển khoản thôi"): `static/js/ck_history.js` (`CkHist.mount`, shared by /moi `S.depCkv` and /chi-tieu `NCKV`) ← `/api/moi/deposits?ck=1` (`_dep_ck_rows`, whole history): total, pot chips, months that open to guests.
 - 💵 4th toggle "Nộp tiền" (owner Dec 4: "xem mỗi số tiền nộp thôi"): same `CkHist` view ← `/api/moi/deposits?nop=1` = deposits only, no transfers / minus rows; computer = one-line table Ngày · Giờ · Số tiền · Sổ (never rows side by side) (`S.depCkv` / `NCKV` = 'nop' or 'ck').
 - 🖥️ /chi-tieu Nộp tiền on a computer (owner Dec 3: "không gian rất to mà hiển thị rất chán"): `nopStrip` = 5 big number tiles across the top (≥1000px only; dark total, one per pot with % bar, 💳 chuyển khoản, nộp + chuyển khoản / TB tháng), then `.nopG` columns: ≥1500px 3 columns (a = summary + KPIs · b = ledger / every deposit + transfers · c = chart + tables + edit log), 1000–1499px 2 columns (c under a). Phone unchanged (strip hidden, columns stacked). All-months transfer tile counts only months since the first deposit.
+
+### Dec 13 — 🕑 Thêm vào app + khách đã hủy theo giờ hủy
+- Nhắn khách card + guest card show `added` = bookings.created_at (UTC → VN) "🕑 Thêm vào app HH:MM dd/mm" (owner).
+- ✕ Khách đã hủy (`M.cxList`) = latest CANCELLED first, "✕ Hủy lúc …": `bookings.cancel_at`, stamped by DB trigger
+  `hp_stamp_cancel` (any road to checkin_status cancelling; made in `_moi_ensure`), old rows backfilled from the Booking
+  cancel mail time, else updated_at. Test `test_added_time_and_cancelled_sorted_by_cancel_time`.

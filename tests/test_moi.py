@@ -1211,6 +1211,36 @@ def test_last_minute_cancel_message_from_phone(client, db, booking, app_module):
 
 
 @pytest.mark.db_write
+def test_added_time_and_cancelled_sorted_by_cancel_time(client, db, booking):
+    """Owner Dec 13: the Nhắn khách card shows when the guest came into the app ('added', Vietnam time); ✕ Khách đã hủy
+    lists the LATEST CANCELLED first — bookings.cancel_at is stamped by a DB trigger on every road to Báo hủy."""
+    import pathlib
+    from datetime import date, timedelta
+    d = date.today() + timedelta(days=2)
+    ci, co = d.isoformat(), (d + timedelta(days=1)).isoformat()
+    b1 = booking(guest_name='Zed First', checkin_date=ci, checkout_date=co)
+    b2 = booking(guest_name='Zed Second', checkin_date=ci, checkout_date=co)
+    data = client.get('/api/moi/data').get_json()
+    mine = {b['id']: b for b in data['bookings'] if b['id'] in (b1, b2)}
+    assert set(mine) == {b1, b2} and all(len(b['added']) == 11 for b in mine.values()), mine   # 'HH:MM dd/mm'
+    try:
+        for bid in (b2, b1):                                   # b1 cancelled LAST
+            assert client.post('/api/set_checkin_status', json={'booking_id': bid, 'status': 'cancelling'}).status_code == 200
+            db.session.execute(text("UPDATE bookings SET cancel_at = cancel_at - INTERVAL '1 minute' WHERE booking_id = :b"), {'b': b2})
+            db.session.commit()
+        at = dict(db.session.execute(text("SELECT booking_id, cancel_at FROM bookings WHERE booking_id = ANY(:b)"),
+                                     {'b': [b1, b2]}).fetchall())
+        assert at[b1] and at[b2] and at[b1] > at[b2], at
+        cx = {c['id']: c for c in client.get('/api/moi/data').get_json()['cancelled'] if c['id'] in (b1, b2)}
+        assert cx[b1]['cx_at'] > cx[b2]['cx_at'], cx
+        src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
+        assert 'cx_at' in src.split('M.cxList = () =>')[1][:300] and 'Thêm vào app' in src
+    finally:
+        db.session.execute(text("UPDATE bookings SET checkin_status = NULL WHERE booking_id = ANY(:b)"), {'b': [b1, b2]})
+        db.session.commit()
+
+
+@pytest.mark.db_write
 def test_ask_wa_rate_line_never_a_property(client, db, booking, app_module):
     """Owner Dec 11 (Nguyễn Thị Kim Dung 6373767596, 2 rooms Thọ Nhuộm → "Chưa biết chỗ nghỉ Booking"): the rate plan
     "Non-refundable Rate-Family Room-01, Country Rate …" was read as the listing name and overwrote property 17144562.

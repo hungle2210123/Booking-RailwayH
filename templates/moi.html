@@ -650,9 +650,11 @@ button.info.on{border-color:#0E1525;background:#fff}
     toast('Đã hoàn tác'); await load(true);
   };
   // ✕ Khách đã hủy (owner, Nov 17: "xem lại được những khách đã hủy"): guests marked Báo hủy, arrival from 3 days ago on
-  // (data.cancelled) — latest arrival first, ↩ Khôi phục puts the guest back on the calendar.
+  // (data.cancelled) — the LATEST CANCELLED first (owner Dec 13; cx_at = when it became Báo hủy), ↩ Khôi phục puts the
+  // guest back on the calendar.
   M.cxList = () => {
-    const L = (S.data.cancelled || []).slice().sort((x, y) => (x.ci < y.ci ? 1 : -1));
+    const L = (S.data.cancelled || []).slice().sort((x, y) => ((x.cx_at || '') + x.ci < (y.cx_at || '') + y.ci ? 1 : -1));
+    const cxAt = (s) => s ? 'Hủy lúc ' + s.slice(11, 16) + ' ' + +s.slice(8, 10) + '/' + +s.slice(5, 7) : '';
     let el = $('.cxl'); if (!el) { el = document.createElement('div'); el.className = 'cxl'; document.body.appendChild(el); }
     const dm = (s) => +s.slice(8, 10) + '/' + +s.slice(5, 7);
     el.innerHTML = `<div class="cxl-in"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
@@ -660,7 +662,7 @@ button.info.on{border-color:#0E1525;background:#fff}
         <button class="x" style="width:44px;height:44px" onclick="M.cxClose()" aria-label="Đóng">✕</button></div>
       ${L.length ? L.map((b) => `<div style="border:1.5px solid #E7E9EE;border-radius:14px;padding:12px;margin-bottom:8px;background:#fff">
         <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0">
-          <b style="font-size:15px">${esc(b.name)}</b>
+          <b style="font-size:15px">${esc(b.name)}</b>${b.cx_at ? `<div style="font-size:12px;color:#B91C1C;font-weight:800;margin-top:2px">✕ ${cxAt(b.cx_at)}</div>` : ''}
           <div style="font-size:12.5px;color:#475569;margin-top:2px">${dm(b.ci)} → ${dm(b.co)} · ${b.nights} đêm${b.total ? ' · ' + fmt(b.total) : ''}</div>
           <div style="font-size:12px;color:#64748B;margin-top:2px">${b.apt && aptById[b.apt] ? esc(aptById[b.apt].name) + (b.room_no ? ' · phòng ' + b.room_no : '') + ' · ' : ''}${esc(b.listing || '')}</div>
           <div style="font-size:12px;color:#64748B;margin-top:2px">Mã ${esc(b.id)}${b.phone ? ' · ' + esc(b.phone) : ''}</div></div>
@@ -1271,6 +1273,7 @@ button.info.on{border-color:#0E1525;background:#fff}
         <div style="text-align:right;flex-shrink:0"><div class="num" style="font-size:16px;font-weight:800">${fmt(b.total)}</div><div class="num" style="font-size:11px;color:#64748B;font-weight:600">${short(b.per_night)}/đêm</div></div></div>
       <div class="num" style="font-size:12px;color:#334155;font-weight:700;margin-top:8px">${dm(b.ciO)} → ${dm(b.coO)} · ${b.nights} đêm</div>
       <div class="num" style="font-size:11px;color:#64748B;font-weight:600;margin-top:2px">${esc(b.listing)} · Mã ${esc(b.id)}</div>
+      ${b.added ? `<div class="num" style="font-size:11px;color:#64748B;font-weight:600;margin-top:2px">🕑 Thêm vào app ${esc(b.added)}</div>` : ''}
       <button class="st" onclick="M.status('${b.id}')" style="background:${st.bg};color:${st.fg}"><span class="dot" style="width:10px;height:10px;background:${st.c}"></span><span style="flex:1;min-width:0"><b>${st.t}</b><small>${esc(st.s)}</small></span></button>
       <div style="margin-top:6px">
         <button onclick="M.remind('${b.id}','note')" style="width:100%;min-height:44px;border-radius:10px;border:1px solid ${remsOf(b.id).length ? '#FCD34D' : '#E2E5EB'};background:${remsOf(b.id).length ? '#FEF3C7' : '#fff'};color:${remsOf(b.id).length ? '#92400E' : '#0E1525'};font-size:12px;font-weight:800">🔔 ${remsOf(b.id).length ? 'Nhắc ' + remLabel(remsOf(b.id)[0].at) : 'Nhắc việc'}</button></div>
@@ -2060,7 +2063,7 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
         <button class="info ${ed === 'extend' ? 'on' : ''}" style="grid-column:1/-1;text-align:center" onclick="M.edit('${b.id}','extend')"><b>➕ Gia hạn thêm đêm</b><small>tự tính tiền theo giá đêm — hoặc tự nhập số tiền</small></button>
         ${b.nights >= 2 ? `<button class="info ${ed === 'split' ? 'on' : ''}" style="grid-column:1/-1;text-align:center" onclick="M.edit('${b.id}','split')"><b>✂ Tách phòng — đổi phòng giữa chừng</b><small>vd đêm đầu phòng 101, các đêm sau phòng 102 — lịch và doanh thu tự chia đúng</small></button>` : ''}</div>
       ${editBox}
-      <div style="font-size:13px;color:#475569;margin-top:10px;font-weight:600">${esc(b.listing)} · Mã ${esc(b.id)}</div>
+      <div style="font-size:13px;color:#475569;margin-top:10px;font-weight:600">${esc(b.listing)} · Mã ${esc(b.id)}${b.added ? ` · 🕑 thêm vào app ${esc(b.added)}` : ''}</div>
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:8px;background:#EFF6FF;border-radius:12px;padding:6px 6px 6px 12px">
         <span class="num" style="flex:1 0 auto;white-space:nowrap;font-size:14px;font-weight:800;color:#1D4ED8">${b.phone ? `<a href="tel:${esc(b.phone)}" style="text-decoration:none">${esc(b.phone)}</a>` : b.partner ? 'Đối tác — chưa có số khách' : 'Chưa có số điện thoại'}</span>
         ${b.phone ? `<a href="tel:${esc(b.phone)}" style="min-height:36px;border-radius:9px;border:none;font-size:12px;font-weight:800;padding:0 10px;display:inline-flex;align-items:center;text-decoration:none;min-height:38px;background:#16A34A;color:#fff">📞 Gọi</a><button onclick="M.copyPhone('${b.id}')" style="min-height:36px;border-radius:9px;border:none;font-size:12px;font-weight:800;padding:0 10px;display:inline-flex;align-items:center;text-decoration:none;min-height:38px;background:#fff;color:#1D4ED8">📋 Copy</button><a href="https://wa.me/${waNum(b.phone)}" target="_blank" rel="noopener" style="min-height:38px;border-radius:9px;font-size:12px;font-weight:800;padding:0 10px;display:inline-flex;align-items:center;text-decoration:none;background:#fff;color:#15803D;border:1.5px solid #86EFAC">💬 WhatsApp</a>` : ''}

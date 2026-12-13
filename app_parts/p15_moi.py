@@ -31,6 +31,31 @@ def _moi_ensure():
         _xdb.session.commit()
     except Exception:
         _xdb.session.rollback()
+    # owner Dec 13 ("khách đã hủy … sắp xếp theo ngày đã hủy gần nhất"): bookings.cancel_at = when it became Báo hủy (UTC
+    # like created_at). A trigger stamps it on EVERY road (Booking mail, extension page, Hủy khách button); old rows get
+    # the Booking cancel mail's time, else updated_at.
+    try:
+        _xdb.session.execute(text("ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cancel_at TIMESTAMP DEFAULT NULL"))
+        _xdb.session.execute(text("""
+            CREATE OR REPLACE FUNCTION hp_stamp_cancel() RETURNS trigger AS $$
+            BEGIN
+              IF NEW.checkin_status = 'cancelling' AND OLD.checkin_status IS DISTINCT FROM 'cancelling' THEN
+                NEW.cancel_at := NOW() AT TIME ZONE 'UTC';
+              END IF;
+              RETURN NEW;
+            END $$ LANGUAGE plpgsql"""))
+        _xdb.session.execute(text("""CREATE OR REPLACE TRIGGER hp_stamp_cancel BEFORE UPDATE OF checkin_status ON bookings
+                                     FOR EACH ROW EXECUTE FUNCTION hp_stamp_cancel()"""))
+        _xdb.session.commit()
+        _xdb.session.execute(text("""
+            UPDATE bookings b SET cancel_at = COALESCE(
+                (SELECT MAX(m.at) - INTERVAL '7 hours' FROM mail_alerts m WHERE m.kind = 'cancel' AND m.booking_id = b.booking_id),
+                b.updated_at)
+            WHERE b.checkin_status = 'cancelling' AND b.cancel_at IS NULL"""))
+        _xdb.session.commit()
+    except Exception as e:
+        _xdb.session.rollback()
+        print(f'⚠️ cancel_at: {e}')
     _MOI_READY = True
 
 
@@ -123,7 +148,7 @@ def moi_data():
     rows = _xdb.session.execute(text("""
         SELECT b.booking_id, COALESCE(g.full_name, b.guest_name), b.checkin_date, b.checkout_date, b.accommodation_name,
                g.phone, b.via_partner, b.actual_apartment, b.room_no, b.checkin_status, b.room_amount,
-               b.collected_amount, b.collector, b.two_bedroom, b.property_name
+               b.collected_amount, b.collector, b.two_bedroom, b.property_name, b.created_at
         FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id
         WHERE b.checkin_date < :until AND b.checkout_date >= :since
           AND COALESCE(b.booking_status, '') NOT IN ('cancelled', 'deleted')
@@ -179,6 +204,8 @@ def moi_data():
             'skipped': bool(m and m[4]), 'asked': 'payment' in done,
             'du': bid in dayuse,
             'shot': shots.get(bid) or shots.get(re.sub(r'-p\d+$', '', bid)) or 0,
+            # owner Dec 13: when the guest came into the web app (created_at is UTC → Vietnam time)
+            'added': (r[15] + timedelta(hours=7)).strftime('%H:%M %d/%m') if r[15] else '',
         })
     # reminders: every open one + those done today (so a just-ticked one stays visible until tomorrow)
     rems = [{'id': r[0], 'booking_id': r[1], 'at': r[2].strftime('%Y-%m-%dT%H:%M'), 'note': r[3], 'done': bool(r[4])}
@@ -189,7 +216,7 @@ def moi_data():
     cancelled = []
     for r in _xdb.session.execute(text("""
             SELECT b.booking_id, COALESCE(g.full_name, b.guest_name), b.checkin_date, b.checkout_date, b.accommodation_name,
-                   b.actual_apartment, b.room_no, b.room_amount, g.phone, b.via_partner
+                   b.actual_apartment, b.room_no, b.room_amount, g.phone, b.via_partner, b.cancel_at
             FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id
             WHERE b.checkin_status = 'cancelling' AND COALESCE(b.booking_status, '') NOT IN ('cancelled', 'deleted')
               AND b.checkin_date >= :since AND b.checkin_date < :until
@@ -200,7 +227,9 @@ def moi_data():
         cancelled.append({'id': r[0], 'name': J.clean_name((r[1] or r[0]).strip()), 'ci': r[2].isoformat(), 'co': r[3].isoformat(),
                           'nights': max((r[3] - r[2]).days, 1), 'total': float(r[7] or 0),
                           'listing': _room_label(r[4], keep_note=True) or (r[4] or ''),
-                          'apt': apt if apt in apt_ids else None, 'room_no': r[6], 'phone': _real_guest_phone(r[8], bool(r[9]))})
+                          'apt': apt if apt in apt_ids else None, 'room_no': r[6], 'phone': _real_guest_phone(r[8], bool(r[9])),
+                          # when it was cancelled (Vietnam time): sortable key + label
+                          'cx_at': (r[10] + timedelta(hours=7)).strftime('%Y-%m-%d %H:%M') if r[10] else ''})
     return jsonify({'success': True, 'today': today.isoformat(), 'reminders': rems, 'apartments': apts, 'bookings': out,
                     'cancelled': cancelled,
                     'steps': [{'key': s['key'], 'emoji': s['emoji'], 'label': s['label']} for s in buttons],
