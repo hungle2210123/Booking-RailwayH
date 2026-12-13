@@ -124,6 +124,20 @@ async function calDbg(msg, tabId) {
     if (calDbgTab === tabId) { calDbgTab = null; try { await chrome.debugger.detach(t); } catch (e) {} }
     return { ok: true };
   }
+  // 1.80: real keys (Enter / Tab / select all) and typing into the focused field — the date field of the panel only
+  if (msg.op === 'key' && calDbgTab === tabId && /^(Enter|Tab|SelectAll)$/.test(msg.key || '')) {
+    const K = { Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }, Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
+                SelectAll: { key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2, commands: ['selectAll'] } }[msg.key];
+    try {
+      const { text, ...up } = K;
+      await chrome.debugger.sendCommand(t, 'Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...K });
+      await chrome.debugger.sendCommand(t, 'Input.dispatchKeyEvent', { type: 'keyUp', ...up });
+      return { ok: true };
+    } catch (e) { return { ok: false, error: e.message }; }
+  }
+  if (msg.op === 'text' && calDbgTab === tabId && /^[\d\s—–-]{10,40}$/.test(msg.text || '')) {
+    try { await chrome.debugger.sendCommand(t, 'Input.insertText', { text: msg.text }); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
+  }
   if (msg.op === 'move' && calDbgTab === tabId && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
     try {
       await chrome.debugger.sendCommand(t, 'Input.dispatchMouseEvent', { type: 'mouseMoved', x: msg.x, y: msg.y, button: 'none', buttons: 0 });
@@ -275,7 +289,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.79.0';
+const BG_VER = '1.80.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

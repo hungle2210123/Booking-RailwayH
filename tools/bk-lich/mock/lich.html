@@ -19,14 +19,16 @@
   #rail{width:44px;border-left:1px solid #ddd;padding-top:20px;text-align:center}
   #panel{width:300px;border-left:1px solid #ddd;padding:10px;display:none}#panel.on{display:block}
   #panel input[type=text]{width:100%;box-sizing:border-box;padding:6px}
-  #pop{position:fixed;right:20px;top:60px;background:#fff;border:1px solid #999;padding:8px;display:none;width:260px}
-  #pop.on{display:block}#pop .d{display:inline-block;width:30px;text-align:center;cursor:pointer;padding:3px 0}
+  #list-av-management-date-selector__calendar{position:fixed;right:20px;top:60px;background:#fff;border:1px solid #999;padding:8px;display:none;width:260px}
+  #list-av-management-date-selector__calendar.on{display:block}
+  #list-av-management-date-selector__calendar .d{display:inline-block;width:30px;text-align:center;cursor:pointer;padding:3px 0}
+  #list-av-management-date-selector__calendar .d[aria-checked=true]{background:#0071c2;color:#fff}
   h4{margin:14px 0 4px}
 </style></head><body>
 <div id="grid"></div>
 <div id="rail"><button id="tabNG" type="button">Ngày &amp; giá</button></div>
 <div id="panel"></div>
-<div id="pop"></div>
+<div id="list-av-management-date-selector__calendar"></div>
 <script>
 // ?lang=en = the ENGLISH page (snap 7, 09:05): status words, "(Room ID: …)", panel "Selected rooms" title, weekday box
 // narrowed by Booking to the days of the range ("Sunday"), Clear / Done, Open / Close, Save, "13 Dec 2026 – 13 Dec 2026"
@@ -118,20 +120,37 @@ function panel() {
     localStorage.setItem('mockCal', JSON.stringify(DATA)); document.getElementById('msg').textContent = T('Đã lưu thay đổi', 'Changes saved'); grid();
   });
 }
+// the range calendar like the REAL page (jobs 72 + 88, Dec 13): opens on FOCUS; a day click = start, the next = end
+// (ticked cells role=checkbox aria-checked); the FIELD changes only when the calendar is closed by a click beside it;
+// Esc = cancel (the field keeps the old range)
 let pick = [], vm = [2026, 11];
+const CAL = () => document.getElementById('list-av-management-date-selector__calendar');
 function pop() {
-  const el = document.getElementById('pop'); el.className = 'on'; pick = [];
+  const el = CAL(); if (el.className === 'on') return;
+  el.className = 'on'; pick = [];
   const draw = () => {
     const [y, m] = vm, n = new Date(y, m + 1, 0).getDate();
+    const [s0, s1] = pick.length ? [pick[0], pick[1] || pick[0]].sort() : [P.from, P.to];
     el.innerHTML = `<div><button type="button" aria-label="Tháng trước" id="pv">‹</button> <b>tháng ${m + 1} ${y}</b> <button type="button" aria-label="${T('Tháng sau', 'Next month')}" id="nx">›</button></div>` +
-      Array.from({ length: n }, (_, i) => `<span class="d" data-date="${iso(new Date(y, m, i + 1))}">${i + 1}</span>`).join('');
+      Array.from({ length: n }, (_, i) => { const d = iso(new Date(y, m, i + 1)); return `<span class="d" role="checkbox" aria-checked="${d >= s0 && d <= s1}" data-date="${d}">${i + 1}</span>`; }).join('');
     el.querySelector('#nx').onclick = () => { vm = m === 11 ? [y + 1, 0] : [y, m + 1]; draw(); };
     el.querySelector('#pv').onclick = () => { vm = m === 0 ? [y - 1, 11] : [y, m - 1]; draw(); };
-    el.querySelectorAll('.d').forEach((d) => d.onclick = () => { pick.push(d.dataset.date);
-      if (pick.length === 2) { [P.from, P.to] = pick.sort(); el.className = ''; panel(); } });
+    el.querySelectorAll('.d').forEach((d) => d.onclick = () => { if (pick.length >= 2) pick = []; pick.push(d.dataset.date); draw(); });
   };
   draw();
 }
+function shut(commit) {
+  const el = CAL(); if (el.className !== 'on') return;
+  el.className = '';
+  if (commit && pick.length === 2) { [P.from, P.to] = [...pick].sort(); }
+  pick = []; panel();
+}
+document.addEventListener('click', (e) => {
+  if (CAL().className !== 'on') return;
+  if (CAL().contains(e.target) || e.target.id === 'list-av-management-date-selector') return;
+  shut(true);
+}, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(false); }, true);
 document.getElementById('tabNG').textContent = T('Ngày & giá', 'Dates & rates');
 document.getElementById('tabNG').onclick = () => { document.getElementById('panel').classList.add('on'); panel(); };
 grid();

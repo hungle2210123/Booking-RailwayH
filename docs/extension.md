@@ -378,6 +378,16 @@ error / cancel and by a 15 s timer (after it a late guest picture is refused). V
 Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
 there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
+### 1.80 (owner Dec 13 23:52, job 88 "không chọn được ngày … (khung đang là 2026-12-14 → 2026-12-14)") — close = click beside
+- 1.79's real clicks OPENED the calendar and ticked 14 → 14 (snapshot 30), but the field went back to "13/12 – 12/1": the
+  calendar was closed with Esc, which on Booking = CANCEL. The field takes the range when the calendar is closed by a
+  click beside it (the panel's title).
+- `pickDates` = three ways, each checked on the FIELD with the calendar shut: (1) click start + end, click beside;
+  (2) again + a real Enter; (3) select the field's text (real Ctrl+A), type "YYYY-MM-DD — YYYY-MM-DD" (Input.insertText),
+  Enter, click beside. `trace` (what each way saw) goes into the failure snapshot's note. No Esc anywhere (room list too).
+- background `cal-dbg` ops `key` (Enter / Tab / SelectAll only) + `text` (digits and dashes only) for the job's tab.
+- Mock + `tests/bkcal_panel_check.js`: the field commits on a click beside, Esc cancels — the old way fails there.
+
 ### 1.79 (owner Dec 13 23:19, job 72 "không thấy ngày 2026-12-14 trong lịch chọn ngày") — REAL mouse clicks
 - The failure snapshot (bk_cal_snaps 26): the panel's range calendar was in the page but CLOSED (every day cell 0×0). A
   script `el.click()` does not focus the field, and Booking's picker opens on focus. (1.76's jsdom test drew the cells as

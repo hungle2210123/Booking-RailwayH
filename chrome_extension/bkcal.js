@@ -508,43 +508,95 @@
     }
     return cell;
   }
+  // 1.80 (owner Dec 13 23:52, job 88: the calendar opened with REAL clicks and showed 14 → 14 ticked, but the field went
+  // back to "13/12 – 12/1": the calendar was closed with Esc = Booking's CANCEL). A person closes it by clicking beside
+  // it. Three ways, each checked on the FIELD itself (never Lưu on a wrong range): (1) click start, end, click beside ·
+  // (2) the same + a real Enter · (3) type the range the way the field shows it while open ("2026-12-14 — 2026-12-14")
+  // + Enter. `trace` = what each way saw (kept in the failure snapshot).
+  let trace = [];
+  const fieldNow = (inp) => document.getElementById('list-av-management-date-selector') || inp;
+  const fieldTxt = (inp) => { const f = fieldNow(inp); return f ? String(f.value || f.textContent || '').trim().slice(0, 60) : ''; };
+  async function openCal(inp) {
+    if (calOpen()) return true;
+    await press(inp); for (let k = 0; k < 8 && !calOpen(); k++) await wait(300);
+    if (calOpen()) return true;
+    try { inp.blur(); inp.focus(); } catch (e) {}   // blur first: an already focused field gets no new focus
+    inp.dispatchEvent(new FocusEvent('focus')); inp.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', bubbles: true }));
+    for (let k = 0; k < 6 && !calOpen(); k++) await wait(300);
+    if (!calOpen()) { await press(inp); for (let k = 0; k < 8 && !calOpen(); k++) await wait(300); }
+    return calOpen();
+  }
+  // close the calendar like a hand: a click on the panel's own title beside it (never Esc = cancel)
+  async function closeCal(root) {
+    for (let k = 0; k < 2 && calOpen(); k++) {
+      const t = root.querySelector('[data-test-id="av-management-status-title"]') || document.querySelector('[data-test-id="av-management-status-title"]')
+        || root.querySelector('h3, h2') || root;
+      await press(t); await wait(500);
+    }
+    if (calOpen()) {                          // a click elsewhere did not close it: Tab moves on like a person would
+      if (!await realKey('Tab')) fieldNow(null)?.blur();
+      await wait(500);
+    }
+  }
+  async function realKey(key) {
+    if (!dbg) return false;
+    const r = await dbgSend({ op: 'key', key });
+    return !!(r && r.ok);
+  }
+  async function clickRange(inp, a, b) {
+    if (!await openCal(inp)) return `lịch chọn ngày không mở ra (${dbg ? 'đã bấm chuột thật' : 'không bấm chuột thật được'})`;
+    const ca = await showMonth(a);
+    if (!ca) return `không thấy ngày ${a} trong lịch chọn ngày`;
+    await press(ca); await wait(450);
+    const cb = await showMonth(b);
+    if (!cb) return `không thấy ngày ${b} trong lịch chọn ngày`;
+    await press(cb); await wait(600);
+    return '';
+  }
   async function pickDates(root, a, b) {
     const inp = [root.querySelector('#list-av-management-date-selector'), document.getElementById('list-av-management-date-selector')].find((e) => e && shown(e))
       || [...root.querySelectorAll('input, [role="combobox"], button')].find((e) => shown(e) && datesIn(e.value || e.textContent).length);
     if (!inp) return { why: 'không thấy ô chọn ngày trong khung "Ngày & giá"' };
+    trace = [`đầu: "${fieldTxt(inp)}"`, dbg ? 'chuột thật' : 'chuột script'];
     if (dateOk(inp, a, b)) return { inp };
-    const seen = () => { const c = calRange(), r = rangeOf(inp); return c ? c.join(' → ') : r ? r.join(' → ') : '?'; };
-    for (let attempt = 0; attempt < 2; attempt++) {
-      if (!calOpen()) { await press(inp); for (let k = 0; k < 8 && !calOpen(); k++) await wait(300); }
-      if (!calOpen()) {                         // still shut → focus + ↓ (how a keyboard opens it), then one more click
-        try { inp.blur(); inp.focus(); } catch (e) {}   // blur first: an already focused field gets no new focus
-        inp.dispatchEvent(new FocusEvent('focus')); inp.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-        inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', bubbles: true }));
-        for (let k = 0; k < 6 && !calOpen(); k++) await wait(300);
-        if (!calOpen()) { await press(inp); for (let k = 0; k < 8 && !calOpen(); k++) await wait(300); }
+    const ok = () => !calOpen() && dateOk(fieldNow(inp), a, b);
+    let why = '';
+    // (1) click the days, then click beside
+    why = await clickRange(inp, a, b);
+    trace.push(`1: ${why || 'lịch ' + (calRange() || ['?']).join('→')}`);
+    if (!why) {
+      const ap = [...(calBox() || document).querySelectorAll('button')].find((e) => shown(e) && /^(ap dung|xong|chon|apply|done|ok)$/.test(fold(e.textContent)));
+      if (ap) { await press(ap); await wait(500); }
+      await closeCal(root); await wait(300);
+      trace.push(`1 đóng: "${fieldTxt(inp)}"`);
+      if (ok()) return { inp: fieldNow(inp) };
+    }
+    // (2) again + a real Enter on the end day, then beside
+    if (dbg) {
+      why = await clickRange(fieldNow(inp), a, b);
+      if (!why) {
+        await realKey('Enter'); await wait(500);
+        trace.push(`2 Enter: "${fieldTxt(inp)}" ${calOpen() ? 'lịch mở' : 'lịch đóng'}`);
+        await closeCal(root); await wait(300);
+        trace.push(`2 đóng: "${fieldTxt(inp)}"`);
+        if (ok()) return { inp: fieldNow(inp) };
+      } else trace.push('2: ' + why);
+      // (3) type it: select the field's text, write "a — b", Enter, then beside
+      const f = fieldNow(inp);
+      await press(f); await wait(400);
+      if (await realKey('SelectAll')) {
+        await dbgSend({ op: 'text', text: `${a} — ${b}` }); await wait(400);
+        await realKey('Enter'); await wait(600);
+        trace.push(`3 gõ: "${fieldTxt(inp)}"`);
+        await closeCal(root); await wait(400);
+        trace.push(`3 đóng: "${fieldTxt(inp)}"`);
+        if (ok()) return { inp: fieldNow(inp) };
       }
-      if (!calOpen() && calBox()) return { why: `lịch chọn ngày của khung "Ngày & giá" không mở ra (${dbg ? 'đã bấm chuột thật' : 'không bấm chuột thật được'})` };
-      // a range picker: 1st click = new start, 2nd click = end (the same day twice = that one day)
-      const ca = await showMonth(a);
-      if (!ca) return { why: `không thấy ngày ${a} trong lịch chọn ngày của khung "Ngày & giá"` };
-      await press(ca); await wait(450);
-      const cb = await showMonth(b);
-      if (!cb) return { why: `không thấy ngày ${b} trong lịch chọn ngày của khung "Ngày & giá"` };
-      await press(cb); await wait(600);
-      const c = calRange();
-      if (c && c[0] === a && c[1] === b) break;
-      if (!c && dateOk(document.getElementById('list-av-management-date-selector') || inp, a, b)) break;   // no ticked cells to read → the field says it
     }
-    const ap = [...(calBox() || document).querySelectorAll('button')].find((e) => shown(e) && /^(ap dung|xong|chon|apply|done)$/.test(fold(e.textContent)));
-    if (ap) { await press(ap); await wait(500); }
-    if (calOpen()) {                          // close the calendar the way a person does: Esc, then a click beside it
-      inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      await wait(300);
-      if (calOpen()) { const t = (root.querySelector('[data-test-id="av-management-status-title"]') || root); await press(t); await wait(300); }
-    }
-    await wait(300);
-    const now = document.getElementById('list-av-management-date-selector') || inp;
-    return dateOk(now, a, b) ? { inp: now } : { why: `không chọn được ngày ${a} → ${b} trong khung "Ngày & giá" (khung đang là ${seen()})` };
+    if (calOpen()) await closeCal(root);
+    const r = rangeOf(fieldNow(inp));
+    return { why: `không chọn được ngày ${a} → ${b} trong khung "Ngày & giá" (ô ngày đang là ${r ? r.join(' → ') : fieldTxt(inp) || '?'})` };
   }
   // the inputs of one section (Phòng trống / Giá) of one room: walk the panel in page order
   function sectionInput(root, sec, job, names) {
@@ -613,7 +665,7 @@
       const others = list().filter((i) => i.value !== id && i.checked);
       if (!(roomBox(id) || me).checked || others.length) return false;
       const ok = [...pop.querySelectorAll('button')].find((x) => /^(xong|done|ap dung|apply|ok|xac nhan|confirm|chon|select)$/.test(fold(x.textContent)) && shown(x));
-      if (ok) await press(ok); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      if (ok) await press(ok);                  // (no Esc: on Booking Esc = cancel)
       for (let k = 0; k < 6 && !done(); k++) await wait(400);
       if (!done() && roomBox(id)) { await press(roomBtn() || btn); for (let k = 0; k < 6 && !done(); k++) await wait(400); }   // the button again closes the list
       if (done()) return want;
@@ -815,7 +867,7 @@
     const r = await applyPanel(eff, names, async () => { st.saved = 1; save(); }).catch((e) => ({ why: 'lỗi: ' + e.message }));
     await dbgOff();
     if (!r.saved) {
-      await snapshot('fail', r.why);
+      await snapshot('fail', r.why + ' | ' + trace.join(' | '));
       return done(false, r.why + ' — chưa bấm Lưu, Booking không đổi gì', { final: true });
     }
     if (r.why) { await snapshot('fail', r.why); return done(false, r.why, { clicked: true }); }
@@ -844,7 +896,7 @@
       snapshot(k.split(':')[0], 'passive');
     }
   }
-  window.__hpCal = { press, keepStatus, readGrid, readAll, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold, datesIn, rangeOf, calRange, dateOk, pickDates, saidSaved, weekdaysIn, weekdaysOf, selText, pageLang, statusOf };
+  window.__hpCal = { trace: () => trace, press, keepStatus, readGrid, readAll, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold, datesIn, rangeOf, calRange, dateOk, pickDates, saidSaved, weekdaysIn, weekdaysOf, selText, pageLang, statusOf };
   if (EXT && /admin\.booking\.com$/.test(location.hostname)) {
     setTimeout(async () => {
       if (await calJob()) return;

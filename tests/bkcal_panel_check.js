@@ -36,7 +36,24 @@ box.addEventListener('click', (e) => {
   if (st.end || !st.start) { st.start = x; st.end = null; } else if (x < st.start) { st.end = st.start; st.start = x; } else st.end = x;
   draw();
 });
-d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.end) inp.value = `${VI(st.start)} – ${VI(st.end)}`; });
+// like the REAL page (job 88, Dec 13 23:52): the field takes the range only when the calendar is closed by a click
+// beside it; Esc = cancel (back to the range before opening). Opening = focus / click on the field.
+let before = { start: st.start, end: st.end };
+const isOpen = () => box.style.display !== 'none';
+const openBox = () => { if (!isOpen()) { before = { start: st.start, end: st.end }; box.style.display = ''; draw(); } };
+inp.addEventListener('focus', openBox); inp.addEventListener('click', openBox);
+d.addEventListener('click', (e) => {
+  if (!isOpen() || box.contains(e.target) || e.target === inp) return;
+  box.style.display = 'none';
+  if (!st.end) st.end = st.start;
+  inp.value = `${VI(st.start)} – ${VI(st.end)}`;
+}, true);
+d.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !isOpen()) return;
+  box.style.display = 'none'; st.start = before.start; st.end = before.end;
+  box.querySelectorAll('[role="checkbox"][data-date]').forEach((c) => { const x = c.getAttribute('data-date'); c.setAttribute('aria-checked', String(x >= st.start && x <= st.end)); });
+  inp.value = `${VI(st.start)} – ${VI(st.end)}`;
+}, true);
 
 (async () => {
   const out = {};
