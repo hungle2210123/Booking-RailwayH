@@ -16,7 +16,13 @@
  * trên booking"): under the Booking rows, the app's ROOMS as a small booking calendar on the SAME day columns (guest bars
  * from check-in afternoon to check-out morning, like the room calendar of /may-tinh; tap = the guest); a day of the 🏠 row
  * = one line per room (who sleeps there / free); 💲 the price a GUEST pays on Booking's public page now (2 adults, after
- * Genius / Late Escape …) in small blue under each price, read by the PC (job 'pub', chrome_extension/bkpub.js). */
+ * Genius / Late Escape …) in small blue under each price, read by the PC (job 'pub', chrome_extension/bkpub.js).
+ * v5 (owner Dec 14 morning: "trên điện thoại tôi không thấy … giao diện của điện thoại cũng cần phải rõ ràng đầy đủ hơn,
+ * thay vì là nó bị che mất vì không đủ, và tập trung vào những cái thứ quan trọng"): phone-first — no name column any more
+ * (each row's name on its own line above its cells → ~7 days on a phone, names never cut), each cell = giá đặt / giá
+ * khách trả (blue, same size) / còn, a legend above; the apartment's name on the property buttons; tap a day (header or
+ * 🏠) = a clear table (Loại phòng · Giá đặt · Khách trả · Còn, deals under) + every room; today's opens by itself; the
+ * Đóng / Mở / Giá panel and a guest's card stay docked at the bottom of the screen. */
 (() => {
   let ov = null, D = null, S = {}, days = {}, app = null, pub = {}, timer = 0, busy = false, msg = '', err = false, manage = false, autoRead = {}, autoPub = {};
   let start = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);       // today in Hà Nội (the server's today wins)
@@ -52,13 +58,15 @@
       .bc-nav{display:flex;gap:4px}.bc-nav button{width:34px;height:30px;border-radius:9px;border:1px solid #E2E5EB;background:#fff;font-size:15px;font-weight:800;cursor:pointer;color:#0E1525}
       .bc-gridw{overflow-x:auto;margin:6px -14px 0;padding:0 14px;-webkit-overflow-scrolling:touch}
       .bc-g{border-collapse:separate;border-spacing:3px;margin-left:-3px}
-      .bc-g th{font-size:10.5px;font-weight:700;color:#64748B;text-align:center;line-height:1.2;padding:0 0 2px;min-width:50px}
+      .bc-g tr.lh td{padding:8px 0 1px}.bc-g tr.lh.sec td{padding-top:14px}
+      .bc-lab{position:sticky;left:0;display:inline-block;max-width:min(640px,calc(100vw - 44px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:800;color:#0E1525;vertical-align:bottom}
+      .bc-lab small{font-size:11.5px;font-weight:600;color:#64748B}.bc-lab small.cl{color:#B91C1C;font-weight:800}.bc-lab small.fr{color:#15803D;font-weight:700}
+      tr.sec .bc-lab{font-size:13.5px;border-top:2px solid #0E1525;padding-top:6px}
+      .bc-g th{cursor:pointer;border-radius:9px;padding:3px 0 !important}.bc-g th.on{background:#0E1525;color:#fff}
+      .bc-g th{font-size:11px;font-weight:700;color:#64748B;text-align:center;line-height:1.2;padding:0 0 2px;min-width:52px}
       .bc-g th.we{color:#B45309}
-      .bc-g th.rn{position:sticky;left:0;background:#fff;z-index:2;min-width:0}
-      .bc-g td.rn{position:sticky;left:0;background:#fff;z-index:2;font-size:11.5px;font-weight:800;line-height:1.2;max-width:84px;min-width:84px;padding-right:4px;word-break:break-word}
-      .bc-g td.rn span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-      .bc-c{width:50px;height:46px;border-radius:9px;border:1px solid #E4E7ED;background:#fff;color:#0E1525;font:inherit;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
-      .bc-c b{font-size:12px;font-weight:800}.bc-c small{font-size:10px;font-weight:700;color:#15803D}
+      .bc-c{width:52px;height:46px;border-radius:9px;border:1px solid #E4E7ED;background:#fff;color:#0E1525;font:inherit;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+      .bc-c b{font-size:12.5px;font-weight:800}.bc-c small{font-size:10.5px;font-weight:700;color:#15803D}
       .bc-c.so{background:#FEF2F2;border-color:#FCA5A5}.bc-c.so small{color:#B91C1C}
       .bc-c.cl{background:#F1F5F9;border-color:#CBD5E1;color:#64748B}.bc-c.cl small{color:#475569}
       .bc-c.un small{color:#94A3B8}
@@ -66,10 +74,10 @@
       .bc-c.full{background:#E2E8F0}.bc-c.full small{color:#334155}
       .bc-c.risk{border:2px solid #DC2626}.bc-c.gap{border:2px solid #F59E0B}
       .bc-c.sel{background:#0E1525;border-color:#0E1525;color:#fff}.bc-c.sel small{color:#CBD5E1}
-      .bc-g td.rn.ap{font-size:11px;color:#334155}.bc-g td.rn.ap small{display:block;font-weight:700;color:#64748B}
       .bc-att{margin-top:8px;font-size:12.5px;line-height:1.5;border-radius:12px;background:#F8FAFC;padding:7px 10px}
-      .bc-att div{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:2px 0}
-      .bc-att button{border:1px solid #E2E5EB;background:#fff;border-radius:999px;font:inherit;font-size:12px;font-weight:800;padding:2px 9px;cursor:pointer;color:#0E1525}
+      .bc-att div{display:flex;flex-wrap:nowrap;gap:4px;align-items:center;margin:3px 0;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+      .bc-att div::-webkit-scrollbar{display:none}
+      .bc-att button{flex-shrink:0;border:1px solid #E2E5EB;background:#fff;border-radius:999px;font:inherit;font-size:12px;font-weight:800;padding:2px 9px;cursor:pointer;color:#0E1525}
       .bc-att .r{border-color:#FCA5A5;color:#B91C1C}.bc-att .a{border-color:#FCD34D;color:#92400E}
       .bc-day{font-size:13px;line-height:1.5;margin-top:8px}.bc-day b{color:#0E1525}
       .bc-day .ln{border-top:1px solid #EEF0F3;padding:5px 0}.bc-day .ln:first-child{border-top:none}
@@ -101,26 +109,31 @@
       .bc-tag.red{background:#FEF2F2;color:#B91C1C}.bc-tag.amb{background:#FFFBEB;color:#92400E}.bc-tag.grn{background:#F0FDF4;color:#15803D}.bc-tag.gry{background:#F1F5F9;color:#475569}
       .bc-more{display:block;margin-top:12px;font-size:12.5px;font-weight:700;color:#64748B;cursor:pointer;text-decoration:underline}
       .bc-g td{padding:0}
-      .bc-c i{font-style:normal;font-size:10px;font-weight:800;color:#1D4ED8;line-height:1.1}.bc-c i.no{color:#B45309;font-size:9px}
-      .bc-g.pubon .bc-c{height:54px}.bc-c.sel i{color:#BFDBFE}
-      .bc-g td.sec{padding-top:10px}
-      .bc-sech{position:sticky;left:0;display:inline-flex;gap:8px;align-items:baseline;font-size:12px;font-weight:800;color:#0E1525;white-space:nowrap}
-      .bc-sech small{font-size:11px;font-weight:600;color:#64748B}
-      .bc-g td.rn.rm{font-size:11.5px;vertical-align:middle;border-top:1px solid #EEF0F3}
-      .bc-g td.rn.rm small{display:block;font-size:10px;font-weight:700;color:#15803D;margin-top:1px}
-      .bc-g td.rn.rm small.full{color:#64748B}.bc-g td.rn.rm small.cl{color:#B91C1C}.bc-g td.rn.rm.pd span{color:#92400E}
+      .bc-c i{font-style:normal;font-size:12.5px;font-weight:800;color:#1D4ED8;line-height:1.15}.bc-c i.no{color:#B45309;font-size:9.5px}
+      .bc-g.pubon .bc-c{height:58px}.bc-c.sel i{color:#BFDBFE}
       .bc-tl{border-top:1px solid #EEF0F3}
       .bc-tli{position:relative;width:100%;min-height:28px}
       .bc-sl{position:absolute;top:1px;bottom:1px;border-radius:5px;background:#F8FAFC}.bc-sl.we{background:#FDF8F1}.bc-sl.sel{background:#DBEAFE}.bc-sl.td{background:#EEF4FF}
       .bc-bar{position:absolute;height:24px;border-radius:7px;border:none;font:inherit;padding:0 5px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;overflow:hidden;text-align:left;line-height:1.1;white-space:nowrap;box-sizing:border-box}
-      .bc-bar b{font-size:10.5px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+      .bc-bar b{font-size:11px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis}
       .bc-bar small{font-size:9.5px;font-weight:700;opacity:.92;max-width:100%;overflow:hidden;text-overflow:ellipsis}
       .bc-bar.unc{background:#FFFBEB !important;color:#92400E !important;box-shadow:inset 0 0 0 1.5px #F59E0B !important}
       .bc-bar.pd{background:#fff !important;color:#92400E !important;box-shadow:inset 0 0 0 1.5px #F59E0B !important;border:1.5px dashed #F59E0B}
       .bc-bar.past{background:#E5E7EB !important;color:#475569 !important;box-shadow:none !important}
       .bc-bar.clash{box-shadow:inset 0 0 0 2px #DC2626 !important}
       .bc-bar.on{outline:2.5px solid #0E1525;outline-offset:1px;z-index:1}
-      .bc-leg{font-size:11.5px;color:#64748B;margin-top:4px;line-height:1.45}.bc-leg b{color:#1D4ED8}
+      .bc-leg{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;font-size:12px;font-weight:700;color:#334155;margin-top:8px;line-height:1.4}
+      .bc-leg span{display:inline-flex;align-items:center;gap:4px}.bc-leg i{font-style:normal;color:#1D4ED8;font-weight:800}.bc-leg u{text-decoration:none;color:#15803D}
+      .bc-leg small{flex-basis:100%;font-size:11.5px;font-weight:600;color:#64748B}
+      .bc-pn{font-size:12px;color:#64748B;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .bc-bt{width:100%;border-collapse:collapse;font-size:13px;margin-top:2px}
+      .bc-bt th{font-size:11px;font-weight:700;color:#64748B;text-align:right;padding:4px 0 4px 6px;white-space:nowrap}.bc-bt th:first-child{text-align:left;padding-left:0}
+      .bc-bt td{border-top:1px solid #EEF0F3;padding:7px 0 7px 6px;vertical-align:top;line-height:1.35}.bc-bt td:first-child{padding-left:0}
+      .bc-bt td.n{text-align:right;white-space:nowrap;font-weight:800}.bc-bt td.n s{display:block;font-weight:600}
+      .bc-bt td small{display:block;font-size:11.5px;font-weight:600;color:#64748B;margin-top:1px}
+      .bc-bt tr.t{cursor:pointer}.bc-bt td.ok{color:#15803D}.bc-bt td.no{color:#B91C1C}.bc-bt td.cl{color:#64748B}
+      .bc-dock{position:sticky;bottom:0;z-index:6;background:#fff;padding:6px 0 env(safe-area-inset-bottom);margin-top:4px}
+      .bc-dock .bc-act{margin-top:0;box-shadow:0 -8px 22px rgba(14,21,37,.20);background:#fff}
       .bc-rl{display:grid;grid-template-columns:84px 1fr;gap:8px;align-items:baseline;border-top:1px solid #EEF0F3;padding:5px 0;font-size:12.5px;line-height:1.45}
       .bc-rl:first-child{border-top:none}
       .bc-rl>span:first-child{font-weight:800;font-size:12px;color:#334155;overflow:hidden;text-overflow:ellipsis}
@@ -191,16 +204,19 @@
     if (room > 0 && room * 2 >= a.total && d <= add(D.today, 6)) return { k: 'low', room, bk };
     return { k: '', room, bk };
   }
+  // v5: a row's name on its own line above its cells (sticky on the left while the days scroll) — never cut on a phone
+  const lab = (n, html, cls) => `<tr class="lh ${cls || ''}"><td colspan="${n}"><span class="bc-lab">${html}</span></td></tr>`;
   function appRow(p, ds) {
     if (!app) return '';
-    return `<tr><td class="rn ap"><span>🏠 Trong app</span><small>${esc(app.apt.abbr)} · có khách / phòng</small></td>` + ds.map((d) => {
-      const a = app.days[d];
-      if (!a) return '<td><button type="button" class="bc-c ap un" disabled><b>—</b><small>·</small></button></td>';
-      const f = flag(p, d), mv = [a.arr.length ? '↓' + a.arr.length : '', a.dep.length ? '↑' + a.dep.length : ''].filter(Boolean).join(' ');
-      const n = booked(a), fr = Math.max(a.total - n, 0);
-      const k = ['ap', fr === 0 ? 'full' : '', f && f.k !== 'low' ? f.k : '', S.day === d ? 'sel' : ''].join(' ');
-      return `<td><button type="button" class="bc-c ${k}" onclick="BkCal.day('${d}')" aria-label="Trong app ${wd(d)} ${dm(d)}"><b>${n}/${a.total}</b><small>${mv || (fr ? 'trống ' + fr : n > a.total ? 'quá ' + (n - a.total) : 'đầy')}</small></button></td>`;
-    }).join('') + '</tr>';
+    return lab(ds.length, `🏠 Trong app <small>khách / ${app.apt.total} phòng · ↓ đến ↑ trả · chạm = chi tiết</small>`, 'ap')
+      + '<tr data-row="app">' + ds.map((d) => {
+        const a = app.days[d];
+        if (!a) return '<td><button type="button" class="bc-c ap un" disabled><b>—</b><small>·</small></button></td>';
+        const f = flag(p, d), mv = [a.arr.length ? '↓' + a.arr.length : '', a.dep.length ? '↑' + a.dep.length : ''].filter(Boolean).join(' ');
+        const n = booked(a), fr = Math.max(a.total - n, 0);
+        const k = ['ap', fr === 0 ? 'full' : '', f && f.k !== 'low' ? f.k : '', S.day === d ? 'sel' : ''].join(' ');
+        return `<td><button type="button" class="bc-c ${k}" onclick="BkCal.day('${d}')" aria-label="Trong app ${wd(d)} ${dm(d)}"><b>${n}/${a.total}</b><small>${mv || (fr ? 'trống ' + fr : n > a.total ? 'quá ' + (n - a.total) : 'đầy')}</small></button></td>`;
+      }).join('') + '</tr>';
   }
   function attHtml(p) {
     if (!app) return '';
@@ -218,7 +234,7 @@
     const d = S.day, a = app && app.days[d];
     if (!a) return '';
     const fl = flag(p, d), gs = gList(), nb = booked(a);
-    let h = `<div class="bc-act"><div class="bc-act-h"><div><b>🏠 ${esc(app.apt.name)} · ${wd(d)} ${dm(d)}</b>
+    let h = `<div class="bc-act bc-dayc"><div class="bc-act-h"><div><b>🏠 ${esc(app.apt.name)} · ${wd(d)} ${dm(d)}</b>
         <small>${nb}/${a.total} phòng có khách · trống ${Math.max(a.total - nb, 0)}${a.arr.length ? ' · ↓ ' + a.arr.length + ' đến' : ''}${a.dep.length ? ' · ↑ Trả phòng: ' + a.dep.length : ''}</small></div>
         <button type="button" onclick="BkCal.clear()">Đóng</button></div>`;
     if (fl && fl.k === 'risk') h += `<div class="bc-flag r">⚠️ Booking còn bán ${fl.bk} phòng nhưng app chỉ còn trống ${Math.max(fl.room, 0)} — dễ nhận trùng khách. Chạm ô loại phòng ngày này ở bảng trên → 🔒 Đóng.</div>`;
@@ -238,34 +254,38 @@
     const wait = gs.filter((g) => !roomOf(g) && (sleeps(g, d) || g.ci === d));
     if (wait.length) h += `<div class="bc-rl"><span style="color:#92400E">⏳ Chưa xếp</span><span>${wait.map((g) => `${nm(g)} <span class="m">${esc(g.room || '')} · ${g.nights} đêm${g.placed ? '' : ' · chưa vào căn'}</span>`).join(' · ')}</span></div>`;
     h += '</div>';
-    const sell = p.rooms.map((r) => {
-      const x = cell(r.room_id, d), left = x && x.to_sell != null ? Math.max(0, x.to_sell) : null;
-      const st = !x ? 'chưa đọc' : x.status === 'closed' ? 'Đóng' : x.status === 'soldout' || left === 0 ? 'Hết' : 'còn bán ' + (left == null ? '?' : left);
-      return `<div class="bc-rl"><span>${esc(r.name)}</span><span>${st}${x && x.price ? ' · giá đặt <b>' + kvnd(x.price) + '</b>' : ''}${pubOf(r.room_id, d) ? '<br>💲 ' + pubText(pubOf(r.room_id, d)) : ''}</span></div>`;
-    });
     const bk = bkSell(p, d);
-    h += `<div class="bc-boxh">Booking đêm này${bk != null ? ` — còn bán ${bk} phòng, app trống ${Math.max(a.total - nb, 0)}` : ''}</div><div class="bc-box">${sell.join('')}</div>`;
-    if (!p.rooms.some((r) => pubOf(r.room_id, d))) h += '<div class="bc-hint">💲 Chưa có giá khách thấy cho đêm này — bấm "↻ Đọc giá khách" ở trên.</div>';
+    h += `<div class="bc-boxh">Booking đêm này${bk != null ? ` — còn bán ${bk}, app trống ${Math.max(a.total - nb, 0)}` : ''}</div>`
+      + '<table class="bc-bt"><tr><th>Loại phòng</th><th>Giá đặt</th><th>Khách trả</th><th>Còn</th></tr>' + p.rooms.map((r) => {
+        const x = cell(r.room_id, d), left = x && x.to_sell != null ? Math.max(0, x.to_sell) : null;
+        const [st, sc] = !x ? ['?', ''] : x.status === 'closed' ? ['Đóng', 'cl'] : x.status === 'soldout' || left === 0 ? ['Hết', 'no'] : [left == null ? '?' : String(left), 'ok'];
+        const q = pubOf(r.room_id, d), rs = q && q.avail ? (q.rates || []).slice().sort((u, v) => u.now - v.now) : [], top = rs[0];
+        const note = !q ? '' : !top ? 'khách không đặt được đêm này' : [top.off ? '−' + top.off + '% ' + dealsOf(q).join(' + ') : dealsOf(q).join(' + '), pubTag(top),
+          ...rs.slice(1).map((z) => 'gói ' + kvnd(z.now) + ' ' + pubTag(z))].filter(Boolean).join(' · ');
+        return `<tr class="t" onclick="BkCal.tap('${esc(r.room_id)}','${d}')"><td><b>${esc(r.name)}</b>${note ? `<small>${esc(note)}</small>` : ''}</td>
+          <td class="n">${x && x.price ? kvnd(x.price) : '—'}</td><td class="n pb">${top ? kvnd(top.now) + (top.was ? `<s>${kvnd(top.was)}</s>` : '') : '—'}</td><td class="n ${sc}">${st}</td></tr>`;
+      }).join('') + '</table>';
+    h += p.rooms.some((r) => pubOf(r.room_id, d)) ? '<div class="bc-hint">Chạm 1 dòng → Đóng / Mở / Đổi giá / Phòng trống cho đêm này.</div>'
+      : '<div class="bc-hint">💲 Chưa có giá khách trả cho đêm này — bấm "↻ Đọc giá khách" ở trên. Chạm 1 dòng → Đóng / Mở / Đổi giá.</div>';
     return h + '</div>';
   }
   function gridHtml(p) {
-    const ds = Array.from({ length: N }, (_, i) => add(start, i));
+    const ds = Array.from({ length: N }, (_, i) => add(start, i)), n = ds.length;
     const pon = p.rooms.some((r) => ds.some((d) => pubOf(r.room_id, d)));
-    let h = `<div class="bc-gridw"><table class="bc-g ${pon ? 'pubon' : ''}"><tr><th class="rn"></th>` + ds.map((d) => `<th class="${/CN|T7/.test(wd(d)) ? 'we' : ''}">${wd(d)}<br>${dm(d)}</th>`).join('') + '</tr>' + appRow(p, ds);
+    let h = `<div class="bc-gridw"><table class="bc-g ${pon ? 'pubon' : ''}"><tr>` + ds.map((d) => `<th class="${/CN|T7/.test(wd(d)) ? 'we' : ''} ${S.day === d ? 'on' : ''}" onclick="BkCal.day('${d}')">${wd(d)}<br>${dm(d)}</th>`).join('') + '</tr>' + appRow(p, ds);
     p.rooms.forEach((r) => {
-      h += `<tr><td class="rn"><span>${esc(r.name)}</span></td>` + ds.map((d) => {
+      h += lab(n, esc(r.name)) + `<tr data-rid="${esc(r.room_id)}">` + ds.map((d) => {
         const x = cell(r.room_id, d), sel = S.rid === r.room_id && S.from && d >= S.from && d <= S.to;
         const left = x && x.to_sell != null ? Math.max(0, x.to_sell) : null;          // to sell = what is left
         const k = !x ? 'un' : x.status === 'closed' ? 'cl' : x.status === 'soldout' || left === 0 ? 'so' : '';
         const sub = !x ? '·' : x.status === 'closed' ? 'Đóng' : x.status === 'soldout' || left === 0 ? 'Hết' : left != null ? 'còn ' + left : '';
         const q = pubOf(r.room_id, d), sells = x && x.status !== 'closed' && x.status !== 'soldout' && left !== 0;
         const gp = q && q.avail && q.price ? `<i>${kvnd(q.price)}</i>` : q && !q.avail && sells ? '<i class="no">không bán</i>' : '';
-        return `<td><button type="button" class="bc-c ${k} ${sel ? 'sel' : ''}" onclick="BkCal.tap('${esc(r.room_id)}','${d}')" aria-label="${esc(r.name)} ${wd(d)} ${dm(d)}"><b>${x && x.price ? kvnd(x.price) : '—'}</b><small>${sub}</small>${gp}</button></td>`;
+        return `<td><button type="button" class="bc-c ${k} ${sel ? 'sel' : ''}" onclick="BkCal.tap('${esc(r.room_id)}','${d}')" aria-label="${esc(r.name)} ${wd(d)} ${dm(d)}"><b>${x && x.price ? kvnd(x.price) : '—'}</b>${gp}<small>${sub}</small></button></td>`;
       }).join('') + '</tr>';
     });
     h += tlHtml(ds);
-    h += '</table></div>';
-    return h + (pon ? '<div class="bc-leg">Số <b>xanh</b> = giá khách đang trả trên Booking (2 người, đã trừ Genius / khuyến mãi) — chạm ngày ở hàng 🏠 để xem từng loại giá.</div>' : '');
+    return h + '</table></div>';
   }
   // 🛏️ v4: the app's rooms as a small booking calendar on the grid's own day columns (one column = 50 px + 3 px gap → the
   // positions are fractions of the whole strip, exact at any width). A bar = check-in afternoon → check-out morning.
@@ -295,21 +315,21 @@
       const pay = g.co > today && g.ci <= today && g.total ? (g.paid ? ' · ✓' : ' · ₫') : '';
       const tip = `${g.name} · ${dm(g.ci)} → ${dm(g.co)} · ${g.nights} đêm${g.per ? ' · ' + kvnd(g.per) + '/đêm' : ''}${g.room ? ' · ' + g.room : ''}`;
       return `<button type="button" class="bc-bar ${k} ${clash ? 'clash' : ''} ${S.g === g.id ? 'on' : ''}" style="left:${left};right:${right};top:${ln * 28 + 2}px;${st}" onclick="BkCal.g('${esc(g.id)}')" title="${esc(tip)}" aria-label="${esc(tip)}">`
-        + `<b>${g.du ? '☀ ' : ''}${esc(g.name)}</b>${span >= 1.6 ? `<small>${g.du ? 'trong ngày' : g.nights + 'đ'}${g.per ? ' · ' + kvnd(g.per) : ''}${pay}</small>` : ''}</button>`;
+        + `<b>${span < 0.9 ? '' : (g.du ? '☀ ' : '') + esc(span >= 2.6 ? g.name : String(g.name).split(/\s+/)[0])}</b>${span >= 1.6 ? `<small>${g.du ? 'trong ngày' : g.nights + 'đ'}${g.per ? ' · ' + kvnd(g.per) : ''}${pay}</small>` : ''}</button>`;
     };
     const row = (label, sub, sc, list, pend) => {
       const L = lanes(list), nl = Math.max(L.length, 1), clash = !pend && L.length > 1;
-      return `<tr><td class="rn rm ${pend ? 'pd' : ''}"><span>${esc(label)}</span><small class="${clash ? 'cl' : sc}">${clash ? 'trùng khách' : esc(sub)}</small></td>`
-        + `<td colspan="${n}" class="bc-tl"><div class="bc-tli" style="height:${nl * 28}px">${slots}${L.map((l, i) => l.gs.map((g) => bar(g, i, pend, clash && i > 0)).join('')).join('')}</div></td></tr>`;
+      return (label ? lab(n, `${pend ? '<span style="color:#92400E">' + esc(label) + '</span>' : esc(label)} <small class="${clash ? 'cl' : sc}">${clash ? '· trùng khách!' : esc(sub)}</small>`, 'rm') : '')
+        + `<tr><td colspan="${n}" class="bc-tl"><div class="bc-tli" style="height:${nl * 28}px">${slots}${L.map((l, i) => l.gs.map((g) => bar(g, i, pend, clash && i > 0)).join('')).join('')}</div></td></tr>`;
     };
-    let h = `<tr><td colspan="${n + 1}" class="sec"><span class="bc-sech">🛏️ Phòng trong app<small>${esc(app.apt.name)} · trống = đêm chưa có khách · chạm khách để xem</small></span></td></tr>`;
+    let h = lab(n, `🛏️ Phòng trong app · ${esc(app.apt.name)} <small>thanh = 1 khách (chiều đến → sáng trả) · chạm để xem</small>`, 'sec');
     app.rooms.forEach((r) => {
       const mine = gs.filter((g) => roomOf(g) === r.no);
       const free = ds.filter((d) => !mine.some((g) => sleeps(g, d))).length;
-      h += row(r.name, free ? `trống ${free}/${n}` : 'kín', free ? '' : 'full', mine, false);
+      h += row(r.name, free ? `· trống ${free}/${n} đêm` : '· kín cả ' + n + ' đêm', free ? 'fr' : '', mine, false);
     });
     const rest = gs.filter((g) => !roomOf(g) && g.co > s0);
-    lanes(rest).forEach((l, i) => { h += row(i ? '' : '⏳ Chưa xếp phòng', i ? '' : rest.length + ' khách', '', l.gs, true); });
+    lanes(rest).forEach((l, i) => { h += row(i ? '' : '⏳ Chưa xếp phòng', i ? '' : '· ' + rest.length + ' khách', '', l.gs, true); });
     return h;
   }
   function guestHtml() {
@@ -317,16 +337,16 @@
     if (!g) return '';
     const no = roomOf(g), rn = no ? (app.rooms.find((r) => r.no === no) || {}).name : '';
     const can = (window.M && typeof window.M.open === 'function') || (window.D && typeof window.D.open === 'function');
-    return `<div class="bc-act"><div class="bc-act-h"><div><b>${esc(g.name)}</b>
+    return `<div class="bc-dock"><div class="bc-act"><div class="bc-act-h"><div><b>${esc(g.name)}</b>
         <small>${wd(g.ci)} ${dm(g.ci)} → ${wd(g.co)} ${dm(g.co)} · ${g.du ? 'ở trong ngày' : g.nights + ' đêm'}${g.room ? ' · ' + esc(g.room) : ''}</small></div>
         <button type="button" onclick="BkCal.g('')">Đóng</button></div><div class="bc-day">
       <div class="bc-rl"><span>Phòng</span><span>${no ? '<b>' + esc(rn) + '</b>' : g.placed ? '<span style="color:#B45309">đã vào căn, chưa có số phòng</span>' : '<span style="color:#B45309">chưa xếp căn</span>'} · ${g.ok ? 'đã xác nhận đến' : 'chưa xác nhận đến'}</span></div>
       <div class="bc-rl"><span>Tiền phòng</span><span>${g.total ? `${vnd(g.per)}/đêm · tổng <b>${vnd(g.total)}</b> · ${g.paid ? '<span class="f">✓ đã thu</span>' : g.got ? 'đã thu ' + vnd(g.got) : 'chưa thu'}` : 'chưa có'}</span></div></div>
-      ${can ? `<div class="bc-row2" style="grid-template-columns:1fr"><button type="button" class="bc-b" onclick="BkCal.card('${esc(S.g)}')">Mở thẻ khách</button></div>` : ''}</div>`;
+      ${can ? `<div class="bc-row2" style="grid-template-columns:1fr"><button type="button" class="bc-b" onclick="BkCal.card('${esc(S.g)}')">Mở thẻ khách</button></div>` : ''}</div></div>`;
   }
   function actHtml() {
     const r = room(), n = nowOf(), dis = busy ? 'disabled' : '', sell = sellOf(n);
-    return `<div class="bc-act"><div class="bc-act-h"><div><b>${esc(r.name)}</b> · ${wd(S.from)} ${dm(S.from)}${S.to !== S.from ? ' → ' + wd(S.to) + ' ' + dm(S.to) : ''} · ${nights()} đêm
+    return `<div class="bc-dock"><div class="bc-act"><div class="bc-act-h"><div><b>${esc(r.name)}</b> · ${wd(S.from)} ${dm(S.from)}${S.to !== S.from ? ' → ' + wd(S.to) + ' ' + dm(S.to) : ''} · ${nights()} đêm
         <small>Đang là: ${[n.sts.map((s) => STN[s] || s).join(' / '), 'giá ' + priceRange(n), n.sells.length ? 'để bán ' + n.sells.join('/') : ''].filter(Boolean).join(' · ')}</small>${guestPay()}</div>
         <button type="button" onclick="BkCal.clear()">Bỏ chọn</button></div>
       <div class="bc-row2"><button type="button" class="bc-b red" ${dis} onclick="BkCal.act('close')">🔒 Đóng phòng</button>
@@ -334,7 +354,7 @@
       <div class="bc-line"><label>Giá / đêm</label><input id="bcPrice" inputmode="numeric" placeholder="${n.pmin ? esc(vnd(n.pmin).replace('đ', '')) : 'VND'}" value="${esc(S.price ? vnd(+S.price).replace('đ', '') : '')}" oninput="BkCal.price(this)">
         <button type="button" class="bc-b dark" ${dis || !S.price ? 'disabled' : ''} onclick="BkCal.act('price')">Đổi giá</button></div>
       <div class="bc-line"><label>Phòng trống (để bán)</label><div class="bc-step"><button type="button" onclick="BkCal.sell(-1)" aria-label="Bớt">−</button><b>${sell}</b><button type="button" onclick="BkCal.sell(1)" aria-label="Thêm">+</button></div>
-        <button type="button" class="bc-b" ${dis} onclick="BkCal.act('sell')">Đặt ${sell}</button></div></div>`;
+        <button type="button" class="bc-b" ${dis} onclick="BkCal.act('sell')">Đặt ${sell}</button></div></div></div>`;
   }
   function guestPay() {                // 💲 what a guest pays for the selected night(s)
     const qs = selDays().map((d) => pubOf(S.rid, d)).filter(Boolean);
@@ -346,7 +366,7 @@
   function jobLine(j) {
     const p = (D.props || []).find((x) => x.hotel_id === j.hotel_id);
     const tag = j.status === 'wait' ? ['⏳ Chờ máy tính', 'amb'] : j.status === 'taken' ? ['⏳ Đang làm', 'amb']
-      : j.status === 'done' ? [j.kind === 'read' ? '✅ Đã đọc' : j.result && j.result.checked ? '✅ Xong, đã kiểm tra' : '✅ Đã Lưu', 'grn']
+      : j.status === 'done' ? [j.kind !== 'set' ? '✅ Đã đọc' : j.result && j.result.checked ? '✅ Xong, đã kiểm tra' : '✅ Đã Lưu', 'grn']
       : j.status === 'cancel' ? ['Đã hủy', 'gry'] : ['⚠️ Chưa được', 'red'];
     const what = j.kind === 'read' ? `📖 Đọc lịch · ${esc(short(p ? p.name : j.hotel_id))}`
       : j.kind === 'pub' ? `💲 Đọc giá khách thấy · ${esc(short(p ? p.name : j.hotel_id))} · ${esc(j.range)}` : `<b>${esc(j.room)}</b> · ${esc(j.range)} · ${esc(j.changes)}`;
@@ -361,7 +381,8 @@
     const p = prop();
     let h = `<div class="bc-top"><div><div class="bc-t">🏷️ Giá & phòng Booking</div></div>
       <button class="bc-x" type="button" onclick="BkCal.close()" aria-label="Đóng">✕</button></div>
-      <div class="bc-props">${live().map((x) => `<button type="button" class="bc-p ${x.hotel_id === S.hid ? 'on' : ''}" onclick="BkCal.hid('${esc(x.hotel_id)}')">${esc(short(x.name))}</button>`).join('')}</div>`;
+      <div class="bc-props">${live().map((x) => `<button type="button" class="bc-p ${x.hotel_id === S.hid ? 'on' : ''}" onclick="BkCal.hid('${esc(x.hotel_id)}')">${esc(x.apt && live().filter((y) => y.apt === x.apt).length === 1 ? x.apt : short(x.name))}</button>`).join('')}</div>
+      ${p ? `<div class="bc-pn">Booking: ${esc(p.name)}</div>` : ''}`;
     const jobs = D.jobs || [];
     const run = jobs.filter((j) => (j.status === 'wait' || j.status === 'taken'));
     if (run.length) h += `<div class="bc-run">⏳ Máy tính ${run[0].status === 'taken' ? 'đang làm' : 'sắp làm'}: ${run.map((j) => j.kind === 'read' ? 'đọc lịch' : j.kind === 'pub' ? 'đọc giá khách thấy ' + esc(j.range) + (j.note ? ' (' + esc(j.note) + ')' : '') : esc(j.room + ' ' + j.range + ' — ' + j.changes)).join(' · ')}</div>`;
@@ -370,17 +391,19 @@
       const old = !p.read_iso || Date.now() - Date.parse(p.read_iso) > 6 * 36e5;
       const ds = Array.from({ length: N }, (_, i) => add(start, i)), pa = pubAt(ds), pr = pubRead(ds);
       const pold = !pr || Date.now() - Date.parse(pr) > 6 * 36e5;
-      h += `<div class="bc-sub"><span>${p.read_at ? 'Booking đọc lúc ' + esc(p.read_at) : 'Chưa đọc lịch Booking'} · <a class="${old ? 'old' : ''}" onclick="BkCal.read()">↻ Đọc lại</a>
-        <br>💲 ${pa ? 'Giá khách thấy lúc ' + esc(pa) : 'Chưa đọc giá khách thấy'} · <a class="${pold ? 'old' : ''}" onclick="BkCal.pubRead()">↻ Đọc giá khách</a></span>
+      h += `<div class="bc-sub"><span>📖 Lịch Booking: ${p.read_at ? esc(p.read_at) : 'chưa đọc'} · <a class="${old ? 'old' : ''}" onclick="BkCal.read()">↻ Đọc</a>
+        <br>💲 Giá khách trả: ${pa ? esc(pa) : 'chưa đọc'} · <a class="${pold ? 'old' : ''}" onclick="BkCal.pubRead()">↻ Đọc</a></span>
         <span class="bc-nav"><button type="button" onclick="BkCal.page(-1)" aria-label="Trước" ${start <= D.today ? 'disabled' : ''}>‹</button><button type="button" onclick="BkCal.page(1)" aria-label="Sau">›</button></span></div>`;
       if (!p.rooms.length) h += '<div class="bc-empty">Máy tính đang mở trang Lịch Booking của chỗ nghỉ này để đọc các loại phòng (khoảng 1 phút). Bảng tự hiện khi xong.</div>';
       else {
-        h += attHtml(p) + gridHtml(p);
-        h += S.rid && S.from ? actHtml() : S.g ? guestHtml() : S.day ? dayHtml(p) : '<div class="bc-hint">Hàng 🏠 = khách trong app, mọi kênh: có khách / số phòng · ↓ đến · ↑ trả phòng — chạm để xem từng phòng đêm đó. Ô loại phòng: chạm 1 ô = đêm đó, thêm 1 ô cùng hàng = cả các đêm ở giữa → Đóng / Mở / Đổi giá / Phòng trống. 🛏️ Phòng trong app: mỗi thanh = 1 khách (chiều đến → sáng trả), chạm để xem.</div>';
+        const pon = p.rooms.some((r) => ds.some((d) => pubOf(r.room_id, d)));
+        h += attHtml(p) + `<div class="bc-leg"><span>Mỗi ô:</span><span><b>giá bạn đặt</b></span>${pon ? '<span><i>giá khách trả</i></span>' : ''}<span><u>còn phòng</u></span>
+          <small>${pon ? 'Giá khách trả = trên Booking lúc này, 2 người, đã trừ Genius / khuyến mãi. ' : ''}Chạm ngày (hàng trên cùng) = chi tiết ngày đó.</small></div>` + gridHtml(p);
+        h += S.rid && S.from ? actHtml() : S.g ? guestHtml() : S.day ? dayHtml(p) : '<div class="bc-hint">Chạm 1 ngày (hàng trên cùng hoặc hàng 🏠) = chi tiết đêm đó. Ô loại phòng: chạm 1 ô = đêm đó, thêm 1 ô cùng hàng = cả các đêm ở giữa → Đóng / Mở / Đổi giá / Phòng trống.</div>';
       }
     }
     if (msg) h += `<div class="bc-msg ${err ? 'err' : ''}">${msg}</div>`;
-    const done = jobs.filter((j) => !(j.status === 'wait' || j.status === 'taken')).slice(0, 4);
+    const done = jobs.filter((j) => !(j.status === 'wait' || j.status === 'taken') && (j.kind === 'set' || j.status === 'fail')).slice(0, 4);
     if (run.length || done.length) h += '<div class="bc-h">Lệnh gần đây</div>' + [...run, ...done].map(jobLine).join('');
     const nh = (D.props || []).filter((x) => x.hidden).length;
     h += `<a class="bc-more" onclick="BkCal.manage()">${manage ? 'Xong' : nh ? `Chỗ nghỉ đã đóng (${nh}) — xem / hiện lại` : 'Ẩn chỗ nghỉ đã đóng'}</a>`;
@@ -403,7 +426,10 @@
       if (!j.success) throw 0;
       D = j;
       if (start < j.today) start = j.today;
-      if (withDays) { days = j.days || {}; app = j.app || null; pub = j.pub || {}; }
+      if (withDays) {
+        days = j.days || {}; app = j.app || null; pub = j.pub || {};
+        if (app && !S.seen) { S.seen = 1; if (!S.day && !S.rid && !S.g) S.day = start <= j.today ? j.today : start; }
+      }
       if (!S.hid) {
         let last = '';
         try { last = localStorage.getItem(LS) || ''; } catch (e) {}
@@ -496,6 +522,8 @@
       if (S.day === d) S.day = '';
       else { S.day = d; S.rid = ''; S.from = ''; S.to = ''; S.price = ''; S.sell = null; S.g = ''; }
       msg = ''; paint();
+      const c = S.day && ov && ov.querySelector('.bc-dayc');
+      if (c && c.scrollIntoView) setTimeout(() => c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30);
     },
     go(d) {                                      // from "Cần chú ý": show that day
       S.rid = ''; S.from = ''; S.to = ''; S.day = d; S.g = ''; msg = '';

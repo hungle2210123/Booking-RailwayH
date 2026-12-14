@@ -531,35 +531,35 @@ _p23_so_rieng — 👩 Sổ riêng: Nộp & Chi for someone else's place, fully 
 - app_parts/p23_so_rieng.py:372 `sr_khoa_api`
 - app_parts/p23_so_rieng.py:408 `so_rieng_api` ← `/api/so-rieng` GET,POST — GET → each sổ riêng: link, PIN set?, devices, how many rows. POST {slug, action: 'link'} → a one-time link (7 
 
-## app_parts/p24_bk_cal.py (684 lines)
+## app_parts/p24_bk_cal.py (695 lines)
 _---------------------------------------------------------------------------------------------------------------------_
 - app_parts/p24_bk_cal.py:25 `_bkcal_ensure`
 - app_parts/p24_bk_cal.py:58 `_bkcal_hidden`
 - app_parts/p24_bk_cal.py:63 `_bkcal_props` — Booking properties + the room types the calendar page showed for each (read by the extension); closed ones
-- app_parts/p24_bk_cal.py:84 `_bkcal_days` — {room_id: {iso day: {status, to_sell, booked, price, prices, read_at}}} as last read from the Booking grid.
-- app_parts/p24_bk_cal.py:96 `_bkcal_apt_of` — The app apartment a Booking property's guests stay in: moi_settings 'bkcal_apt' {hotel_id: apartment id} if th
-- app_parts/p24_bk_cal.py:111 `_bkcal_app` — Owner Dec 13: 'ngày mai căn Hội Vũ có bao nhiêu khách trả, trên app đã có mấy khách book' — what the APP knows
-- app_parts/p24_bk_cal.py:178 `_bkcal_pub` — {room_id: {iso day: {avail, price, was, left, name, rates, read_at, read_iso}}} — the property's public page a
-- app_parts/p24_bk_cal.py:190 `_bkcal_pub_path`
-- app_parts/p24_bk_cal.py:196 `_bkcal_fmt_vnd`
-- app_parts/p24_bk_cal.py:200 `_bkcal_range`
-- app_parts/p24_bk_cal.py:204 `_bkcal_changes`
-- app_parts/p24_bk_cal.py:215 `_bkcal_job_info` — r = id, kind, hotel_id, room_id, room_name, d_from, d_to, set_open, to_sell, price, status, note, created_at, 
-- app_parts/p24_bk_cal.py:229 `_bkcal_prop_name`
-- app_parts/p24_bk_cal.py:233 `_bkcal_check` — (clean job fields, error, warn) — warn = a 2nd confirmation is needed (big price jump / unknown current price)
-- app_parts/p24_bk_cal.py:302 `moi_bkcal` ← `/api/moi/bkcal` GET,POST — GET ?hotel_id=&from=&to= → {props, days (that property, as last read), jobs (latest 10)}.
-- app_parts/p24_bk_cal.py:389 `moi_bkcal_hide` ← `/api/moi/bkcal/hide` POST — {hotel_id, hide: true|false} — a closed property out of the sheet (and of the extension's calendar work), or b
-- app_parts/p24_bk_cal.py:408 `moi_bkcal_cancel` ← `/api/moi/bkcal/cancel` POST — {id} — a job the PC has not taken yet is withdrawn.
-- app_parts/p24_bk_cal.py:420 `ext_bkcal_jobs` ← `/api/ext/bkcal_jobs` POST — The extension asks for ONE waiting calendar job of its Booking account's properties (and takes it).
-- app_parts/p24_bk_cal.py:468 `_bkcal_tell`
-- app_parts/p24_bk_cal.py:482 `ext_bkcal_done` ← `/api/ext/bkcal_done` POST — {job, ok, why, clicked (Lưu was pressed), final, checked (days compared on the grid), seen} → status + one Zal
-- app_parts/p24_bk_cal.py:510 `_bkcal_status`
-- app_parts/p24_bk_cal.py:525 `_fold_vi`
-- app_parts/p24_bk_cal.py:531 `_bkcal_main_price` — The price of the base rate plan: 'Standard Rate' / 'Giá tiêu chuẩn', else the first one read.
-- app_parts/p24_bk_cal.py:543 `ext_bkcal_grid` ← `/api/ext/bkcal_grid` POST — {hotel_id, rooms: [{room_id, name, days: [{d, status, to_sell, booked, prices: {rate name: VND}}]}]} — what th
-- app_parts/p24_bk_cal.py:591 `_bkcal_int`
-- app_parts/p24_bk_cal.py:600 `ext_bkcal_pub` ← `/api/ext/bkcal_pub` POST — {job, hotel_id, day, path, none, rooms: [{room_id, name, left, rates: [{plan, now, was, off, deals: [{t, n, v}
-- app_parts/p24_bk_cal.py:665 `ext_bkcal_snap` ← `/api/ext/bkcal_snap` POST — {hotel_id, kind ('grid' | 'panel' | 'fail'), url, html} — a trimmed copy of the calendar page (no scripts / st
+- app_parts/p24_bk_cal.py:95 `_bkcal_days` — {room_id: {iso day: {status, to_sell, booked, price, prices, read_at}}} as last read from the Booking grid.
+- app_parts/p24_bk_cal.py:107 `_bkcal_apt_of` — The app apartment a Booking property's guests stay in: moi_settings 'bkcal_apt' {hotel_id: apartment id} if th
+- app_parts/p24_bk_cal.py:122 `_bkcal_app` — Owner Dec 13: 'ngày mai căn Hội Vũ có bao nhiêu khách trả, trên app đã có mấy khách book' — what the APP knows
+- app_parts/p24_bk_cal.py:189 `_bkcal_pub` — {room_id: {iso day: {avail, price, was, left, name, rates, read_at, read_iso}}} — the property's public page a
+- app_parts/p24_bk_cal.py:201 `_bkcal_pub_path`
+- app_parts/p24_bk_cal.py:207 `_bkcal_fmt_vnd`
+- app_parts/p24_bk_cal.py:211 `_bkcal_range`
+- app_parts/p24_bk_cal.py:215 `_bkcal_changes`
+- app_parts/p24_bk_cal.py:226 `_bkcal_job_info` — r = id, kind, hotel_id, room_id, room_name, d_from, d_to, set_open, to_sell, price, status, note, created_at, 
+- app_parts/p24_bk_cal.py:240 `_bkcal_prop_name`
+- app_parts/p24_bk_cal.py:244 `_bkcal_check` — (clean job fields, error, warn) — warn = a 2nd confirmation is needed (big price jump / unknown current price)
+- app_parts/p24_bk_cal.py:313 `moi_bkcal` ← `/api/moi/bkcal` GET,POST — GET ?hotel_id=&from=&to= → {props, days (that property, as last read), jobs (latest 10)}.
+- app_parts/p24_bk_cal.py:400 `moi_bkcal_hide` ← `/api/moi/bkcal/hide` POST — {hotel_id, hide: true|false} — a closed property out of the sheet (and of the extension's calendar work), or b
+- app_parts/p24_bk_cal.py:419 `moi_bkcal_cancel` ← `/api/moi/bkcal/cancel` POST — {id} — a job the PC has not taken yet is withdrawn.
+- app_parts/p24_bk_cal.py:431 `ext_bkcal_jobs` ← `/api/ext/bkcal_jobs` POST — The extension asks for ONE waiting calendar job of its Booking account's properties (and takes it).
+- app_parts/p24_bk_cal.py:479 `_bkcal_tell`
+- app_parts/p24_bk_cal.py:493 `ext_bkcal_done` ← `/api/ext/bkcal_done` POST — {job, ok, why, clicked (Lưu was pressed), final, checked (days compared on the grid), seen} → status + one Zal
+- app_parts/p24_bk_cal.py:521 `_bkcal_status`
+- app_parts/p24_bk_cal.py:536 `_fold_vi`
+- app_parts/p24_bk_cal.py:542 `_bkcal_main_price` — The price of the base rate plan: 'Standard Rate' / 'Giá tiêu chuẩn', else the first one read.
+- app_parts/p24_bk_cal.py:554 `ext_bkcal_grid` ← `/api/ext/bkcal_grid` POST — {hotel_id, rooms: [{room_id, name, days: [{d, status, to_sell, booked, prices: {rate name: VND}}]}]} — what th
+- app_parts/p24_bk_cal.py:602 `_bkcal_int`
+- app_parts/p24_bk_cal.py:611 `ext_bkcal_pub` ← `/api/ext/bkcal_pub` POST — {job, hotel_id, day, path, none, rooms: [{room_id, name, left, rates: [{plan, now, was, off, deals: [{t, n, v}
+- app_parts/p24_bk_cal.py:676 `ext_bkcal_snap` ← `/api/ext/bkcal_snap` POST — {hotel_id, kind ('grid' | 'panel' | 'fail'), url, html} — a trimmed copy of the calendar page (no scripts / st
 
 ## core/__init__.py (3 lines)
 
@@ -803,9 +803,9 @@ _-------------------------------------------------------------------------------
 - static/js/autoupdate.js: 13 `showBar` · 24 `check`
 
 ## static/js/bkcal.js
-- static/js/bkcal.js: 35 `css` · 139 `pubText` · 158 `nowOf` · 169 `bkSell` · 184 `flag` · 194 `appRow` · 205 `attHtml` · 217 `dayHtml`
-- static/js/bkcal.js: 251 `gridHtml` · 272 `tlHtml` · 315 `guestHtml` · 327 `actHtml` · 339 `guestPay` · 346 `jobLine` · 357 `paint` · 396 `post`
-- static/js/bkcal.js: 399 `load` · 440 `send`
+- static/js/bkcal.js: 41 `css` · 152 `pubText` · 171 `nowOf` · 182 `bkSell` · 197 `flag` · 209 `appRow` · 221 `attHtml` · 233 `dayHtml`
+- static/js/bkcal.js: 272 `gridHtml` · 292 `tlHtml` · 335 `guestHtml` · 347 `actHtml` · 359 `guestPay` · 366 `jobLine` · 377 `paint` · 419 `post`
+- static/js/bkcal.js: 422 `load` · 466 `send`
 
 ## static/js/booking_card.js
 - static/js/booking_card.js: 21 `roundRect` · 28 `wrap` · 45 `paint` · 118 `draw` · 128 `ensureCss` · 153 `getImage` · 168 `toPng` · 184 `open`

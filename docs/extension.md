@@ -405,6 +405,13 @@ there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_pri
   −Genius 10 %), Pay at Property 792,000; 16980252 16/12 Deluxe King grid 900k → guest 612,000 (765,000 −20 %).
 - Tests: `tests/bkpub_check.js` + `tests/mock_bkpub_en.html` (trimmed real page), `test_bkcal_guest_prices_job_and_save`,
   sheet test (room lines, bars, blue prices, "không bán").
+- v5 (owner Dec 14 morning: "trên điện thoại tôi không thấy … rõ ràng đầy đủ hơn, thay vì là nó bị che mất vì không đủ, và
+  tập trung vào những cái thứ quan trọng" — the PC had read all 4 properties 08:31–08:45, the phone's 10 px blue line was
+  not seen): no name column any more — each row's name on its own line above its cells (`lab`, sticky left) → ~7 days on a
+  phone, names never cut; cell = giá đặt (black) / giá khách trả (blue, same size) / còn, legend above; property buttons =
+  the apartment (`_bkcal_props` `apt`); today's details open by themselves; tap a day header = that day; the day =
+  table Loại phòng · Giá đặt · Khách trả · Còn (deals + other plans under, tap a row = its Đóng / Mở / Giá); the action
+  panel and a guest's card are docked at the bottom (`.bc-dock`, sticky); "Lệnh gần đây" = owner orders + failures only.
 
 ### 1.81 (owner Dec 14 00:25 "nhấp thẳng vào cái giá tiền … nút màu xanh … kéo sang") — click the room's day cell
 - 1.80 trace (snapshot 34, 00:19): picking days in the panel's calendar + click beside / Enter never took; TYPING the range

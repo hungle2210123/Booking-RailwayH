@@ -10,7 +10,7 @@ const T = '2031-03-10', D2 = '2031-03-11', D3 = '2031-03-12';
 const day = (status, to_sell, booked, price) => ({ status, to_sell, booked, price, prices: {}, read_at: '10:00 10/03' });
 const ans = {
   success: true, today: T, limits: { min: 300000, max: 8000000, days: 31 }, jobs: [],
-  props: [{ hotel_id: '1', name: 'ZZ Prop', rooms: [{ room_id: 'r1', name: 'Room 1' }, { room_id: 'r2', name: 'Room 2' }],
+  props: [{ hotel_id: '1', name: 'ZZ Prop', apt: 'ZZ Apt', rooms: [{ room_id: 'r1', name: 'Room 1' }, { room_id: 'r2', name: 'Room 2' }],
     read_at: '10:00 10/03', read_iso: new Date().toISOString() }],
   days: {
     r1: { [T]: day('open', 1, 1, 1000000), [D2]: day('closed', 1, 0, 1000000), [D3]: day('closed', 1, 0, 900000) },
@@ -36,7 +36,7 @@ w.eval(code);
 (async () => {
   w.BkCal.open();
   await new Promise((r) => setTimeout(r, 200));
-  const d = w.document, rows = [...d.querySelectorAll('.bc-g tr')];
+  const d = w.document, row = (q) => d.querySelector('.bc-g tr' + q), rows = { 1: row('[data-row="app"]'), 2: row('[data-rid="r1"]'), 3: row('[data-rid="r2"]') };
   const cellsOf = (tr) => [...tr.querySelectorAll('.bc-c')];
   const out = {};
   // Booking cells of the first day for Room 1 / Room 2, then the second day
@@ -47,17 +47,22 @@ w.eval(code);
   out.att = (d.querySelector('.bc-att') || {}).textContent || '';
   out.gp = [cellsOf(rows[2])[0], cellsOf(rows[3])[1]].map((b) => (b.querySelector('i') || {}).textContent || '');
   // 🛏️ the app's rooms under the grid: 101 (A leaving, C arriving), 102 (B), unplaced D
-  const tl = [...d.querySelectorAll('.bc-g td.rn.rm')].map((td) => td.textContent.replace(/\s+/g, ' ').trim());
+  const tl = [...d.querySelectorAll('.bc-g tr.lh.rm')].map((td) => td.textContent.replace(/\s+/g, ' ').trim());
+  out.labels = [...d.querySelectorAll('.bc-g tr.lh')].map((td) => td.textContent.replace(/\s+/g, ' ').trim());
+  out.dayFirst = (d.querySelector('.bc-dayc') || {}).textContent ? 'open' : '';             // today's details open by themselves
+  out.chips = [...d.querySelectorAll('.bc-p')].map((b) => b.textContent);
   out.tl = tl;
-  out.bars = [...d.querySelectorAll('.bc-bar')].map((b) => [b.querySelector('b').textContent, b.style.left, b.style.right]);
-  w.BkCal.day(T);
+  out.bars = [...d.querySelectorAll('.bc-bar')].map((b) => [b.getAttribute('aria-label').split(' · ')[0], b.style.left, b.style.right, b.querySelector('b').textContent]);
+  w.BkCal.day(T); w.BkCal.day(T);                    // today was open: closed, opened again
   out.card = (d.querySelector('.bc-act') || {}).textContent || '';
   out.lines = [...d.querySelectorAll('.bc-act .bc-rl')].map((x) => x.textContent.replace(/\s+/g, ' ').trim());
   out.selSlots = d.querySelectorAll('.bc-sl.sel').length;
+  out.bt = [...d.querySelectorAll('.bc-bt tr.t')].map((x) => [...x.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()));
   w.BkCal.g('g2');
   out.guest = (d.querySelector('.bc-act') || {}).textContent.replace(/\s+/g, ' ');
   w.BkCal.tap('r1', T);
   out.act = (d.querySelector('.bc-act') || {}).textContent.replace(/\s+/g, ' ');
+  out.docked = !!d.querySelector('.bc-dock .bc-act');
   process.stdout.write(JSON.stringify(out));
   w.close();
 })().catch((e) => { console.error(e); process.exit(1); });

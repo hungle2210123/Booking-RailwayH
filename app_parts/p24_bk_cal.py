@@ -73,7 +73,18 @@ def _bkcal_props(_xdb):
             by[h]['rooms'].append({'room_id': r, 'name': n})
             by[h]['read_at'] = max(by[h].get('read_at') or s, s)
     hidden = _bkcal_hidden(_xdb)
+    # v5 (owner Dec 14 "rõ ràng"): the property's buttons say the APARTMENT the owner knows ("25 Hoi Vu"), not Booking's
+    # long listing name
+    try:
+        from core.occupancy import load_apartments
+        apts = load_apartments(_xdb.session, text)
+    except Exception:
+        _xdb.session.rollback()
+        apts = {}
     for p in props:
+        if p['hotel_id'] not in hidden and apts:
+            a = _bkcal_apt_of(_xdb, p['hotel_id'])
+            p['apt'] = apts[a]['name'] if a in apts else ''
         p['read_iso'] = (p['read_at'] - timedelta(hours=7)).isoformat() + 'Z' if p.get('read_at') else ''   # VN time → UTC
         p['read_at'] = p['read_at'].strftime('%H:%M %d/%m') if p.get('read_at') else ''
         p['hidden'] = p['hotel_id'] in hidden

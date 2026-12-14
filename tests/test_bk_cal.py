@@ -312,14 +312,20 @@ def test_bkcal_sheet_counts_and_flags():
     assert o['lines'][0] == '101↑ ZZ Khách A trả sáng · ↓ ZZ Khách C đến 1 đêm → 11/3'
     assert o['lines'][1] == '102🛏️ ZZ Khách B đêm 2/2 · trả 11/3'
     # the rooms as a small booking calendar under the grid, on the same day columns (afternoon → morning)
-    assert o['tl'] == ['101trống 13/14', '102trống 13/14', '⏳ Chưa xếp phòng1 khách']
+    assert o['tl'] == ['101 · trống 13/14 đêm', '102 · trống 13/14 đêm', '⏳ Chưa xếp phòng · 1 khách']
     bars = {b[0]: b[1:] for b in o['bars']}
+    assert bars['ZZ Khách A'][2] == '' and bars['ZZ Khách C'][2] == 'ZZ'   # ½ night shown → no text, 1 night → first name
     assert bars['ZZ Khách A'][0] == '0px' and '0.03571' in bars['ZZ Khách A'][1]          # left before day 1, out at its noon
     assert '0.03571' in bars['ZZ Khách C'][0] and '0.10714' in bars['ZZ Khách C'][1]
     assert o['selSlots'] == 3
     # 💲 what a guest pays (blue under the price; 'không bán' when Booking's grid sells it but the public page does not)
     assert o['gp'] == ['713k', 'không bán']
-    assert '💲 713k 990k không hoàn tiền · 792k 1,1tr trả tại chỗ (−28%: Late Escape + Genius)' in o['lines'][2]
+    # v5 (owner Dec 14 "trên điện thoại tôi không thấy … rõ ràng đầy đủ hơn"): names on their own line (never cut), a legend,
+    # the property button = the apartment, today's details open by themselves, the day = a table, the panel docked
+    assert o['labels'][:3] == ['🏠 Trong app khách / 2 phòng · ↓ đến ↑ trả · chạm = chi tiết', 'Room 1', 'Room 2']
+    assert o['chips'] == ['ZZ Apt'] and o['dayFirst'] == 'open' and o['docked'] is True
+    assert o['bt'][0] == ['Room 1−28% Late Escape + Genius · không hoàn tiền · gói 792k trả tại chỗ', '1tr', '713k990k', '1']
+    assert o['bt'][1] == ['Room 2', '1tr', '—', 'Hết']
     assert 'Khách đang trả: 713k' in o['act'] and 'Tiền phòng1.000.000đ/đêm · tổng 2.000.000đ · chưa thu' in o['guest']
 
 
