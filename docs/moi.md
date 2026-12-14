@@ -336,3 +336,11 @@ are real cancellations (Hàng Bè had 10).
 - ✕ Khách đã hủy (`M.cxList`) = latest CANCELLED first, "✕ Hủy lúc …": `bookings.cancel_at`, stamped by DB trigger
   `hp_stamp_cancel` (any road to checkin_status cancelling; made in `_moi_ensure`), old rows backfilled from the Booking
   cancel mail time, else updated_at. Test `test_added_time_and_cancelled_sorted_by_cancel_time`.
+
+### Dec 14 — ✓ Đã thu cả N khách đã tích (Cần thu, per apartment)
+- Owner: "một nút bấm thu tiền tất cả của riêng từng căn hộ ở những khách đã được tích là đã bỏ vào hộp".
+- Under the purple row "☑ Khách báo đã trả · N" of each apartment's Cần thu box: green button → sheet `S.collectAll`
+  (guests listed, tap to leave one out, Tiền mặt / Chuyển khoản, LOC LE / THAO LE = save).
+- `POST /api/pay/collect_many` (p03) `{items:[{booking_id, amount}], collector, method}`: one transaction; each guest
+  gets their remaining amount; a guest already paid or whose amount changed (> 1.000đ off) is skipped and named back.
+  Log line in payment_marks ends with "· thu cả". Undo stays per guest (card → Thanh toán · hoàn tác).

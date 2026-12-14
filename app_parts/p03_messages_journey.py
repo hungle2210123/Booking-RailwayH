@@ -1140,6 +1140,56 @@ def pay_collect():
     return jsonify({'success': True, 'collected': new, 'collected_str': _vnd(new)})
 
 
+@app.route('/api/pay/collect_many', methods=['POST'])
+def pay_collect_many():
+    """✓ Thu cả (owner Dec 14): one tap collects every ☑ "khách báo đã trả" guest of an apartment — each guest's
+    remaining amount added to collected_amount, one collector + method, ONE transaction. A guest already paid in full
+    (or whose amount no longer matches what the phone showed) is skipped and named back, never counted twice."""
+    from core.models import db as _xdb
+    _ensure_pay_table()
+    d = request.get_json(silent=True) or {}
+    collector = d.get('collector')
+    items = d.get('items') or []
+    if collector not in PAY_COLLECTORS or not isinstance(items, list) or not items or len(items) > 40:
+        return jsonify({'success': False, 'error': 'Cần danh sách khách và người thu (LOC LE / THAO LE)'}), 400
+    method = {'cash': 'Tiền mặt', 'transfer': 'Chuyển khoản'}.get(d.get('method'), '')
+    done, skipped, total, seen = [], [], 0, set()
+    for it in items:
+        bid = str((it or {}).get('booking_id') or '').strip()
+        try:
+            amount = float(str((it or {}).get('amount') or '0').replace('.', '').replace(',', ''))
+        except ValueError:
+            amount = 0
+        if not bid or bid in seen or amount <= 0:
+            continue
+        seen.add(bid)
+        row = _xdb.session.execute(text("SELECT collected_amount, room_amount, guest_name FROM bookings WHERE booking_id = :b"),
+                                   {'b': bid}).fetchone()
+        if not row:
+            skipped.append({'booking_id': bid, 'why': 'không tìm thấy'})
+            continue
+        old, room, name = float(row[0] or 0), float(row[1] or 0), row[2] or bid
+        left = max(room - old, 0)
+        if left <= 0 or abs(amount - left) > 1000:          # paid meanwhile / changed on another phone → leave it alone
+            skipped.append({'booking_id': bid, 'name': name, 'why': 'đã thu đủ' if left <= 0 else 'số tiền đã đổi'})
+            continue
+        record_booking_history(bid, {'collected_amount': old + amount, 'collector': collector}, changed_by='messages_pay')
+        _xdb.session.execute(text("UPDATE bookings SET collected_amount = :c, collector = :k, updated_at = NOW() "
+                                  "WHERE booking_id = :b"), {'c': old + amount, 'k': collector, 'b': bid})
+        line = (f"{_vn_now().strftime('%H:%M %d/%m')} · 💰 {_vnd(amount)}đ · {collector}"
+                + (f" · {method}" if method else '') + ' · thu cả')
+        _xdb.session.execute(text("""
+            INSERT INTO payment_marks (booking_id, log) VALUES (:b, :l)
+            ON CONFLICT (booking_id) DO UPDATE SET log = CONCAT_WS(E'
+', payment_marks.log, :l), updated_at = NOW()"""),
+            {'b': bid, 'l': line})
+        done.append({'booking_id': bid, 'name': name, 'amount': amount})
+        total += amount
+    _xdb.session.commit()
+    return jsonify({'success': True, 'n': len(done), 'total': total, 'total_str': _vnd(total),
+                    'done': done, 'skipped': skipped})
+
+
 def _pay_by_apartment(items):
     """[{apt, n, left, max_over, items}] — one block per apartment (unplaced last). Inside: the guest who has owed the
     longest first, then by room. Blocks: the apartment with the longest-owed guest first (owner, Oct 15)."""

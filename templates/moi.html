@@ -122,6 +122,8 @@ div.gfree{cursor:default}.gfree .gn{color:#64748B}.gfree .g2{color:#94A3B8}
 .due .dn{font-size:11px;color:#475569;display:flex;align-items:center;gap:4px}
 .due .ck{width:18px;height:18px;flex:none;border-radius:5px;border:2px solid #CBD5E1;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-style:normal;font-weight:900;color:#fff}
 .due .ck.on{background:#6D28D9;border-color:#6D28D9}
+.due .dall{display:block;width:100%;min-height:46px;border:none;border-radius:12px;background:#15803D;color:#fff;font-size:14px;font-weight:800}
+.due .dall small{display:block;font-size:11px;font-weight:700;color:#DCFCE7}
 .due .dpay{display:flex;align-items:center;justify-content:center;margin:5px 0 0 auto;min-height:32px;width:78px;border-radius:9px;background:#15803D;color:#fff;font-size:12px;font-style:normal;font-weight:800}
 .due .dt,.due .dr{text-align:right;white-space:nowrap}
 .due .dr{font-weight:800}
@@ -433,7 +435,7 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.set = (k, v) => { S[k] = v; if (k === 'calView') LS.set(k, v); render(); };
   M.day = (d) => { S.day = Math.max(0, Math.min(20, d)); render(); };
   M.open = (id) => { S.sel = id; S.move = false; S.pick = null; S.edit = null; renderSheet(); };
-  M.close = () => { if (S.staffOn || S.cleanSetup) setTimeout(M_staffBadge, 300); S.pm = null; S.depPot = null; S.depBook = false; S.calSheet = false; S.staffOn = false; S.cleanSetup = null; S.sel = null; S.collect = null; S.aptSheet = false; S.etaFor = null; S.adding = false; renderSheet(); renderFloat(); };
+  M.close = () => { if (S.staffOn || S.cleanSetup) setTimeout(M_staffBadge, 300); S.pm = null; S.depPot = null; S.depBook = false; S.calSheet = false; S.staffOn = false; S.cleanSetup = null; S.sel = null; S.collect = null; S.collectAll = null; S.aptSheet = false; S.etaFor = null; S.adding = false; renderSheet(); renderFloat(); };
   M.add = () => { S.sel = null; S.adding = true; renderSheet(); setTimeout(() => { const i = $('#fName'); if (i) i.focus(); }, 50); };
   // ➕ Khách mới (owner Nov 29): only name + dates + price needed; apartment and room are tapped (rooms already taken on
   // those nights in red); "Loại phòng" is optional (empty = "Khách trực tiếp · <căn>").
@@ -899,6 +901,22 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.depMonth = (step) => { const m = (S.dep && S.dep.month) || ''; if (!m) return;
     const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + step, 1); M.depLoad(d.getFullYear() + '-' + pad(d.getMonth() + 1)); };
   M.payOpen = (id) => { S.sel = null; S.collect = id; S.cmethod = 'cash'; renderSheet(); };
+  // ✓ Thu cả (owner Dec 14): the ☑ guests of one apartment → one sheet (untick to leave one out) → one tap on who = saved
+  const leftOf = (b) => b.paid ? 0 : Math.max((b.total || 0) - (b.collected || 0), 0);
+  M.allOpen = (apt, ids) => { S.sel = null; S.collect = null; S.cmethod = 'cash';
+    S.collectAll = { apt, ids: String(ids).split(',').filter((i) => byId[i]), off: [] }; renderSheet(); };
+  M.allTog = (id) => { const o = S.collectAll.off, i = o.indexOf(id); i < 0 ? o.push(id) : o.splice(i, 1); renderSheet(); };
+  M.collectAll = async (who) => { const ca = S.collectAll; if (!ca || ca.busy) return;
+    const items = ca.ids.filter((i) => !ca.off.includes(i) && byId[i] && leftOf(byId[i]) > 0).map((i) => ({ booking_id: i, amount: leftOf(byId[i]) }));
+    if (!items.length) return toast('Chưa chọn khách nào');
+    ca.busy = true; renderSheet();
+    const r = await post('/api/pay/collect_many', { items, collector: who, method: S.cmethod === 'bank' ? 'transfer' : 'cash' });
+    ca.busy = false;
+    if (!r.ok) { renderSheet(); return toast('Lỗi: ' + (r.j.error || 'không lưu được')); }
+    S.collectAll = null; renderSheet();
+    const sk = (r.j.skipped || []).map((x) => (x.name || x.booking_id) + ' (' + x.why + ')');
+    toast(who + ' đã thu ' + r.j.n + ' khách · ' + fmt(r.j.total) + (sk.length ? ' — bỏ qua: ' + sk.join(', ') : ''));
+    await load(true); };
   M.collect = async (id, who, amount) => {
     const b = byId[id]; const amt = amount || Math.max(b.total - b.collected, 0);
     if (!amt) return toast('Không còn tiền phải thu');
@@ -1204,7 +1222,9 @@ button.info.on{border-color:#0E1525;background:#fff}
         <button class="dh" onclick="M.set('papt',${a.id});M.tab('pay')" style="background:${due ? '#FEF2F2' : '#F0FDF4'}"><span>💰 ${due ? 'Cần thu · ' + nDue + '/' + g.length + ' khách' : 'Đã thu đủ ' + g.length + ' khách đang ở'}</span><b class="num" style="color:${due ? '#B91C1C' : '#15803D'}">${fmt(due)}</b></button>
         <div class="dl dhd"><span class="dn">Phòng</span><span class="dg">Khách</span><span class="dt">Tổng tiền</span><span class="dr">Còn thu</span></div>
         ${g.map(line).join('')}${cxRows}
-        ${(() => { const c = g.filter((b) => b.claimed && rest(b) > 0); return c.length ? `<div class="dl" style="background:#F5F3FF;color:#5B21B6;font-weight:800;cursor:default"><span class="dn"></span><span class="dg">☑ Khách báo đã trả · ${c.length}</span><span class="dt"></span><span class="dr num">${fmt(c.reduce((t, b) => t + rest(b), 0))}</span></div>` : ''; })()}
+        ${(() => { const c = g.filter((b) => b.claimed && rest(b) > 0); return c.length ? `<div class="dl" style="background:#F5F3FF;color:#5B21B6;font-weight:800;cursor:default"><span class="dn"></span><span class="dg">☑ Khách báo đã trả · ${c.length}</span><span class="dt"></span><span class="dr num">${fmt(c.reduce((t, b) => t + rest(b), 0))}</span></div>` +
+          // ✓ Thu cả (owner Dec 14): every ticked guest of this apartment collected in one go — the sheet lists them first
+          `<div style="background:#F5F3FF;padding:2px 11px 10px"><button class="dall" onclick="M.allOpen(${a.id},'${c.map((b) => b.id).join(',')}')">✓ Đã thu cả ${c.length} khách đã tích<small class="num">${fmt(c.reduce((t, b) => t + rest(b), 0))} · chọn người thu</small></button></div>` : ''; })()}
         <div class="dl dsum"><span class="dn"></span><span class="dg">Cộng</span><span class="dt num">${fmt(sum)}</span><span class="dr num" style="color:${due ? '#B91C1C' : '#15803D'}">${fmt(due)}</span></div></div>`;
     };
     let rows = '';
@@ -2008,6 +2028,20 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
       }
       el.innerHTML = `<div class="ov" onclick="if(event.target===this)M.close()"><div class="sh"><div class="handle"></div>${h}<div style="height:16px"></div></div></div>`;
       if (S.depCkv && $('#ckH')) CkHist.mount($('#ckH'), '/api/moi/deposits?' + S.depCkv + '=1');
+      return;
+    }
+    if (S.collectAll) {
+      const ca = S.collectAll, a = aptById[ca.apt] || {}, list = ca.ids.map((i) => byId[i]).filter(Boolean);
+      const on = list.filter((b) => !ca.off.includes(b.id) && leftOf(b) > 0), sum = on.reduce((t, b) => t + leftOf(b), 0);
+      el.innerHTML = `<div class="ov" onclick="if(event.target===this)M.close()"><div class="sh"><div class="handle"></div>
+        <div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><div class="kick" style="color:#64748B">THU CẢ · ${esc(a.short || a.name || '')}</div><div style="font-size:20px;font-weight:800">${on.length} khách báo đã trả</div></div><button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>
+        <div class="num" style="font-size:30px;font-weight:800;margin-top:10px">${fmt(sum)}</div>
+        <div style="margin-top:10px;border:1px solid #E2E5EB;border-radius:14px;overflow:hidden">${list.map((b) => { const x = ca.off.includes(b.id) || !leftOf(b);
+          return `<button onclick="M.allTog('${b.id}')" style="display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;border:none;border-top:1px solid #F1F5F9;background:${x ? '#fff' : '#F5F3FF'};text-align:left;color:${x ? '#94A3B8' : '#0E1525'}"><i class="ck${x ? '' : ' on'}" style="font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;flex:none;${x ? 'border:2px solid #CBD5E1' : 'background:#6D28D9;color:#fff'}">${x ? '' : '✓'}</i><span style="flex:1;min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis${x ? ';text-decoration:line-through' : ''}">${esc(b.room_no ? rn(b.apt, b.room_no) + ' · ' : '')}${esc(b.name)}</b><small style="font-size:11px;font-weight:600;color:#64748B">${b.nights} đêm · trả ${dm(b.coO)}${b.collected ? ' · đã thu ' + short(b.collected) : ''}</small></span><b class="num" style="font-size:14px">${fmt(leftOf(b))}</b></button>`; }).join('')}</div>
+        <div style="font-size:11px;color:#64748B;font-weight:600;margin-top:6px">Chạm vào khách để bỏ ra / thêm vào</div>
+        <div class="seg" style="margin-top:12px"><button class="${S.cmethod === 'cash' ? 'on' : ''}" onclick="S_set('cmethod','cash')">Tiền mặt</button><button class="${S.cmethod === 'bank' ? 'on' : ''}" onclick="S_set('cmethod','bank')">Chuyển khoản</button></div>
+        <div class="lbl">Ai đã thu? — chạm là lưu cả ${on.length} khách</div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${S.data.collectors.map((p) => `<button onclick="M.collectAll('${p}')"${on.length && !ca.busy ? '' : ' disabled'} style="min-height:72px;border-radius:16px;border:none;background:${on.length ? '#0E1525' : '#CBD5E1'};color:#fff"><div style="font-size:18px;font-weight:800">${ca.busy ? 'Đang lưu…' : p}</div><div class="num" style="font-size:11px;font-weight:600;color:#A7B0C0">thu ${fmt(sum)}</div></button>`).join('')}</div></div></div>`;
       return;
     }
     if (S.collect && byId[S.collect]) {

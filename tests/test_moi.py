@@ -1468,3 +1468,31 @@ def test_booking_picture_time_in_the_address(client, db, app_module):
     for page in ('/moi', '/may-tinh'):
         html = client.get(page).get_data(as_text=True)
         assert "onerror=\"this.style.visibility='hidden'\"" not in html and 'shotErr' in html and '&s=${b.shot}' in html
+
+
+@pytest.mark.db_write
+def test_collect_all_ticked_guests_of_an_apartment(client, db, booking):
+    """Owner Dec 14: one button per apartment "✓ Đã thu cả N khách đã tích" collects every ☑ guest in one go —
+    each guest's remaining amount, one collector + method; a guest already paid (or whose amount changed) is skipped."""
+    b1 = booking(guest_name='Zed One', room_amount=1_200_000)
+    b2 = booking(guest_name='Zed Two', room_amount=800_000)
+    b3 = booking(guest_name='Zed Three', room_amount=500_000)
+    assert client.post('/api/pay/collect', json={'booking_id': b2, 'amount': 300_000, 'collector': 'LOC LE'}).status_code == 200
+    assert client.post('/api/pay/collect', json={'booking_id': b3, 'amount': 500_000, 'collector': 'LOC LE'}).status_code == 200
+    assert client.post('/api/pay/collect_many', json={'items': [{'booking_id': b1, 'amount': 1}]}).status_code == 400
+    r = client.post('/api/pay/collect_many', json={'collector': 'THAO LE', 'method': 'transfer', 'items': [
+        {'booking_id': b1, 'amount': 1_200_000}, {'booking_id': b2, 'amount': 500_000},
+        {'booking_id': b3, 'amount': 500_000}, {'booking_id': b1, 'amount': 1_200_000}]})
+    j = r.get_json()
+    assert r.status_code == 200 and j['n'] == 2 and j['total'] == 1_700_000, j
+    assert [s['booking_id'] for s in j['skipped']] == [b3] and j['skipped'][0]['why'] == 'đã thu đủ'
+    got = dict(db.session.execute(text("SELECT booking_id, collected_amount FROM bookings WHERE booking_id = ANY(:b)"),
+                                  {'b': [b1, b2, b3]}).fetchall())
+    assert float(got[b1]) == 1_200_000 and float(got[b2]) == 800_000 and float(got[b3]) == 500_000, got
+    assert db.session.execute(text("SELECT collector FROM bookings WHERE booking_id = :b"), {'b': b1}).scalar() == 'THAO LE'
+    log = db.session.execute(text("SELECT log FROM payment_marks WHERE booking_id = :b"), {'b': b1}).scalar()
+    assert 'THAO LE · Chuyển khoản · thu cả' in log
+    again = client.post('/api/pay/collect_many', json={'collector': 'LOC LE', 'items': [{'booking_id': b1, 'amount': 1_200_000}]}).get_json()
+    assert again['n'] == 0 and again['skipped'][0]['why'] == 'đã thu đủ'          # a second tap never counts twice
+    src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
+    assert 'M.allOpen(' in src and '/api/pay/collect_many' in src
