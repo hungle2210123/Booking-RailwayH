@@ -174,8 +174,7 @@
     let loaded = false, from = '', to = '';
     const rooms = blocks.map((b) => {
       const id = b.getAttribute('data-test-id').slice(5);
-      const head = [...b.querySelectorAll('span, div, h2, h3')].find((e) => /\(\s*(so )?id phong|room id/.test(fold(e.textContent)) && e.textContent.length < 160);
-      const name = names[id] || (head ? head.textContent.replace(/\s*\([^()]*\)\s*$/, '').trim() : id);
+      const name = names[id] || nameOfBlock(b) || id;     // 1.83: never the buttons after "(Room ID: …)"
       const byDay = {};
       const day = (d) => (byDay[d] = byDay[d] || { d, prices: {} });
       // 1.75 (real page 09:18): "Đặt được / Đã bán hết" and the booked numbers are BARS ("sausages") drawn over the day
@@ -210,8 +209,7 @@
       nums('rooms-to-sell-row', 'to_sell');
       nums('net-booked-row', 'booked');
       b.querySelectorAll('[data-test-id="rate"]').forEach((rt) => {
-        const ne = rt.querySelector('.av-cal-list-rate-name') || rt.querySelector('[data-test-id="expand-toggle"]') || rt.querySelector('[data-test-id="first-cell"]');
-        const nm = ((ne || {}).textContent || '').replace(/\s+/g, ' ').trim().replace(/…$/, '').replace(/\s*×.*$/, '');
+        const nm = rateNameOf(rt);
         const row = rt.querySelector('[data-test-id="main-occupancy"]') || rt.querySelector('[data-test-id="row"]');
         cellsOf(row).forEach((c) => {
           const v = c.t.replace(/vnd|₫|đ/gi, '').replace(/\s/g, '');
@@ -414,14 +412,16 @@
   const VI_DATE = (s) => { const [y, m, d] = s.split('-').map(Number); return `${d} tháng ${m}, ${y}`; };
   function datesIn(text) {                    // every date written in the field, in order → ['2026-12-14', …]
     const f = fold(text), out = [];
-    const re = /(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2}) thang (\d{1,2}),? (\d{4})|(\d{1,2}) ([a-z]{3})[a-z]*\.?,? (\d{4})|([a-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4})/g;
+    // 1.83: also "15 thg 12, 2026" (Booking's short Vietnamese month) and "15/12/2026"
+    const re = /(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2}) th(?:an)?g (\d{1,2}),? (\d{4})|(\d{1,2}) ([a-z]{3})[a-z]*\.?,? (\d{4})|([a-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4})|(\d{1,2})\/(\d{1,2})\/(\d{4})/g;
     let m;
     while ((m = re.exec(f))) {
       let y, mo, d;
       if (m[1]) [y, mo, d] = [m[1], m[2], m[3]];
       else if (m[4]) [d, mo, y] = [m[4], m[5], m[6]];
       else if (m[7]) [d, mo, y] = [m[7], EN_M.indexOf(m[8]) + 1, m[9]];
-      else [mo, d, y] = [EN_M.indexOf(m[10]) + 1, m[11], m[12]];
+      else if (m[10]) [mo, d, y] = [EN_M.indexOf(m[10]) + 1, m[11], m[12]];
+      else [d, mo, y] = [m[13], m[14], m[15]];
       if (+mo >= 1 && +mo <= 12 && +d >= 1 && +d <= 31) out.push(iso(+y, +mo, +d));
     }
     return out;
@@ -808,7 +808,9 @@
     return false;
   }
   // Booking's answer after Lưu: "Đã lưu" / "Đã cập nhật" / "Saved" … = done (not an error)
-  const saidSaved = (t) => /^(da luu|da cap nhat|luu thanh cong|cap nhat thanh cong|thanh cong|saved|changes saved|your changes (have been|were) saved|updated|success)\b/.test(fold(t))
+  // 1.83 (job 159 "Không có thay đổi nào cần lưu"): Booking already had it → nothing to save, not an error (the grid read
+  // again after the reload still decides)
+  const saidSaved = (t) => /^(da luu|da cap nhat|luu thanh cong|cap nhat thanh cong|thanh cong|saved|changes saved|your changes (have been|were) saved|updated|success|khong co thay doi( nao)?( can luu)?|no changes( to save)?)\b/.test(fold(t))
     && fold(t).length < 80;
   async function applyPanel(job, names, beforeSave) {
     const pn = await openPanel();
@@ -921,6 +923,7 @@
     if (!room) return { checked: 0, bad: [] };
     const bad = [];
     let checked = 0;
+    const R = rowsOf(job.room_id), base = R && R.base ? R.base.name : '';      // 1.83: the base rate's price, when known
     room.days.filter((x) => x.d >= job.from && x.d <= job.to).forEach((x) => {
       checked += 1;
       const dd = x.d.slice(8) + '/' + x.d.slice(5, 7);
@@ -928,9 +931,493 @@
       if (job.open === false && x.status && x.status !== 'closed') bad.push(`${dd} chưa đóng`);
       if (job.to_sell != null && x.to_sell != null && x.to_sell !== job.to_sell) bad.push(`${dd} phòng trống ${x.to_sell}`);
       const ps = Object.values(x.prices || {});
-      if (job.price != null && ps.length && !ps.includes(job.price)) bad.push(`${dd} giá ${ps[0].toLocaleString('vi-VN')}`);
+      const bp = base && x.prices && x.prices[base] != null ? x.prices[base] : null;
+      if (job.price != null && (bp != null ? bp !== job.price : ps.length && !ps.includes(job.price))) bad.push(`${dd} giá ${(bp != null ? bp : ps[0]).toLocaleString('vi-VN')}`);
     });
     return { checked, bad };
+  }
+
+  // ── 1.83 Booking's NEW calendar (owner Dec 14 22:01, job 165 'không mở được khung "Ngày & giá"') ───────────────────
+  // From Dec 14 ~17:30 the right-hand "Ngày & giá" panel is gone (the sidebar = Preferences / Advice only). A selection ON
+  // THE GRID opens Booking's popover over it ([data-test-id="bulk-popover"], real page bk_cal_snaps 53): the room's name,
+  // rate-name, dates-range ("15 Dec 2026 – 19 Dec 2026"), Open / Close radios (is-closed-input OPEN / CLOSED), price-input,
+  // rooms-to-sell-input, submit-cta (Save) / close-cta (Cancel); its fieldset is disabled while it loads. The way a person
+  // does it: click the day (drag for several days) on the room's row, wait for the popover, check room + rate + the exact
+  // days, fill, read every field back, Save. Anything not matching → Cancel, Booking unchanged. The old panel is still
+  // used when a page has it (the change may come account by account).
+  const oldUi = () => !!document.querySelector('#rna-sidebar-icon-tab-MANAGE_AV, [data-test-id="list-av-management-submit"], [data-test-id="av-management"]');
+  const roomBlock = (rid) => document.querySelector(`[data-test-id="room-${rid}"]`);
+  // a room's name as the page writes it: the title without "(Room ID: …)" and whatever follows it (real page of 17866134:
+  // "One-Bedroom Apartment (Room ID: 1786613401)Sync calendarBulk edit")
+  const cutId = (t) => String(t || '').replace(/\s*\([^()]*\d{6,12}\s*\)[\s\S]*$/, '').replace(/\s+/g, ' ').trim();
+  function nameOfBlock(b) {
+    if (!b) return '';
+    const t = b.querySelector('.av-cal-list-room__title')
+      || [...b.querySelectorAll('span, div, h2, h3')].find((e) => /\(\s*(so )?id phong|room id/.test(fold(e.textContent)) && e.textContent.length < 200);
+    return t ? cutId(t.textContent) : '';
+  }
+  const rateNameOf = (rt) => {
+    const ne = rt.querySelector('.av-cal-list-rate-name') || rt.querySelector('[data-test-id="expand-toggle"]') || rt.querySelector('[data-test-id="first-cell"]');
+    return ((ne || {}).textContent || '').replace(/\s+/g, ' ').trim().replace(/…$/, '').replace(/\s*×.*$/, '');
+  };
+  // the rows of one room: Room status, Rooms to sell, every rate plan — the BASE rate = the one whose day cells can be
+  // typed (js-grid-input; the derived plans "Weekly rate", "Early booker" … are greyed: their price follows the base)
+  function rowsOf(rid) {
+    const b = roomBlock(rid);
+    if (!b) return null;
+    const rates = [...b.querySelectorAll('[data-test-id="rate"]')].map((rt) => {
+      const row = rt.querySelector('[data-test-id="main-occupancy"]') || rt.querySelector('[data-test-id="row"]');
+      const ph = row ? [...row.querySelectorAll('[data-test-id="placeholder"]')] : [];
+      return { row, name: rateNameOf(rt), edit: ph.filter((s) => /(^|\s)js-grid-input(\s|$)/.test(s.className || '')).length };
+    }).filter((r) => r.row);
+    const base = rates.filter((r) => r.edit > 0).sort((p, q) => q.edit - p.edit)[0] || null;
+    return { b, name: nameOfBlock(b), base, rates, status: b.querySelector('[data-test-id="status-row"]'), sell: b.querySelector('[data-test-id="rooms-to-sell-row"]') };
+  }
+  const popEl = () => { const p = document.querySelector('[data-test-id="bulk-popover"]') || document.getElementById('bulk-popover'); return p && !ours(p) && shown(p) ? p : null; };
+  function popInfo(p = popEl()) {
+    if (!p) return null;
+    const q = (s) => p.querySelector(s);
+    const fs = q('fieldset');
+    const rn = q('[data-test-id="rate-name"]');
+    const dr = q('[data-test-id="dates-range"]');
+    const rangeTxt = dr ? dr.textContent.replace(/\s+/g, ' ').trim() : '';
+    const ds = datesIn(rangeTxt);
+    const rs = [...p.querySelectorAll('input[type="radio"]')];
+    const lab = (i) => fold((i.labels && i.labels[0] ? i.labels[0].textContent : '') || i.getAttribute('aria-label') || '');
+    const btn = (re) => [...p.querySelectorAll('button')].find((x) => re.test(fold(x.textContent)));
+    return { el: p, busy: !!(fs && fs.disabled), rate: rn ? rn.textContent.replace(/\s+/g, ' ').trim() : '', rangeTxt,
+      range: ds.length ? [ds[0], ds[ds.length - 1]] : null,
+      open: rs.find((i) => String(i.value).toUpperCase() === 'OPEN') || rs.find((i) => /^(mo|open)\b/.test(lab(i))) || null,
+      closed: rs.find((i) => String(i.value).toUpperCase() === 'CLOSED') || rs.find((i) => /^(dong|close)/.test(lab(i))) || null,
+      price: q('input[data-test-id="price-input"]'), sell: q('input[data-test-id="rooms-to-sell-input"]'),
+      save: q('[data-test-id="submit-cta"]') || btn(/^(luu|save)$/) || null,
+      cancel: q('[data-test-id="close-cta"]') || btn(/^(huy|huy bo|cancel)$/) || null };
+  }
+  // the popover is about this room: one of its texts is exactly the room's name (same page, same language)
+  const popHas = (p, name) => !!name && [...p.querySelectorAll('div, span, p, h2, h3, h4, strong')].some((e) => e.childElementCount === 0 && fold(e.textContent) === fold(name));
+  const isOff = (e) => !!e && (e.disabled || e.getAttribute('aria-disabled') === 'true' || (e.matches && e.matches(':disabled')));
+  // what a popover / window holds (for the dry run's report and the failure trace)
+  function popSum(p) {
+    if (!p) return null;
+    const tx = (e) => (e ? e.textContent : '').replace(/\s+/g, ' ').trim().slice(0, 50);
+    return { text: p.textContent.replace(/\s+/g, ' ').trim().slice(0, 500),
+      inputs: [...p.querySelectorAll('input, select, textarea')].slice(0, 30).map((i) => ({ tid: i.getAttribute('data-test-id') || '', id: i.id, type: i.type, name: i.name,
+        value: String(i.value).slice(0, 40), checked: !!i.checked, off: isOff(i), lab: tx(i.labels && i.labels[0]) || i.getAttribute('aria-label') || '' })),
+      buttons: [...p.querySelectorAll('button, [role="button"]')].slice(0, 30).map((b) => ({ tid: b.getAttribute('data-test-id') || '', t: tx(b), off: isOff(b) })) };
+  }
+  async function popWait(ms) {
+    let p = null;
+    for (let t = 0; t < ms && !(p = popEl()); t += 250) await wait(250);
+    if (!p) return null;
+    for (let t = 0; t < 15000 && popEl() && popInfo().busy; t += 300) await wait(300);    // loading the days' values
+    await wait(350);
+    return popEl() ? popInfo() : null;
+  }
+  // close Booking's popover WITHOUT saving: its Cancel, else Esc (= cancel on Booking), else a click on the room's title
+  async function popClose(rid) {
+    for (let k = 0; k < 4 && popEl(); k++) {
+      const i = popInfo();
+      if (i.busy) { await wait(1500); continue; }
+      if (k === 0 && i.cancel && !isOff(i.cancel)) await press(i.cancel);
+      else if (k <= 1) { if (!await realKey('Escape')) document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true })); }
+      else { const t = (roomBlock(rid) || document).querySelector('.av-cal-list-room__title') || document.querySelector('h1'); if (t) await gridClick(t); }
+      for (let t = 0; t < 10 && popEl(); t++) await wait(250);
+    }
+    return !popEl();
+  }
+  const modalEl = () => { const c = document.querySelector('[data-test-id="general-modal"] [data-test-id="container"]'); return c && c.childElementCount && shown(c) ? c : null; };
+  async function modalClose() {
+    for (let k = 0; k < 3 && modalEl(); k++) {
+      const m = modalEl();
+      const x = m.querySelector('[data-test-id="close-button"]') || [...m.querySelectorAll('button')].find((b) => /^(dong|close)$/.test(fold(b.textContent || b.getAttribute('aria-label'))) && !isOff(b));
+      if (k === 0 && x) await press(x); else if (!await realKey('Escape')) document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+      for (let t = 0; t < 10 && modalEl(); t++) await wait(250);
+    }
+    return !modalEl();
+  }
+  // a number box (price / rooms): the setter, then — not taken (dry run 184: the popover's "Phòng để bán" stayed empty) —
+  // a real click + select all + typing, like a hand
+  async function fillNum(get, v) {
+    const want = String(v);
+    let el = get();
+    if (!el) return false;
+    setVal(el, want); await wait(400);
+    if (digits((get() || {}).value) === want) return true;
+    if (dbg && (el = get())) {
+      await press(el); await wait(250);
+      if (await realKey('SelectAll')) { await dbgSend({ op: 'text', text: want }); await wait(450); }
+      trace.push(`gõ số ${want}: "${(get() || {}).value}"`);
+    }
+    return digits((get() || {}).value) === want;
+  }
+  const cellOf = (row, d) => row && row.querySelector(`[data-test-id="cell-${d}"]`);
+  const hitOf = (c) => c.querySelector('[data-test-id="placeholder"]') || c;
+  const nextDay = (s) => new Date(Date.parse(s + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
+  // the last day of a..b whose cell is on screen (a is brought just right of the room-name column first)
+  function lastShown(row, a, b) {
+    let last = '';
+    for (let d = a; d <= b; d = nextDay(d)) { const c = cellOf(row, d); if (c && onGrid(c)) last = d; else if (last) break; }
+    return last;
+  }
+  // select the days a..b on ONE row of the room: a click (one day) or a drag (several) — the way a hand does it
+  async function popSelect(row, a, b, label, rid) {
+    if (popEl() && !await popClose(rid)) return { why: 'khung nhỏ của Booking đang mở và không đóng lại được' };
+    let ca = cellOf(row, a);
+    if (!ca) return { why: `không thấy ô ngày ${a} (${label}) trên lịch` };
+    await bringCell(ca);
+    ca = cellOf(row, a) || ca;
+    if (!onGrid(ca)) return { why: `ô ngày ${a} (${label}) không lên được màn hình` };
+    const cb = b === a ? ca : cellOf(row, b);
+    if (b !== a && !(cb && onGrid(cb))) return { far: true };
+    for (let k = 0; k < 2; k++) {
+      const how = b === a ? await gridClick(hitOf(ca)) : await gridDrag(hitOf(ca), hitOf(cb));
+      const pi = await popWait(7000);
+      trace.push(`${label} ${a}${b !== a ? '→' + b : ''} (${how}): ${pi ? `"${pi.rangeTxt}"${pi.rate ? ' · ' + pi.rate : ''}` : 'không hiện khung'}`);
+      if (pi) return { pi };
+    }
+    return { why: `bấm ô ${a} (${label}) nhưng Booking không hiện khung sửa` };
+  }
+  // which row gets which change: the base rate's popover has Open / Close + Price + Rooms to sell (real page)
+  const POP_ROW = { price: 'base', open: 'base', sell: 'base' };
+  let POP_OPEN_OK = false;          // Mở/Đóng through the popover: only once the dry run on the real page proved which row closes the ROOM
+  // opt: { dry: fill + check, then Cancel (never Save) · beforeSave · keep: the Open/Close the days have now (price /
+  // Rooms to sell only: the popover must show that, so Save cannot open a closed day) }
+  async function applyPop(job, opt = {}) {
+    const R = rowsOf(job.room_id);
+    trace = [`lịch mới (khung nhỏ trên lưới) · ${dbg ? 'chuột thật' : 'chuột script'}`];
+    if (!R) return { why: `không thấy phòng ${job.room} (ID ${job.room_id}) trên lịch Booking` };
+    if (job.open !== null && job.open !== undefined && !POP_OPEN_OK && !opt.dry) return { why: 'Mở/Đóng trên lịch mới của Booking chưa được kiểm tra xong — chưa làm' };
+    const pick = POP_ROW.price === 'base' || POP_ROW.open === 'base' || POP_ROW.sell === 'base' ? R.base : null;
+    const row = pick ? pick.row : null;
+    if (!row) return { why: `không thấy hàng giá sửa được của ${job.room} trên lịch Booking` };
+    const label = `hàng ${pick.name || 'giá'}`;
+    let cur = job.from, saved = 0;
+    const parts = [];
+    while (cur <= job.to) {
+      let end = job.to;
+      let s = await popSelect(row, cur, end, label, job.room_id);
+      if (s.far) {                                  // the last day is off screen → the days on screen now, then the rest
+        end = lastShown(row, cur, job.to);
+        if (!end || end >= job.to) return { why: `không đưa được các ngày ${cur} → ${job.to} lên màn hình`, saved: saved > 0, parts };
+        trace.push(`dài quá màn hình → phần ${cur} → ${end}`);
+        s = await popSelect(row, cur, end, label, job.room_id);
+      }
+      if (s.far) return { why: `không chọn được ${cur} → ${end} trên lưới`, saved: saved > 0, parts };
+      if (s.why) return { why: s.why, saved: saved > 0, parts };
+      const stop = async (why) => { if (opt.dry) await snapshot('probe', `dry ${job.job || ''}: khung kéo — ${why}`); await popClose(job.room_id); return { why, saved: saved > 0, parts }; };
+      let pi = s.pi;
+      // the popover must be about THIS room, THIS rate and EXACTLY these days
+      if (!popHas(pi.el, R.name)) return stop(`khung của Booking không ghi phòng "${R.name}"`);
+      if (pi.rate && pick.name && fold(pi.rate) !== fold(pick.name)) return stop(`khung của Booking là giá "${pi.rate}", không phải "${pick.name}"`);
+      if (!pi.range || pi.range[0] !== cur || pi.range[1] !== end) return stop(`khung của Booking đang là ngày "${pi.rangeTxt || '?'}", không phải ${cur} → ${end}`);
+      // Open / Close as it is now: a price / Rooms to sell alone must not open or close anything
+      const st0 = pi.open && pi.open.checked ? 'open' : pi.closed && pi.closed.checked ? 'closed' : '';
+      trace.push(`khung: Mở/Đóng ${st0 || 'chưa chọn'} · giá "${pi.price ? pi.price.value : '-'}" · phòng để bán "${pi.sell ? pi.sell.value : '-'}"`);
+      if (job.open === null || job.open === undefined) {
+        if (st0 && opt.keep === undefined && !opt.dry) return stop('chưa đọc được Mở/Đóng hiện tại của những ngày này — khung kéo chọn không Lưu để khỏi đổi Mở/Đóng');
+        if (st0 && opt.keep !== undefined && (st0 === 'open') !== !!opt.keep) return stop(`khung của Booking đang chọn ${st0 === 'open' ? 'Mở' : 'Đóng'} nhưng những ngày này đang ${opt.keep ? 'mở' : 'Đóng'} — không Lưu để khỏi đổi Mở/Đóng`);
+      } else {
+        const r = job.open ? pi.open : pi.closed;
+        if (!r) return stop('không thấy nút Mở / Đóng trong khung của Booking');
+        if (!r.checked) await pickRadio(r);
+      }
+      if (job.to_sell !== null && job.to_sell !== undefined) {
+        if (!pi.sell) return stop('không thấy ô "Phòng để bán" trong khung của Booking');
+        await fillNum(() => popInfo()?.sell, job.to_sell);
+      }
+      if (job.price !== null && job.price !== undefined) {
+        if (!pi.price) return stop('không thấy ô "Giá" trong khung của Booking');
+        await fillNum(() => popInfo()?.price, job.price);
+      }
+      await wait(700);
+      // read EVERYTHING back from the popover as it is now
+      pi = popInfo();
+      if (!pi) return { why: 'khung của Booking tự đóng khi đang điền — chưa Lưu', saved: saved > 0, parts };
+      const bad = [];
+      if (!popHas(pi.el, R.name)) bad.push('tên phòng');
+      if (!pi.range || pi.range[0] !== cur || pi.range[1] !== end) bad.push(`ngày "${pi.rangeTxt}"`);
+      if (job.open !== null && job.open !== undefined && !(job.open ? pi.open : pi.closed)?.checked) bad.push('Mở/Đóng');
+      if (job.to_sell !== null && job.to_sell !== undefined && digits(pi.sell?.value) !== String(job.to_sell)) bad.push(`phòng để bán "${pi.sell?.value}"`);
+      if (job.price !== null && job.price !== undefined && digits(pi.price?.value) !== String(job.price)) bad.push(`giá "${pi.price?.value}"`);
+      const err = [...pi.el.querySelectorAll('[role="alert"], [class*="error" i], [class*="critical" i], [aria-invalid="true"]')]
+        .filter((e) => shown(e) && /loi|khong hop le|phai|error|invalid|must|between|maximum|minimum/.test(fold(e.textContent))).map((e) => e.textContent.trim().replace(/\s+/g, ' '));
+      if (err.length) bad.push('Booking báo: ' + err[0].slice(0, 100));
+      if (bad.length) return stop('điền vào khung của Booking chưa đúng: ' + bad.join(', '));
+      trace.push(`điền xong ${cur} → ${end}: kiểm tra đủ`);
+      if (opt.dry) {                                // the dry run: everything checked → Cancel, never Save
+        parts.push(`${cur}→${end}`);
+        if (!await popClose(job.room_id)) return { why: 'chạy thử: điền đúng nhưng khung không đóng lại được', parts, dryOk: false };
+        cur = nextDay(end);
+        continue;
+      }
+      if (!pi.save || isOff(pi.save)) return stop('nút "Lưu" trong khung của Booking bị khóa — Booking không nhận số này');
+      const said = () => [...document.querySelectorAll('[role="alert"], [role="status"], [class*="toast" i]')].filter((e) => shown(e) && !ours(e) && e.textContent.trim())
+        .map((e) => e.textContent.trim().replace(/\s+/g, ' '));
+      const was = new Set(said());
+      if (opt.beforeSave) await opt.beforeSave();
+      await press(pi.save);
+      saved += 1;
+      // Booking's answer: the popover closes (or says something) and the days' cells stop loading
+      let gone = false, why = '';
+      for (let t = 0; t < 30; t++) {
+        await wait(600);
+        const fresh = said().filter((x) => !was.has(x));
+        const p = popEl();
+        if (p && !popInfo(p).busy) {
+          const e = [...p.querySelectorAll('[role="alert"]')].map((x) => x.textContent.trim().replace(/\s+/g, ' ')).find((x) => x && !was.has(x) && !/to make this room bookable|add rooms to sell|de phong nay|them phong/.test(fold(x)));
+          if (e && t >= 2) { why = 'Booking báo khi Lưu: ' + e.slice(0, 140); break; }
+        }
+        const bad2 = fresh.find((x) => !saidSaved(x) && /loi|khong|error|failed|could not|unable/.test(fold(x)) && !/khong co thay doi|no changes/.test(fold(x)));
+        if (bad2) { why = 'Booking báo lỗi khi Lưu: ' + bad2.slice(0, 140); break; }
+        if (!p && !row.querySelector('.av-cal-list-cell__loader')) { gone = true; break; }
+      }
+      if (why) { await popClose(job.room_id); return { why, saved: true, parts }; }
+      if (!gone) { await popClose(job.room_id); return { why: 'đã bấm Lưu nhưng Booking chưa trả lời sau 18 giây', saved: true, parts }; }
+      parts.push(`${cur}→${end}`);
+      trace.push(`đã Lưu ${cur} → ${end}`);
+      cur = nextDay(end);
+    }
+    return opt.dry ? { dryOk: true, parts } : { saved: saved > 0, parts };
+  }
+  // ── 1.83 the room's "Chỉnh sửa đồng loạt" / "Bulk edit" window (dry runs 173 + 178 on the real pages, Dec 14 23:17):
+  // on the new calendar a CLICK on a day only opens Booking's in-cell editor (no popover), a drag opens the popover. The
+  // room's Bulk edit window works for ANY days: Từ / Đến và bao gồm (#date-from / #date-until, "2026-12-16"), the weekdays
+  // (all ticked), the tab of THIS room (SINGLE, its name), then one form per thing — Phòng để bán (#single-rts-input),
+  // Giá (#price-select-0 = the rate plan, #price-input-0), Trạng thái phòng (radio-open / radio-close = "Mở phòng" /
+  // "Đóng phòng": the ROOM itself) — each with its own "Lưu thay đổi" and a line "Thay đổi sẽ được thực hiện cho khoảng
+  // thời gian: 16 tháng 12, 2026 – 17 tháng 12, 2026" (date-copy) = the exact days that form will change. A price never
+  // touches Mở/Đóng (another form). Before each "Lưu thay đổi": the tab = this room, the dates, the weekdays, the form's
+  // own date line and the value are read back.
+  const mq = (s) => { const m = modalEl(); return m ? m.querySelector(s) : null; };
+  const mDate = (which) => mq(which === 'from' ? '#date-from, [data-test-id="date-from"]' : '#date-until, [data-test-id="date-until"]');
+  const isoOf = (inp) => (inp ? datesIn(inp.value)[0] : '') || '';
+  const modalBlank = async () => { const t = mq('[data-test-id="header"] span') || mq('[data-test-id="header"]'); if (t) { await press(t); await wait(300); } };
+  // put one date into the window's field: React/Vue setter first, then a real click + select all + typing + Tab
+  async function mSetDate(which, v) {
+    let f = mDate(which);
+    if (!f) return false;
+    if (isoOf(f) === v) return true;
+    setVal(f, v); await wait(500);
+    if (isoOf(mDate(which)) === v) { trace.push(`ngày ${which}: gán ${v}`); return true; }
+    if (dbg) {
+      f = mDate(which);
+      await press(f); await wait(350);
+      if (await realKey('SelectAll')) { await dbgSend({ op: 'text', text: v }); await wait(350); await realKey('Tab'); await wait(600); }
+      await modalBlank();
+      if (isoOf(mDate(which)) === v) { trace.push(`ngày ${which}: gõ ${v}`); return true; }
+    }
+    trace.push(`ngày ${which}: vẫn là "${(mDate(which) || {}).value}"`);
+    return false;
+  }
+  // one form of the window (sell / price / status): its accordion opened, its input, its own date line, its buttons
+  const SEC = { sell: '#single-rts-input', price: '#price-input-0', status: '[data-test-id="radio-open"], #single-room-status-input-open' };
+  function mSec(k) {
+    const i = mq(SEC[k]);
+    const form = i && i.closest('form');
+    const reg = i && i.closest('[role="region"]');
+    const acc = reg && reg.getAttribute('aria-labelledby') ? document.getElementById(reg.getAttribute('aria-labelledby')) : null;
+    const dc = form && form.querySelector('[data-test-id="date-copy"]');
+    const ds = dc ? datesIn(dc.textContent) : [];
+    return { i, form, acc, copy: dc ? dc.textContent.replace(/\s+/g, ' ').trim() : '', range: ds.length ? [ds[0], ds[ds.length - 1]] : null,
+      save: form && form.querySelector('button[type="submit"]'), reset: form && form.querySelector('button[type="reset"]') };
+  }
+  async function mOpenSec(k) {
+    let s = mSec(k);
+    if (!s.i) return s;
+    if (s.acc && s.acc.getAttribute('aria-expanded') !== 'true') { await press(s.acc); for (let t = 0; t < 10 && mSec(k).acc?.getAttribute('aria-expanded') !== 'true'; t++) await wait(250); }
+    await wait(300);
+    return mSec(k);
+  }
+  // the price form's rate plan: the base rate's name (when several options share it: the largest occupancy "<id>|<n>")
+  function mRate(name) {
+    const sel = mq('#price-select-0');
+    if (!sel) return null;
+    const os = [...sel.options].filter((o) => !o.disabled && o.value && fold(o.text) === fold(name));
+    return os.sort((p, q) => (+(q.value.split('|')[1]) || 0) - (+(p.value.split('|')[1]) || 0))[0] || null;
+  }
+  async function applyModal(job, opt = {}) {
+    const R = rowsOf(job.room_id);
+    trace = [`lịch mới · cửa sổ "Chỉnh sửa đồng loạt" · ${dbg ? 'chuột thật' : 'chuột script'}`];
+    let saved = 0;
+    const parts = [];
+    if (!R) return { why: `không thấy phòng ${job.room} (ID ${job.room_id}) trên lịch Booking`, early: true };
+    if (popEl()) await popClose(job.room_id);
+    if (modalEl()) await modalClose();
+    const btn = R.b.querySelector('.av-cal-list-room-name-row [data-test-id="general-modal-cta"], #av-calendar-general-modal-cta') || R.b.querySelector('[data-test-id="general-modal-cta"]');
+    if (!btn) return { why: `không thấy nút "Chỉnh sửa đồng loạt" của ${job.room}`, early: true };
+    await press(btn);
+    for (let t = 0; t < 30 && !(modalEl() && mDate('from')); t++) await wait(300);
+    if (!modalEl() || !mDate('from')) return { why: 'cửa sổ "Chỉnh sửa đồng loạt" không mở ra', early: true };
+    await wait(800);
+    const fail = async (why) => { if (opt.dry) await snapshot('probe', `dry ${job.job || ''}: cửa sổ — ${why}`); await modalClose(); return { why, early: !saved, saved: saved > 0, parts }; };
+    // the tab of THIS room: one of the names Booking gives it (dry run 184: the block says "Studio Deluxe Có Giường Cỡ
+    // King", the window "Deluxe King Studio") — the page's title, the room list of the page, the app's name
+    const opt1 = document.querySelector(`#room-selector-control option[value="${job.room_id}"]`);
+    const names = [...new Set([R.name, job.room, opt1 ? opt1.textContent.trim() : ''].filter(Boolean).map(fold))];
+    const isMe = (x) => { const t = fold(x.textContent).replace(/…$/, '').trim(); return !!t && names.some((n) => n === t || (/…$/.test(x.textContent.trim()) && t.length >= 6 && n.startsWith(t))); };
+    const tabs = () => [...modalEl().querySelectorAll('[role="tab"]')];
+    const single = () => tabs().find((x) => /^SINGLE/.test(x.id || '') || x.getAttribute('aria-controls') === 'SINGLE') || null;
+    let tab = tabs().find(isMe) || null;
+    if (!tab) return fail(`cửa sổ "Chỉnh sửa đồng loạt" không có thẻ phòng ${names.map((n) => `"${n}"`).join(' / ')} (thẻ: ${tabs().map((x) => x.textContent.trim()).join(' / ')})`);
+    if (single() && tab !== single()) return fail(`thẻ "${tab.textContent.trim()}" không phải thẻ một phòng của cửa sổ`);
+    if (tab.getAttribute('aria-selected') !== 'true') { await press(tab); await wait(600); tab = tabs().find(isMe); }
+    if (!tab || tab.getAttribute('aria-selected') !== 'true') return fail(`không chọn được thẻ phòng "${R.name}" trong cửa sổ`);
+    // the days: the end first when it moves later (the start may not pass the end), else the start first
+    const first = job.to > isoOf(mDate('until')) ? ['until', 'from'] : ['from', 'until'];
+    for (let k = 0; k < 2 && !(isoOf(mDate('from')) === job.from && isoOf(mDate('until')) === job.to); k++) {
+      for (const w of first) await mSetDate(w, w === 'from' ? job.from : job.to);
+    }
+    if (isoOf(mDate('from')) !== job.from || isoOf(mDate('until')) !== job.to) return fail(`không đặt được ngày ${job.from} → ${job.to} trong cửa sổ (đang ${(mDate('from') || {}).value} → ${(mDate('until') || {}).value})`);
+    // every weekday ticked (a narrower choice would skip days of the range)
+    const wk = () => [...(mq('[data-test-id="weekdays-selector"]') || modalEl()).querySelectorAll('input[type="checkbox"][data-test-id^="weekday-selector-weekday-"]')];
+    for (const c of wk()) if (!c.checked) { await pickRadio(c); await wait(200); }
+    if (wk().length !== 7 || wk().some((c) => !c.checked)) return fail(`ô chọn thứ trong tuần chưa đủ 7 ngày (${wk().filter((c) => c.checked).length}/7)`);
+    const todo = [];
+    if (job.open !== null && job.open !== undefined) todo.push('status');
+    if (job.to_sell !== null && job.to_sell !== undefined) todo.push('sell');
+    if (job.price !== null && job.price !== undefined) todo.push('price');
+    for (const k of todo) {
+      const label = { status: job.open ? 'Mở phòng' : 'Đóng phòng', sell: 'Phòng để bán', price: 'Giá' }[k];
+      let s = await mOpenSec(k);
+      if (!s.i || !s.form) return fail(`cửa sổ không có phần "${label}"`);
+      if (k === 'status') {
+        const r = mq(job.open ? '[data-test-id="radio-open"], #single-room-status-input-open' : '[data-test-id="radio-close"], #single-room-status-input-closed');
+        if (!r) return fail('không thấy nút "Mở phòng / Đóng phòng"');
+        if (!r.checked) await pickRadio(r);
+      } else if (k === 'sell') {
+        await fillNum(() => mSec('sell').i, job.to_sell);
+      } else {
+        const o = mRate(R.base ? R.base.name : '');
+        if (!o) return fail(`phần "Giá" không có loại giá "${R.base ? R.base.name : '?'}"`);
+        const sel = mq('#price-select-0');
+        if (sel.value !== o.value) { setVal(sel, o.value); await wait(600); }
+        if (mq('#price-select-0').value !== o.value) return fail(`không chọn được loại giá "${o.text}"`);
+        await fillNum(() => mSec('price').i, job.price);
+      }
+      await wait(700);
+      // read EVERYTHING back: this room's tab, the days, the weekdays, the form's own date line, the value, Save usable
+      s = mSec(k);
+      const bad = [];
+      const tb = [...modalEl().querySelectorAll('[role="tab"]')].find((x) => x.getAttribute('aria-selected') === 'true');
+      if (!tb || !isMe(tb)) bad.push('thẻ phòng');
+      if (isoOf(mDate('from')) !== job.from || isoOf(mDate('until')) !== job.to) bad.push('ô ngày');
+      if (wk().some((c) => !c.checked)) bad.push('thứ trong tuần');
+      if (!s.range || s.range[0] !== job.from || s.range[1] !== job.to) bad.push(`dòng ngày "${s.copy || '?'}"`);
+      if (k === 'status' && !mq(job.open ? '[data-test-id="radio-open"], #single-room-status-input-open' : '[data-test-id="radio-close"], #single-room-status-input-closed')?.checked) bad.push('Mở/Đóng');
+      if (k === 'sell' && digits(s.i.value) !== String(job.to_sell)) bad.push(`phòng để bán "${s.i.value}"`);
+      if (k === 'price' && (digits(s.i.value) !== String(job.price) || mq('#price-select-0').value !== (mRate(R.base.name) || {}).value)) bad.push(`giá "${s.i.value}"`);
+      const err = [...s.form.querySelectorAll('[role="alert"], [class*="error" i], [aria-invalid="true"]')].filter((e) => shown(e) && e.textContent.trim()).map((e) => e.textContent.trim().replace(/\s+/g, ' '));
+      if (err.length) bad.push('Booking báo: ' + err[0].slice(0, 100));
+      if (!s.save || isOff(s.save)) bad.push('nút "Lưu thay đổi" chưa bấm được');
+      trace.push(`${label}: dòng ngày "${s.copy}" · ô "${k === 'status' ? '' : s.i.value}"${bad.length ? ' · SAI: ' + bad.join(', ') : ' · đủ'}`);
+      if (bad.length) return fail(`điền "${label}" chưa đúng: ${bad.join(', ')}`);
+      if (opt.dry) {                                   // the dry run: everything checked → this form's Hủy, never Lưu
+        parts.push(k);
+        await snapshot('probe', `dry ${job.job || ''}: cửa sổ, ${label} điền xong (không Lưu)`);
+        if (s.reset && !isOff(s.reset)) { await press(s.reset); await wait(500); }
+        continue;
+      }
+      const said = () => [...document.querySelectorAll('[role="alert"], [role="status"], [class*="toast" i]')].filter((e) => shown(e) && !ours(e) && e.textContent.trim())
+        .map((e) => e.textContent.trim().replace(/\s+/g, ' '));
+      const was = new Set(said());
+      if (opt.beforeSave) await opt.beforeSave();
+      await press(s.save);
+      saved += 1;
+      // Booking's answer: a new message (saved / error), the form's Lưu greyed again, or the window closed
+      let why = '', okd = false;
+      for (let t = 0; t < 30; t++) {
+        await wait(600);
+        const fresh = said().filter((x) => !was.has(x));
+        const bad2 = fresh.find((x) => !saidSaved(x) && /loi|khong the|that bai|error|failed|could not|unable|invalid/.test(fold(x)));
+        if (bad2) { why = 'Booking báo khi Lưu: ' + bad2.slice(0, 140); break; }
+        if (fresh.some(saidSaved)) { okd = true; break; }
+        // the form's Lưu greyed again only counts after ~5 s with nothing loading (the request must be done before the
+        // window is closed and the page reloaded)
+        const now = modalEl() ? mSec(k) : null;
+        const busy = now && now.form && [...now.form.querySelectorAll('[role="progressbar"]')].some(shown);
+        if (!now || (t >= 8 && !busy && now.save && isOff(now.save))) { okd = true; break; }
+      }
+      await wait(1500);
+      trace.push(`${label}: đã bấm Lưu thay đổi${why ? ' · ' + why : okd ? '' : ' · chưa thấy Booking trả lời'}`);
+      if (why) { await modalClose(); return { why, saved: true, parts }; }
+      parts.push(k);
+      if (!modalEl() && todo.indexOf(k) < todo.length - 1) return { why: `cửa sổ tự đóng sau "${label}" — phần sau chưa làm`, saved: true, parts };
+    }
+    await modalClose();
+    return opt.dry ? { dryOk: true, parts } : { saved: saved > 0, parts };
+  }
+  // the new calendar: the Bulk edit window; if it cannot be used before anything was saved, a price / Phòng trống goes
+  // through the popover of a drag on the base rate row (2 days or more)
+  // one change per window (Mở/Đóng, then Phòng để bán, then Giá): Booking may close the window after a "Lưu thay đổi"
+  async function applyNew(job, opt = {}) {
+    const one = [];
+    if (job.open !== null && job.open !== undefined) one.push({ ...job, to_sell: null, price: null });
+    if (job.to_sell !== null && job.to_sell !== undefined) one.push({ ...job, open: null, price: null });
+    if (job.price !== null && job.price !== undefined) one.push({ ...job, open: null, to_sell: null });
+    let saved = false;
+    const parts = [], tr = [];
+    for (const j of one) {
+      const r = await applyNew1(j, opt);
+      tr.push(...trace);
+      saved = saved || !!r.saved;
+      parts.push(...(r.parts || []));
+      if (r.why) { trace = tr; return { ...r, saved, parts }; }
+    }
+    trace = tr;
+    return opt.dry ? { dryOk: true, parts } : { saved, parts };
+  }
+  async function applyNew1(job, opt = {}) {
+    const m = await applyModal(job, opt).catch((e) => ({ why: 'lỗi: ' + e.message, early: true }));
+    if (!m.why || m.saved || !m.early) return m;
+    const mt = trace.slice();
+    if ((job.open === null || job.open === undefined) && job.from !== job.to) {
+      const p = await applyPop(job, opt).catch((e) => ({ why: 'lỗi: ' + e.message }));
+      trace = mt.concat(['— cửa sổ không được: ' + m.why], trace);
+      if (!p.why) return p;
+      return { ...p, why: `${m.why}; khung kéo chọn: ${p.why}` };
+    }
+    return m;
+  }
+  // Booking already shows what the order asks (job 159: "Không có thay đổi nào cần lưu") → nothing to press
+  function already(job, g) {
+    const n = Math.round((Date.parse(job.to) - Date.parse(job.from)) / 86400000) + 1;
+    const room = g && g.rooms.find((r) => r.room_id === String(job.room_id));
+    const R = rowsOf(job.room_id), base = R && R.base ? R.base.name : '';
+    const ds = room ? room.days.filter((x) => x.d >= job.from && x.d <= job.to) : [];
+    if (ds.length < n) return false;
+    return ds.every((x) => (job.open === null || job.open === undefined || (job.open ? x.status === 'open' : x.status === 'closed'))
+      && (job.to_sell === null || job.to_sell === undefined || x.to_sell === job.to_sell)
+      && (job.price === null || job.price === undefined || (!!base && x.prices && x.prices[base] === job.price)));
+  }
+  // 🧪 the dry run (kind 'dry', never from the phone): every row's popover of the room for the first day — opened, copied,
+  // closed with Cancel — the room's "Bulk edit" window looked at and closed, then the real filling of the order with
+  // Cancel instead of Save; the grid read again must be exactly as before. Booking is never changed.
+  async function dryRun(job, g, done) {
+    const out = { ui: oldUi() ? 'old' : 'new', tabs: [...document.querySelectorAll('[id^="rna-sidebar-icon-tab-"]')].map((e) => e.id.slice(21)),
+      lang: pageLang(), size: `${innerWidth}x${innerHeight}` };
+    const before = JSON.stringify(((g && g.rooms.find((r) => r.room_id === String(job.room_id))) || {}).days || []);
+    await dbgOn();
+    out.dbg = dbg;
+    const R = rowsOf(job.room_id);
+    if (!R) { await dbgOff(); return done(false, `chạy thử: không thấy phòng ${job.room_id}`, { final: true, seen: out }); }
+    out.room = R.name; out.base = R.base ? R.base.name : ''; out.rates = R.rates.map((r) => `${r.name}:${r.edit}`);
+    // 1) the Bulk edit window with every change of the order (each form: filled, read back, its Hủy — never Lưu)
+    const m = await applyModal(job, { dry: true }).catch((e) => ({ why: 'lỗi: ' + e.message }));
+    out.modal = { ok: !!m.dryOk, why: m.why || '', parts: m.parts || [], trace: trace.slice(0, 20) };
+    // 2) a price / Phòng trống of 2+ days: the popover of a drag too (Cancel)
+    if (!popEl() && !modalEl() && job.from !== job.to && (job.price != null || job.to_sell != null)) {
+      const r = await applyPop({ ...job, open: null }, { dry: true }).catch((e) => ({ why: 'lỗi: ' + e.message }));
+      out.pop = { ok: !!r.dryOk, why: r.why || '', parts: r.parts || [], trace: trace.slice(0, 14) };
+    }
+    if (popEl()) await popClose(job.room_id);
+    if (modalEl()) await modalClose();
+    await dbgOff();
+    const g2 = await readAll(20000);
+    const after = JSON.stringify(((g2 && g2.rooms.find((r) => r.room_id === String(job.room_id))) || {}).days || []);
+    out.same = before === after;
+    const ok = out.same && out.modal.ok && (!out.pop || out.pop.ok);
+    return done(!!ok, `chạy thử (không Lưu): ${out.ui === 'new' ? 'lịch mới' : 'lịch cũ'} · cửa sổ ${out.modal.ok ? 'đúng ' + out.modal.parts.join('+') : 'lỗi: ' + out.modal.why}`
+      + (out.pop ? ` · khung kéo ${out.pop.ok ? 'đúng' : 'lỗi: ' + out.pop.why}` : '') + ` · lịch ${out.same ? 'không đổi' : 'KHÁC trước'}`, { final: true, seen: out });
   }
 
   // ── a small banner while a job runs (the owner may be looking at this PC) ──────────────────────────────────────
@@ -977,7 +1464,8 @@
       location.href = link ? link.href : calUrl(job.hotel_id, ses);
       return true;
     }
-    banner(job.kind === 'read' ? '🏷️ Đang đọc lịch Booking cho điện thoại…' : `🏷️ Lệnh từ điện thoại: ${job.room} · ${job.from} → ${job.to} — đang làm, đừng bấm gì…`);
+    banner(job.kind === 'read' ? '🏷️ Đang đọc lịch Booking cho điện thoại…' : job.kind === 'dry' ? '🧪 Chạy thử (không Lưu gì) — đừng bấm gì…'
+      : `🏷️ Lệnh từ điện thoại: ${job.room} · ${job.from} → ${job.to} — đang làm, đừng bấm gì…`);
     const g = await readAll(45000);
     if (g && g.rooms.length) await api('/api/ext/bkcal_grid', { hotel_id: hotelId(), lang: pageLang(), rooms: g.rooms }).catch(() => {});
     const diag = `vis=${document.visibilityState} focus=${document.hasFocus()}`;
@@ -1000,24 +1488,37 @@
     }
     if (st.busy) return true;
     st.busy = 1; save();
+    if (job.kind === 'dry') return dryRun(job, g, done);
     const names = g ? g.rooms.map((r) => r.name) : [];
+    const n = Math.round((Date.parse(job.to) - Date.parse(job.from)) / 86400000) + 1;
+    if (already(job, g)) return done(true, 'Booking đã đúng như lệnh — không cần Lưu', { final: true, checked: n });
     // a price / Phòng trống only: Booking's panel always has Mở or Đóng ticked (Mở by default) and Lưu applies it to every
     // day → tick what those days ARE now, so a closed day is never opened by a price change
-    let eff = job;
+    // 1.83: on the NEW calendar a price / Phòng trống goes through its own form of the Bulk edit window and never touches
+    // Mở/Đóng → the days' Mở/Đóng is needed only by the old panel (and by the popover fallback, which then refuses)
+    const isOld = oldUi();
+    let eff = job, keep;
     if (job.open === null || job.open === undefined) {
       const k = keepStatus(job, g);
-      if (k.why) { await snapshot('fail', k.why); return done(false, k.why + ' — chưa bấm Lưu, Booking không đổi gì', { final: true }); }
-      eff = { ...job, open: k.open };
-      st.keep = k.open; save();
+      if (k.why && isOld) { await snapshot('fail', k.why); return done(false, k.why + ' — chưa bấm Lưu, Booking không đổi gì', { final: true }); }
+      if (!k.why) {
+        eff = { ...job, open: k.open };
+        keep = k.open;
+        st.keep = k.open; save();
+      }
     }
     await dbgOn();                                    // 1.79: real mouse clicks while the panel is filled
-    const r = await applyPanel(eff, names, async () => { st.saved = 1; save(); }).catch((e) => ({ why: 'lỗi: ' + e.message }));
+    const beforeSave = async () => { st.saved = 1; save(); };
+    const r = await (isOld ? applyPanel(eff, names, beforeSave) : applyNew(job, { keep, beforeSave })).catch((e) => ({ why: 'lỗi: ' + e.message }));
     await dbgOff();
     if (!r.saved) {
       await snapshot('fail', r.why + ' | ' + trace.join(' | '));
       return done(false, r.why + ' — chưa bấm Lưu, Booking không đổi gì', { final: true });
     }
-    if (r.why) { await snapshot('fail', r.why); return done(false, r.why, { clicked: true }); }
+    if (r.why) {
+      await snapshot('fail', r.why + ' | ' + trace.join(' | '));
+      return done(false, r.why + (r.parts && r.parts.length ? ` (đã Lưu ${r.parts.join(', ')}, phần sau chưa đổi)` : ''), { clicked: true });
+    }
     banner('🏷️ Đã bấm Lưu — đang tải lại lịch để kiểm tra…');
     await wait(2500);
     location.reload();
@@ -1034,16 +1535,17 @@
     if (g.empty && !g.rooms.length) return;
     if (sig !== lastSent) { lastSent = sig; api('/api/ext/bkcal_grid', { hotel_id: hotelId(), lang: pageLang(), rooms: g.rooms }).catch(() => {}); }
     // a copy of the page now and then (grid: every 6 h per property; the open panel: once a day)
-    const k = (findPanel() ? 'panel' : 'grid') + ':' + hotelId();
+    // 1.83: Booking's popover open (the owner's own selection on the new calendar) → a copy every 2 h
+    const k = (popEl() ? 'pop' : findPanel() ? 'panel' : 'grid') + ':' + hotelId();
     const { hpCalSnap } = await chrome.storage.local.get('hpCalSnap');
     const m = hpCalSnap || {};
-    if (Date.now() - (m[k] || 0) > (k.startsWith('panel') ? 24 : 6) * 3600000) {
+    if (Date.now() - (m[k] || 0) > (k.startsWith('panel') ? 24 : k.startsWith('pop') ? 2 : 6) * 3600000) {
       m[k] = Date.now();
       await chrome.storage.local.set({ hpCalSnap: m });
       snapshot(k.split(':')[0], 'passive');
     }
   }
-  window.__hpCal = { trace: () => trace, roomOnly, gridCell, pickByCell, press, keepStatus, readGrid, readAll, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold, datesIn, rangeOf, calRange, dateOk, pickDates, saidSaved, weekdaysIn, weekdaysOf, selText, pageLang, statusOf };
+  window.__hpCal = { trace: () => trace, oldUi, rowsOf, cutId, applyPop, applyModal, applyNew, popInfo, already, roomOnly, gridCell, pickByCell, press, keepStatus, readGrid, readAll, readTest, readGeo, applyPanel, compare, findPanel, snapshot, fold, datesIn, rangeOf, calRange, dateOk, pickDates, saidSaved, weekdaysIn, weekdaysOf, selText, pageLang, statusOf };
   if (EXT && /admin\.booking\.com$/.test(location.hostname)) {
     setTimeout(async () => {
       if (await calJob()) return;

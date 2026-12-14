@@ -12,7 +12,7 @@
 _BKCAL_READY = False
 BKCAL_PRICE_MIN, BKCAL_PRICE_MAX = 300_000, 8_000_000
 BKCAL_MAX_DAYS, BKCAL_AHEAD_DAYS, BKCAL_JUMP = 31, 365, 0.30
-BKCAL_SNAP_KEEP, BKCAL_SNAP_MAX = 12, 900_000
+BKCAL_SNAP_KEEP, BKCAL_SNAP_MAX = 30, 900_000
 BKCAL_PUB_DAYS = 14                 # 1.82 💲 guest prices: nights read per tap (one public page each)
 # owner Dec 13: "chỉ lấy những căn hộ hiện tại thôi, những căn đã đóng thì không nên lấy" → hidden in this sheet and never
 # read / changed by the extension. A list of Booking property ids in moi_settings 'bkcal_hidden' (the sheet's
@@ -329,7 +329,7 @@ def moi_bkcal():
             b = a + timedelta(days=30)
         b = min(max(a, b), a + timedelta(days=62))
         jobs = [_bkcal_job_info(r) for r in _xdb.session.execute(text(
-            f"SELECT {_BKCAL_JOB_COLS} FROM bk_cal_jobs WHERE created_at > :old ORDER BY id DESC LIMIT 10"),
+            f"SELECT {_BKCAL_JOB_COLS} FROM bk_cal_jobs WHERE created_at > :old AND kind <> 'dry' ORDER BY id DESC LIMIT 10"),
             {'old': _vn_now() - timedelta(days=7)}).fetchall()]
         return jsonify({'success': True, 'today': today.isoformat(), 'props': _bkcal_props(_xdb),
                         'days': _bkcal_days(_xdb, hid, a, b) if hid.isdigit() else {}, 'jobs': jobs,

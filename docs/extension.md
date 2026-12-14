@@ -378,6 +378,57 @@ error / cancel and by a 15 s timer (after it a late guest picture is refused). V
 Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
 there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
+### 1.83 (owner Dec 14 22:01, job 165 'không mở được khung "Ngày & giá"') — Booking's NEW calendar: popover on the grid
+- Owner: "vẫn ko thể nào lấy đc — cần phải ultrathink để xem lại tất cả và đảm bảo ko xảy ra bất kì lỗi nào nữa".
+- bk_cal_snaps: up to snap 48 (Dec 14 11:53) the sidebar had `rna-sidebar-icon-tab-MANAGE_AV` + the "Ngày & giá" panel;
+  from snap 49 (17:30) on (16980252, 16496275, 16332093, 17866134) only AV_SETTINGS / ADVICE ("Tùy chọn", "Đề xuất").
+- New page (snap 53 = the owner's own selection, `tests/mock_bkcal_pop.html`; snap 56 = the failure page,
+  `tests/mock_bkcal_new.html`): a click / drag on a room's row opens `[data-test-id="bulk-popover"]`: room name, `rate-name`,
+  `dates-range` ("15 Dec 2026 – 19 Dec 2026" / "15 tháng 12, 2026 – …"), `is-closed-input` radios OPEN / CLOSED,
+  `price-input` (#bulk-price-input), `rooms-to-sell-input`, `submit-cta` (Save / Lưu), `close-cta` (Cancel); its fieldset
+  is disabled while it loads. Each room has a "Bulk edit" button (`general-modal-cta`, a bigger window).
+- Rate rows: the BASE rate = the row whose cells can be typed (`js-grid-input`; "Fully flexible" at 16496275); the derived
+  plans (Hoàn toàn linh động, Weekly rate, Early booker …) are greyed — their price follows the base.
+- Dry runs on the real pages (jobs 173 / 178, Dec 14 23:17, both accounts, Thọ Nhuộm too): a CLICK on a day only opens
+  Booking's in-cell editor (no popover; Esc leaves it); the Room status row has no popover; a DRAG opens the popover. The
+  room's "Chỉnh sửa đồng loạt" window (snap 60, `tests/mock_bkcal_modal.html`): #date-from / #date-until ("2026-12-16"),
+  7 weekday boxes, tab SINGLE = this room's name, accordions with ONE form each — Phòng để bán (#single-rts-input), Giá
+  (#price-select-0 "<rate id>|<n>" + #price-input-0), Trạng thái phòng (radio-open / radio-close = "Mở phòng" / "Đóng
+  phòng" = the ROOM), Giới hạn — each with its own "Lưu thay đổi" / "Hủy" and a `date-copy` line ("Thay đổi sẽ được thực
+  hiện cho khoảng thời gian: 16 tháng 12, 2026 – 17 tháng 12, 2026", one day: "… cho ngày: 16 tháng 12, 2026").
+- 🟢 THE WAY (jobs 182 / 183 dry, 23:25: dates taken by the setter, every form filled + read back, "Lưu thay đổi" usable,
+  Hủy, grid unchanged): `applyNew` = one change per window (`applyModal`): the room's Bulk edit button → this room's tab →
+  dates → 7 weekdays → the form → value → read back (tab, dates, weekdays, the form's own date line, value, Save usable,
+  Booking's error texts) → "Lưu thay đổi" → Booking's answer → window closed → reload + grid compare. A price never
+  touches Mở/Đóng (another form). Window not usable before any Lưu → a price / Phòng trống of 2+ days goes through the
+  popover of a drag (`applyPop`).
+- bkcal.js popover way: `oldUi()` (MANAGE_AV tab / av-management) → the old `applyPanel`; else `applyPop`: base rate row → drag
+  the days → `popWait` (shown + fieldset enabled) → the popover must name THIS room (`popHas`), THIS rate and
+  EXACTLY the days (`datesIn`, now also "thg" and d/m/y) → fill → read everything back (+ Booking's own error texts) → Save
+  → popover gone + cells' loaders gone. Days off screen → one Save per screenful (`lastShown`), the report names the parts.
+  A price / Phòng trống alone never touches Mở/Đóng: the popover's radio must already show what the days are (`keep`).
+  Not matching → `popClose` (Cancel, else Esc — allowed in background `cal-dbg` now —, else a click on the room title).
+- Mở/Đóng never through the popover (`POP_OPEN_OK` false: its OPEN / CLOSED = the rate plan's); always the window's
+  "Trạng thái phòng" = the room.
+- `already()`: the grid already shows what the order asks → done without Lưu (job 159 "Không có thay đổi nào cần lưu");
+  that answer also counts as saved now. `compare` checks the base rate's price. Room names: `cutId` (snap 54's title was
+  "One-Bedroom Apartment (Room ID: 1786613401)Sync calendarBulk edit").
+- 🧪 Job kind `dry` (inserted by Claude only — `INSERT … kind 'dry'` with price / to_sell / set_open; hidden from the sheet's
+  job list; no Zalo): `dryRun` = the window with EVERY change of the row (each form filled, read back, snapshot `probe`, its
+  Hủy — never "Lưu thay đổi"), then for 2+ days the popover of a drag (Cancel); the grid read again must be identical.
+  Result in `bk_cal_jobs.result.seen`. Snapshots kept: 30. Use it after every Booking page change before telling the owner.
+- Dry runs 184 / 185 found 2 things, fixed in 1.83.3 and proven by 193 / 194 / 195 (all 4 properties, both accounts, 1 to 16
+  days, Mở + Đóng + Phòng để bán + Giá, window AND drag popover: all right, grid unchanged): the window names a room the
+  app's way ("Deluxe King Studio") while the grid says "Studio Deluxe Có Giường Cỡ King" → the tab may carry any name of
+  the room (title, page room list, app name) but must be the SINGLE tab; a number box that ignores the setter → `fillNum`
+  types it (real click + select all + Input.insertText — background `cal-dbg` 'text' now takes 1-9 digits too).
+- 1.83.4: a price / Phòng trống on the new calendar no longer needs the days' Mở/Đóng read first (its own form); the
+  popover fallback refuses without it. After "Lưu thay đổi": Booking's answer, or the form's Lưu greyed after ≥ 5 s with
+  nothing loading, + 1.5 s, before the window closes / the page reloads. background `selfUpdate` never reloads the
+  extension while a calendar job runs (`hpCal` < 12 min).
+- Tests `test_bkcal_new_calendar_bulk_edit_window` (tests/bkcal_modal_check.js) + `test_bkcal_new_calendar_popover`
+  (tests/bkcal_pop_check.js): Booking's answer played on the real page + the real window / popover.
+
 ### 1.82 (owner Dec 14 07:49) — 🛏️ rooms of the app under the grid + 💲 the price a guest sees
 - Owner: "thay vì hiển thị những cái chữ khó nhìn … giống như cái phần lịch đặt phòng nhưng mà nhỏ thôi, để tôi biết là phòng
   nào đã có khách nào và phòng nào chưa có khách … có cách nào để lấy luôn cái giá mà được hiện tại đang hiển thị trên

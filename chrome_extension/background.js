@@ -125,9 +125,10 @@ async function calDbg(msg, tabId) {
     return { ok: true };
   }
   // 1.80: real keys (Enter / Tab / select all) and typing into the focused field — the date field of the panel only
-  if (msg.op === 'key' && calDbgTab === tabId && /^(Enter|Tab|SelectAll)$/.test(msg.key || '')) {
+  if (msg.op === 'key' && calDbgTab === tabId && /^(Enter|Tab|SelectAll|Escape)$/.test(msg.key || '')) {
     const K = { Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }, Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
-                SelectAll: { key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2, commands: ['selectAll'] } }[msg.key];
+                SelectAll: { key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2, commands: ['selectAll'] },
+                Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 } }[msg.key];   // 1.83: close Booking's popover = cancel
     try {
       const { text, ...up } = K;
       await chrome.debugger.sendCommand(t, 'Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...K });
@@ -135,7 +136,7 @@ async function calDbg(msg, tabId) {
       return { ok: true };
     } catch (e) { return { ok: false, error: e.message }; }
   }
-  if (msg.op === 'text' && calDbgTab === tabId && /^[\d\s—–-]{10,40}$/.test(msg.text || '')) {
+  if (msg.op === 'text' && calDbgTab === tabId && /^(\d{1,9}|[\d\s—–-]{10,40})$/.test(msg.text || '')) {   // 1.83: also a price / rooms number
     try { await chrome.debugger.sendCommand(t, 'Input.insertText', { text: msg.text }); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
   }
   // 1.81: drag on Booking's calendar grid (the selection's blue grip → the last day): press, move in steps, release
@@ -286,9 +287,10 @@ async function selfUpdate() {
   try {
     const m = await (await fetch(chrome.runtime.getURL('manifest.json'), { cache: 'no-store' })).json();
     if (!m.version || m.version === chrome.runtime.getManifest().version) return;
-    const { hpAutoRunUntil, hpRunBusy, hpFetch } = await chrome.storage.local.get(['hpAutoRunUntil', 'hpRunBusy', 'hpFetch']);
+    const { hpAutoRunUntil, hpRunBusy, hpFetch, hpCal } = await chrome.storage.local.get(['hpAutoRunUntil', 'hpRunBusy', 'hpFetch', 'hpCal']);
     if ((hpAutoRunUntil && Date.now() < hpAutoRunUntil) || (hpRunBusy && Date.now() - hpRunBusy < 180000)) return;
     if (hpFetch && Date.now() - hpFetch.at < 12 * 60000) return;      // a new-guest fetch is open
+    if (hpCal && Date.now() - hpCal.at < 12 * 60000) return;          // 1.83: a 🏷️ calendar job is running (Lưu → reload → check)
     chrome.runtime.reload();
     return true;
   } catch (e) {}
@@ -304,7 +306,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.82.0';
+const BG_VER = '1.83.5';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

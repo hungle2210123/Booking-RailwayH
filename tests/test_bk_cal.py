@@ -354,6 +354,82 @@ def test_bkcal_click_the_rooms_day_cell():
     assert w['saved'] == 0 and 'không chỉ còn phòng này' in ' '.join(w['trace'])   # Booking on another room → no Lưu
 
 
+
+def test_bkcal_new_calendar_popover():
+    """Owner Dec 14 22:01, job 165 'không mở được khung "Ngày & giá"' ("vẫn ko thể nào lấy đc … đảm bảo ko xảy ra bất kì lỗi
+    nào nữa"): Booking's NEW calendar has no side panel — a click / drag on the room's row opens a popover over the grid.
+    1.83 on the REAL failure page (bk_cal_snaps 56, Vietnamese) + the REAL popover (snap 53), Booking's answer played by
+    tests/bkcal_pop_check.js: the base rate row (the one that can be typed), the popover checked for room + rate + exact
+    days before anything is typed, every field read back, Save once per screenful of days; anything else → Cancel."""
+    import json
+    node = shutil.which('node')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if not node or subprocess.run([node, '-e', "require('jsdom')"], cwd=root, capture_output=True).returncode:
+        pytest.skip('node + jsdom not installed')
+    r = subprocess.run([node, os.path.join(root, 'tests', 'bkcal_pop_check.js')], cwd=root, capture_output=True, text=True, encoding='utf-8')
+    assert r.returncode == 0, r.stderr
+    o = json.loads(r.stdout)
+    assert o['oldUiOld'] is True and o['oldUiNew'] is False                 # the old page keeps the panel way
+    assert o['rows'] == {'name': 'Ban Công Hàng Bạc', 'base': 'Fully flexible', 'status': True, 'sell': True,
+                         'rates': ['Fully flexible:31', 'Hoàn toàn linh động:0', 'Weekly rate:0', 'Early booker rate plan (15+ days):0']}
+    assert o['grid'] == [['1649627501', 'Ban Công Hàng Bạc', 31], ['1649627502', 'Sofa Hàng Bạc', 31]]
+    assert o['dates'] == ['2026-12-15|2026-12-19'] * 5 + ['2026-12-15']       # EN, VI "tháng", VI "thg", d/m/y, US
+    assert o['name'] == 'One-Bedroom Apartment'                              # real 17866134 title + its buttons
+    p1 = o['price1']                                                         # job 165 exactly
+    assert p1['ok'] and p1['why'] == '' and p1['before'] == 1 and len(p1['saved']) == 1
+    assert p1['saved'][0] == {'room': 'Ban Công Hàng Bạc', 'rate': 'Fully flexible', 'range': '15 tháng 12, 2026 – 15 tháng 12, 2026',
+                              'price': '650000', 'sell': '', 'open': True, 'closed': False}
+    p3 = o['price3']
+    assert p3['ok'] and [x['range'] for x in p3['saved']] == ['15 Dec 2026 – 17 Dec 2026'] and p3['saved'][0]['price'] == '820000'
+    assert o['sell']['ok'] and o['sell']['saved'][0]['room'] == 'Sofa Hàng Bạc' and o['sell']['saved'][0]['sell'] == '2'
+    assert o['sell']['saved'][0]['price'] == '1150000'                       # the price box left as Booking had it
+    d = o['dry']
+    assert d['ok'] and d['saved'] == [] and d['cancels'] == 1 and not d['left']   # dry run: checked, Cancel, never Save
+    for k, why in (('wrongRoom', 'không ghi phòng'), ('wrongDays', 'đang là ngày'), ('keepClosed', 'không Lưu để khỏi đổi Mở/Đóng'),
+                   ('noPop', 'không hiện khung sửa'), ('openGuard', 'chưa được kiểm tra xong')):
+        assert o[k]['saved'] == [] and why in o[k]['why'] and not o[k]['left'], k
+    lg = o['long']                                                           # 17 days on a narrow screen: 2 screenfuls
+    assert lg['ok'] and lg['parts'] == ['2026-12-15→2026-12-30', '2026-12-31→2026-12-31']
+    assert all(x['price'] == '700000' for x in lg['saved']) and len(lg['saved']) == 2
+
+
+
+def test_bkcal_new_calendar_bulk_edit_window():
+    """1.83, dry runs 173 + 178 on the real pages (Dec 14 23:17): on the new calendar a CLICK on a day only opens Booking's
+    in-cell editor; the room's "Chỉnh sửa đồng loạt" window works for any days. On the real failure page + the real window
+    (tests/bkcal_modal_check.js plays Booking): this room's tab, Từ / Đến, all 7 weekdays, then ONE form per change (Giá /
+    Phòng để bán / Trạng thái phòng = Mở phòng · Đóng phòng) with its own "Thay đổi sẽ được thực hiện cho khoảng thời gian"
+    line checked = exactly the days; a price never touches Mở/Đóng; anything else → the window closed, nothing saved;
+    dates that do not take → a drag's popover for 2+ days."""
+    import json
+    node = shutil.which('node')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if not node or subprocess.run([node, '-e', "require('jsdom')"], cwd=root, capture_output=True).returncode:
+        pytest.skip('node + jsdom not installed')
+    r = subprocess.run([node, os.path.join(root, 'tests', 'bkcal_modal_check.js')], cwd=root, capture_output=True, text=True, encoding='utf-8')
+    assert r.returncode == 0, r.stderr
+    o = json.loads(r.stdout)
+    line = 'Thay đổi sẽ được thực hiện cho khoảng thời gian: '
+    p1 = o['price1']                                                         # job 165 exactly
+    assert p1['ok'] and p1['before'] == 1 and p1['closed'] == 1 and not p1['left']
+    assert p1['saved'] == [{'form': 'price-input-0', 'value': '650000', 'rate': '66857711|0', 'from': '2026-12-15', 'until': '2026-12-15',
+                            'copy': line + '15 tháng 12, 2026 – 15 tháng 12, 2026', 'tab': 'Ban Công Hàng Bạc', 'days': 7}]
+    c3 = o['close3']['saved']
+    assert o['close3']['ok'] and len(c3) == 1 and c3[0]['form'] == 'status' and c3[0]['value'] == 'false'
+    assert c3[0]['copy'] == line + '20 tháng 12, 2026 – 22 tháng 12, 2026'
+    o1 = o['open1']['saved']                                                 # a day after the window's own end (13/1)
+    assert o['open1']['ok'] and o1[0]['value'] == 'true' and o1[0]['tab'] == 'Sofa Hàng Bạc' and o1[0]['from'] == o1[0]['until'] == '2027-01-20'
+    assert o['sell']['ok'] and o['sell']['saved'][0]['form'] == 'single-rts-input' and o['sell']['saved'][0]['value'] == '2'
+    d = o['dry']
+    assert d['ok'] and d['saved'] == [] and d['resets'] == 3 and d['parts'] == ['status', 'sell', 'price'] and not d['left']
+    assert o['altName']['ok'] and o['altName']['saved'][0]['tab'] == 'Balcony Hang Bac'
+    for k, why in (('wrongRoom', 'không có thẻ phòng'), ('otherName', 'không có thẻ phòng'), ('copyOff', 'dòng ngày'),
+                   ('stuck1', 'không đặt được ngày'), ('noModalClose', 'không mở ra')):
+        assert o[k]['saved'] == [] and o[k]['pops'] == [] and why in o[k]['why'] and not o[k]['left'], k
+    s3 = o['stuck3']                                                         # dates stuck, 3 days → a drag's popover
+    assert s3['ok'] and s3['saved'] == [] and s3['pops'] == [{'range': '15 tháng 12, 2026 – 17 tháng 12, 2026', 'price': '650000'}]
+
+
 @pytest.mark.db_write
 def test_bkcal_guest_prices_job_and_save(client, app_module, db, prop, monkeypatch):
     """Owner Dec 14: 'có cách nào để lấy luôn cái giá mà được hiện tại đang hiển thị trên booking' — POST {pub} = ONE job

@@ -32,7 +32,8 @@ https://web-production-8f671.up.railway.app — **push straight to main** ("git 
   makes her one-time PIN link. Owner lists go through `dep_pots` / `st_units` / `chi_page_cfg` … (`docs/so_rieng.md`).
   p24 **🏷️ Giá & phòng Booking** (owner Dec 13): phone order (price / Mở-Đóng / Phòng trống) → `bk_cal_jobs` → extension
   `chrome_extension/bkcal.js` fills Booking's "Ngày & giá" panel, Lưu, reads the grid back → Zalo (`docs/extension.md` 1.73);
-  1.82: the app's rooms as a mini calendar under the grid + 💲 guest prices read from the PUBLIC page (`bkpub.js`, job 'pub').
+  1.83 (Dec 14): Booking's NEW calendar (no "Ngày & giá" panel) → the room's "Chỉnh sửa đồng loạt" window, one form per change;
+  `dry` jobs = fill + check + Hủy on the real page, never Lưu. 1.82: the app's rooms as a mini calendar under the grid + 💲 guest prices read from the PUBLIC page (`bkpub.js`, job 'pub').
 - `core/`: `journey.py` (messaging steps), `revenue.py` (ALL revenue numbers), `occupancy.py` (vacancy), `booking_page_parser.py`
   (extension + screenshot parsing), `models.py`, `two_bedroom.py`. Front-end: `templates/*.html` (big, inline JS),
   `static/js/journey.js` (send sheet), `static/js/booking_card.js`, `chrome_extension/` (content.js, background.js).
