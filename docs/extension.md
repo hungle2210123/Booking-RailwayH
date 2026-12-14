@@ -378,6 +378,34 @@ error / cancel and by a 15 s timer (after it a late guest picture is refused). V
 Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
 there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
+### 1.82 (owner Dec 14 07:49) — 🛏️ rooms of the app under the grid + 💲 the price a guest sees
+- Owner: "thay vì hiển thị những cái chữ khó nhìn … giống như cái phần lịch đặt phòng nhưng mà nhỏ thôi, để tôi biết là phòng
+  nào đã có khách nào và phòng nào chưa có khách … có cách nào để lấy luôn cái giá mà được hiện tại đang hiển thị trên
+  booking không?" (screenshot: the property's public page, Availability table).
+- Sheet (static/js/bkcal.js v4): under the Booking rows, "🛏️ Phòng trong app" = the apartment's rooms (`app.rooms`, names of
+  moi_room_names) as a small booking calendar on the SAME day columns (`tlHtml`: bar = check-in afternoon → check-out
+  morning, positions = fractions of the strip `calc((100% + 3px) * f/N − 1.5px)`, lanes when two guests overlap = red
+  "trùng khách", unplaced guests in "⏳ Chưa xếp phòng", colours like /may-tinh: here + confirmed = apartment colour,
+  arrived not confirmed = amber, coming = tint). Tap a bar = guest card (`guestHtml`, "Mở thẻ khách" → M.open / D.open).
+  Tap a 🏠 day = one line per room (who sleeps there, ↓ arrives, ↑ leaves, ○ free) + Booking's rooms for sale + guest prices.
+- `_bkcal_app` now returns `rooms` + every guest of the range (money: total, per, got, paid; `du`) + `apt.color`.
+- 💲 Job kind `pub` (POST /api/moi/bkcal {pub, from, to}; ≤ 14 nights from today; one waiting per property; the sheet asks
+  by itself for the first 2 weeks when none / older than 6 h, once per opening; "↻ Đọc giá khách"). The PC (background
+  `calCheck2`) opens a MINIMIZED window: the property's public page `/hotel/vn/<name>.html?checkin=d&checkout=d+1&
+  group_adults=2&no_rooms=1&selected_currency=VND&lang=en-us` (address unknown → `searchresults.html?dest_id=<hotel id>&
+  dest_type=hotel` → first card's link; checked on the page's `input[name=hotel_id]`; kept in moi_settings
+  `bkcal_pub_path`). `chrome_extension/bkpub.js` (content script of www.booking.com/hotel/* + /searchresults*, acts only
+  in the hpCal tab of a pub job) reads `tr[data-block-id]` (`<room id>_<rate id>_<persons>_…` — room id = the extranet's),
+  `data-hotel-rounded-price` (guest pays now), `[data-strikethrough-value]`, `data-deals` (Genius / Late Escape … amounts),
+  `data-deals-other` ("28% off"), conditions (Non-refundable / free cancellation / no prepayment), `.only_x_left`;
+  `#no_availability_msg` = no room that night. Nothing clicked. Night after night at a person's pace (1.2–2.8 s), each
+  → /api/ext/bkcal_pub → `bk_cal_pub` (hotel, room, day: avail, price = cheapest, was, left_n, name, rates JSONB); room
+  types of the property not on the page → avail false. Owner orders are taken before reads (`ORDER BY kind`).
+- Real pages Dec 14: 17144562 15/12 Suite 1,100,000 (Standard Rate on the grid) → Saver 712,800 (990,000 −Late Escape
+  −Genius 10 %), Pay at Property 792,000; 16980252 16/12 Deluxe King grid 900k → guest 612,000 (765,000 −20 %).
+- Tests: `tests/bkpub_check.js` + `tests/mock_bkpub_en.html` (trimmed real page), `test_bkcal_guest_prices_job_and_save`,
+  sheet test (room lines, bars, blue prices, "không bán").
+
 ### 1.81 (owner Dec 14 00:25 "nhấp thẳng vào cái giá tiền … nút màu xanh … kéo sang") — click the room's day cell
 - 1.80 trace (snapshot 34, 00:19): picking days in the panel's calendar + click beside / Enter never took; TYPING the range
   took ("14 tháng 12, 2026 – 14 tháng 12, 2026"); then the room list failed (after "Xóa" no room ticked → "Chọn phòng").

@@ -13,6 +13,7 @@ _BKCAL_READY = False
 BKCAL_PRICE_MIN, BKCAL_PRICE_MAX = 300_000, 8_000_000
 BKCAL_MAX_DAYS, BKCAL_AHEAD_DAYS, BKCAL_JUMP = 31, 365, 0.30
 BKCAL_SNAP_KEEP, BKCAL_SNAP_MAX = 12, 900_000
+BKCAL_PUB_DAYS = 14                 # 1.82 💲 guest prices: nights read per tap (one public page each)
 # owner Dec 13: "chỉ lấy những căn hộ hiện tại thôi, những căn đã đóng thì không nên lấy" → hidden in this sheet and never
 # read / changed by the extension. A list of Booking property ids in moi_settings 'bkcal_hidden' (the sheet's
 # "Chỗ nghỉ đã đóng" shows / unhides them). booking_properties rows stay (old bookings + property lookup need them).
@@ -42,7 +43,13 @@ def _bkcal_ensure(_xdb):
                url TEXT, html TEXT, at TIMESTAMP NOT NULL)""",
         # owner Dec 13 "lúc tiếng Anh lúc tiếng Việt": Booking names a room in the PAGE's language ("Deluxe King Studio" /
         # "Studio Deluxe Có Giường Cỡ King") → both kept, the app always shows ONE: the English one when known
-        "ALTER TABLE bk_cal_rooms ADD COLUMN IF NOT EXISTS name_en VARCHAR(200)"):
+        "ALTER TABLE bk_cal_rooms ADD COLUMN IF NOT EXISTS name_en VARCHAR(200)",
+        # 1.82 (owner Dec 14 "lấy luôn cái giá mà được hiện tại đang hiển thị trên booking"): what a GUEST sees on the
+        # property's public page for ONE night, 2 adults — per room type: the cheapest price now (after Genius / Late
+        # Escape … ), its struck price, every rate plan; avail = false when the room type is not offered that night
+        """CREATE TABLE IF NOT EXISTS bk_cal_pub (hotel_id VARCHAR(20) NOT NULL, room_id VARCHAR(20) NOT NULL, day DATE NOT NULL,
+               avail BOOLEAN NOT NULL, price INTEGER, was INTEGER, left_n INTEGER, name VARCHAR(200), rates JSONB,
+               read_at TIMESTAMP NOT NULL, PRIMARY KEY (hotel_id, room_id, day))"""):
         _xdb.session.execute(text(q))
     _xdb.session.commit()
     _BKCAL_READY = True
@@ -114,7 +121,7 @@ def _bkcal_app(_xdb, hid, a, b):
     apt = apts[apt_id]
     name = _xdb.session.execute(text("SELECT name FROM booking_properties WHERE hotel_id = :h"), {'h': hid}).scalar()
     rows = _xdb.session.execute(text("""SELECT booking_id, guest_name, checkin_date, checkout_date, checkin_status,
-            actual_apartment, accommodation_name, room_no, hotel_id, property_name
+            actual_apartment, accommodation_name, room_no, hotel_id, property_name, room_amount, collected_amount, collector
         FROM bookings WHERE checkin_date <= :b AND checkout_date >= :a
           AND COALESCE(booking_status, '') NOT IN ('cancelled', 'deleted')
           AND (actual_apartment = :apt OR ((actual_apartment IS NULL OR actual_apartment = '')
@@ -123,6 +130,8 @@ def _bkcal_app(_xdb, hid, a, b):
     bks = [{'booking_id': r[0], 'guest_name': r[1] or r[0], 'checkin_date': r[2], 'checkout_date': r[3],
             'checkin_status': r[4], 'actual_apartment': r[5], 'accommodation_name': r[6] or ''} for r in rows]
     room_no = {r[0]: r[7] for r in rows}
+    money = {r[0]: (float(r[10] or 0), float(r[11] or 0), r[12] or '') for r in rows}
+    dayuse = set(_zbot_get(_xdb, 'dayuse', []) or [])
     today = _vn_now().date()
     active = set(apts.keys())
     guests, days = {}, {}
@@ -142,19 +151,46 @@ def _bkcal_app(_xdb, hid, a, b):
                     x['arr'].append(bid)
                 if co == d and here and guest_shown_on(d, ci, st, today):
                     x['dep'].append(bid)
-            if bid in x['stay'] or bid in x['pend'] or bid in x['arr'] or bid in x['dep']:
-                if bid not in guests:
-                    acc = bk['accommodation_name']
-                    m = re.search(r'\(([^()]+)\)\s*$', acc)
-                    guests[bid] = {'name': bk['guest_name'], 'ci': ci.isoformat(), 'co': co.isoformat(),
-                                   'nights': (co - ci).days, 'room': (m.group(1) if m else acc)[:40],
-                                   'no': room_no.get(bid), 'placed': here, 'ok': st == 'confirmed'}
+            # 1.82: every guest of the range (not Báo hủy / no-show) — the mini room calendar draws them all
+            if bid not in guests and st not in IGNORED_CHECKIN_STATUSES:
+                acc = bk['accommodation_name']
+                m = re.search(r'\(([^()]+)\)\s*$', acc)
+                tot, got, who = money[bid]
+                n = max((co - ci).days, 1)
+                guests[bid] = {'name': bk['guest_name'], 'ci': ci.isoformat(), 'co': co.isoformat(),
+                               'nights': (co - ci).days, 'room': (m.group(1) if m else acc)[:40],
+                               'no': room_no.get(bid), 'placed': here, 'ok': st == 'confirmed',
+                               'total': tot, 'per': round(tot / n) if tot else 0, 'got': got,
+                               'paid': (got >= tot - 1000) if tot > 0 else bool(who), 'du': bid in dayuse}
         x['occ'] = len(x['stay'])
         x['free'] = max(x['total'] - x['occ'], 0)
         days[d.isoformat()] = x
         d += timedelta(days=1)
-    return {'apt': {'id': apt_id, 'name': apt['name'], 'abbr': apartment_abbr(apt['name']), 'total': apt['capacity']},
-            'days': days, 'guests': guests}
+    ma = next((x for x in _moi_apartments(_xdb) if x['id'] == apt_id), {}) or {}
+    n_rooms = max(int(ma.get('rooms') or 0), int(apt['capacity'] or 0))
+    names = ma.get('room_names') or {}
+    rooms = [{'no': i, 'name': names.get(i) or f'Phòng {i}'} for i in range(1, n_rooms + 1)]
+    return {'apt': {'id': apt_id, 'name': apt['name'], 'abbr': apartment_abbr(apt['name']), 'total': apt['capacity'],
+                    'color': ma.get('color') or '#475569'},
+            'rooms': rooms, 'days': days, 'guests': guests}
+
+
+def _bkcal_pub(_xdb, hotel_id, d_from, d_to):
+    """{room_id: {iso day: {avail, price, was, left, name, rates, read_at, read_iso}}} — the property's public page as a
+    guest saw it (1 night, 2 adults), read by the extension (1.82)."""
+    out = {}
+    for r in _xdb.session.execute(text("""SELECT room_id, day, avail, price, was, left_n, name, rates, read_at FROM bk_cal_pub
+            WHERE hotel_id = :h AND day BETWEEN :a AND :b"""), {'h': hotel_id, 'a': d_from, 'b': d_to}).fetchall():
+        out.setdefault(r[0], {})[r[1].isoformat()] = {
+            'avail': r[2], 'price': r[3], 'was': r[4], 'left': r[5], 'name': r[6] or '', 'rates': r[7] or [],
+            'read_at': r[8].strftime('%H:%M %d/%m'), 'read_iso': (r[8] - timedelta(hours=7)).isoformat() + 'Z'}
+    return out
+
+
+def _bkcal_pub_path(_xdb, hid):
+    v = _zbot_get(_xdb, 'bkcal_pub_path', {}) or {}
+    p = str(v.get(hid) or '') if isinstance(v, dict) else ''
+    return p if re.fullmatch(r'/hotel/[a-z]{2}/[\w.-]+\.html', p) else ''
 
 
 def _bkcal_fmt_vnd(v):
@@ -287,9 +323,35 @@ def moi_bkcal():
         return jsonify({'success': True, 'today': today.isoformat(), 'props': _bkcal_props(_xdb),
                         'days': _bkcal_days(_xdb, hid, a, b) if hid.isdigit() else {}, 'jobs': jobs,
                         'app': _bkcal_app(_xdb, hid, a, b) if hid.isdigit() else None,
+                        'pub': _bkcal_pub(_xdb, hid, a, b) if hid.isdigit() else {},
                         'limits': {'min': BKCAL_PRICE_MIN, 'max': BKCAL_PRICE_MAX, 'days': BKCAL_MAX_DAYS}})
     d = request.get_json(silent=True) or {}
     now = _vn_now()
+    if d.get('pub'):
+        # 1.82 💲 the prices guests see: the PC opens the property's public Booking page once per night (2 adults) and
+        # reads every room type's price — at most BKCAL_PUB_DAYS nights per tap
+        hid = str(d.get('hotel_id') or '').strip()
+        if not hid.isdigit():
+            return jsonify({'success': False, 'error': 'Chọn chỗ nghỉ Booking'})
+        if hid in _bkcal_hidden(_xdb):
+            return jsonify({'success': False, 'error': 'Chỗ nghỉ này đã ẩn (đã đóng)'})
+        try:
+            a = datetime.strptime(str(d.get('from') or ''), '%Y-%m-%d').date()
+        except ValueError:
+            a = today
+        try:
+            b = datetime.strptime(str(d.get('to') or ''), '%Y-%m-%d').date()
+        except ValueError:
+            b = a + timedelta(days=BKCAL_PUB_DAYS - 1)
+        a = max(a, today)
+        b = min(max(a, b), a + timedelta(days=BKCAL_PUB_DAYS - 1), today + timedelta(days=BKCAL_AHEAD_DAYS))
+        old = _xdb.session.execute(text("""SELECT id FROM bk_cal_jobs WHERE kind = 'pub' AND hotel_id = :h
+            AND status IN ('wait', 'taken')"""), {'h': hid}).scalar()
+        if not old:
+            old = _xdb.session.execute(text("""INSERT INTO bk_cal_jobs (kind, hotel_id, d_from, d_to, created_at)
+                VALUES ('pub', :h, :a, :b, :now) RETURNING id"""), {'h': hid, 'a': a, 'b': b, 'now': now}).scalar()
+            _xdb.session.commit()
+        return jsonify({'success': True, 'job': old})
     if d.get('read'):
         hid = str(d.get('hotel_id') or '').strip()
         if not hid.isdigit():
@@ -384,7 +446,8 @@ def ext_bkcal_jobs():
     row = None
     if hotels:
         row = _xdb.session.execute(text(f"""SELECT {_BKCAL_JOB_COLS} FROM bk_cal_jobs WHERE status = 'wait' AND hotel_id = ANY(:h)
-                AND (hotel_id NOT LIKE '9990%' OR NOT :live) ORDER BY id LIMIT 1"""),
+                AND (hotel_id NOT LIKE '9990%' OR NOT :live)
+                ORDER BY CASE kind WHEN 'set' THEN 0 WHEN 'read' THEN 1 ELSE 2 END, id LIMIT 1"""),
                 {'h': hotels, 'live': is_railway}).fetchone()
     if row and d.get('take', True):
         # 1.78: two checks of the same PC (30-s alarm + 1-min check) or two profiles may ask at once -> only one gets it
@@ -398,7 +461,7 @@ def ext_bkcal_jobs():
         j = _bkcal_job_info(row)
         jobs = [{'job': j['id'], 'kind': j['kind'], 'hotel_id': j['hotel_id'], 'room_id': j['room_id'], 'room': j['room'],
                  'from': j['from'], 'to': j['to'], 'open': j['open'], 'to_sell': j['to_sell'], 'price': j['price'],
-                 'before': j['before']}]
+                 'before': j['before'], 'pub_path': _bkcal_pub_path(_xdb, j['hotel_id']) if j['kind'] == 'pub' else ''}]
     return jsonify({'success': True, 'jobs': jobs})
 
 
@@ -523,6 +586,79 @@ def ext_bkcal_grid():
             n += 1
     _xdb.session.commit()
     return jsonify({'success': True, 'days': n})
+
+
+def _bkcal_int(v, lo=0, hi=1_000_000_000):
+    try:
+        v = int(round(float(v)))
+    except (TypeError, ValueError):
+        return None
+    return v if lo <= v < hi else None
+
+
+@app.route('/api/ext/bkcal_pub', methods=['POST'])
+def ext_bkcal_pub():
+    """{job, hotel_id, day, path, none, rooms: [{room_id, name, left, rates: [{plan, now, was, off, deals: [{t, n, v}],
+    nonref, free, pay_at, occ, member}]}]} — ONE night of the property's public page (2 adults) as the extension read it.
+    Room types of the property not on the page that night → avail false. `path` (/hotel/vn/<name>.html) is kept so the
+    next read opens the page straight away."""
+    err = _ext_auth_error()
+    if err:
+        return err
+    from core.models import db as _xdb
+    _bkcal_ensure(_xdb)
+    d = request.get_json(silent=True) or {}
+    hid = str(d.get('hotel_id') or '').strip()
+    try:
+        day = datetime.strptime(str(d.get('day') or ''), '%Y-%m-%d').date()
+    except ValueError:
+        return jsonify({'success': False, 'error': 'day'}), 400
+    if not hid.isdigit() or hid in _bkcal_hidden(_xdb):
+        return jsonify({'success': False, 'error': 'hotel_id'}), 400
+    now = _vn_now()
+    path = str(d.get('path') or '')
+    if re.fullmatch(r'/hotel/[a-z]{2}/[\w.-]+\.html', path) and path != _bkcal_pub_path(_xdb, hid):
+        v = _zbot_get(_xdb, 'bkcal_pub_path', {}) or {}
+        v = v if isinstance(v, dict) else {}
+        v[hid] = path
+        _zbot_put(_xdb, 'bkcal_pub_path', v)
+    seen = set()
+    for rm in (d.get('rooms') or [])[:20] if not d.get('none') else []:
+        rid = str(rm.get('room_id') or '').strip()
+        if not rid.isdigit() or not rid.startswith(hid) or rid in seen:
+            continue
+        rates = []
+        for x in (rm.get('rates') or [])[:8]:
+            now_p = _bkcal_int(x.get('now'), 1000)
+            if not now_p:
+                continue
+            deals = [{'t': str(z.get('t') or '')[:30], 'n': str(z.get('n') or '')[:60], 'v': _bkcal_int(z.get('v'))}
+                     for z in (x.get('deals') or [])[:6] if isinstance(z, dict) and z.get('n')]
+            rates.append({'plan': str(x.get('plan') or '')[:60], 'now': now_p, 'was': _bkcal_int(x.get('was'), 1000),
+                          'off': _bkcal_int(x.get('off'), 0, 100), 'deals': deals, 'occ': _bkcal_int(x.get('occ'), 0, 50),
+                          'nonref': bool(x.get('nonref')), 'free': bool(x.get('free')), 'pay_at': bool(x.get('pay_at')),
+                          'member': bool(x.get('member'))})
+        if not rates:
+            continue
+        seen.add(rid)
+        low = min(rates, key=lambda x: x['now'])
+        _xdb.session.execute(text("""INSERT INTO bk_cal_pub (hotel_id, room_id, day, avail, price, was, left_n, name, rates, read_at)
+            VALUES (:h, :r, :d, TRUE, :p, :w, :l, :n, CAST(:x AS JSONB), :now)
+            ON CONFLICT (hotel_id, room_id, day) DO UPDATE SET avail = TRUE, price = EXCLUDED.price, was = EXCLUDED.was,
+                left_n = EXCLUDED.left_n, name = EXCLUDED.name, rates = EXCLUDED.rates, read_at = EXCLUDED.read_at"""),
+                             {'h': hid, 'r': rid, 'd': day, 'p': low['now'], 'w': low['was'], 'l': _bkcal_int(rm.get('left'), 0, 100),
+                              'n': str(rm.get('name') or '')[:200], 'x': json.dumps(rates), 'now': now})
+    known = {r[0] for r in _xdb.session.execute(text("SELECT room_id FROM bk_cal_rooms WHERE hotel_id = :h"), {'h': hid})}
+    for rid in known - seen:                     # not offered to a guest that night (sold out / closed / rules)
+        _xdb.session.execute(text("""INSERT INTO bk_cal_pub (hotel_id, room_id, day, avail, read_at) VALUES (:h, :r, :d, FALSE, :now)
+            ON CONFLICT (hotel_id, room_id, day) DO UPDATE SET avail = FALSE, price = NULL, was = NULL, left_n = NULL,
+                rates = NULL, read_at = EXCLUDED.read_at"""), {'h': hid, 'r': rid, 'd': day, 'now': now})
+    jid = _bkcal_int(d.get('job'))
+    if jid and d.get('note'):
+        _xdb.session.execute(text("UPDATE bk_cal_jobs SET note = :n WHERE id = :i AND kind = 'pub' AND status = 'taken'"),
+                             {'n': str(d.get('note'))[:120], 'i': jid})
+    _xdb.session.commit()
+    return jsonify({'success': True, 'rooms': len(seen), 'none': len(known - seen)})
 
 
 @app.route('/api/ext/bkcal_snap', methods=['POST'])

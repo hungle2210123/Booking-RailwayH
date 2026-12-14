@@ -13,7 +13,7 @@ ROOM = '9990000101'
 
 
 def _clean(db):
-    for t in ('bk_cal_days', 'bk_cal_rooms', 'bk_cal_jobs', 'bk_cal_snaps', 'booking_properties'):
+    for t in ('bk_cal_days', 'bk_cal_rooms', 'bk_cal_jobs', 'bk_cal_snaps', 'bk_cal_pub', 'booking_properties'):
         db.session.execute(text(f"DELETE FROM {t} WHERE hotel_id = :h"), {'h': HID})
     db.session.commit()
 
@@ -308,6 +308,19 @@ def test_bkcal_sheet_counts_and_flags():
     assert o['cls'] == ['risk', '', 'gap']                          # day 1: 1 for sale, 0 free · day 3: 2 free, 0 for sale
     assert 'ZZ Khách A' in o['card'] and 'Trả phòng' in o['card'] and 'nhận trùng' in o['card']
     assert o['att'].count('🔴') == 1 and o['att'].count('🟡') == 1
+    # v4 (owner Dec 14 "giống như cái phần lịch đặt phòng nhưng mà nhỏ thôi … phòng nào đã có khách nào"): one line per room
+    assert o['lines'][0] == '101↑ ZZ Khách A trả sáng · ↓ ZZ Khách C đến 1 đêm → 11/3'
+    assert o['lines'][1] == '102🛏️ ZZ Khách B đêm 2/2 · trả 11/3'
+    # the rooms as a small booking calendar under the grid, on the same day columns (afternoon → morning)
+    assert o['tl'] == ['101trống 13/14', '102trống 13/14', '⏳ Chưa xếp phòng1 khách']
+    bars = {b[0]: b[1:] for b in o['bars']}
+    assert bars['ZZ Khách A'][0] == '0px' and '0.03571' in bars['ZZ Khách A'][1]          # left before day 1, out at its noon
+    assert '0.03571' in bars['ZZ Khách C'][0] and '0.10714' in bars['ZZ Khách C'][1]
+    assert o['selSlots'] == 3
+    # 💲 what a guest pays (blue under the price; 'không bán' when Booking's grid sells it but the public page does not)
+    assert o['gp'] == ['713k', 'không bán']
+    assert '💲 713k 990k không hoàn tiền · 792k 1,1tr trả tại chỗ (−28%: Late Escape + Genius)' in o['lines'][2]
+    assert 'Khách đang trả: 713k' in o['act'] and 'Tiền phòng1.000.000đ/đêm · tổng 2.000.000đ · chưa thu' in o['guest']
 
 
 def test_bkcal_click_the_rooms_day_cell():
@@ -333,3 +346,82 @@ def test_bkcal_click_the_rooms_day_cell():
     assert o['far']['saved'] == 0 and o['far']['why']                      # last day off screen + no typing → stop
     w = o['wrong']
     assert w['saved'] == 0 and 'không chỉ còn phòng này' in ' '.join(w['trace'])   # Booking on another room → no Lưu
+
+
+@pytest.mark.db_write
+def test_bkcal_guest_prices_job_and_save(client, app_module, db, prop, monkeypatch):
+    """Owner Dec 14: 'có cách nào để lấy luôn cái giá mà được hiện tại đang hiển thị trên booking' — POST {pub} = ONE job
+    (≤ 14 nights, from today), the extension's night of the public page → bk_cal_pub (room types not offered → avail
+    false), the page address kept, GET returns it; owner orders are taken before guest-price reads."""
+    monkeypatch.setattr(app_module, 'mail_notify', lambda _db, m: None)     # never a real Zalo line from a test
+    today = app_module._vn_now().date()
+    db.session.execute(text("""INSERT INTO bk_cal_rooms (hotel_id, room_id, name, pos, seen_at) VALUES
+        (:h, :r1, 'ZZ R1', 0, NOW()), (:h, :r2, 'ZZ R2', 1, NOW())"""), {'h': HID, 'r1': ROOM, 'r2': HID + '02'})
+    db.session.commit()
+    try:
+        j = client.post('/api/moi/bkcal', json={'hotel_id': HID, 'pub': True, 'from': str(today - timedelta(days=3)),
+                                                'to': str(today + timedelta(days=40))}).get_json()
+        assert j['success']
+        again = client.post('/api/moi/bkcal', json={'hotel_id': HID, 'pub': True}).get_json()
+        assert again['job'] == j['job']                                  # one waiting job per property
+        r = db.session.execute(text("SELECT kind, d_from, d_to FROM bk_cal_jobs WHERE id = :i"), {'i': j['job']}).fetchone()
+        assert r[0] == 'pub' and r[1] == today and r[2] == today + timedelta(days=13)
+        d = str(today + timedelta(days=1))
+        rates = [{'plan': 'Saver', 'now': 712800, 'was': 990000, 'off': 28, 'nonref': True,
+                  'deals': [{'t': 'Promotions', 'n': 'Late Escape Deal', 'v': 178200}, {'t': 'Genius', 'n': 'Genius discount', 'v': 99000}]},
+                 {'plan': 'Pay at Property', 'now': 792000, 'was': 1100000, 'pay_at': True}]
+        body = {'job': j['job'], 'hotel_id': HID, 'day': d, 'path': '/hotel/vn/zz-test.html',
+                'rooms': [{'room_id': ROOM, 'name': 'Suite with Terrace', 'left': 1, 'rates': rates},
+                          {'room_id': '1234567801', 'name': 'other property', 'rates': rates}]}
+        assert client.post('/api/ext/bkcal_pub', json=body).get_json() == {'success': True, 'rooms': 1, 'none': 1}
+        g = client.get(f'/api/moi/bkcal?hotel_id={HID}&from={today}&to={today + timedelta(days=13)}').get_json()
+        p1, p2 = g['pub'][ROOM][d], g['pub'][HID + '02'][d]
+        assert p1['avail'] and p1['price'] == 712800 and p1['was'] == 990000 and p1['left'] == 1 and len(p1['rates']) == 2
+        assert p1['rates'][0]['deals'][1]['n'] == 'Genius discount' and p1['rates'][0]['nonref'] is True
+        assert p2['avail'] is False and p2['price'] is None
+        assert app_module._bkcal_pub_path(db, HID) == '/hotel/vn/zz-test.html'
+        # no room at all that night (#no_availability_msg)
+        assert client.post('/api/ext/bkcal_pub', json={'job': j['job'], 'hotel_id': HID, 'day': d, 'none': True}).get_json()['none'] == 2
+        assert app_module._bkcal_pub(db, HID, today, today + timedelta(days=2))[ROOM][d]['avail'] is False
+        # an owner order waiting → given to the PC before the guest-price read
+        db.session.execute(text("""INSERT INTO bk_cal_jobs (kind, hotel_id, room_id, d_from, d_to, set_open, created_at)
+            VALUES ('set', :h, :r, :a, :a, false, :now)"""), {'h': HID, 'r': ROOM, 'a': today + timedelta(days=2), 'now': app_module._vn_now()})
+        db.session.commit()
+        t = client.post('/api/ext/bkcal_jobs', json={'hotels': [HID], 'take': False}).get_json()['jobs'][0]
+        assert t['kind'] == 'set'
+        db.session.execute(text("DELETE FROM bk_cal_jobs WHERE hotel_id = :h AND kind = 'set'"), {'h': HID})
+        db.session.commit()
+        t = client.post('/api/ext/bkcal_jobs', json={'hotels': [HID]}).get_json()['jobs'][0]
+        assert t['kind'] == 'pub' and t['pub_path'] == '/hotel/vn/zz-test.html' and t['from'] == str(today)
+    finally:
+        db.session.execute(text("DELETE FROM bk_cal_pub WHERE hotel_id = :h"), {'h': HID})
+        v = app_module._zbot_get(db, 'bkcal_pub_path', {}) or {}
+        if HID in v:
+            v.pop(HID)
+            app_module._zbot_put(db, 'bkcal_pub_path', v)
+        db.session.commit()
+
+
+def test_bkcal_reads_the_public_page():
+    """1.82 chrome_extension/bkpub.js on the trimmed REAL public page (17144562, night 15→16 Dec, 2 adults): per room type
+    (Booking's room id = the extranet's) every rate plan — the guest's price now, the struck price, the deals, non-refundable
+    / pay at the property; a night with no room says so; the property's page is found by searching its id."""
+    import json
+    node = shutil.which('node')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if not node or subprocess.run([node, '-e', "require('jsdom')"], cwd=root, capture_output=True).returncode:
+        pytest.skip('node + jsdom not installed')
+    r = subprocess.run([node, os.path.join(root, 'tests', 'bkpub_check.js')], cwd=root, capture_output=True, text=True, encoding='utf-8')
+    assert r.returncode == 0, r.stderr
+    o = json.loads(r.stdout)
+    assert [x['room_id'] for x in o['rooms']] == ['1714456203', '1714456201'] and o['hotel'] == '17144562' and not o['none']
+    s1, s2 = o['rooms'][0]['rates']
+    assert o['rooms'][0]['name'] == 'Suite with Terrace' and o['rooms'][0]['left'] == 1
+    assert (s1['now'], s1['was'], s1['off'], s1['nonref'], s1['plan'], s1['member']) == (712800, 990000, 28, True, 'Saver', True)
+    assert [d['n'] for d in s1['deals']] == ['Late Escape Deal', 'Genius discount'] and s1['deals'][0]['v'] == 178200
+    assert (s2['now'], s2['was'], s2['nonref'], s2['pay_at']) == (792000, 1100000, False, True)
+    assert o['rooms'][1]['rates'][0]['occ'] == 4 and o['rooms'][1]['rates'][0]['member'] is False
+    assert o['soldout'] == {'rooms': 0, 'none': True, 'hotel': '17144562'}
+    assert o['urls'][0].startswith('https://www.booking.com/searchresults.html?dest_id=17144562&dest_type=hotel&checkin=2026-12-31&checkout=2027-01-01&group_adults=2')
+    assert o['urls'][1].startswith('https://www.booking.com/hotel/vn/x.html?checkin=2026-12-31&checkout=2027-01-01')
+    assert o['nights'] == ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']

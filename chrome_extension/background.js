@@ -304,7 +304,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.81.0';
+const BG_VER = '1.82.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -433,7 +433,7 @@ async function calCheck(hotels) {
 async function calCheck2(hotels) {
   const { hpCal } = await chrome.storage.local.get('hpCal');
   if (hpCal) {
-    if (Date.now() - hpCal.at < (hpCal.job?.kind === 'read' ? 3 : 9) * 60000) { try { await chrome.tabs.get(hpCal.tabId); return true; } catch (e) {} }
+    if (Date.now() - hpCal.at < (hpCal.job?.kind === 'read' ? 3 : hpCal.job?.kind === 'pub' ? 11 : 9) * 60000) { try { await chrome.tabs.get(hpCal.tabId); return true; } catch (e) {} }
     try { await chrome.tabs.remove(hpCal.tabId); } catch (e) {}
     await chrome.storage.local.remove('hpCal');
   }
@@ -443,6 +443,16 @@ async function calCheck2(hotels) {
   const job = r?.jobs?.[0];
   if (!job) return false;
   stayAwake(10);
+  if (job.kind === 'pub') {
+    // 1.82 💲 the prices a GUEST sees: the property's public page, one night after the other (bkpub.js reads, nothing is
+    // clicked) — in a minimized window, out of the owner's way
+    const url = pubUrl(job, job.from);
+    let tab = null;
+    try { tab = (await chrome.windows.create({ url, focused: false, state: 'minimized' })).tabs[0]; } catch (e) {}
+    if (!tab) tab = await openTab(url, false);
+    await chrome.storage.local.set({ hpCal: { at: Date.now(), tabId: tab.id, job } });
+    return true;
+  }
   // straight to the property's "Lịch" page (Booking adds its session itself, like the group page; bkcal.js goes on from
   // wherever Booking lands — the sign-in, the group page — with the session in hand)
   const url = `https://admin.booking.com/hotel/hoteladmin/extranet_ng/manage/calendar/index.html?hotel_id=${encodeURIComponent(job.hotel_id)}&lang=vi`;
@@ -451,6 +461,12 @@ async function calCheck2(hotels) {
   if (!tab) tab = await openTab(url, true);
   await chrome.storage.local.set({ hpCal: { at: Date.now(), tabId: tab.id, job } });
   return true;
+}
+function pubUrl(job, d) {
+  const nx = new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
+  const q = `checkin=${d}&checkout=${nx}&group_adults=2&no_rooms=1&group_children=0&selected_currency=VND&lang=en-us`;
+  return job.pub_path ? `https://www.booking.com${job.pub_path}?${q}`
+    : `https://www.booking.com/searchresults.html?dest_id=${encodeURIComponent(job.hotel_id)}&dest_type=hotel&${q}`;
 }
 // the 30-second check: only what must not run at the same time as a Booking job holds it back (signed out / blocked,
 // the 7:00 run — its pages start on any Booking tab, a cookie reset)

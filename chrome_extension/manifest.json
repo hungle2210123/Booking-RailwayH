@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Gửi về Hotel Pro",
-  "version": "1.81.0",
+  "version": "1.82.0",
   "description": "Gửi đặt phòng đang xem trên extranet Booking.com (kèm số điện thoại) về web Hotel Pro bằng 1 cú bấm.",
   "permissions": [
     "storage",
@@ -41,6 +41,16 @@
       ],
       "js": [
         "verify.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.booking.com/hotel/*",
+        "https://www.booking.com/searchresults*"
+      ],
+      "js": [
+        "bkpub.js"
       ],
       "run_at": "document_idle"
     },

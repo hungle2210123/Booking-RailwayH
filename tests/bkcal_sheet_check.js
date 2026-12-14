@@ -16,14 +16,19 @@ const ans = {
     r1: { [T]: day('open', 1, 1, 1000000), [D2]: day('closed', 1, 0, 1000000), [D3]: day('closed', 1, 0, 900000) },
     r2: { [T]: day('soldout', 0, 1, 1000000), [D2]: day('open', 1, 0, 1000000), [D3]: day('soldout', 0, 0, 900000) },
   },
-  app: { apt: { id: 9, name: 'ZZ Apt', abbr: 'ZZ', total: 2 },
-    guests: { g1: { name: 'ZZ Khách A', ci: '2031-03-08', co: T, nights: 2, room: 'Room 1', placed: true },
-              g2: { name: 'ZZ Khách B', ci: '2031-03-09', co: D2, nights: 2, room: 'Room 2', placed: true },
-              g3: { name: 'ZZ Khách C', ci: T, co: D2, nights: 1, room: 'Room 1', placed: true },
+  app: { apt: { id: 9, name: 'ZZ Apt', abbr: 'ZZ', total: 2, color: '#7B1FA2' }, rooms: [{ no: 1, name: '101' }, { no: 2, name: '102' }],
+    guests: { g1: { name: 'ZZ Khách A', ci: '2031-03-08', co: T, nights: 2, room: 'Room 1', placed: true, no: 1, ok: true },
+              g2: { name: 'ZZ Khách B', ci: '2031-03-09', co: D2, nights: 2, room: 'Room 2', placed: true, no: 2, ok: true, total: 2000000, per: 1000000, got: 0, paid: false },
+              g3: { name: 'ZZ Khách C', ci: T, co: D2, nights: 1, room: 'Room 1', placed: true, no: 1, ok: true },
               g4: { name: 'ZZ Khách D', ci: D2, co: D3, nights: 1, room: 'Room 2', placed: false } },
     days: { [T]: { occ: 2, total: 2, free: 0, arr: ['g3'], dep: ['g1'], stay: ['g2', 'g3'], pend: [] },
             [D2]: { occ: 0, total: 2, free: 2, arr: ['g4'], dep: [], stay: [], pend: ['g4'] },
             [D3]: { occ: 0, total: 2, free: 2, arr: [], dep: [], stay: [], pend: [] } } },
+  // 💲 1.82: what a guest pays (the real page of 15/12 for Room 1; Room 2 not offered on day 2 although open)
+  pub: { r1: { [T]: { avail: true, price: 712800, was: 990000, left: 1, name: 'Suite with Terrace', read_at: '09:00 10/03', read_iso: new Date().toISOString(),
+    rates: [{ plan: 'Saver', now: 712800, was: 990000, off: 28, deals: [{ n: 'Late Escape Deal' }, { n: 'Genius discount' }], nonref: true },
+            { plan: 'Pay at Property', now: 792000, was: 1100000, off: 28, deals: [{ n: 'Late Escape Deal' }], pay_at: true }] } },
+    r2: { [D2]: { avail: false, read_at: '09:00 10/03', read_iso: new Date().toISOString() } } },
 };
 w.fetch = async () => ({ json: async () => ans });
 w.localStorage.setItem('bkcal_last', '1');
@@ -40,8 +45,19 @@ w.eval(code);
   out.app = ap.map((b) => [b.querySelector('b').textContent, b.querySelector('small').textContent]);
   out.cls = ap.map((b) => (b.classList.contains('risk') ? 'risk' : b.classList.contains('gap') ? 'gap' : ''));
   out.att = (d.querySelector('.bc-att') || {}).textContent || '';
+  out.gp = [cellsOf(rows[2])[0], cellsOf(rows[3])[1]].map((b) => (b.querySelector('i') || {}).textContent || '');
+  // 🛏️ the app's rooms under the grid: 101 (A leaving, C arriving), 102 (B), unplaced D
+  const tl = [...d.querySelectorAll('.bc-g td.rn.rm')].map((td) => td.textContent.replace(/\s+/g, ' ').trim());
+  out.tl = tl;
+  out.bars = [...d.querySelectorAll('.bc-bar')].map((b) => [b.querySelector('b').textContent, b.style.left, b.style.right]);
   w.BkCal.day(T);
   out.card = (d.querySelector('.bc-act') || {}).textContent || '';
+  out.lines = [...d.querySelectorAll('.bc-act .bc-rl')].map((x) => x.textContent.replace(/\s+/g, ' ').trim());
+  out.selSlots = d.querySelectorAll('.bc-sl.sel').length;
+  w.BkCal.g('g2');
+  out.guest = (d.querySelector('.bc-act') || {}).textContent.replace(/\s+/g, ' ');
+  w.BkCal.tap('r1', T);
+  out.act = (d.querySelector('.bc-act') || {}).textContent.replace(/\s+/g, ' ');
   process.stdout.write(JSON.stringify(out));
   w.close();
 })().catch((e) => { console.error(e); process.exit(1); });
