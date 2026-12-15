@@ -665,29 +665,29 @@ _-------------------------------------------------------------------------------
 - core/database_service_postgresql.py:786 `get_use_postgresql` — Always return True - PostgreSQL only
 - core/database_service_postgresql.py:790 `get_primary_backend` — Always return postgresql
 
-## core/journey.py (335 lines)
-- core/journey.py:63 `ensure` — Create the tables / columns once per process and seed the first mapping.
-- core/journey.py:97 `_seed`
-- core/journey.py:115 `load_map` — {step: {apartment_id: template_id}}
-- core/journey.py:123 `apartments`
-- core/journey.py:129 `templates_brief` — All Mẫu Câu templates (id, name, category, number of usable pictures) for pickers.
-- core/journey.py:138 `images_of` — {template_id: [{'id', 'url'}]} — only pictures stored in the database.
-- core/journey.py:152 `sent_status` — {booking_id: {step: iso time}}
-- core/journey.py:164 `apt_id_of`
-- core/journey.py:169 `template_for`
-- core/journey.py:174 `recommended_step` — First step not sent yet whose time has come (optional and hidden steps are never suggested).
-- core/journey.py:186 `_fold`
-- core/journey.py:191 `clean_name` — Booking names often end with the country code ("Lucas de Kok nl").
-- core/journey.py:196 `fill` — Tokens: {ten} guest · {nhan} check-in dd/mm · {tra} check-out · {phong} " (room)" · {can} apartment ·
-- core/journey.py:211 `log_sent`
-- core/journey.py:243 `is_step_key` — Keys that can be logged: journey steps, pinned templates (not groups), the manual, unreachable and
-- core/journey.py:254 `unreachable_at` — VN time of a "📵 không liên lạc được" mark that still holds, else None. A guest who confirmed arrival, or got
-- core/journey.py:265 `vn_time` — 'HH:MM dd/mm' in Vietnam time for a journey_log time (stored in UTC).
-- core/journey.py:275 `last_contact` — The latest thing sent to a guest → {'label', 'at'} (VN time 'HH:MM dd/mm'), None when nothing yet.
-- core/journey.py:287 `_clean_fav`
-- core/journey.py:297 `get_prefs`
-- core/journey.py:308 `set_prefs`
-- core/journey.py:318 `favorites_named` — Pinned buttons ready to show: label (own, else the template / group name), key, kind.
+## core/journey.py (336 lines)
+- core/journey.py:64 `ensure` — Create the tables / columns once per process and seed the first mapping.
+- core/journey.py:98 `_seed`
+- core/journey.py:116 `load_map` — {step: {apartment_id: template_id}}
+- core/journey.py:124 `apartments`
+- core/journey.py:130 `templates_brief` — All Mẫu Câu templates (id, name, category, number of usable pictures) for pickers.
+- core/journey.py:139 `images_of` — {template_id: [{'id', 'url'}]} — only pictures stored in the database.
+- core/journey.py:153 `sent_status` — {booking_id: {step: iso time}}
+- core/journey.py:165 `apt_id_of`
+- core/journey.py:170 `template_for`
+- core/journey.py:175 `recommended_step` — First step not sent yet whose time has come (optional and hidden steps are never suggested).
+- core/journey.py:187 `_fold`
+- core/journey.py:192 `clean_name` — Booking names often end with the country code ("Lucas de Kok nl").
+- core/journey.py:197 `fill` — Tokens: {ten} guest · {nhan} check-in dd/mm · {tra} check-out · {phong} " (room)" · {can} apartment ·
+- core/journey.py:212 `log_sent`
+- core/journey.py:244 `is_step_key` — Keys that can be logged: journey steps, pinned templates (not groups), the manual, unreachable and
+- core/journey.py:255 `unreachable_at` — VN time of a "📵 không liên lạc được" mark that still holds, else None. A guest who confirmed arrival, or got
+- core/journey.py:266 `vn_time` — 'HH:MM dd/mm' in Vietnam time for a journey_log time (stored in UTC).
+- core/journey.py:276 `last_contact` — The latest thing sent to a guest → {'label', 'at'} (VN time 'HH:MM dd/mm'), None when nothing yet.
+- core/journey.py:288 `_clean_fav`
+- core/journey.py:298 `get_prefs`
+- core/journey.py:309 `set_prefs`
+- core/journey.py:319 `favorites_named` — Pinned buttons ready to show: label (own, else the template / group name), key, kind.
 
 ## core/logic_postgresql.py (1881 lines)
 - core/logic_postgresql.py:24 `clear_booking_cache` — Clear the global booking data cache - call after any data modification

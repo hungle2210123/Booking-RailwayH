@@ -50,6 +50,7 @@ DEFAULT_MAP = {
     ('checkin', 2): 'Check-in Instructions - Check In - 18 Hang Be',
     ('checkin', 506): 'Check-in Instructions - CHECK IN - 25 Hoi Vu',
     ('checkin', 877): 'Check-in Instructions - 19 TN',
+    ('checkin', 878): 'Check-in Instructions - 10 Hàng Muối',   # Dec 15, owner's words (text lives in the DB only)
     ('payment', 0): 'payment - Thu tiền trực tiếp và bỏ thùng',
     ('payment', 1): 'THU TIỀN - 118 Hang Bac',
     ('payment', 2): 'payment - 18 Hang Be',
