@@ -104,6 +104,10 @@ https://web-production-8f671.up.railway.app — **push straight to main** ("git 
 - PostgreSQL on Railway (production, used for local testing too — `DATABASE_SOURCE=auto`):
   the URL is `RAILWAY_DATABASE_URL` in the local `.env` (git-ignored — never commit or paste it; Railway's own `DATABASE_URL`
   is set in its Variables). The old password was in git history → owner should rotate it (Railway security notice Oct 22).
+- ⚡ Speed (Dec 15, "app cực kỳ lắc và chậm"): on Railway the app reaches Postgres over the **PRIVATE network** (app.py
+  probes the railway.internal URL at start, falls back to the public proxy — the proxy cost ~0.3 s per statement on some
+  workers). Every response has `Server-Timing` (app / db / N queries / pool); `/health?slow=1` = that worker's last 40
+  requests ≥ 1.5 s + `net` (private/public). Slow again → check these first.
 - Apartments: 1 = 118 Hang Bac Hostel · 2 = 18 Hang Be · 506 = 25 Hoi Vu · 877 = 19 Tho Nhuom · **878 = Hàng Muối** (10/2 Hàng Muối,
   Booking 17866134 The Bridgeview Loft, 4 rooms, Dec 15 2026). Placement = `bookings.actual_apartment`
   (apartment id as text) — the only reliable apartment link; listing names / `room_id` are NOT (room_id 1 is a placeholder).
