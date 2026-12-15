@@ -161,6 +161,23 @@ def _mail_property(_xdb, blob):
         n = (name or '').strip()
         if len(n) >= 12 and len(n) > len(best[0]) and n.lower() in low:
             best = (n, str(apt))
+    if best[0]:
+        return best
+    # Owner Dec 15 (farrell phoebe 5078817873, The Bridgeview Loft = Hàng Muối, "căn hộ mới hệ thống vẫn không lấy được"):
+    # a NEW property has no old guest → its first mails got no listing → no hotel_id → the extension never opened them.
+    # Also the listings Booking itself named (booking_properties; mails may cut a long name → its first 30 letters),
+    # apartment = the owner's property → apartment map (bkcal_apt).
+    try:
+        _ensure_property_column()
+        fixed = _zbot_get(_xdb, 'bkcal_apt', {}) or {}
+        for hid, name in _xdb.session.execute(text("SELECT hotel_id, name FROM booking_properties")).fetchall():
+            n = (name or '').strip()
+            if _prop_bad(n) or len(n) < 12 or len(n) <= len(best[0]) or n.lower()[:30] not in low:
+                continue
+            best = (n, str((fixed.get(str(hid)) if isinstance(fixed, dict) else '') or ''))
+    except Exception as e:
+        _xdb.session.rollback()
+        print(f'⚠️ _mail_property: {e}')
     return best
 
 

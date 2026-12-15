@@ -1518,3 +1518,17 @@ def test_new_property_guests_placed_by_themselves(client, db, booking, app_modul
     d = client.get('/api/moi/data').get_json()
     hm = [a for a in d['apartments'] if a['id'] == 878]
     assert hm and hm[0]['rooms'] == 4 and hm[0]['short'] == 'HM'
+
+
+def test_new_property_mail_gets_its_listing(db, app_module):
+    """Owner Dec 15 (farrell phoebe 5078817873, "căn hộ mới này hệ thống vẫn không lấy được"): the Booking mail of a NEW
+    property (no old guest) got no listing → no hotel_id → the extension never opened the guest. Now the listing comes
+    from booking_properties too (even cut by the mail), apartment from the owner's map."""
+    A = app_module
+    hm = ('The Bridgeview Loft - HaNoi Old Quarter', '878')
+    assert A._mail_property(db, 'New last-minute booking\nThe Bridgeview Loft - HaNoi Old Quarter\nCheck-in Tue') == hm
+    assert A._mail_property(db, "Đặt phòng mới! The Bridgeview Loft - HaNoi Old Qu...") == hm
+    # an old property still comes from its guests (name + the apartment its guests are placed in)
+    p, apt = A._mail_property(db, 'Booking.com - Đặt phòng mới! Studio Hanoi Old Quarter - Steps to Everything')
+    assert p.startswith('Studio Hanoi Old Quarter') and apt == '1'
+    assert A._mail_property(db, 'nothing known here') == ('', '')
