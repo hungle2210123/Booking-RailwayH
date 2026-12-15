@@ -149,3 +149,15 @@ Booking listing into a short framed tag on every bar except the check-out sliver
 ("Studio Tiêu Chuẩn (Sofa Hàng Bạc)" → "Sofa"), the row apartment's street dropped ("2 Giường Hội Vũ" in 25HV → "2 Giường",
 kept when it is another apartment's listing), "Studio Deluxe Có Giường Cỡ King" → "Deluxe King", TN numbers keep the type
 word ("Suite 104", "Studio 101–103"), rate plans (" + …") cut. No listing (photo import "photo") → "chưa rõ loại".
+
+### Dec 15 — 5th apartment Hàng Muối (878) + guests placed by themselves
+- Owner: new apartment "The Bridgeview Loft - HaNoi Old Quarter" (Booking 17866134, 10/2 Hàng Muối), "làm sao để cho nó
+  tự lấy tự động". Created through POST /api/apartments: 878 "Hàng Muối", 4 rooms (short HM, next palette colour).
+- Intake was already automatic: the extension's Booking account has the property (calendar read Dec 15 07:54).
+- NEW `_auto_place_by_property` (p02, called from `_set_property` on every save): moi_settings `bkcal_apt`
+  {hotel_id: apartment id} (owner-set; now {"17866134": 878}) → a guest of that property with no apartment yet is placed
+  there (all rooms of the reservation; never moves a placed guest; history 'auto_place'). Same map feeds Giá & phòng.
+- Lists with apartment ids extended with 878: MOI_STREET (p15), deposits place names (p15 `_dep_ck_rows`), p17
+  `_mai_missing`, moi.html KIND_PLACE + STREET, desk.html STREET. Money book: "Hàng Muối" already = Sổ 2 (p18 / p22 by name).
+- Not set yet (owner): cleaner side (CLEAN_SIDES p16 — "chưa có người"), Mẫu Câu check-in / payment templates for
+  Hàng Muối (journey map at /journey), room names (✏️ on the calendar), Sổ nộp tiền pot (DEPOSIT_POTS = tn / chung only).

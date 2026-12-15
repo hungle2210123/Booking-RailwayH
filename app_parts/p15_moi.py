@@ -772,7 +772,7 @@ def moi_feed(token):
 
 
 
-MOI_STREET = {1: 'Hàng Bạc', 2: 'Hàng Bè', 506: 'Hội Vũ', 877: 'Thợ Nhuộm'}     # what the cleaners call each apartment
+MOI_STREET = {1: 'Hàng Bạc', 2: 'Hàng Bè', 506: 'Hội Vũ', 877: 'Thợ Nhuộm', 878: 'Hàng Muối'}     # what the cleaners call each apartment
 MOI_WEEKDAY = ['thứ hai', 'thứ ba', 'thứ tư', 'thứ năm', 'thứ sáu', 'thứ bảy', 'chủ nhật']
 
 
@@ -1390,7 +1390,7 @@ def _dep_ck_rows(_xdb, since='2000-01-01'):
     A p23 sổ riêng has no guests in this app → none."""
     if sr_cfg():
         return []
-    apt = {'1': '118 Hàng Bạc', '2': '18 Hàng Bè', '506': '25 Hội Vũ', '877': '19 Thọ Nhuộm'}
+    apt = {'1': '118 Hàng Bạc', '2': '18 Hàng Bè', '506': '25 Hội Vũ', '877': '19 Thọ Nhuộm', '878': '10 Hàng Muối'}
     return [{'guest': r[0] or 'Khách', 'day': r[1].strftime('%Y-%m-%d'), 'pot': 'tn' if r[2] == '877' else 'chung', 'amount': int(r[3]),
              'place': apt.get(r[2], 'Chưa xếp căn') + (f' P{r[4]}' if r[4] else '')}
             for r in _xdb.session.execute(text("""

@@ -33,7 +33,7 @@ STEP_KEYS = [s['key'] for s in STEPS]
 STEP_BY_KEY = {s['key']: s for s in STEPS}
 
 # First-time mapping, by template name (names as they are in the owner's Mẫu Câu library).
-# Apartment ids: 1 = 118 Hang Bac, 2 = 18 Hang Be, 506 = 25 Hoi Vu, 877 = 19 Tho Nhuom. 0 = default.
+# Apartment ids: 1 = 118 Hang Bac, 2 = 18 Hang Be, 506 = 25 Hoi Vu, 877 = 19 Tho Nhuom, 878 = 10 Hàng Muối (Dec 15). 0 = default.
 DEFAULT_MAP = {
     ('welcome', 1): 'WELCOME - 118 Hàng Bạc',
     ('welcome', 2): 'WELCOME - Hang Be',

@@ -407,6 +407,32 @@ def _property_for(hotel_id, name=None):
     return name
 
 
+def _auto_place_by_property(_xdb, booking_id):
+    """🏠 Owner Dec 15 (new apartment Hàng Muối = Booking 17866134: "làm sao để cho nó tự lấy tự động"): a Booking
+    property that is ONE apartment of the app (moi_settings 'bkcal_apt' {hotel_id: apartment id}, set by the owner) →
+    its new guests are placed there by themselves. Only guests not placed yet; never moves a placed one; every room
+    of the reservation (<id>, <id>-2 …)."""
+    fixed = _zbot_get(_xdb, 'bkcal_apt', {}) or {}
+    if not isinstance(fixed, dict) or not fixed:
+        return 0
+    rows = _xdb.session.execute(text("""SELECT booking_id, hotel_id FROM bookings
+        WHERE (booking_id = :b OR booking_id LIKE :b || '-%') AND COALESCE(actual_apartment, '') = ''
+          AND hotel_id IS NOT NULL"""), {'b': str(booking_id).split('-')[0]}).fetchall()
+    n = 0
+    for bid, hid in rows:
+        apt = str(fixed.get(str(hid)) or '')
+        if not apt.isdigit() or not _xdb.session.execute(text(
+                "SELECT 1 FROM apartments WHERE apartment_id = :a AND is_active = true"), {'a': int(apt)}).scalar():
+            continue
+        record_booking_history(bid, {'actual_apartment': apt}, changed_by='auto_place')
+        _xdb.session.execute(text("UPDATE bookings SET actual_apartment = :a, updated_at = NOW() "
+                                  "WHERE booking_id = :b AND COALESCE(actual_apartment, '') = ''"), {'a': apt, 'b': bid})
+        n += 1
+    if n:
+        _xdb.session.commit()
+    return n
+
+
 def _set_property(booking_id, name, hotel_id=None):
     from core.models import db as _xdb
     if not booking_id:
@@ -418,6 +444,11 @@ def _set_property(booking_id, name, hotel_id=None):
             WHERE (booking_id = :b OR booking_id LIKE :b || '-%') AND hotel_id IS DISTINCT FROM :h"""),
             {'h': hid, 'b': str(booking_id).split('-')[0]})
         _xdb.session.commit()
+    try:
+        _auto_place_by_property(_xdb, booking_id)
+    except Exception as e:
+        _xdb.session.rollback()
+        print(f"[auto place] {e}")
     if _prop_bad(name):
         return
     _xdb.session.execute(text("""UPDATE bookings SET property_name = :n

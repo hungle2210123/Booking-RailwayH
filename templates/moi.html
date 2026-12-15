@@ -315,7 +315,7 @@ button.info.on{border-color:#0E1525;background:#fff}
   // Booking listing names carry the owner's own short name in brackets: "Studio Tiêu Chuẩn (Sofa Hàng Bạc)" → "Sofa".
   // The street of the row's own apartment is dropped ("2 Giường Hội Vũ" in 25HV → "2 Giường"); another apartment's stays.
   const foldS = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
-  const KIND_PLACE = { 1: ['118 hang bac', 'hang bac'], 2: ['18 hang be', 'hang be'], 506: ['25 hoi vu', 'hoi vu'], 877: ['19 tho nhuom', 'tho nhuom', 'tn'] };
+  const KIND_PLACE = { 1: ['118 hang bac', 'hang bac'], 2: ['18 hang be', 'hang be'], 506: ['25 hoi vu', 'hoi vu'], 877: ['19 tho nhuom', 'tho nhuom', 'tn'], 878: ['10 hang muoi', 'hang muoi'] };
   function roomKind(listing, aptId) {
     let s = String(listing || '').split(' + ')[0].split(':')[0].replace(/^[\s̀-ͯ.̣]+/, '').trim();
     const inner = s.match(/\(([^()]+)\)\s*$/);
@@ -511,7 +511,7 @@ button.info.on{border-color:#0E1525;background:#fff}
 
   // 🧹 the cleaning message for the cleaners (owner, Nov 5): rooms of the guests leaving that day, per apartment,
   // "dọn gấp" where a new guest arrives in the same room, then the arrivals — copied, ready to paste in Zalo
-  const STREET = { 1: 'Hàng Bạc', 2: 'Hàng Bè', 506: 'Hội Vũ', 877: 'Thợ Nhuộm' };
+  const STREET = { 1: 'Hàng Bạc', 2: 'Hàng Bè', 506: 'Hội Vũ', 877: 'Thợ Nhuộm', 878: 'Hàng Muối' };
   const WDV = ['chủ nhật', 'thứ hai', 'thứ ba', 'thứ tư', 'thứ năm', 'thứ sáu', 'thứ bảy'];
   const cleanText = (d) => {
     const outs = B.filter((b) => b.coO === d && b.confirmed), lines = [];   // not arrived = room still clean (Nov 11)

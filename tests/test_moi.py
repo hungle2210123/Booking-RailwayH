@@ -1496,3 +1496,25 @@ def test_collect_all_ticked_guests_of_an_apartment(client, db, booking):
     assert again['n'] == 0 and again['skipped'][0]['why'] == 'đã thu đủ'          # a second tap never counts twice
     src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
     assert 'M.allOpen(' in src and '/api/pay/collect_many' in src
+
+
+@pytest.mark.db_write
+def test_new_property_guests_placed_by_themselves(client, db, booking, app_module):
+    """Owner Dec 15 (new apartment Hàng Muối = Booking 17866134, "làm sao để cho nó tự lấy tự động"): a Booking property
+    mapped to an apartment (moi_settings 'bkcal_apt') → its new guests land in that apartment; other properties stay
+    unplaced; a guest the owner already placed is never moved."""
+    A = app_module
+    m = A._zbot_get(db, 'bkcal_apt', {}) or {}
+    assert str(m.get('17866134')) == '878'
+    b1 = booking(guest_name='Zed Muoi', hotel_id='17866134', property_name='The Bridgeview Loft - HaNoi Old Quarter')
+    b2 = booking(guest_name='Zed Other', hotel_id='99999999')
+    apt = dict(db.session.execute(text("SELECT booking_id, actual_apartment FROM bookings WHERE booking_id = ANY(:b)"),
+                                  {'b': [b1, b2]}).fetchall())
+    assert apt[b1] == '878' and not apt[b2], apt
+    db.session.execute(text("UPDATE bookings SET actual_apartment = '877' WHERE booking_id = :b"), {'b': b1})
+    db.session.commit()
+    assert A._auto_place_by_property(db, b1) == 0
+    assert db.session.execute(text("SELECT actual_apartment FROM bookings WHERE booking_id = :b"), {'b': b1}).scalar() == '877'
+    d = client.get('/api/moi/data').get_json()
+    hm = [a for a in d['apartments'] if a['id'] == 878]
+    assert hm and hm[0]['rooms'] == 4 and hm[0]['short'] == 'HM'

@@ -1193,7 +1193,7 @@ def _mai_missing(_xdb):
     """Bookings for TODAY whose mail came > 5 min ago but that are not in the app (the automatic fetch did not get them)."""
     _mail_ensure(_xdb)
     now = _vn_now()
-    apt = {'1': 'Hàng Bạc', '2': 'Hàng Bè', '506': 'Hội Vũ', '877': 'Thọ Nhuộm'}
+    apt = {'1': 'Hàng Bạc', '2': 'Hàng Bè', '506': 'Hội Vũ', '877': 'Thọ Nhuộm', '878': 'Hàng Muối'}
     return [{'bid': r[0], 'apt': apt.get(str(r[1] or ''), '')} for r in _xdb.session.execute(text("""
         SELECT m.booking_id, MAX(m.apt::text) FROM mail_alerts m
         WHERE m.kind IN ('last', 'new') AND m.day = :d AND m.booking_id <> '' AND m.booking_id NOT LIKE '9990%' AND m.at < :t
