@@ -415,13 +415,15 @@ def _auto_place_by_property(_xdb, booking_id):
     fixed = _zbot_get(_xdb, 'bkcal_apt', {}) or {}
     if not isinstance(fixed, dict) or not fixed:
         return 0
-    rows = _xdb.session.execute(text("""SELECT booking_id, hotel_id FROM bookings
-        WHERE (booking_id = :b OR booking_id LIKE :b || '-%') AND COALESCE(actual_apartment, '') = ''
-          AND hotel_id IS NOT NULL"""), {'b': str(booking_id).split('-')[0]}).fetchall()
+    # no property id on the booking (a phone / photo / list save) → the one its listing name belongs to (Dec 15)
+    rows = _xdb.session.execute(text("""SELECT b.booking_id, COALESCE(b.hotel_id, (SELECT MIN(p.hotel_id)
+            FROM booking_properties p WHERE COALESCE(b.property_name, '') <> '' AND """ + _prop_eq('p.name', 'b.property_name') + """))
+        FROM bookings b WHERE (b.booking_id = :b OR b.booking_id LIKE :b || '-%')
+          AND COALESCE(b.actual_apartment, '') = ''"""), {'b': str(booking_id).split('-')[0]}).fetchall()
     n = 0
     for bid, hid in rows:
         apt = str(fixed.get(str(hid)) or '')
-        if not apt.isdigit() or not _xdb.session.execute(text(
+        if not hid or not apt.isdigit() or not _xdb.session.execute(text(
                 "SELECT 1 FROM apartments WHERE apartment_id = :a AND is_active = true"), {'a': int(apt)}).scalar():
             continue
         record_booking_history(bid, {'actual_apartment': apt}, changed_by='auto_place')
@@ -444,16 +446,15 @@ def _set_property(booking_id, name, hotel_id=None):
             WHERE (booking_id = :b OR booking_id LIKE :b || '-%') AND hotel_id IS DISTINCT FROM :h"""),
             {'h': hid, 'b': str(booking_id).split('-')[0]})
         _xdb.session.commit()
+    if not _prop_bad(name):
+        _xdb.session.execute(text("""UPDATE bookings SET property_name = :n
+            WHERE booking_id = :b AND property_name IS DISTINCT FROM :n"""), {'n': name[:200], 'b': booking_id})
+        _xdb.session.commit()
     try:
-        _auto_place_by_property(_xdb, booking_id)
+        _auto_place_by_property(_xdb, booking_id)     # after the name: a booking without a property id is placed by it
     except Exception as e:
         _xdb.session.rollback()
         print(f"[auto place] {e}")
-    if _prop_bad(name):
-        return
-    _xdb.session.execute(text("""UPDATE bookings SET property_name = :n
-        WHERE booking_id = :b AND property_name IS DISTINCT FROM :n"""), {'n': name[:200], 'b': booking_id})
-    _xdb.session.commit()
 
 
 # Bookings added from a phone screenshot without a booking number get a provisional id "TAM-yymmdd-XXXX".

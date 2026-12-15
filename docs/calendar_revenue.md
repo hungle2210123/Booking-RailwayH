@@ -161,3 +161,15 @@ word ("Suite 104", "Studio 101–103"), rate plans (" + …") cut. No listing (p
   `_mai_missing`, moi.html KIND_PLACE + STREET, desk.html STREET. Money book: "Hàng Muối" already = Sổ 2 (p18 / p22 by name).
 - Not set yet (owner): cleaner side (CLEAN_SIDES p16 — "chưa có người"), Mẫu Câu check-in / payment templates for
   Hàng Muối (journey map at /journey), room names (✏️ on the calendar), Sổ nộp tiền pot (DEPOSIT_POTS = tn / chung only).
+- Dec 15 afternoon (owner: farrell phoebe "hệ thống vẫn không lấy được"): the Booking MAIL of a new property got no listing
+  (`_mail_property`, p17, knew only names of OLD placed guests) → `_pending_query` had no hotel_id → never opened. Now it
+  also matches `booking_properties` names (first 30 letters) with the apartment from `bkcal_apt`. **A NEW property needs
+  its row in `booking_properties`** (added by hand for 17866134; otherwise learned from its first saved guest page).
+  Today's 4 stuck guests (farrell phoebe, Darren Thomas, Helena Ramcharan, Max Moen) then came in by themselves within
+  ~10 min, phone + picture, in 878. `_auto_place_by_property` now runs AFTER the name is saved and falls back to the
+  listing name when the booking has no property id (phone / photo / list saves).
+- Same day (owner: "Ở phần nhắn khách … không thấy khách đó"): the guests WERE listed (Nhắn khách → Hàng Muối) but 👋 Chào
+  and 🔑 Nhận phòng said "Chưa chọn mẫu tin … ở căn Hàng Muối" (journey_map had no 878 rows; welcome / checkin have no
+  apartment-0 default). Made template 493 "WELCOME - 10 Hàng Muối" (address + Google Maps search link, same text as the
+  others) → journey_map welcome/878. Still the owner's: check-in instructions + picture for 878 (/journey ⚙️ Tin & ảnh);
+  payment uses the shared default (cash bag → box on the 1st floor) until a Hàng Muối one is chosen.

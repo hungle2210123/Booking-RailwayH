@@ -39,6 +39,7 @@ DEFAULT_MAP = {
     ('welcome', 2): 'WELCOME - Hang Be',
     ('welcome', 506): 'WELCOME - 25 Hoi Vu',
     ('welcome', 877): 'WELCOME - 19 TN',
+    ('welcome', 878): 'WELCOME - 10 Hàng Muối',      # Dec 15 (made by Claude, same shape as the others)
     ('confirm', 0): 'Hỏi giờ đến (EN)',
     ('passport', 0): '1 · Chào đón & Hỏi giờ đến - Check passport',
     ('luggage', 0): 'EARLY CHECK IN - Chuẩn',

@@ -1515,6 +1515,10 @@ def test_new_property_guests_placed_by_themselves(client, db, booking, app_modul
     db.session.commit()
     assert A._auto_place_by_property(db, b1) == 0
     assert db.session.execute(text("SELECT actual_apartment FROM bookings WHERE booking_id = :b"), {'b': b1}).scalar() == '877'
+    # Dec 15: no property id on the booking (phone / photo / list save) → its listing name decides
+    b3 = booking(guest_name='Zed Name Only', property_name='The Bridgeview Loft - HaNoi Old Quarter')
+    A._set_property(b3, 'The Bridgeview Loft - HaNoi Old Quarter')
+    assert db.session.execute(text("SELECT actual_apartment FROM bookings WHERE booking_id = :b"), {'b': b3}).scalar() == '878'
     d = client.get('/api/moi/data').get_json()
     hm = [a for a in d['apartments'] if a['id'] == 878]
     assert hm and hm[0]['rooms'] == 4 and hm[0]['short'] == 'HM'
