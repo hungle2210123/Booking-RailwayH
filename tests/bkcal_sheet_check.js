@@ -46,17 +46,21 @@ w.eval(code);
   out.cls = ap.map((b) => (b.classList.contains('risk') ? 'risk' : b.classList.contains('gap') ? 'gap' : ''));
   out.att = (d.querySelector('.bc-att') || {}).textContent || '';
   out.gp = [cellsOf(rows[2])[0], cellsOf(rows[3])[1]].map((b) => (b.querySelector('i') || {}).textContent || '');
-  // 🛏️ the app's rooms under the grid: 101 (A leaving, C arriving), 102 (B), unplaced D
-  const tl = [...d.querySelectorAll('.bc-g tr.lh.rm')].map((td) => td.textContent.replace(/\s+/g, ' ').trim());
+  // 🛏️ v6: the app's rooms in their own 3-day block under the grid: 101 (A leaving, C arriving), 102 (B), unplaced D
+  const tl = [...d.querySelectorAll('.bc-r3r.rm .bc-r3n, .bc-r3r.pd1 .bc-r3n')].map((x) => x.textContent.replace(/\s+/g, ' ').trim());
+  out.hd = [...d.querySelectorAll('.bc-r3d button')].map((x) => [...x.children].map((c) => c.textContent).join('|'));
+  out.free = [...d.querySelectorAll('.bc-r3r.rm')].map((x) => [...x.querySelectorAll('.bc-s3')].map((c) => c.textContent));
+  out.inGrid = d.querySelectorAll('.bc-g .bc-bar').length;
   out.labels = [...d.querySelectorAll('.bc-g tr.lh')].map((td) => td.textContent.replace(/\s+/g, ' ').trim());
   out.dayFirst = (d.querySelector('.bc-dayc') || {}).textContent ? 'open' : '';             // today's details open by themselves
   out.chips = [...d.querySelectorAll('.bc-p')].map((b) => b.textContent);
   out.tl = tl;
-  out.bars = [...d.querySelectorAll('.bc-bar')].map((b) => [b.getAttribute('aria-label').split(' · ')[0], b.style.left, b.style.right, b.querySelector('b').textContent]);
+  out.bars = [...d.querySelectorAll('.bc-r3 .bc-bar')].map((b) => [b.getAttribute('aria-label').split(' · ')[0], b.style.left, b.style.right, b.querySelector('b').textContent, b.querySelector('small').textContent, b.className.replace(/\s+/g, ' ').trim()]);
   w.BkCal.day(T); w.BkCal.day(T);                    // today was open: closed, opened again
   out.card = (d.querySelector('.bc-act') || {}).textContent || '';
   out.lines = [...d.querySelectorAll('.bc-act .bc-rl')].map((x) => x.textContent.replace(/\s+/g, ' ').trim());
-  out.selSlots = d.querySelectorAll('.bc-sl.sel').length;
+  out.selSlots = d.querySelectorAll('.bc-s3.sel').length;
+  out.selHead = [...d.querySelectorAll('.bc-r3d button.on')].map((x) => x.querySelector('b').textContent);
   out.bt = [...d.querySelectorAll('.bc-bt tr.t')].map((x) => [...x.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()));
   w.BkCal.g('g2');
   out.guest = (d.querySelector('.bc-act') || {}).textContent.replace(/\s+/g, ' ');

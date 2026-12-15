@@ -463,6 +463,13 @@ there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_pri
   the apartment (`_bkcal_props` `apt`); today's details open by themselves; tap a day header = that day; the day =
   table Loại phòng · Giá đặt · Khách trả · Còn (deals + other plans under, tap a row = its Đóng / Mở / Giá); the action
   panel and a guest's card are docked at the bottom (`.bc-dock`, sticky); "Lệnh gần đây" = owner orders + failures only.
+- v6 (owner Dec 15 07:24: "phần phòng trong app này hiển thị quá nhiều, chỉ cần hiển thị 3 ngày hiện tại thôi … dễ nhìn
+  hơn, dễ nhận biết hơn, dễ quản lý hơn, chi tiết hơn"): "🛏️ Phòng trong app" left the 14-day grid → its own 3-day block
+  under it (`r3Html`; Hôm nay / Ngày mai / Ngày kia = the first 3 days of the page shown): CSS grid of 3 day headers (↓ đến
+  ↑ trả · trống n / đầy / quá n, tap = that day), the room's number in a 42 px column on the left, bars = check-in afternoon
+  → check-out morning (`calc((100% + 4px) * f/3 − 2px)`), whole name + "2đ · chưa thu · 605k · → 19/12" (wide bars: "đêm",
+  "/đêm", "✓ đã thu"), a guest leaving that morning = ½ day "↑ trả", a free night says "trống" (right half of its day).
+  Class names `b3` / `r3f` / `r3x` because /moi has global `.big` (width 100 %) and `.x` (44 px box).
 
 ### 1.81 (owner Dec 14 00:25 "nhấp thẳng vào cái giá tiền … nút màu xanh … kéo sang") — click the room's day cell
 - 1.80 trace (snapshot 34, 00:19): picking days in the panel's calendar + click beside / Enter never took; TYPING the range

@@ -311,13 +311,22 @@ def test_bkcal_sheet_counts_and_flags():
     # v4 (owner Dec 14 "giống như cái phần lịch đặt phòng nhưng mà nhỏ thôi … phòng nào đã có khách nào"): one line per room
     assert o['lines'][0] == '101↑ ZZ Khách A trả sáng · ↓ ZZ Khách C đến 1 đêm → 11/3'
     assert o['lines'][1] == '102🛏️ ZZ Khách B đêm 2/2 · trả 11/3'
-    # the rooms as a small booking calendar under the grid, on the same day columns (afternoon → morning)
-    assert o['tl'] == ['101 · trống 13/14 đêm', '102 · trống 13/14 đêm', '⏳ Chưa xếp phòng · 1 khách']
+    # v6 (owner Dec 15 07:24 "phần phòng trong app này hiển thị quá nhiều, chỉ cần hiển thị 3 ngày hiện tại thôi … dễ nhìn
+    # hơn, dễ nhận biết hơn … chi tiết hơn"): the rooms leave the 14-day grid for their own 3-day block (afternoon → morning)
+    assert o['inGrid'] == 0
+    assert o['tl'] == ['101', '102', '⏳ Chưa xếp']
+    assert o['hd'] == ['Hôm nay|T2 10/3|↓1 ↑1 · đầy', 'Ngày mai|T3 11/3|↓1 · trống 1', 'Ngày kia|T4 12/3|trống 2']
+    assert o['free'] == [['', 'trống', 'trống'], ['', 'trống', 'trống']]      # a free night says so
     bars = {b[0]: b[1:] for b in o['bars']}
-    assert bars['ZZ Khách A'][2] == '' and bars['ZZ Khách C'][2] == 'ZZ'   # ½ night shown → no text, 1 night → first name
-    assert bars['ZZ Khách A'][0] == '0px' and '0.03571' in bars['ZZ Khách A'][1]          # left before day 1, out at its noon
-    assert '0.03571' in bars['ZZ Khách C'][0] and '0.10714' in bars['ZZ Khách C'][1]
-    assert o['selSlots'] == 3
+    assert len(bars) == 4
+    assert bars['ZZ Khách A'][2:5] == ['ZZ', '↑ trả', 'bc-bar b3 past hf']   # left this morning: ½ day, grey
+    assert bars['ZZ Khách A'][0] == '0px' and '0.16667' in bars['ZZ Khách A'][1]          # from before day 1, out at its noon
+    assert '0.16667' in bars['ZZ Khách C'][0] and '0.5 *' in bars['ZZ Khách C'][1]
+    assert bars['ZZ Khách C'][2:4] == ['ZZ Khách C', '1đ']                  # whole name + nights
+    assert bars['ZZ Khách B'][2:4] == ['ZZ Khách B', '2đ · chưa thu · 1tr']
+    assert bars['ZZ Khách D'][2:5] == ['ZZ Khách D', '1đ', 'bc-bar b3 pd']  # not placed yet: dashed amber
+    assert '0.5 *' in bars['ZZ Khách D'][0] and '0.83333' in bars['ZZ Khách D'][1]
+    assert o['selSlots'] == 3 and o['selHead'] == ['Hôm nay']
     # 💲 what a guest pays (blue under the price; 'không bán' when Booking's grid sells it but the public page does not)
     assert o['gp'] == ['713k', 'không bán']
     # v5 (owner Dec 14 "trên điện thoại tôi không thấy … rõ ràng đầy đủ hơn"): names on their own line (never cut), a legend,

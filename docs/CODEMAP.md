@@ -804,9 +804,9 @@ _-------------------------------------------------------------------------------
 - static/js/autoupdate.js: 13 `showBar` · 24 `check`
 
 ## static/js/bkcal.js
-- static/js/bkcal.js: 41 `css` · 152 `pubText` · 171 `nowOf` · 182 `bkSell` · 197 `flag` · 209 `appRow` · 221 `attHtml` · 233 `dayHtml`
-- static/js/bkcal.js: 272 `gridHtml` · 292 `tlHtml` · 335 `guestHtml` · 347 `actHtml` · 359 `guestPay` · 366 `jobLine` · 377 `paint` · 419 `post`
-- static/js/bkcal.js: 422 `load` · 466 `send`
+- static/js/bkcal.js: 46 `css` · 169 `pubText` · 188 `nowOf` · 199 `bkSell` · 214 `flag` · 226 `appRow` · 238 `attHtml` · 250 `dayHtml`
+- static/js/bkcal.js: 289 `gridHtml` · 310 `r3Html` · 361 `guestHtml` · 373 `actHtml` · 385 `guestPay` · 392 `jobLine` · 403 `paint` · 445 `post`
+- static/js/bkcal.js: 448 `load` · 492 `send`
 
 ## static/js/booking_card.js
 - static/js/booking_card.js: 21 `roundRect` · 28 `wrap` · 45 `paint` · 118 `draw` · 128 `ensureCss` · 153 `getImage` · 168 `toPng` · 184 `open`

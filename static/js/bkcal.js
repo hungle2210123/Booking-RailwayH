@@ -22,7 +22,12 @@
  * (each row's name on its own line above its cells → ~7 days on a phone, names never cut), each cell = giá đặt / giá
  * khách trả (blue, same size) / còn, a legend above; the apartment's name on the property buttons; tap a day (header or
  * 🏠) = a clear table (Loại phòng · Giá đặt · Khách trả · Còn, deals under) + every room; today's opens by itself; the
- * Đóng / Mở / Giá panel and a guest's card stay docked at the bottom of the screen. */
+ * Đóng / Mở / Giá panel and a guest's card stay docked at the bottom of the screen.
+ * v6 (owner Dec 15 07:24: "phần phòng trong app này hiển thị quá nhiều, chỉ cần hiển thị 3 ngày hiện tại thôi … để có thể
+ * nhìn bao quát hơn … dễ nhìn hơn, dễ nhận biết hơn, dễ quản lý hơn, chi tiết hơn"): the app's rooms leave the 14-day grid
+ * for their own 3-day block under it (Hôm nay / Ngày mai / Ngày kia — the first 3 days of the page shown): a column = a
+ * third of the screen, the room's number on the left, each day's ↓ arrivals ↑ check-outs and free rooms in its header,
+ * bars with the whole name + nights + price a night + paid, a free night says "trống". */
 (() => {
   let ov = null, D = null, S = {}, days = {}, app = null, pub = {}, timer = 0, busy = false, msg = '', err = false, manage = false, autoRead = {}, autoPub = {};
   let start = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);       // today in Hà Nội (the server's today wins)
@@ -111,9 +116,6 @@
       .bc-g td{padding:0}
       .bc-c i{font-style:normal;font-size:12.5px;font-weight:800;color:#1D4ED8;line-height:1.15}.bc-c i.no{color:#B45309;font-size:9.5px}
       .bc-g.pubon .bc-c{height:58px}.bc-c.sel i{color:#BFDBFE}
-      .bc-tl{border-top:1px solid #EEF0F3}
-      .bc-tli{position:relative;width:100%;min-height:28px}
-      .bc-sl{position:absolute;top:1px;bottom:1px;border-radius:5px;background:#F8FAFC}.bc-sl.we{background:#FDF8F1}.bc-sl.sel{background:#DBEAFE}.bc-sl.td{background:#EEF4FF}
       .bc-bar{position:absolute;height:24px;border-radius:7px;border:none;font:inherit;padding:0 5px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;overflow:hidden;text-align:left;line-height:1.1;white-space:nowrap;box-sizing:border-box}
       .bc-bar b{font-size:11px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis}
       .bc-bar small{font-size:9.5px;font-weight:700;opacity:.92;max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -141,7 +143,22 @@
       .bc s{color:#94A3B8;font-size:11px}.bc .pb{color:#1D4ED8;font-weight:800}.bc .tg{color:#64748B;font-size:11.5px}
       .bc-sum{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;font-weight:700;color:#475569;margin-top:2px}
       .bc-box{border:1px solid #EEF0F3;border-radius:12px;padding:2px 10px;margin-top:8px}
-      .bc-boxh{font-size:11px;font-weight:800;letter-spacing:.6px;color:#64748B;text-transform:uppercase;margin-top:10px}`;
+      .bc-boxh{font-size:11px;font-weight:800;letter-spacing:.6px;color:#64748B;text-transform:uppercase;margin-top:10px}
+      .bc-r3{margin-top:14px;border-top:2px solid #0E1525;padding-top:8px}
+      .bc-r3h{font-size:14px;font-weight:800;line-height:1.35}.bc-r3h small{display:block;font-size:11.5px;font-weight:600;color:#64748B}
+      .bc-r3r{display:flex;gap:6px;align-items:stretch;padding:3px 0}.bc-r3r.rm+.bc-r3r.rm,.bc-r3r.pd1{border-top:1px solid #EEF0F3}
+      .bc-r3n{width:42px;flex-shrink:0;display:flex;flex-direction:column;justify-content:center;font-size:14px;font-weight:800;line-height:1.15;color:#0E1525;overflow-wrap:anywhere}
+      .bc-r3n small{font-size:10.5px;font-weight:800;color:#B91C1C}.bc-r3n.pd{font-size:11.5px;color:#92400E}
+      .bc-r3s{position:relative;flex:1;min-width:0}
+      .bc-r3d{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;flex:1;min-width:0}
+      .bc-r3d button{border:1px solid #E4E7ED;background:#fff;border-radius:10px;padding:5px 2px;font:inherit;color:#0E1525;cursor:pointer;line-height:1.25;display:flex;flex-direction:column;align-items:center;min-width:0}
+      .bc-r3d b{font-size:13.5px;font-weight:800}.bc-r3d span{font-size:11px;font-weight:700;color:#64748B}
+      .bc-r3d small{font-size:11px;font-weight:800;white-space:nowrap}.bc-r3d small.r3f{color:#15803D}.bc-r3d small.r3o{color:#475569}.bc-r3d small.r3x{color:#B91C1C}
+      .bc-r3d button.td{background:#EEF4FF;border-color:#BFDBFE}.bc-r3d button.we span{color:#B45309}
+      .bc-r3d button.on{background:#0E1525;border-color:#0E1525;color:#fff}.bc-r3d button.on span,.bc-r3d button.on small{color:#E2E8F0}
+      .bc-s3{position:absolute;top:1px;bottom:1px;border-radius:9px;background:#F8FAFC;display:flex;align-items:center;justify-content:flex-end;padding-right:7px;box-sizing:border-box;font-style:normal;font-size:11.5px;font-weight:700;color:#15803D}
+      .bc-s3.we{background:#FDF8F1}.bc-s3.td{background:#EEF4FF}.bc-s3.sel{background:#DBEAFE}
+      .bc-bar.b3{height:36px;border-radius:9px;padding:0 7px}.bc-bar.b3 b{font-size:12.5px}.bc-bar.b3 small{font-size:10.5px;margin-top:1px}.bc-bar.b3.hf{padding:0 4px}.bc-bar.b3.hf b{font-size:11.5px}`;
     document.head.appendChild(s);
   }
   const live = () => (D && D.props || []).filter((p) => !p.hidden);
@@ -284,53 +301,62 @@
         return `<td><button type="button" class="bc-c ${k} ${sel ? 'sel' : ''}" onclick="BkCal.tap('${esc(r.room_id)}','${d}')" aria-label="${esc(r.name)} ${wd(d)} ${dm(d)}"><b>${x && x.price ? kvnd(x.price) : '—'}</b>${gp}<small>${sub}</small></button></td>`;
       }).join('') + '</tr>';
     });
-    h += tlHtml(ds);
-    return h + '</table></div>';
+    return h + '</table></div>' + r3Html();
   }
-  // 🛏️ v4: the app's rooms as a small booking calendar on the grid's own day columns (one column = 50 px + 3 px gap → the
-  // positions are fractions of the whole strip, exact at any width). A bar = check-in afternoon → check-out morning.
-  function tlHtml(ds) {
+  // 🛏️ v6: the app's rooms as their own 3-day booking calendar under the grid (owner Dec 15: "chỉ cần hiển thị 3 ngày").
+  // Columns = CSS grid of 3 with a 4 px gap; a bar's ends are fractions of the strip (exact at any width): check-in
+  // afternoon (½) → check-out morning (½), a day-use guest = that day's morning.
+  const R3 = 3, G3 = 4, H3 = 40;
+  function r3Html() {
     if (!app || !(app.rooms || []).length) return '';
-    const n = ds.length, s0 = ds[0], last = ds[n - 1], today = D.today;
+    const n = R3, ds = Array.from({ length: n }, (_, i) => add(start, i)), s0 = ds[0], last = ds[n - 1], today = D.today;
     const ix = (d) => Math.round((pd(d) - pd(s0)) / 864e5);
-    const at = (f) => `calc((100% + 3px) * ${(f / n).toFixed(5)} - 1.5px)`;
+    const at = (f) => `calc((100% + ${G3}px) * ${(f / n).toFixed(5)} - ${G3 / 2}px)`;
     const selD = (d) => S.day === d || (S.from && d >= S.from && d <= S.to);
-    const slots = ds.map((d, k) => `<i class="bc-sl ${/CN|T7/.test(wd(d)) ? 'we' : ''} ${selD(d) ? 'sel' : ''} ${d === today ? 'td' : ''}" style="left:calc((100% + 3px) * ${(k / n).toFixed(5)});width:calc((100% + 3px) / ${n} - 3px)"></i>`).join('');
+    const word = (d) => d === today ? 'Hôm nay' : d === add(today, 1) ? 'Ngày mai' : d === add(today, 2) ? 'Ngày kia' : '';
     const col = (app.apt && app.apt.color) || '#475569';
-    const gs = gList().filter((g) => g.co >= s0 && g.ci <= last);
+    const gs = gList().filter((g) => g.co >= s0 && g.ci <= last && !(g.co === s0 && g.du));
     const lanes = (list) => {
       const L = [];
-      list.slice().sort((a, b) => (a.ci < b.ci ? -1 : a.ci > b.ci ? 1 : 0)).forEach((g) => {
+      list.slice().sort((x, y) => (x.ci < y.ci ? -1 : x.ci > y.ci ? 1 : 0)).forEach((g) => {
         const end = g.du ? g.ci : g.co, l = L.find((e) => e.end <= g.ci);
         if (l) { l.gs.push(g); l.end = end; } else L.push({ end, gs: [g] });
       });
       return L;
     };
+    const slots = (free) => ds.map((d, k) => `<i class="bc-s3 ${/CN|T7/.test(wd(d)) ? 'we' : ''} ${selD(d) ? 'sel' : ''} ${d === today ? 'td' : ''}" style="left:calc((100% + ${G3}px) * ${(k / n).toFixed(5)});width:calc((100% + ${G3}px) / ${n} - ${G3}px)">${free && free(d) ? 'trống' : ''}</i>`).join('');
     const bar = (g, ln, pend, clash) => {
       const a = ix(g.ci), fa = g.du ? a + 0.1 : a + 0.5, fb = g.du ? a + 0.5 : ix(g.co) + 0.5;
       const left = fa <= 0 ? '0px' : `calc(${at(fa)} + 1px)`, right = fb >= n ? '0px' : `calc(100% - ${at(fb)} + 1px)`;
       const span = Math.min(fb, n) - Math.max(fa, 0);
       const k = pend ? 'pd' : g.co <= today ? 'past' : g.ci <= today && !g.ok ? 'unc' : '';
       const st = g.ci <= today && g.ok ? `background:${col};color:#fff;` : `background:${col}1F;color:#0E1525;box-shadow:inset 0 0 0 1px ${col}70;`;
-      const pay = g.co > today && g.ci <= today && g.total ? (g.paid ? ' · ✓' : ' · ₫') : '';
-      const tip = `${g.name} · ${dm(g.ci)} → ${dm(g.co)} · ${g.nights} đêm${g.per ? ' · ' + kvnd(g.per) + '/đêm' : ''}${g.room ? ' · ' + g.room : ''}`;
-      return `<button type="button" class="bc-bar ${k} ${clash ? 'clash' : ''} ${S.g === g.id ? 'on' : ''}" style="left:${left};right:${right};top:${ln * 28 + 2}px;${st}" onclick="BkCal.g('${esc(g.id)}')" title="${esc(tip)}" aria-label="${esc(tip)}">`
-        + `<b>${span < 0.9 ? '' : (g.du ? '☀ ' : '') + esc(span >= 2.6 ? g.name : String(g.name).split(/\s+/)[0])}</b>${span >= 1.6 ? `<small>${g.du ? 'trong ngày' : g.nights + 'đ'}${g.per ? ' · ' + kvnd(g.per) : ''}${pay}</small>` : ''}</button>`;
+      const wide = span >= 1.9, pay = !g.total || g.du ? '' : g.paid ? (wide ? '✓ đã thu' : '✓') : g.ci <= today && g.co > today ? 'chưa thu' : '';
+      const tip = `${g.name} · ${dm(g.ci)} → ${dm(g.co)} · ${g.du ? 'trong ngày' : g.nights + ' đêm'}${g.per ? ' · ' + kvnd(g.per) + '/đêm' : ''}${g.room ? ' · ' + g.room : ''}`;
+      const name = (g.du ? '☀ ' : '') + (span >= 0.9 ? g.name : String(g.name).split(/\s+/)[0]);
+      const sub = span < 0.9 ? (g.du ? 'trong ngày' : fa <= 0 ? '↑ trả' : '↓ đến') : [g.du ? 'trong ngày' : g.nights + (wide ? ' đêm' : 'đ'),
+        pay, g.per ? kvnd(g.per) + (wide ? '/đêm' : '') : '', !g.du && fb > n ? '→ ' + dm(g.co) : ''].filter(Boolean).join(' · ');
+      return `<button type="button" class="bc-bar b3 ${k}${span < 0.9 ? ' hf' : ''} ${clash ? 'clash' : ''} ${S.g === g.id ? 'on' : ''}" style="left:${left};right:${right};top:${ln * H3 + 2}px;${st}" onclick="BkCal.g('${esc(g.id)}')" title="${esc(tip)}" aria-label="${esc(tip)}">`
+        + `<b>${esc(name)}</b><small>${esc(sub)}</small></button>`;
     };
-    const row = (label, sub, sc, list, pend) => {
-      const L = lanes(list), nl = Math.max(L.length, 1), clash = !pend && L.length > 1;
-      return (label ? lab(n, `${pend ? '<span style="color:#92400E">' + esc(label) + '</span>' : esc(label)} <small class="${clash ? 'cl' : sc}">${clash ? '· trùng khách!' : esc(sub)}</small>`, 'rm') : '')
-        + `<tr><td colspan="${n}" class="bc-tl"><div class="bc-tli" style="height:${nl * 28}px">${slots}${L.map((l, i) => l.gs.map((g) => bar(g, i, pend, clash && i > 0)).join('')).join('')}</div></td></tr>`;
-    };
-    let h = lab(n, `🛏️ Phòng trong app · ${esc(app.apt.name)} <small>thanh = 1 khách (chiều đến → sáng trả) · chạm để xem</small>`, 'sec');
+    const strip = (L, pend, clash, free) => `<div class="bc-r3s" style="height:${Math.max(L.length, 1) * H3}px">${slots(free)}${L.map((l, i) => l.gs.map((g) => bar(g, i, pend, clash && i > 0)).join('')).join('')}</div>`;
+    let h = `<div class="bc-r3"><div class="bc-r3h">🛏️ Phòng trong app · ${esc(app.apt.name)}<small>3 ngày · thanh = 1 khách (chiều đến → sáng trả) · chạm khách = xem · chạm ngày = chi tiết</small></div>`;
+    h += '<div class="bc-r3r"><div class="bc-r3n"></div><div class="bc-r3d">' + ds.map((d) => {
+      const a = app.days[d], w = word(d);
+      let sm = '';
+      if (a) {
+        const nb = booked(a), fr = a.total - nb, mv = [a.arr.length ? '↓' + a.arr.length : '', a.dep.length ? '↑' + a.dep.length : ''].filter(Boolean).join(' ');
+        sm = `<small class="${fr > 0 ? 'r3f' : fr < 0 ? 'r3x' : 'r3o'}">${mv ? mv + ' · ' : ''}${fr > 0 ? 'trống ' + fr : fr < 0 ? 'quá ' + -fr : 'đầy'}</small>`;
+      }
+      return `<button type="button" class="${d === today ? 'td' : ''} ${/CN|T7/.test(wd(d)) ? 'we' : ''} ${S.day === d ? 'on' : ''}" onclick="BkCal.day('${d}')" aria-label="Trong app ${wd(d)} ${dm(d)}"><b>${w || wd(d)}</b><span>${w ? wd(d) + ' ' : ''}${dm(d)}</span>${sm}</button>`;
+    }).join('') + '</div></div>';
     app.rooms.forEach((r) => {
-      const mine = gs.filter((g) => roomOf(g) === r.no);
-      const free = ds.filter((d) => !mine.some((g) => sleeps(g, d))).length;
-      h += row(r.name, free ? `· trống ${free}/${n} đêm` : '· kín cả ' + n + ' đêm', free ? 'fr' : '', mine, false);
+      const mine = gs.filter((g) => roomOf(g) === r.no), L = lanes(mine), clash = L.length > 1;
+      h += `<div class="bc-r3r rm"><div class="bc-r3n">${esc(r.name)}${clash ? '<small>trùng khách!</small>' : ''}</div>${strip(L, false, clash, (d) => !mine.some((g) => sleeps(g, d)))}</div>`;
     });
     const rest = gs.filter((g) => !roomOf(g) && g.co > s0);
-    lanes(rest).forEach((l, i) => { h += row(i ? '' : '⏳ Chưa xếp phòng', i ? '' : '· ' + rest.length + ' khách', '', l.gs, true); });
-    return h;
+    lanes(rest).forEach((l, i) => { h += `<div class="bc-r3r pd ${i ? '' : 'pd1'}"><div class="bc-r3n pd">${i ? '' : '⏳ Chưa xếp'}</div>${strip([l], true, false, null)}</div>`; });
+    return h + '</div>';
   }
   function guestHtml() {
     const g = app && app.guests && app.guests[S.g];
