@@ -69,7 +69,7 @@ def _t_header(resp):
 def healthcheck():
     """Railway healthcheck endpoint - returns 200 OK without database access"""
     if request.args.get('slow'):
-        return jsonify({'slow': list(_T_SLOW), 'pid': os.getpid()})
+        return jsonify({'slow': list(_T_SLOW), 'pid': os.getpid(), 'net': globals().get('DB_NET', '?')})
     return jsonify({
         'status': 'healthy',
         'service': 'hotel-booking-system',

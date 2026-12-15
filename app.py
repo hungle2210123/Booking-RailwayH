@@ -308,7 +308,31 @@ elif database_source == 'auto':
     print(f"🔍 Railway Generic URL: {'✅' if railway_generic_url else '❌'}")
 
     # Priority: Railway public URL > configured Railway URL > generic URL > local DB
+    # ⚡ Owner Dec 15 ("app cực kỳ lắc và chậm"): through the PUBLIC proxy some connections took ~0.3 s per statement
+    # (Server-Timing: 4 queries = 1 s on 2 of the 4 workers) → on Railway try the PRIVATE network first (probe: connect +
+    # SELECT 1 in ≤ 4 s, 3 tries — the private DNS can need a moment at start); not reachable → the public URL as before.
+    _private_ok = None
+    DB_SSLMODE = 'require'
     if is_railway_deployed:
+        _cands = [u for u in (railway_private_url, railway_generic_url) if u and 'railway.internal' in u]
+        for _u in _cands[:1]:
+            import psycopg2 as _pg
+            _uu = _u.replace('postgres://', 'postgresql://', 1)
+            # the private network is already encrypted (WireGuard): no SSL on the server side there is fine
+            for _try, _ssl in enumerate(('require', 'require', 'prefer')):
+                try:
+                    _c = _pg.connect(_uu, connect_timeout=4, sslmode=_ssl)
+                    _c.cursor().execute('SELECT 1'); _c.close()
+                    _private_ok, DB_SSLMODE = _u, _ssl
+                    break
+                except Exception as _e:
+                    print(f"⚠️ private DB network try {_try + 1}: {type(_e).__name__}")
+                    time.sleep(1)
+    DB_NET = 'private' if _private_ok else 'public'
+    if _private_ok:
+        database_url = _private_ok
+        print("🚂 AUTO: Railway production - PRIVATE network to PostgreSQL")
+    elif is_railway_deployed:
         # When deployed to Railway, prefer public URL (works without Private Networking)
         if railway_public_url:
             database_url = railway_public_url
@@ -454,7 +478,7 @@ try:
         'connect_args': {
             'connect_timeout': 10,    # 10 second connection timeout
             'options': '-c statement_timeout=30000',  # 30 second query timeout
-            'sslmode': 'require',     # ENFORCE SSL for Railway (changed from 'prefer')
+            'sslmode': globals().get('DB_SSLMODE', 'require'),   # SSL on the public proxy; private network: see DB_NET
             'keepalives': 1,          # Enable TCP keepalives
             'keepalives_idle': 30,    # Start keepalive probes after 30s of idle
             'keepalives_interval': 10, # Send keepalive probe every 10s

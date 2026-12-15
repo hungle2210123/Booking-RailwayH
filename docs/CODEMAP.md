@@ -4,17 +4,17 @@ Python: `app.py` (setup, config, helpers) then `app_parts/pNN_*.py`, executed in
 namespace (one shared global namespace — a helper defined in any part is visible to later ones).
 Routes are listed as `← /path METHODS`. Line numbers are 1-based. Templates list their JS functions.
 
-## app.py (614 lines)
+## app.py (638 lines)
 - app.py:179 `_close_secret_debug_pages`
 - app.py:185 `add_header` — Add cache control headers to prevent browser caching of HTML templates.
 - app.py:202 `asset` — url_for('static') + ?v=<file mtime>: cached for good, and a new deploy changes the URL.
 - app.py:212 `page_version` — Newest mtime of a page's template + its scripts. A page that refreshes itself in place reloads fully when
 - app.py:228 `safe_parse_vietnamese_number` — Safely parse Vietnamese-formatted numbers like '400,000' or '400.000'
-- app.py:487 `inject_pandas`
-- app.py:492 `safe_date_format` — Safely format date values, handling None, NaT, and string values
-- app.py:519 `safe_day_name` — Safely get day name from date value
-- app.py:543 `is_valid_date` — Check if date value is valid
-- app.py:575 `load_data` — Load booking data from PostgreSQL only
+- app.py:511 `inject_pandas`
+- app.py:516 `safe_date_format` — Safely format date values, handling None, NaT, and string values
+- app.py:543 `safe_day_name` — Safely get day name from date value
+- app.py:567 `is_valid_date` — Check if date value is valid
+- app.py:599 `load_data` — Load booking data from PostgreSQL only
 
 ## app_parts/p01_health_cancellations.py (80 lines)
 _p01_health_cancellations — health, cancellations centre, OK status, auto-sync, debug routes_
