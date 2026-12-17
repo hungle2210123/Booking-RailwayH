@@ -327,8 +327,8 @@ def staff_recall_text(r):
     d = _staff_day_label(r['day'])
     if r['kind'] == 'leave':
         return f"↩️ THU HỒI: tin duyệt nghỉ {d} — ghi nhầm, chị bỏ qua giúp em nhé."
-    what = (f"trừ tiền {_vnd(r['amount'])}" if r['kind'] == 'fine' else
-            f"bồi dưỡng {_vnd(r['amount'])}" if r.get('amount') else 'làm thêm')
+    what = (f"trừ tiền {_staff_vnd(r['amount'])}" if r['kind'] == 'fine' else
+            f"bồi dưỡng {_staff_vnd(r['amount'])}" if r.get('amount') else 'làm thêm')
     return f"↩️ THU HỒI: tin {what}" + (f" — {r['note']}" if r.get('note') else '') + f" ({d}) — gửi nhầm, chị bỏ qua giúp em nhé."
 
 
@@ -380,7 +380,7 @@ def staff_month(_xdb, ym):
     return list(out.values())
 
 
-def _vnd(v, sign=False):
+def _staff_vnd(v, sign=False):
     t = f"{abs(v):,}đ".replace(',', '.')
     return (('+' if v > 0 else '−' if v < 0 else '') if sign else ('−' if v < 0 else '')) + t
 
@@ -389,18 +389,18 @@ def staff_month_text(p, ym):
     lv = [x for x in p['leaves'] if x['status'] == 'approved']
     ex = [x for x in p['extras'] if x['status'] == 'approved']
     lines = [f"📋 Tổng kết tháng {int(ym[5:7])}/{ym[:4]} — {p['name']}",
-             f"• Nghỉ {len(lv)} ngày: {_vnd(-p['minus'], True)}" + (f" ({', '.join(x['label'] for x in lv)})" if lv else ''),
-             f"• Dọn thay {len(p['covers'])} ngày: {_vnd(p['plus'], True)}" + (f" ({', '.join(c['label'] for c in p['covers'])})" if p['covers'] else '')]
+             f"• Nghỉ {len(lv)} ngày: {_staff_vnd(-p['minus'], True)}" + (f" ({', '.join(x['label'] for x in lv)})" if lv else ''),
+             f"• Dọn thay {len(p['covers'])} ngày: {_staff_vnd(p['plus'], True)}" + (f" ({', '.join(c['label'] for c in p['covers'])})" if p['covers'] else '')]
     if ex:
-        lines.append(f"• Bồi dưỡng: {_vnd(p['extra_total'], True)}")
+        lines.append(f"• Bồi dưỡng: {_staff_vnd(p['extra_total'], True)}")
         for x in ex:
             lines.append(f"   – {x['label']}: {_staff_extra_text(x)}" + (f" ({x['note']})" if x.get('note') and x.get('source') == 'app' else ''))
     fn = [x for x in p.get('fines', []) if x['status'] == 'approved']
     if fn:
-        lines.append(f"• Trừ tiền: {_vnd(-p['fine_total'], True)}")
+        lines.append(f"• Trừ tiền: {_staff_vnd(-p['fine_total'], True)}")
         for x in fn:
-            lines.append(f"   – {x['label']}: {_vnd(x['amount'] or 0)}" + (f" ({x['note']})" if x.get('note') else ''))
-    lines.append(f"= Cộng / trừ tháng này: {_vnd(p['net'], True)}")
+            lines.append(f"   – {x['label']}: {_staff_vnd(x['amount'] or 0)}" + (f" ({x['note']})" if x.get('note') else ''))
+    lines.append(f"= Cộng / trừ tháng này: {_staff_vnd(p['net'], True)}")
     return '\n'.join(lines)
 
 
@@ -978,7 +978,7 @@ def moi_staff():
                 _staff_add(_xdb, cid, 'fine' if fine else 'extra', day, 'approved', 'app', rooms=None if fine else rooms,
                            amount=amount, note=note)
                 if d.get('tell', True):
-                    _staff_say(cid, (f"➖ Trừ tiền {_vnd(amount)}" if fine else f"🎁 Bồi dưỡng {_vnd(amount)}")
+                    _staff_say(cid, (f"➖ Trừ tiền {_staff_vnd(amount)}" if fine else f"🎁 Bồi dưỡng {_staff_vnd(amount)}")
                                + (f" — {note}" if note else '') + f" ({_staff_day_label(day)})." + ('' if fine else ' Cảm ơn chị!'))
         elif act == 'delete':
             r = _staff_row(_xdb, int(d.get('id') or 0))

@@ -344,3 +344,13 @@ are real cancellations (Hàng Bè had 10).
 - `POST /api/pay/collect_many` (p03) `{items:[{booking_id, amount}], collector, method}`: one transaction; each guest
   gets their remaining amount; a guest already paid or whose amount changed (> 1.000đ off) is skipped and named back.
   Log line in payment_marks ends with "· thu cả". Undo stays per guest (card → Thanh toán · hoàn tác).
+
+### Dec 17 — 🧾 Lịch sử đã thu (under each apartment's Cần thu box)
+- Owner: "mỗi lần bấm thu xong cần hiển thị một phần lịch sử … tổng thu những khách đã tích là bao nhiêu, để check lại thực tế".
+- `moi_paylog` (p15) → `/api/moi/data` `paylog {apt: [{at, who, method, all, undo, total, items}]}` read from the
+  payment_marks.log lines (7 days, newest first; one "✓ Thu cả" tap = one entry: same minute + collector + apartment).
+- `plBox(a)` in moi.html: green block after "Cộng": "Hôm nay: LOC LE x · THAO LE y", the newest tap in full (each guest's
+  room + amount, total), older taps folded ("Các lần thu trước", open state `S.plOpen`). Everything collected → the box
+  stays with only today's history.
+- Bug found on the way: p16 defined its own `_vnd` (shared namespace) → log lines read "1.020.000.0đđ" for a while; p16's is
+  now `_staff_vnd`; the parser reads both formats (`moi_pl_amount`).

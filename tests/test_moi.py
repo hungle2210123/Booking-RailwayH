@@ -1536,3 +1536,22 @@ def test_new_property_mail_gets_its_listing(db, app_module):
     p, apt = A._mail_property(db, 'Booking.com - Đặt phòng mới! Studio Hanoi Old Quarter - Steps to Everything')
     assert p.startswith('Studio Hanoi Old Quarter') and apt == '1'
     assert A._mail_property(db, 'nothing known here') == ('', '')
+
+
+def test_paylog_history_of_collections(client):
+    """🧾 Lịch sử đã thu (owner Dec 17: after "✓ Thu cả" see what was collected, to check the cash): log lines parse
+    (also the old broken '1.020.000.0đđ' written while p16's _vnd shadowed p03's), /api/moi/data carries 'paylog'."""
+    import app as A
+    assert A._vnd(1020000.0) == '1.020.000' and A._staff_vnd(-50000, True) == '−50.000đ'
+    m = A._PL_LINE.match('21:26 17/12 · 💰 1.020.000.0đđ · LOC LE · Tiền mặt · thu cả')
+    assert m and A.moi_pl_amount(m.group(5)) == 1020000 and m.group(6) == 'LOC LE' and 'thu cả' in m.group(7)
+    m = A._PL_LINE.match('13:04 10/12 · ↩️ Hoàn tác 3.634.853đ · LOC LE')
+    assert m and m.group(4) != '💰' and A.moi_pl_amount(m.group(5)) == 3634853
+    assert A.moi_pl_amount('1.000.000') == 1000000 and A.moi_pl_amount('516.800') == 516800
+    d = client.get('/api/moi/data').get_json()
+    assert isinstance(d['paylog'], dict)
+    for evs in d['paylog'].values():
+        for e in evs:
+            assert e['total'] == sum(i['amount'] for i in e['items']) and e['who'] and e['at']
+    html = client.get('/moi').get_data(as_text=True)
+    assert 'Lịch sử đã thu' in html and 'plBox(a)' in html

@@ -233,7 +233,67 @@ def moi_data():
     return jsonify({'success': True, 'today': today.isoformat(), 'reminders': rems, 'apartments': apts, 'bookings': out,
                     'cancelled': cancelled,
                     'steps': [{'key': s['key'], 'emoji': s['emoji'], 'label': s['label']} for s in buttons],
-                    'collectors': list(PAY_COLLECTORS), 'clean': _moi_clean_now(_xdb, today)})
+                    'collectors': list(PAY_COLLECTORS), 'clean': _moi_clean_now(_xdb, today),
+                    'paylog': moi_paylog(_xdb, today)})
+
+
+_PL_LINE = re.compile(r'^(\d{1,2}:\d{2}) (\d{1,2})/(\d{1,2}) · (💰|↩️ Hoàn tác) ?([\d.]+)đ+ · ([A-Z ]+?)(?: · (.*))?$')
+
+
+def moi_pl_amount(s):
+    """'1.020.000' → 1020000; also the old broken '1.020.000.0' (written Dec 14–17 when p16's _vnd shadowed p03's)."""
+    s = s[:-2] if s.endswith('.0') and not s.endswith('.000') else s
+    return int(s.replace('.', '') or 0)
+
+
+def moi_paylog(_xdb, today, days=7):
+    """🧾 Lịch sử đã thu per apartment (owner Dec 17: "mỗi lần bấm thu xong cần hiển thị lịch sử … tổng thu những khách
+    đã tích là bao nhiêu, để check lại thực tế"). Read from payment_marks.log lines (written by /api/pay/collect and
+    collect_many): one "✓ Thu cả" tap = one entry (same minute + collector + apartment), a single "Đã thu" = its own entry.
+    {apt_id: [{at, who, method, all, undo, total, items: [{id, name, room_no, amount}]}]} newest first, last `days` days."""
+    try:
+        rows = _xdb.session.execute(text("""
+            SELECT p.booking_id, p.log, b.actual_apartment, b.room_no, COALESCE(g.full_name, b.guest_name)
+            FROM payment_marks p JOIN bookings b ON b.booking_id = p.booking_id LEFT JOIN guests g ON g.guest_id = b.guest_id
+            WHERE p.log IS NOT NULL AND p.updated_at > NOW() - make_interval(days => :d)"""), {'d': days + 1}).fetchall()
+    except Exception:
+        _xdb.session.rollback()
+        return {}
+    from core import journey as J
+    from datetime import date
+    ev = {}
+    for bid, log, apt, room_no, name in rows:
+        a = J.apt_id_of(apt)
+        for ln in (log or '').split('\n'):
+            m = _PL_LINE.match(ln.strip())
+            if not m:
+                continue
+            hm, dd, mm, kind, amt, who, rest = m.groups()
+            try:
+                day = date(today.year, int(mm), int(dd))
+                if day > today:
+                    day = date(today.year - 1, int(mm), int(dd))
+            except ValueError:
+                continue
+            if (today - day).days > days:
+                continue
+            rest = rest or ''
+            allx, undo = 'thu cả' in rest, kind != '💰'
+            method = 'Chuyển khoản' if 'Chuyển khoản' in rest else 'Tiền mặt' if 'Tiền mặt' in rest else ''
+            key = (a, day, hm, who, 'all') if allx else (a, day, hm, who, bid, undo)
+            e = ev.setdefault(key, {'apt': a, 'sort': f"{day.isoformat()} {int(hm.split(':')[0]):02d}:{hm.split(':')[1]}",
+                                    'at': f"{hm} {int(dd)}/{int(mm)}", 'today': day == today, 'who': who.strip(),
+                                    'method': method, 'all': allx, 'undo': undo, 'total': 0, 'items': []})
+            v = moi_pl_amount(amt)
+            e['total'] += v
+            e['items'].append({'id': bid, 'name': J.clean_name((name or bid).strip()), 'room_no': room_no, 'amount': v})
+    out = {}
+    for e in sorted(ev.values(), key=lambda x: x['sort'], reverse=True):
+        lst = out.setdefault(str(e.pop('apt') or ''), [])
+        if len(lst) < 12:
+            e['items'].sort(key=lambda i: (i['room_no'] or 99, i['name']))
+            lst.append(e)
+    return out
 
 
 def _moi_clean_now(_xdb, today):
