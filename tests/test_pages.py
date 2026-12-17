@@ -85,3 +85,21 @@ def test_moi_quick_cancel_and_cancelled_list(client):
     for s in ('M.quickCancel', 'M.undoCancel', 'M.cxList', 'M.cxRestore'):
         assert s in html, s
     assert 'cancelled' in client.get('/api/moi/data').get_json()
+
+
+def test_ddl_guard_never_locks_existing_columns(app_module, db):
+    """Owner Dec 17 ("bấm xếp khoảng 5 giây … chậm lắc ở đâu, fix triệt để"): every 'ensure' ALTER TABLE … ADD COLUMN IF NOT
+    EXISTS took the table's ACCESS EXCLUSIVE lock even when the column was there → in a new process (deploy, restart, a test
+    run) it queued behind any open transaction and stalled all 4 workers 5–7 s. p01 ddl_rewrite swaps such a statement for
+    'SELECT 1' when the column / index exists (only catalog SELECTs run here — nothing is altered)."""
+    A = app_module
+    raw = db.engine.raw_connection()
+    try:
+        cur = raw.cursor()
+        assert A.ddl_rewrite(cur, 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS room_no INTEGER DEFAULT NULL') == 'SELECT 1'
+        assert A.ddl_rewrite(cur, 'CREATE INDEX IF NOT EXISTS chi_receipts_at ON chi_receipts (at)') == 'SELECT 1'
+        miss = A.ddl_rewrite(cur, 'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS zz_no_such_col INTEGER')
+        assert miss.startswith("SET LOCAL lock_timeout = '3s'; ALTER TABLE")         # rewritten only, never sent here
+        assert A.ddl_rewrite(cur, 'SELECT 2') == 'SELECT 2'
+    finally:
+        raw.rollback(); raw.close()

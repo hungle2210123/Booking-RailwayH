@@ -108,6 +108,9 @@ https://web-production-8f671.up.railway.app — **push straight to main** ("git 
   probes the railway.internal URL at start, falls back to the public proxy — the proxy cost ~0.3 s per statement on some
   workers). Every response has `Server-Timing` (app / db / N queries / pool); `/health?slow=1` = that worker's last 40
   requests ≥ 1.5 s + `net` (private/public). Slow again → check these first.
+  Dec 17: 'ensure' ALTER TABLE … ADD COLUMN IF NOT EXISTS took ACCESS EXCLUSIVE locks in every new process (deploy, test run)
+  → all workers stalled 5–7 s; p01 `ddl_rewrite` turns them into SELECT 1 when the column / index exists. Running
+  pytest (real DB) while the owner works was the trigger — prefer short targeted test runs.
 - Apartments: 1 = 118 Hang Bac Hostel · 2 = 18 Hang Be · 506 = 25 Hoi Vu · 877 = 19 Tho Nhuom · **878 = Hàng Muối** (10/2 Hàng Muối,
   Booking 17866134 The Bridgeview Loft, 4 rooms, Dec 15 2026). Placement = `bookings.actual_apartment`
   (apartment id as text) — the only reliable apartment link; listing names / `room_id` are NOT (room_id 1 is a placeholder).
