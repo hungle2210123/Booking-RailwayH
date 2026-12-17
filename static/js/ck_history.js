@@ -6,9 +6,12 @@
   const S = { rows: null, nop: false, pot: '', open: null, el: null, url: '', err: false };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const money = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + 'đ';
-  const POT = { tn: ['Thọ Nhuộm', '#2563EB'], chung: ['3 căn chung', '#8B5CF6'] };
+  // Dec 17: one pot per apartment (+ the old shared pot) — same colours as p23 ST_COLORS
+  const POT = { tn: ['Thọ Nhuộm', '#2563EB'], hm: ['Hàng Muối', '#0D9488'], hb: ['Hàng Bạc', '#D97706'], hbe: ['Hàng Bè', '#DB2777'],
+    hv: ['Hội Vũ', '#7C3AED'], chung: ['3 căn chung (cũ)', '#94A3B8'] };
+  const pn = (k) => (POT[k] || [k, '#64748B']);
   const sum = (L) => L.reduce((t, r) => t + r.amount, 0);
-  const dot = (p) => `<i style="display:inline-block;flex:none;width:9px;height:9px;border-radius:3px;background:${POT[p][1]}"></i>`;
+  const dot = (p) => `<i style="display:inline-block;flex:none;width:9px;height:9px;border-radius:3px;background:${pn(p)[1]}"></i>`;
   const WIDE = matchMedia('(min-width:1000px)');      // computer: months on the left, the open month's guests on the right
   WIDE.addEventListener('change', () => draw());
   const wd = (d) => ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][new Date(d + 'T00:00:00Z').getUTCDay()];
@@ -34,10 +37,10 @@
     const chip = (k, lbl) => `<button onclick="CkHist.pot('${k}')" style="display:flex;align-items:center;justify-content:center;gap:6px;flex:1;min-height:44px;padding:0 6px;border-radius:12px;font:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer;border:1px solid ${S.pot === k ? '#0E1525' : '#DDE1E7'};background:${S.pot === k ? '#0E1525' : '#fff'};color:${S.pot === k ? '#fff' : '#0E1525'}">${k ? dot(k) : ''}${lbl}</button>`;
     const U = S.nop ? 'lần' : 'khách', W = WIDE.matches, O = L.filter((r) => S.open && r.day.startsWith(S.open));
     el.innerHTML = `<div style="margin-top:12px;color:#0E1525;${W ? 'display:grid;grid-template-columns:400px minmax(0,1fr);gap:16px;align-items:start' : ''}"><div>
-      <div style="background:#0E1525;color:#fff;border-radius:18px;padding:16px"><div style="font-size:12.5px;font-weight:600;color:#A7B0C0">${S.nop ? 'Tiền đã nộp' : 'Khách chuyển khoản'}${S.pot ? ' · ' + POT[S.pot][0] : ''} · ${S.nop ? 'không tính chuyển khoản' : 'Thảo Lê nhận'}</div>
+      <div style="background:#0E1525;color:#fff;border-radius:18px;padding:16px"><div style="font-size:12.5px;font-weight:600;color:#A7B0C0">${S.nop ? 'Tiền đã nộp' : 'Khách chuyển khoản'}${S.pot ? ' · ' + pn(S.pot)[0] : ''} · ${S.nop ? 'không tính chuyển khoản' : 'Thảo Lê nhận'}</div>
         <div style="font-size:28px;font-weight:800;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums">${money(sum(L))}</div>
         <div style="font-size:12.5px;color:#A7B0C0;margin-top:2px">${L.length} ${U}${first ? ` · từ tháng ${+first.slice(5)}/${first.slice(0, 4)}` : ''} · theo ngày ${S.nop ? 'nộp' : 'nhận phòng'}</div></div>
-      <div style="display:flex;gap:6px;margin:10px 0">${chip('', 'Tất cả')}${chip('tn', POT.tn[0])}${chip('chung', POT.chung[0])}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">${chip('', 'Tất cả')}${Object.keys(POT).filter((k) => S.rows.some((r) => r.pot === k)).map((k) => chip(k, POT[k][0])).join('')}</div>
       <div style="background:#fff;border:1px solid #E7E9EE;border-radius:16px;overflow:hidden">${months.map((m, i) => {
         const M = L.filter((r) => r.day.startsWith(m)), on = S.open === m;
         return `<button onclick="CkHist.open('${m}')" aria-expanded="${on}" style="display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:10px 12px;border:0;${i ? 'border-top:1px solid #E7E9EE;' : ''}background:${on ? '#F1F4F8' : '#fff'};text-align:left;font:inherit;color:inherit;cursor:pointer">

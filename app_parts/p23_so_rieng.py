@@ -100,10 +100,12 @@ def chi_page_cfg():
                 'places': [{'k': p['key'], 'name': p['name'], 'apt': p['apt'], 'color': p['color']} for p in pl],
                 'pots': [p['key'] for p in pl], 'def': pl[0]['key'], 'all': c['title']}
     return {'tenant': '', 'title': 'Nộp & Chi', 'base': '',
-            'places': [{'k': 'tn', 'name': 'Thọ Nhuộm', 'apt': 'Thọ Nhuộm', 'color': '#2563EB'},
-                       {'k': 'hm', 'name': 'Hàng Muối', 'apt': 'Hàng Muối', 'color': '#0D9488'},
-                       {'k': 'chung', 'name': '3 căn chung', 'apt': '3 căn chung', 'color': '#8B5CF6'}],
-            'pots': [k for k, _, _ in DEPOSIT_POTS], 'def': 'hm', 'all': 'Cả 3 sổ'}
+            # Dec 17: one book per apartment; '3 căn chung (cũ)' = the old shared book (before DEP_SPLIT_DAY)
+            'places': [{'k': k, 'name': n, 'apt': ST_APT[k], 'color': ST_COLORS.get(k, '#64748B')} for k, n, _ in ST_UNITS],
+            'pots': [k for k, _, _ in DEPOSIT_POTS], 'def': 'hm', 'all': 'Tất cả sổ'}
+
+
+ST_COLORS = {'tn': '#2563EB', 'hm': '#0D9488', 'hb': '#D97706', 'hbe': '#DB2777', 'hv': '#7C3AED', 'chung': '#94A3B8'}
 
 
 def sr_bot_tokens_elsewhere(_xdb):

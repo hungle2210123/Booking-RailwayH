@@ -524,7 +524,7 @@ def test_chi_receipt_bot(client, db, app_module, monkeypatch):
         rows = [r for r in client.get('/api/chi/list').get_json()['items'] if r['to'].startswith('ZZ TEST')]
         assert len(rows) == 2 and not any(r['img'] for r in rows) and '🎤 mua 2 bình ga' in rows[0]['note']
         # owner, Nov 23: each item has an apartment + who paid — guessed, then changed with one tap
-        assert {r['apt'] for r in rows} == {'Hội Vũ', 'Thọ Nhuộm'} and '📒 Sổ 3 căn chung (Hội Vũ)' in said[-1]   # Dec 6: the book
+        assert {r['apt'] for r in rows} == {'Hội Vũ', 'Thọ Nhuộm'} and '📒 Sổ Hội Vũ' in said[-1]   # Dec 17: each căn its own book
         assert '📒 Sổ Thọ Nhuộm' in said[-1] and 'Nhân công' not in said[-1]            # "Thọ" is not a worker (thợ)
         rid = rows[0]['id']
         assert client.post('/api/chi/set', json={'id': rid, 'apt': 'Chung'}).get_json()['success']

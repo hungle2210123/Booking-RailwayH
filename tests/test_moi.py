@@ -1082,16 +1082,16 @@ def test_cash_deposit_book(app, db, client):
     ids = []
     try:
         j0 = client.get('/api/moi/deposits').get_json()
-        assert j0['success'] and [p['key'] for p in j0['pots']] == ['tn', 'chung']
+        assert j0['success'] and [p['key'] for p in j0['pots']] == ['tn', 'hm', 'hb', 'hbe', 'hv', 'chung']   # Dec 17: one per căn
         base = {p['key']: p['total'] for p in j0['pots']}
-        for pot, amt in (('tn', 10_000_000), ('chung', 5_000_000), ('chung', 1_500_000)):
+        for pot, amt in (('tn', 10_000_000), ('hv', 5_000_000), ('hv', 1_500_000)):
             r = client.post('/api/moi/deposits', json={'pot': pot, 'amount': amt, 'note': 'ZZ TEST'}).get_json()
             assert r['success']; ids.append(r['id'])
         assert not client.post('/api/moi/deposits', json={'pot': 'xx', 'amount': 5}).get_json()['success']
         assert not client.post('/api/moi/deposits', json={'pot': 'tn', 'amount': 0}).get_json()['success']
         j = client.get('/api/moi/deposits').get_json()
         tot = {p['key']: p['total'] for p in j['pots']}
-        assert tot['tn'] - base['tn'] == 10_000_000 and tot['chung'] - base['chung'] == 6_500_000
+        assert tot['tn'] - base['tn'] == 10_000_000 and tot['hv'] - base['hv'] == 6_500_000
         assert any(r['id'] == ids[0] and r['at'] for r in j['rows']) and len(j['months']) == 6
         assert j['months'][0]['month'] == j['month']
         gone = ids.pop()
@@ -1103,16 +1103,16 @@ def test_cash_deposit_book(app, db, client):
             appmod.chi_pin_check = lambda _db, pin: None if pin == '1234' else 'Sai mã PIN'
             r = client.post('/api/moi/deposits', json={'edit': ids[0], 'pin': '9999', 'amount': 1})
             assert r.status_code == 403 and not r.get_json()['success']
-            assert client.post('/api/moi/deposits', json={'edit': ids[0], 'pin': '1234', 'amount': '7.000.000', 'pot': 'chung', 'note': 'ZZ TEST sửa'}).get_json()['success']
+            assert client.post('/api/moi/deposits', json={'edit': ids[0], 'pin': '1234', 'amount': '7.000.000', 'pot': 'hb', 'note': 'ZZ TEST sửa'}).get_json()['success']
         finally:
             appmod.chi_pin_check = real
         row = next(r for r in client.get('/api/moi/deposits').get_json()['rows'] if r['id'] == ids[0])
-        assert row['amount'] == 7_000_000 and row['pot'] == 'chung' and row['note'] == 'ZZ TEST sửa'
+        assert row['amount'] == 7_000_000 and row['pot'] == 'hb' and row['note'] == 'ZZ TEST sửa'
         # 📝 history kept: the edit (old → new) and the delete
         log = client.get('/api/moi/deposits').get_json()['log']
         e = [l for l in log if l['deposit_id'] == ids[0]]
         assert len(e) == 1 and e[0]['action'] == 'sua' and e[0]['old_amount'] == 10_000_000 and e[0]['new_amount'] == 7_000_000
-        assert e[0]['old_pot'] == 'Thọ Nhuộm' and e[0]['new_pot'] == '3 căn chung' and e[0]['new_note'] == 'ZZ TEST sửa'
+        assert e[0]['old_pot'] == 'Thọ Nhuộm' and e[0]['new_pot'] == 'Hàng Bạc' and e[0]['new_note'] == 'ZZ TEST sửa'
         assert any(l['deposit_id'] == gone and l['action'] == 'xoa' and l['old_amount'] == 1_500_000 for l in log)
     finally:
         with app.app_context():

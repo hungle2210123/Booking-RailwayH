@@ -1,5 +1,17 @@
 # 📒 Sổ thu chi · 3 nơi (+ chia tiền) — p22 (owner Dec 6 2026), part of 📒 Sổ nộp tiền
 
+- **Dec 17 (owner: "Làm lại phần nộp tiền … mỗi căn là một phần nộp tiền riêng để giám sát cực kỳ chặt chẽ, chứ không phải là
+  làm 3 căn chung nữa"; asked: old money → "Giữ sổ cũ riêng", split → "Giữ như cũ")**: ONE POT + ONE BOOK PER APARTMENT from
+  `DEP_SPLIT_DAY` = 2026-12-17 (p15): tn Thọ Nhuộm · hm Hàng Muối · hb Hàng Bạc · hbe Hàng Bè · hv Hội Vũ, then
+  `chung` = "3 căn chung (cũ)" = everything before that day, closed (`DEP_OLD_POTS`: POST deposit / /api/sotien add with a day
+  ≥ split → 400 "đã khóa"; /moi card shows it only when it has money, no ＋). `dep_pot_of(apt, day)` = the pot of a guest's
+  transfer (877 tn, 878 hm always; before the split 1/2/506/none → chung; after → hb/hbe/hv, no apartment → chung "Chưa xếp
+  căn"). The Thọ Nhuộm-transfer offset (− chung) only before the split. `st_unit_of_apt(apt, day)` is date-aware the same way;
+  "3 căn chung" said / chosen after the split = chưa rõ sổ (removed from CHI_APTS / bot words; bot asks for the apartment).
+  `ST_PCT_DEFAULT` hb/hbe/hv = 100 (owner's alone, as the shared book was). Page config `chi_page_cfg` builds the 6 places
+  from ST_UNITS + `ST_COLORS` (p23); place bar 4 per row on the phone, 8 on a computer. Phone tables: per-pot columns
+  replaced by one wrapping line per month (`potLine`, moi.html). Test `test_each_apartment_its_own_book`.
+
 - **Dec 7 evening, owner: "phần Sổ thu chi này không cần thiết, xóa đi vì đã gộp chung với Sổ nộp tiền" + "thống kê tôi đã
   chia ra tiền nhà riêng, đầu tư phát sinh riêng … đã bị mất"** →
   - `/so-tien` page + `templates/so_tien.html` REMOVED; the route redirects (`?u=tn` → `/chi-tieu?pl=tn#lai`). /may-tinh nav

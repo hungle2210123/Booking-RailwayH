@@ -9,8 +9,13 @@ def test_spread_and_places(app_module):
     A = app_module
     assert A.st_spread(10, '2099-11', 3) == {'2099-11': 3, '2099-12': 3, '2100-01': 4}
     assert A.st_spread(44_000_000, '2099-12', 1) == {'2099-12': 44_000_000}
-    assert [A.st_unit_of_apt(a) for a in ('Thọ Nhuộm', 'Hàng Bè', '3 căn chung', 'Hàng Muối', 'Chung', '')] == \
+    old = '2026-12-16'                                                             # before the split (Dec 17)
+    assert [A.st_unit_of_apt(a, old) for a in ('Thọ Nhuộm', 'Hàng Bè', '3 căn chung', 'Hàng Muối', 'Chung', '')] == \
         ['tn', 'chung', 'chung', 'hm', None, None]                                  # no căn = "chưa rõ sổ"
+    # owner Dec 17: "mỗi căn là một phần nộp tiền riêng … không làm 3 căn chung nữa" → each apartment its own book
+    new = '2026-12-17'
+    assert [A.st_unit_of_apt(a, new) for a in ('Hàng Bạc', 'Hàng Bè', 'Hội Vũ', '3 căn chung', 'Thọ Nhuộm', 'Hàng Muối')] == \
+        ['hb', 'hbe', 'hv', None, 'tn', 'hm']
     # rent months said to the Zalo bot
     w = A.st_rent_words
     assert w('Tiền nhà Hàng Muối 3 tháng', '2026-12-06') == ('2026-12', 3)
@@ -69,7 +74,7 @@ def test_month_profit_payback_then_split(app_module):
     # every deposit of a pot is listed in that place's book (read-only copy; the sums come from the pots)
     nop = [it for it in tn['items'] if it['src'] == 'nop']
     assert sorted((it['cat'], it['amount']) for it in nop) == [('Khách chuyển khoản', 2_000_000), ('Tiền mặt đã nộp', 10_000_000)]
-    assert [u for u, _, _ in A.ST_UNITS] == ['tn', 'hm', 'chung']                   # owner's order 1 · 2 · 3
+    assert [u for u, _, _ in A.ST_UNITS] == ['tn', 'hm', 'hb', 'hbe', 'hv', 'chung']   # owner's order (Dec 17: one per apartment)
     # a Thu chi rent row whose months are not set yet: all in the month paid + listed so the page asks "Mấy tháng?"
     hm2 = A.st_compute([], receipts, [], {}, {}, '2099-02-15')['hm']
     assert hm2['rent']['unset'] == [{'id': 902, 'amount': 12_000_000, 'day': '2099-01-01'}]
@@ -136,7 +141,7 @@ def test_add_delete_cover_pct(client, db, app_module):
         assert it['amount'] == 44_000_000 and it['alloc'][day[:7]] == 22_000_000 and len(it['alloc']) == 2
         assert d['data']['tn']['rent']['this_month'] and d['data']['tn']['rent']['next_month']
         b = client.get('/api/sotien?brief=1').get_json()                            # the /moi card rows
-        assert [u['key'] for u in b['units']] == ['tn', 'hm', 'chung'] and b['data']['tn']['rent']['this_month']
+        assert [u['key'] for u in b['units']] == ['tn', 'hm', 'hb', 'hbe', 'hv', 'chung'] and b['data']['tn']['rent']['this_month']
         assert {'vao', 'ra', 'lai', 'has_rent'} <= set(b['data']['tn']) and 'items' not in b['data']['tn']
         assert client.post('/api/chi/delete', json={'id': rc}).get_json()['success']
         assert not any(x['id'] == rc for x in client.get('/api/sotien').get_json()['data']['tn']['items'] if x.get('src') == 'thuchi')
@@ -163,9 +168,10 @@ def test_zalo_words_pick_the_book(db, app_module):
     A = app_module
     assert A.chi_apt('Tiền nhà Hàng Muối 3 tháng') == 'Hàng Muối'
     assert A.chi_apt('tiền mua đồ thợ nhuộm') == 'Thọ Nhuộm'                    # voice-typed "thợ"
-    assert A.chi_apt('điện nước ba căn chung') == '3 căn chung' and A.chi_apt('Hàng Bạc, Hội Vũ') == '3 căn chung'
+    assert A.chi_apt('điện nước ba căn chung') == '' and A.chi_apt('Hàng Bạc, Hội Vũ') == ''   # Dec 17: no shared book → ask
+    assert A.chi_apt('điện nước Hội Vũ') == 'Hội Vũ'
     assert A.chi_apt('mua 4 đèn mây') == ''
-    assert [A.chi_book_of_apt(a) for a in ('Hàng Bè', 'Thọ Nhuộm', 'Chung', '')] == ['3 căn chung', 'Thọ Nhuộm', '', '']
+    assert [A.chi_book_of_apt(a) for a in ('Hàng Bè', 'Thọ Nhuộm', 'Chung', '', '3 căn chung')] == ['Hàng Bè', 'Thọ Nhuộm', '', '', '']
     g = A.chi_guess_cat
     assert g(db, 'chi', '', 'tiền mua đồ thợ nhuộm') == 'Đồ dùng'               # was Nhân công ("thợ" = a worker)
     assert g(db, 'chi', '', 'Tiền nhà Hàng Muối 3 tháng') == 'Thuê nhà'
@@ -183,7 +189,7 @@ def test_nop_chi_has_the_3_books(client, db):
     assert 'id="places"' in html and "Chi.tab('lai')" in html and 'id="pLai"' in html
     assert 'PS.has(r.place)' in html and 'plKeys()' in html          # ☑ several books ticked at once (owner Dec 7)
     items = client.get('/api/chi/list?month=all').get_json()['items']
-    assert items and all(r['place'] in ('tn', 'hm', 'chung', '') for r in items)
+    assert items and all(r['place'] in ('tn', 'hm', 'hb', 'hbe', 'hv', 'chung', '') for r in items)
     old = [r for r in items if not r['apt'] and r['day'] < '2026-12-07' and r['book'] != 'rieng']
     assert all(r['place'] == 'hm' for r in old)                                      # the old book = Hàng Muối
     node = shutil.which('node')
@@ -238,3 +244,35 @@ def test_overview_and_books_agree(client):
         assert rows and all(r['pot'] == 'tn' for r in rows), v
     tm = dep.get('transfer_months') or {}
     assert all(x['n'] == x['n_tn'] + x['n_chung'] for x in tm.values())
+
+
+def test_each_apartment_its_own_book(client, app_module):
+    """Owner Dec 17: "Làm lại phần nộp tiền … mỗi căn là một phần nộp tiền riêng để giám sát cực kỳ chặt chẽ, không làm 3 căn
+    chung nữa" + "Giữ sổ cũ riêng": Hàng Bạc / Hàng Bè / Hội Vũ / Thọ Nhuộm / Hàng Muối each have a pot and a book; the old
+    '3 căn chung' keeps everything before Dec 17 and takes no new money."""
+    A = app_module
+    pot = A.dep_pot_of
+    assert [pot(a, '2026-12-16') for a in ('1', '2', '506', '877', '878', '')] == ['chung', 'chung', 'chung', 'tn', 'hm', 'chung']
+    assert [pot(a, '2026-12-17') for a in ('1', '2', '506', '877', '878')] == ['hb', 'hbe', 'hv', 'tn', 'hm']
+    d = client.get('/api/moi/deposits').get_json()
+    assert [p['key'] for p in d['pots']] == ['tn', 'hm', 'hb', 'hbe', 'hv', 'chung']
+    # the old shared pot is closed for new money (the phone's ＋ is gone; the server refuses too)
+    r = client.post('/api/moi/deposits', json={'pot': 'chung', 'amount': 1000})
+    assert r.status_code == 400 and 'đã khóa' in r.get_json()['error']
+    # a transfer after the split is in its own apartment's pot, never taken off another pot
+    late = [r for r in d['all_rows'] if r.get('ck') and r['day'] >= '2026-12-17']
+    assert all(r['pot'] != 'chung' or 'Chưa xếp căn' in r['note'] for r in late)
+    assert not any(r.get('off') and r['day'] >= '2026-12-17' for r in d['all_rows'])
+    # the money books follow: 6 places, Hàng Bạc / Hàng Bè / Hội Vũ = 100 % the owner's (like the old shared book)
+    s = client.get('/api/sotien').get_json()
+    assert [u['key'] for u in s['units']] == ['tn', 'hm', 'hb', 'hbe', 'hv', 'chung']
+    assert {k: s['data'][k]['pct_me'] for k in ('tn', 'hm', 'hb', 'hbe', 'hv', 'chung')} == \
+        {'tn': 60, 'hm': 60, 'hb': 100, 'hbe': 100, 'hv': 100, 'chung': 100}
+    r = client.post('/api/sotien', json={'action': 'add', 'unit': 'chung', 'typ': 'chi', 'amount': 1000, 'day': '2026-12-20'})
+    assert r.status_code == 400 and 'đã khóa' in r.get_json()['error']
+    # Nộp & Chi draws the 6 books from the page config
+    with client.application.test_request_context('/chi-tieu'):
+        cfg = app_module.chi_page_cfg()
+    assert [(p['k'], p['name']) for p in cfg['places']] == [('tn', 'Thọ Nhuộm'), ('hm', 'Hàng Muối'), ('hb', 'Hàng Bạc'),
+        ('hbe', 'Hàng Bè'), ('hv', 'Hội Vũ'), ('chung', '3 căn chung (cũ)')] and cfg['all'] == 'Tất cả sổ'
+    assert len({p['color'] for p in cfg['places']}) == 6                          # every book its own colour

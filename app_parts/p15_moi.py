@@ -1222,7 +1222,25 @@ def moi_pay_msg(booking_id):
 # ═════ 📒 Sổ nộp tiền (owner, Nov 21): the cash the owner gathers and puts away each day, per pot —
 # "Thọ Nhuộm" (its own account) or "3 căn chung" (118 Hàng Bạc · 18 Hàng Bè · 25 Hội Vũ share one). Each tap = one row
 # with date-time, amount and a note; the month view sums each pot so the owner can look back at month end.
-DEPOSIT_POTS = [('tn', 'Thọ Nhuộm', '19 Thọ Nhuộm'), ('chung', '3 căn chung', '118 Hàng Bạc · 18 Hàng Bè · 25 Hội Vũ')]
+# owner Dec 17 ("mỗi căn là một phần nộp tiền riêng để giám sát cực kỳ chặt chẽ, không làm 3 căn chung nữa"): one pot per
+# apartment from DEP_SPLIT_DAY; the old shared pot 'chung' keeps everything before it ("Giữ sổ cũ riêng") and takes no new rows.
+DEPOSIT_POTS = [('tn', 'Thọ Nhuộm', '19 Thọ Nhuộm'), ('hm', 'Hàng Muối', '10 Hàng Muối'), ('hb', 'Hàng Bạc', '118 Hàng Bạc'),
+                ('hbe', 'Hàng Bè', '18 Hàng Bè'), ('hv', 'Hội Vũ', '25 Hội Vũ'),
+                ('chung', '3 căn chung (cũ)', 'Sổ cũ đến 16/12 · Hàng Bạc + Hàng Bè + Hội Vũ')]
+DEP_SPLIT_DAY = '2026-12-17'
+DEP_OLD_POTS = {'chung'}
+DEP_APT_POT = {'877': 'tn', '878': 'hm', '1': 'hb', '2': 'hbe', '506': 'hv'}
+
+
+def dep_pot_of(apt, day):
+    """The pot of a guest's money: its apartment's own pot; before DEP_SPLIT_DAY Hàng Bạc / Hàng Bè / Hội Vũ (or no
+    apartment) = the old shared pot. After it a guest with no apartment yet also lands there (listed "Chưa xếp căn")."""
+    apt, day = str(apt or ''), str(day or '')[:10]
+    if apt in ('877', '878'):
+        return DEP_APT_POT[apt]
+    if day < DEP_SPLIT_DAY:
+        return 'chung'
+    return DEP_APT_POT.get(apt, 'chung')
 _DEP_READY = False
 
 
@@ -1289,6 +1307,8 @@ def moi_deposits():
             amount = 0
         if d.get('pot') not in pots or amount <= 0 or amount > 10_000_000_000:
             return jsonify({'success': False, 'error': 'Chọn căn và gõ số tiền'}), 400
+        if d.get('pot') in DEP_OLD_POTS and not sr_cfg():
+            return jsonify({'success': False, 'error': 'Sổ 3 căn chung cũ đã khóa — chọn đúng căn (Hàng Bạc / Hàng Bè / Hội Vũ …)'}), 400
         at = now
         if d.get('day'):
             try:
@@ -1338,14 +1358,15 @@ def moi_deposits():
             allm.append(mon(m.strftime('%Y-%m')))
             m = (m + timedelta(days=32)).replace(day=1)
     # 💳 guests paid by TRANSFER per month (check-in date), every month since the app started — the table under the book
-    cka = [] if sr_cfg() else _xdb.session.execute(text("""SELECT to_char(checkin_date, 'YYYY-MM'), COALESCE(actual_apartment, '') = '877',
-                                           SUM(collected_amount), COUNT(*) FROM bookings WHERE collector = 'THAO LE' AND collected_amount > 0
-                                           AND COALESCE(booking_status, '') NOT IN ('cancelled', 'deleted') GROUP BY 1, 2""")).fetchall()
+    cka = [] if sr_cfg() else _xdb.session.execute(text("""SELECT to_char(checkin_date, 'YYYY-MM'), COALESCE(actual_apartment, ''),
+                                           MIN(checkin_date), SUM(collected_amount), COUNT(*) FROM bookings WHERE collector = 'THAO LE'
+                                           AND collected_amount > 0 AND COALESCE(booking_status, '') NOT IN ('cancelled', 'deleted')
+                                           GROUP BY 1, 2, checkin_date < :sp"""), {'sp': DEP_SPLIT_DAY}).fetchall()
     ck_months = {}
-    for mm, is_tn, amt, n in cka:
-        x = ck_months.setdefault(mm, {'tn': 0, 'chung': 0, 'n': 0, 'n_tn': 0, 'n_chung': 0})
-        k = 'tn' if is_tn else 'chung'
-        x[k] += int(amt or 0); x['n'] += int(n); x['n_' + k] += int(n)
+    for mm, apt, d0, amt, n in cka:      # {month: {pot: amount, n_<pot>: count, n}} — one key per pot (Dec 17)
+        x = ck_months.setdefault(mm, {**{p: 0 for p in pots}, **{'n_' + p: 0 for p in pots}, 'n': 0})
+        k = dep_pot_of(apt, d0)
+        x[k] = x.get(k, 0) + int(amt or 0); x['n'] += int(n); x['n_' + k] = x.get('n_' + k, 0) + int(n)
     return jsonify({'success': True, 'month': start.strftime('%Y-%m'), 'today': now.strftime('%Y-%m-%d'), 'all': allm[::-1],
                     'all_rows': book[:3000],
                     'pots': [{'key': k, 'name': n, 'sub': s, 'total': sum(r['amount'] for r in rows if r['pot'] == k),
@@ -1376,7 +1397,9 @@ def _dep_book(_xdb):
                     'note': f"💳 {r['guest']} · {r['place']}",
                     'at': f"CK    {r['day'][8:]}/{r['day'][5:7]}",      # same width as 'HH:MM ' — the pages cut it at 5 / 6
                     '_s': r['day']})
-        if r['pot'] == 'tn':    # Thảo Lê only holds the money of the 3 căn chung → a Thọ Nhuộm guest's transfer is taken off that pot
+        # Thảo Lê only held the money of the 3 căn chung → a Thọ Nhuộm guest's transfer was taken off that pot — only in the
+        # old shared book (before DEP_SPLIT_DAY); from then every apartment has its own pot and a transfer is just its own
+        if r['pot'] == 'tn' and r['day'] < DEP_SPLIT_DAY:
             out.append({**out[-1], 'pot': 'chung', 'amount': -r['amount'], 'off': True,
                         'note': f"➖ Trừ: {r['guest']} (khách Thọ Nhuộm chuyển vào Thảo Lê)"})
     out.sort(key=lambda r: r['_s'], reverse=True)
@@ -1391,7 +1414,7 @@ def _dep_ck_rows(_xdb, since='2000-01-01'):
     if sr_cfg():
         return []
     apt = {'1': '118 Hàng Bạc', '2': '18 Hàng Bè', '506': '25 Hội Vũ', '877': '19 Thọ Nhuộm', '878': '10 Hàng Muối'}
-    return [{'guest': r[0] or 'Khách', 'day': r[1].strftime('%Y-%m-%d'), 'pot': 'tn' if r[2] == '877' else 'chung', 'amount': int(r[3]),
+    return [{'guest': r[0] or 'Khách', 'day': r[1].strftime('%Y-%m-%d'), 'pot': dep_pot_of(r[2], r[1]), 'amount': int(r[3]),
              'place': apt.get(r[2], 'Chưa xếp căn') + (f' P{r[4]}' if r[4] else '')}
             for r in _xdb.session.execute(text("""
                 SELECT COALESCE(g.full_name, b.guest_name), b.checkin_date, COALESCE(b.actual_apartment, ''), b.collected_amount, b.room_no

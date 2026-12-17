@@ -298,7 +298,13 @@
   details.more[open] > summary { margin-bottom:8px; }
   /* 📒 the 3 place books (owner Dec 6) */
   .places { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-top:10px; }
-  .places.x5 { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .places, .places.x5 { grid-template-columns:repeat(3,minmax(0,1fr)); }   /* Dec 17: 1 per apartment → rows of 3 on the phone */
+  /* many book columns: the table scrolls sideways on a phone, the row names stay */
+  .ovsc { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .ovsc .ovt td:first-child, .ovsc .ovt th:first-child { position:sticky; left:0; background:#fff; z-index:1; min-width:118px; }
+  .ovsc .ovt th.bk, .ovsc .ovt td:not(:first-child) { white-space:nowrap; }
+  .ovsc .ovt td:first-child { max-width:150px; }
+  @media (min-width:1000px) { .places, .places.x5 { grid-template-columns:repeat(8,minmax(0,1fr)); } }
   .places button { min-height:64px; border-radius:14px; border:1px solid #E2E5EB; background:#fff; padding:7px 6px; text-align:left; color:var(--ink); }
   .places button.on { background:#0E1525; color:#fff; border-color:#0E1525; }
   .places .pn { display:flex; align-items:center; gap:5px; font-size:13px; font-weight:800; line-height:1.15; }
@@ -538,7 +544,7 @@
   // the bank's automatic transfer text ("X chuyen khoan nhanh qua Zalo", "… chuyen tien QR") says nothing about the expense
   const AUTO_NOTE = /chuyen (khoan|tien)( nhanh)?( qua zalo| qr)?\s*$/i;
   let month = '', J = null, D = null, F = { apt: null, payer: null, kind: null, day: null, todo: false, q: '', cat: null };
-  const POTC = { tn: ['#2563EB', '#EFF4FF', 'TN'], chung: ['#8B5CF6', '#F5F0FF', '3C'] };
+  const POTC = { tn: ['#2563EB', '#EFF4FF', 'TN'], chung: ['#94A3B8', '#F1F5F9', '3C'] };   // Dec 17: old shared pot = grey (violet = Hội Vũ)
   for (const p of CFG.places) if (!POTC[p.k]) POTC[p.k] = [p.color, '#EFF4FF', p.name.slice(0, 2).toUpperCase()];
   const potVar = (k) => { const c = POTC[k] || ['#475569', '#F7F8FA', '•']; return `--pc:${c[0]};--pb:${c[1]}`; };
   let NOP = '', NALL = false, NCKV = '', NAF = '';   // NCKV = 'ck' only the transfers / 'nop' only the money handed in (ck_history.js)   // NAF = pot filter of "Tất cả các lần nộp"   // NALL = "Tất cả tháng" view of the deposit book (owner Dec 3)                // Nộp tiền tab: '' = all pots, else that pot alone
@@ -824,14 +830,14 @@
     return { ...d, pots: d.pots.filter((p) => p.key === k), rows: (d.rows || []).filter((r) => r.pot === k),
       all_rows: (d.all_rows || []).filter((r) => r.pot === k), months: (d.months || []).map(one), all: (d.all || []).map(one), transfer_months: tm };
   }
-  // 📒 the place bar: Cả 3 · 1 Thọ Nhuộm · 2 Hàng Muối · 3 căn chung (· chưa rõ sổ, only when there are some)
+  // 📒 the place bar (Dec 17): Tất cả · 1 Thọ Nhuộm · 2 Hàng Muối · 3 Hàng Bạc · 4 Hàng Bè · 5 Hội Vũ · 6 3 căn chung (cũ) (· chưa rõ sổ)
   function drawPlaces() {
     if (!J) return;
     const lai = (k) => pfig(k).lai;                       // the same numbers as the overview (period chosen)
     const sh = (n) => { const a = Math.abs(n || 0); return (n < 0 ? '−' : '') + (a >= 1e6 ? (a / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr' : a >= 1e3 ? Math.round(a / 1e3) + 'k' : a); };
     const cnt = (k) => J.items.filter((r) => r.book !== 'rieng' && (k === 'x' ? !r.place : !k || r.place === k)).length;
     const nX = cnt('x');
-    const on = (k) => (k === 'x' ? PX : !k ? !PX && PS.size === 3 : !PX && PS.has(k));
+    const on = (k) => (k === 'x' ? PX : !k ? !PX && PS.size === PKEYS.length : !PX && PS.has(k));
     const b = (k, num, name, sub) => `<button class="${on(k) ? 'on' : ''}${k === 'x' ? ' warnp' : ''}" onclick="Chi.place('${k}')" aria-pressed="${on(k)}">${num ? `<span class="tick">${on(k) ? '✓' : ''}</span>` : ''}<div class="pn">${num ? `<i style="background:${PLC[k]}">${num}</i>` : ''}${name}</div></button>`;
     const sub = (k) => 'Lãi ' + sh(k ? lai(k) : PKEYS.reduce((t, x) => t + lai(x), 0));
     $('places').className = 'places' + (nX ? ' x5' : '');
@@ -962,7 +968,7 @@
     const sum = {}, cnt = {}; rows.forEach((r) => { sum[r.month] = (sum[r.month] || 0) + r.amount; cnt[r.month] = (cnt[r.month] || 0) + (r.off ? 0 : 1); });
     const chip = (k, lbl, st) => `<button class="chip${NAF === k ? ' on' : ''}" style="${st || ''}" onclick="Chi.nopAF('${k}')">${lbl}</button>`;
     let h = `<div class="card ledger"><div class="h" style="display:flex;justify-content:space-between;gap:8px"><span>Tất cả các lần nộp${NAF ? ' · ' + esc(name[NAF]) : ''}</span><span class="num">${dpn(rows)} lần · ${money(rows.reduce((t, r) => t + r.amount, 0))}</span></div>
-      ${D.pots.length > 1 ? `<div class="chips" style="margin:0 0 10px">${chip('', 'Cả 2 sổ')}${D.pots.map((p) => chip(p.key, `<span class="dot" style="display:inline-block;margin-right:6px;vertical-align:1px"></span>${esc(p.name)}`, potVar(p.key))).join('')}</div>` : ''}`;
+      ${D.pots.length > 1 ? `<div class="chips" style="margin:0 0 10px">${chip('', 'Tất cả')}${D.pots.map((p) => chip(p.key, `<span class="dot" style="display:inline-block;margin-right:6px;vertical-align:1px"></span>${esc(p.name)}`, potVar(p.key))).join('')}</div>` : ''}`;
     if (!rows.length) return h + '<div class="mut" style="padding:14px 0">Chưa có lần nộp nào.</div></div>';
     let m = '';
     for (const r of rows) {
@@ -1019,7 +1025,7 @@
   function drawNop() {
     if (!D || !D.success) { $('pNop').innerHTML = '<div class="card mut">Chưa tải được sổ nộp tiền.</div>'; return; }
     const pots = PL === 'x' ? [] : plKeys().filter((k) => CFG.pots.includes(k));
-    if (!pots.length) { $('pNop').innerHTML = `<div class="card mut" style="line-height:1.5">📒 Sổ nộp tiền chỉ có <b>Thọ Nhuộm</b> và <b>3 căn chung</b> (tiền mặt + khách chuyển khoản). Tiền vào của ${PL === 'x' ? 'các khoản này' : 'Hàng Muối'} nằm ở tab 💸 Thu chi.</div>`; return; }
+    if (!pots.length) { $('pNop').innerHTML = `<div class="card mut" style="line-height:1.5">📒 Các khoản <b>chưa rõ sổ</b> không có tiền nộp. Chọn một căn ở thanh phía trên để xem tiền mặt đã nộp + khách chuyển khoản của căn đó.</div>`; return; }
     const D0 = D;                         // a book chosen → its pot only, in EVERY part of this tab (owner Dec 7)
     if (pots.length === 1) { D = potView(D0, pots[0]); NOP = pots[0]; } else NOP = '';
     try { drawNopIn(); } finally { D = D0; }
@@ -1177,7 +1183,7 @@
     const keys = PL === 'x' ? [] : plKeys(), C = cashOf(keys);
     const fm = innerWidth < 600 ? mshort : money, sg = (v) => (v < 0 ? '−' : '') + fm(Math.abs(v)), sgB = (v) => (v < 0 ? '−' : '') + money(Math.abs(v));
     let h = `<div class="ovh"><b>${PL === 'x' ? '⚠️ Chưa rõ sổ' : esc(plName())} · ${esc(per)}</b>${!RO && PLN[PL] && $('tLai') ? `<button onclick="Chi.tab('lai')">🤝 Lãi & chia ›</button>` : ''}</div>
-      ${PL === 'x' ? '<div class="mut" style="line-height:1.5;margin-top:6px">Các khoản này chưa thuộc sổ nào. Bấm 🏠 Chọn căn ở từng khoản bên dưới (Thọ Nhuộm / Hàng Muối / 3 căn chung).</div>' : ''}
+      ${PL === 'x' ? '<div class="mut" style="line-height:1.5;margin-top:6px">Các khoản này chưa thuộc sổ nào. Bấm 🏠 Chọn căn ở từng khoản bên dưới (Thọ Nhuộm / Hàng Muối / Hàng Bạc / Hàng Bè / Hội Vũ).</div>' : ''}
       <div class="ov3"><div><span>⬇️ Tổng tiền vào</span><b class="num">${money(C.vao)}</b><small class="ovx">Doanh thu ${mshort(C.g.pot.vao)} · Vốn góp ${mshort(C.g.nha.vao + C.g.ps.vao)}</small></div><div><span>⬆️ Tổng tiền ra</span><b class="num">${money(C.ra)}</b></div>
         <div class="lai"><span>= Còn lại (vào − ra)</span><b class="num ${C.con < 0 ? 'neg' : ''}">${sgB(C.con)}</b></div></div>
       ${CFG.tenant && !RO ? `<div class="qact"><button class="btn dark" onclick="Chi.add()">➕ Thêm thu / chi</button><button class="btn" onclick="Chi.nopAdd()">💵 Ghi tiền nộp</button><button class="btn" onclick="Chi.botGo()">🤖 Bot Zalo${J.bot ? ' ✓' : ''}</button></div>` : ''}`;
@@ -1185,13 +1191,14 @@
     // và tiền đầu tư riêng … phía dưới ghi vậy chung quá"): ONE table, a column per book (+ Tổng), money in split into
     // 💵 Doanh thu (tiền phòng khách trả) and 💰 Vốn góp (tiền nhà góp / đầu tư góp, vay), money out into 🏠 / 🔨, then Còn lại.
     // A row = tap to see it on the right / in the list; a book's name = only that book.
-    const cols = keys.length > 1 ? keys.map((k) => ({ k, x: cashOf([k]) })) : [];
+    // Dec 17 (one book per apartment = up to 6 columns): a book with nothing in this period gets no column
+    const cols = keys.length > 1 ? keys.map((k) => ({ k, x: cashOf([k]) })).filter((c) => c.x.vao || c.x.ra) : [];
     const cell = (v, neg) => `<td class="${neg && v < 0 ? 'neg' : ''}">${v ? (neg ? sg(v) : fm(v)) : '–'}</td>`;
     const vrow = (cls, lbl, sub, f, on, click, neg) => `<tr class="${cls}${on ? ' on' : ''}"${click ? ` onclick="${click}"` : ''}><td>${lbl}${sub ? `<small>${sub}</small>` : ''}</td>`
       + cols.map((c) => cell(f(c.x), neg)).join('') + (neg ? `<td class="${f(C) < 0 ? 'neg' : ''}"><b>${sg(f(C))}</b></td>` : `<td><b>${f(C) ? fm(f(C)) : '–'}</b></td>`) + '</tr>';
     const hdr = (t) => `<tr class="sec"><td colspan="${cols.length + 2}">${t}</td></tr>`;
     h += `<div class="ovs">Gồm những gì <span class="mut">· bấm một dòng để xem riêng</span></div>
-      <table class="ovt ovg ovm"><tr><th></th>${cols.map((c) => `<th class="bk" onclick="Chi.only('${c.k}')"><i class="pdot" style="background:${PLC[c.k]}">${PKEYS.indexOf(c.k) + 1}</i>${PLN[c.k]}</th>`).join('')}<th>${cols.length ? 'Tổng' : 'Số tiền'}</th></tr>
+      <div class="ovsc"><table class="ovt ovg ovm"><tr><th></th>${cols.map((c) => `<th class="bk" onclick="Chi.only('${c.k}')"><i class="pdot" style="background:${PLC[c.k]}">${PKEYS.indexOf(c.k) + 1}</i>${PLN[c.k]}</th>`).join('')}<th>${cols.length ? 'Tổng' : 'Số tiền'}</th></tr>
         ${hdr('⬇️ Tiền vào')}
         ${vrow('', '💵 Doanh thu', 'tiền phòng khách trả: tiền mặt nộp + chuyển khoản', (x) => x.g.pot.vao, GSEL === 'pot', "Chi.gsel('pot')")}
         ${vrow('', '🏠 Góp vào tiền nhà', 'gia đình góp, khách thuê trả, cọc', (x) => x.g.nha.vao, BOOK === 'nha', "Chi.book('nha')")}
@@ -1201,7 +1208,7 @@
         ${vrow('', '🏠 Trả tiền nhà', 'tiền thuê, cọc nhà, môi giới', (x) => x.g.nha.ra, BOOK === 'nha', "Chi.book('nha')")}
         ${vrow('', '🔨 Chi đầu tư phát sinh', 'vật tư, thợ, mộc, nội thất…', (x) => x.g.ps.ra, BOOK === 'ps', "Chi.book('ps')")}
         ${vrow('sum', 'Cộng tiền ra', '', (x) => x.ra)}
-        ${vrow('tot', '= Còn lại (vào − ra)', '', (x) => x.con, false, '', true)}</table>
+        ${vrow('tot', '= Còn lại (vào − ra)', '', (x) => x.con, false, '', true)}</table></div>
       ${BOOK && BOOK !== 'rieng' ? `<div class="ovf">Đang xem riêng ${esc(bookLbl(BOOK))} · <button onclick="Chi.book(null)">✕ Xem tất cả</button></div>` : ''}`;
     // every hạng mục, in and out — tap = only those items in the list
     const side = (k) => { const m = new Map(); for (const r of C.R.filter((x) => x.kind === k)) m.set(r.cat || '', (m.get(r.cat || '') || 0) + r.amount);
@@ -1769,7 +1776,7 @@
     place: (k) => {
       if (k === 'x') PX = true;
       else if (!k) { PX = false; PS = new Set(PKEYS); }
-      else if (PX || PS.size === 3) { PX = false; PS = new Set([k]); }
+      else if (PX || PS.size === PKEYS.length) { PX = false; PS = new Set([k]); }
       else if (PS.has(k)) { if (PS.size > 1) PS.delete(k); }
       else PS.add(k);
       plCalc();

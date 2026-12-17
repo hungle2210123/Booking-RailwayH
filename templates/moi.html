@@ -1664,13 +1664,12 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
       ${depBars(d, A)}
       <div class="dp-h"><b>Bảng từng tháng</b><span style="font-size:12px;color:#94A3B8;font-weight:600">chạm dòng = xem tháng</span></div>
       <div class="dp-led">
-        <div class="dp-day"><span style="flex:1">Tháng</span>${d.pots.map((p) => `<span style="width:62px;text-align:right">${esc(p.name)}</span>`).join('')}<span style="width:70px;text-align:right">Tổng</span></div>
+        <div class="dp-day"><span style="flex:1">Tháng · từng căn</span><span style="width:70px;text-align:right">Tổng</span></div>
         ${A.map((m, i) => { const pv = A[i + 1] ? tt(A[i + 1]) : 0, c = dpPct(tt(m), pv);
           return `<button onclick="M.depGo('${m.month}')" style="display:flex;align-items:center;width:100%;padding:10px 12px;border:0;border-top:1px solid #F1F3F6;background:none;text-align:left;color:#0E1525">
-            <span style="flex:1;min-width:0"><b style="font-size:14px">${ml(m.month)}</b>${c !== null ? `<small class="num" style="display:block;font-size:11px;font-weight:700;color:${c < 0 ? '#B91C1C' : '#15803D'}">${c < 0 ? '▼' : '▲'} ${Math.abs(c)}%</small>` : ''}</span>
-            ${d.pots.map((p) => `<span class="num" style="width:62px;text-align:right;font-size:12.5px;font-weight:600;color:#475569">${short(m[p.key])}</span>`).join('')}
+            <span style="flex:1;min-width:0"><b style="font-size:14px">${ml(m.month)}</b>${c !== null ? `<small class="num" style="font-size:11px;font-weight:700;margin-left:6px;color:${c < 0 ? '#B91C1C' : '#15803D'}">${c < 0 ? '▼' : '▲'} ${Math.abs(c)}%</small>` : ''}${potLine(d, m)}</span>
             <b class="num" style="width:70px;text-align:right;font-size:14px">${short(tt(m))}</b></button>`; }).join('')}
-        <div style="display:flex;align-items:center;padding:11px 12px;background:#0E1525;color:#fff"><b style="flex:1;font-size:13px">Tổng cộng</b>${d.pots.map((p) => `<span class="num" style="width:62px;text-align:right;font-size:12.5px;font-weight:700;color:#CBD5E1">${short(pt(p.key))}</span>`).join('')}<b class="num" style="width:70px;text-align:right;font-size:14px">${short(G)}</b></div></div>
+        <div style="display:flex;align-items:center;padding:11px 12px;background:#0E1525;color:#fff"><b style="flex:1;font-size:13px">Tổng cộng</b><b class="num" style="width:70px;text-align:right;font-size:14px">${short(G)}</b></div></div>
       ${depCkAll(d)}
       ${depEvery(d)}`;
   }
@@ -1679,22 +1678,22 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
   function depCkAll(d) {
     const tm = d.transfer_months || {}, ks = Object.keys(tm).sort().reverse();
     if (!ks.length) return '';
-    const G = ks.reduce((t, k) => t + tm[k].tn + tm[k].chung, 0);
+    const tk = (k) => d.pots.reduce((t, p) => t + (tm[k][p.key] || 0), 0);
+    const G = ks.reduce((t, k) => t + tk(k), 0);
     return `<div class="dp-h"><b>💳 Khách chuyển khoản · Thảo Lê nhận</b><span class="num" style="font-size:12px;color:#94A3B8;font-weight:600">${short(G)}</span></div>
-      <div class="dp-led"><div class="dp-day"><span style="flex:1">Tháng (ngày nhận phòng)</span>${d.pots.map((p) => `<span style="width:62px;text-align:right">${esc(p.name)}</span>`).join('')}<span style="width:70px;text-align:right">Tổng</span></div>
+      <div class="dp-led"><div class="dp-day"><span style="flex:1">Tháng (ngày nhận phòng) · từng căn</span><span style="width:70px;text-align:right">Tổng</span></div>
       ${ks.map((k) => `<button onclick="M.depGo('${k}')" style="display:flex;align-items:center;width:100%;padding:10px 12px;border:0;border-top:1px solid #F1F3F6;background:none;text-align:left;color:#0E1525">
-        <span style="flex:1;min-width:0"><b style="font-size:14px">T${+k.slice(5, 7)}/${k.slice(2, 4)}</b><small style="display:block;font-size:11px;color:#94A3B8;font-weight:600">${tm[k].n} khách</small></span>
-        ${d.pots.map((p) => `<span class="num" style="width:62px;text-align:right;font-size:12.5px;font-weight:600;color:#475569">${short(tm[k][p.key])}</span>`).join('')}
-        <b class="num" style="width:70px;text-align:right;font-size:14px">${short(tm[k].tn + tm[k].chung)}</b></button>`).join('')}</div>`;
+        <span style="flex:1;min-width:0"><b style="font-size:14px">T${+k.slice(5, 7)}/${k.slice(2, 4)}</b><small style="font-size:11px;color:#94A3B8;font-weight:600;margin-left:6px">${tm[k].n} khách</small>${potLine(d, tm[k])}</span>
+        <b class="num" style="width:70px;text-align:right;font-size:14px">${short(tk(k))}</b></button>`).join('')}</div>`;
   }
   function depEvery(d) {
     if (S.depAF && !d.pots.some((p) => p.key === S.depAF)) S.depAF = '';
     const F = S.depAF, all = d.all_rows || [], rows = F ? all.filter((r) => r.pot === F) : all, pn = {};
     d.pots.forEach((p) => { pn[p.key] = p.name; });
     const sum = {}, cnt = {}; rows.forEach((r) => { sum[r.month] = (sum[r.month] || 0) + r.amount; cnt[r.month] = (cnt[r.month] || 0) + (r.off ? 0 : 1); });
-    const chip = (k, lbl) => `<button class="tchip${F === k ? ' on' : ''}" style="flex:1;min-height:38px;font-size:12.5px;padding:0 6px;white-space:nowrap" onclick="M.depAF('${k}')">${lbl}</button>`;
+    const chip = (k, lbl) => `<button class="tchip${F === k ? ' on' : ''}" style="flex:1 1 28%;min-height:38px;font-size:12.5px;padding:0 6px;white-space:nowrap" onclick="M.depAF('${k}')">${lbl}</button>`;
     let h = `<div class="dp-h"><b>Tất cả các lần nộp</b><span class="num" style="font-size:12px;color:#94A3B8;font-weight:600">${dpn(rows)} lần · ${short(rows.reduce((t, r) => t + r.amount, 0))}</span></div>
-      <div style="display:flex;gap:6px;margin-bottom:8px">${chip('', 'Cả 2 sổ')}${d.pots.map((p) => chip(p.key, `<i class="dp-dot" style="background:${dpc(p.key)};margin-right:5px"></i>${esc(p.name)}`)).join('')}</div>`;
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${chip('', 'Tất cả')}${d.pots.map((p) => chip(p.key, `<i class="dp-dot" style="background:${dpc(p.key)};margin-right:5px"></i>${esc(p.name)}`)).join('')}</div>`;
     if (!rows.length) return h + '<div class="dp-led" style="padding:22px 0;text-align:center;color:#94A3B8;font-weight:700;font-size:13px">Chưa có lần nộp nào.</div>';
     let m = ''; h += '<div class="dp-led">';
     for (const r of rows) {
@@ -1714,10 +1713,10 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
         <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><b class="num" style="font-size:24px;letter-spacing:-.02em">${fmt(tot)}</b>${dl !== null ? `<span class="num" style="font-size:12px;font-weight:700;color:#64748B">${dl < 0 ? '▼' : '▲'} ${Math.abs(dl)}% so với T${+(pm.month || '00-00').slice(5, 7)}</span>` : ''}</div></div>
         <button onclick="M.depBookOpen()" style="min-height:40px;padding:0 12px;border-radius:12px;border:1px solid #E2E5EB;background:#fff;font-size:13px;font-weight:800">Xem sổ ›</button></div>
       <div class="dp-split" style="margin-top:10px">${d.pots.map((p) => `<i style="flex:${p.total || 0.001};background:${dpc(p.key)}"></i>`).join('')}</div>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">${d.pots.map((p) => `<button onclick="M.depOpen('${p.key}')" style="text-align:left;min-height:76px;border-radius:14px;border:1px solid #E7E9EE;background:#fff;color:#0E1525;padding:10px 12px">
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">${d.pots.filter((p) => !DEP_OLD.has(p.key) || p.total).map((p) => `<button onclick="${DEP_OLD.has(p.key) ? 'M.depBookOpen()' : `M.depOpen('${p.key}')`}" style="text-align:left;min-height:76px;border-radius:14px;border:1px solid #E7E9EE;background:#fff;color:#0E1525;padding:10px 12px">
         <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#475569"><i class="dp-dot" style="background:${dpc(p.key)}"></i>${esc(p.name)}</div>
         <div class="num" style="font-size:17px;font-weight:800;margin-top:3px">${fmt(p.total)}</div>
-        <div style="font-size:12px;font-weight:800;color:#0E1525;margin-top:2px">＋ Nộp tiền</div></button>`).join('')}</div>
+        <div style="font-size:12px;font-weight:800;color:#0E1525;margin-top:2px">${DEP_OLD.has(p.key) ? 'Sổ cũ · đã khóa' : '＋ Nộp tiền'}</div></button>`).join('')}</div>
       ${stbRows()}</div>`;
   }
   // 📸 the Booking picture of a guest (owner Dec 7): drawn only when it exists (b.shot = when it was saved), its time in
@@ -1728,11 +1727,15 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
   const shotImg = (b, v, cls, style) => b.shot
     ? `<img${cls ? ` class="${cls}"` : ''} src="/api/booking_screenshot/${encodeURIComponent(b.id)}?v=${v}&s=${b.shot}" alt="Ảnh đặt phòng" loading="lazy"${style ? ` style="${style}"` : ''} onerror="shotErr(this)" onclick="window.Journey && Journey.zoom && Journey.zoom(this.src)">`
     : `<div style="width:64px;flex-shrink:0;font-size:11px;color:#64748B;font-weight:700;line-height:1.3;text-align:center">Chưa có ảnh đặt phòng</div>`;
-  const DPC = { tn: '#2563EB', chung: '#8B5CF6', hm: '#0D9488' }, dpc = (k) => DPC[k] || '#64748B';
+  // Dec 17: one pot / book per apartment (same colours as p23 ST_COLORS); 'chung' = the old shared book, closed (DEP_OLD)
+  const DPC = { tn: '#2563EB', hm: '#0D9488', hb: '#D97706', hbe: '#DB2777', hv: '#7C3AED', chung: '#94A3B8' }, dpc = (k) => DPC[k] || '#64748B';
+  const DEP_OLD = new Set(['chung']);
+  // the pots of one month on ONE wrapping line (6 pots never fit as columns on a 375 px phone)
+  const potLine = (d, m) => { const L = d.pots.filter((p) => m[p.key]); return L.length ? `<small style="display:flex;flex-wrap:wrap;gap:2px 9px;font-size:11.5px;font-weight:700;color:#64748B;margin-top:2px">${L.map((p) => `<span style="white-space:nowrap"><i class="dp-dot" style="background:${dpc(p.key)};margin-right:3px"></i>${esc(p.name.replace(' (cũ)', ' cũ'))} ${short(m[p.key])}</span>`).join('')}</small>` : ''; };
   // 📒 Sổ thu chi 3 nơi: one row per place = this month's lãi + rent state; tap = that place's book (thu chi + tiền nhà + chia tiền)
   function stbRows() {
     const b = S.stb, ms = (m) => 'T' + +m.slice(5, 7) + '/' + m.slice(2, 4);
-    const head = `<div style="display:flex;align-items:baseline;gap:8px;margin-top:14px"><b style="flex:1;font-size:15px">📒 Sổ thu chi từng nơi</b><a href="/chi-tieu?pl=all#lai" style="font-size:12.5px;font-weight:800;color:#64748B;text-decoration:none">Cả 3 nơi ›</a></div>`;
+    const head = `<div style="display:flex;align-items:baseline;gap:8px;margin-top:14px"><b style="flex:1;font-size:15px">📒 Sổ thu chi từng nơi</b><a href="/chi-tieu?pl=all#lai" style="font-size:12.5px;font-weight:800;color:#64748B;text-decoration:none">Tất cả sổ ›</a></div>`;
     if (!b) return head + '<div style="padding:10px 0;font-size:13px;color:#94A3B8;font-weight:700">Đang tải…</div>';
     return head + b.units.map((u, i) => { const x = b.data[u.key] || {}, R = x.rent || {};
       const st = !x.has_rent ? ['#94A3B8', 'Chưa ghi tiền nhà'] : !R.this_month ? ['#B91C1C', 'Chưa trả tiền nhà ' + ms(x.month)] : !R.next_month ? ['#B45309', 'Sắp đến hạn tiền nhà'] : ['#15803D', 'Tiền nhà đến hết ' + ms(R.paid_until)];
@@ -2006,7 +2009,7 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
             <div style="display:flex;align-items:center;gap:8px;margin-top:4px"><button class="dp-nav" onclick="M.depMonth(-1)" aria-label="Tháng trước">‹</button>
               <b style="font-size:19px">${monLbl(d.month)}</b><button class="dp-nav" onclick="M.depMonth(1)" ${last ? 'disabled' : ''} aria-label="Tháng sau">›</button></div></div>
             <button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>${seg}
-          <div class="dp-hero"><div class="l">${sel ? 'Đã nộp · ' + esc(sel.name) : 'Đã nộp · cả 2 sổ'}</div><div class="tot num">${fmt(cur)}</div>
+          <div class="dp-hero"><div class="l">${sel ? 'Đã nộp · ' + esc(sel.name) : 'Đã nộp · tất cả sổ'}</div><div class="tot num">${fmt(cur)}</div>
             <div class="sub">${dl !== null ? `<span class="dp-pill num">${dl < 0 ? '▼' : '▲'} ${Math.abs(dl)}%</span>` : ''}<span class="num">${pmL}: ${fmt(prevT)}</span></div>
             <div class="dp-split">${d.pots.map((p) => `<i style="flex:${p.total || 0.001};background:${dpc(p.key)}${F && F !== p.key ? ';opacity:.25' : ''}"></i>`).join('')}</div>
             <div class="dp-leg">${d.pots.map((p) => `<span><i class="dp-dot" style="background:${dpc(p.key)}"></i>${esc(p.name)} ${tot ? Math.round(p.total * 100 / tot) : 0}%</span>`).join('')}</div></div>
@@ -2014,13 +2017,13 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
             return `<div class="dp-pot${F === p.key ? ' on' : F ? ' off' : ''}"><button class="main" onclick="M.depF('${p.key}')"><i class="dp-dot" style="background:${dpc(p.key)}"></i>
               <span class="n"><b>${esc(p.name)}</b><small>${p.count} lần · ${pmL} ${short(pm[p.key])}</small></span>
               <span class="a"><b class="num">${fmt(p.total)}</b><small class="num">${pd !== null ? (pd < 0 ? '▼ ' : '▲ ') + Math.abs(pd) + '%' : F === p.key ? 'đang lọc' : 'chạm để lọc'}</small></span></button>
-              <button class="add" onclick="M.depOpen('${p.key}')" aria-label="Nộp ${esc(p.name)}">＋</button></div>`; }).join('')}</div>
+              ${DEP_OLD.has(p.key) ? '' : `<button class="add" onclick="M.depOpen('${p.key}')" aria-label="Nộp ${esc(p.name)}">＋</button>`}</div>`; }).join('')}</div>
           <div class="dp-stats">
             <div><span>Số lần nộp</span><b class="num">${dpn(rows)}</b><small>${days.size} ngày có nộp</small></div>
-            <div><span>Trung bình / lần</span><b class="num">${dpn(rows) ? short(Math.round(cur / dpn(rows))) : '—'}</b><small>${sel ? esc(sel.name) : 'cả 2 sổ'}</small></div>
+            <div><span>Trung bình / lần</span><b class="num">${dpn(rows) ? short(Math.round(cur / dpn(rows))) : '—'}</b><small>${sel ? esc(sel.name) : 'tất cả sổ'}</small></div>
             <div><span>Lần lớn nhất</span><b class="num">${big.amount ? short(big.amount) : '—'}</b><small>${big.day ? dpDay(big.day) : '&nbsp;'}</small></div>
             <div><span>Lần gần nhất</span><b class="num">${rows[0] ? short(rows[0].amount) : '—'}</b><small>${rows[0] ? esc(rows[0].at) : '&nbsp;'}</small></div></div>
-          <div class="dp-h"><b>Từng lần nộp${sel ? ' · ' + esc(sel.name) : ''}</b>${F ? `<button onclick="M.depF('')">Xem cả 2 sổ</button>` : `<span style="font-size:12px;color:#94A3B8;font-weight:600">${dpn(rows)} lần</span>`}</div>
+          <div class="dp-h"><b>Từng lần nộp${sel ? ' · ' + esc(sel.name) : ''}</b>${F ? `<button onclick="M.depF('')">Xem tất cả sổ</button>` : `<span style="font-size:12px;color:#94A3B8;font-weight:600">${dpn(rows)} lần</span>`}</div>
           ${depLedger(rows, true)}
           <div class="dp-h"><b>6 tháng gần đây</b><span style="font-size:12px;color:#94A3B8;font-weight:600">chạm cột = xem tháng</span></div>
           ${depBars(d)}

@@ -16,10 +16,13 @@ import re as _st_re
 from collections import defaultdict as _st_dd
 
 # owner Dec 6 ("1 là Thọ Nhuộm, 2 là Hàng Muối, 3 là 3 căn chung" — each its own thu chi book, the split inside it)
-ST_UNITS = [('tn', 'Thọ Nhuộm', '19 Thọ Nhuộm'), ('hm', 'Hàng Muối', 'Nhà Hàng Muối'),
-            ('chung', '3 căn chung', '118 Hàng Bạc · 18 Hàng Bè · 25 Hội Vũ')]
+# owner Dec 17: "mỗi căn là một phần nộp tiền riêng … không làm 3 căn chung nữa" → Hàng Bạc / Hàng Bè / Hội Vũ each their own
+# book from DEP_SPLIT_DAY (p15); '3 căn chung (cũ)' keeps everything before it.
+ST_UNITS = [('tn', 'Thọ Nhuộm', '19 Thọ Nhuộm'), ('hm', 'Hàng Muối', 'Nhà Hàng Muối'), ('hb', 'Hàng Bạc', '118 Hàng Bạc'),
+            ('hbe', 'Hàng Bè', '18 Hàng Bè'), ('hv', 'Hội Vũ', '25 Hội Vũ'),
+            ('chung', '3 căn chung (cũ)', 'Sổ cũ đến 16/12 · Hàng Bạc + Hàng Bè + Hội Vũ')]
 ST_PEOPLE = {'me': 'Tôi', 'ti': 'A Tí'}
-ST_PCT_DEFAULT = {'tn': 60, 'chung': 100, 'hm': 60}          # % of the split for the owner; the rest = A Tí
+ST_PCT_DEFAULT = {'tn': 60, 'chung': 100, 'hm': 60, 'hb': 100, 'hbe': 100, 'hv': 100}          # % of the split for the owner; the rest = A Tí
 ST_TYPES = ('thu', 'chi', 'nha', 'von', 'rut')
 ST_CATS = {'chi': ['Điện nước & internet', 'Lương · dọn phòng', 'Đồ dùng', 'Sửa chữa & bảo trì', 'Phí Booking / Agoda', 'Khác'],
            'thu': ['Tiền phòng khách', 'Khách thuê đóng tiền', 'Khác'],
@@ -63,7 +66,7 @@ def _st_ensure(_xdb):
         print(f'⚠️ so_tien → Thu chi: {e}')
 
 
-ST_APT = {'tn': 'Thọ Nhuộm', 'hm': 'Hàng Muối', 'chung': '3 căn chung'}
+ST_APT = {'tn': 'Thọ Nhuộm', 'hm': 'Hàng Muối', 'hb': 'Hàng Bạc', 'hbe': 'Hàng Bè', 'hv': 'Hội Vũ', 'chung': '3 căn chung'}
 
 
 def st_add_receipt(_xdb, unit, typ, amount, cat, note, day, cover_from='', cover_n=1):
@@ -85,8 +88,10 @@ def st_add_receipt(_xdb, unit, typ, amount, cat, note, day, cover_from='', cover
     return rid
 
 
-def st_unit_of_apt(apt):
+def st_unit_of_apt(apt, day=None):
     """The book of a Thu chi row's căn; None = not known (no căn / 'Chung') → listed as "chưa rõ sổ", not counted.
+    `day` = the row's day: before DEP_SPLIT_DAY (p15, Dec 17) Hàng Bạc / Hàng Bè / Hội Vũ / 3 căn chung = the old shared book;
+    from it each apartment is its own book and "3 căn chung" is not a book any more (chưa rõ sổ → pick the apartment).
     A p23 sổ riêng has one place: every row is in it."""
     if sr_cfg():
         return st_units()[0][0]
@@ -95,8 +100,12 @@ def st_unit_of_apt(apt):
         return 'tn'
     if 'hang muoi' in a:
         return 'hm'
-    if any(w in a for w in ('hang bac', 'hang be', 'hoi vu', '3 can')):
+    old = bool(day) and str(day)[:10] < DEP_SPLIT_DAY
+    if any(w in a for w in ('hang bac', 'hang be', 'hoi vu', '3 can')) and old:
         return 'chung'
+    for w, k in (('hang bac', 'hb'), ('hang be', 'hbe'), ('hoi vu', 'hv')):
+        if w in a:
+            return k
     return None
 
 
@@ -168,7 +177,7 @@ def st_compute(dep_rows, receipts, entries, covers, pct, today):
                                          'amount': r['amount'], 'day': r.get('day') or r['month'] + '-01',
                                          'note': (r.get('note') or '').replace('💳 ', '', 1), 'time': '' if r.get('ck') else (r.get('at') or '')[:5]})
     for (rid, kind, cat, amount, apt, payer, day, note, to_name) in receipts:     # 📒 Thu chi rows
-        u, amount = st_unit_of_apt(apt), int(amount)
+        u, amount = st_unit_of_apt(apt, day), int(amount)
         typ = st_item_type(kind, cat, u) if u else 'vay'
         if not u or typ == 'vay':
             continue
@@ -278,7 +287,7 @@ def so_tien_data(_xdb):
     covers = {r[0]: (r[1], r[2]) for r in _xdb.session.execute(text("SELECT receipt_id, cover_from, cover_n FROM so_tien_cover"))}
     pct = {**st_pct_default(), **(_zbot_get(_xdb, 'so_tien_pct') or {})}
     unplaced = [{'id': r[0], 'kind': r[1], 'amount': r[3], 'day': r[6], 'note': (r[8] + ' · ' if r[8] else '') + r[7][:80]}
-                for r in receipts if st_receipt_type(r[1], r[2]) and not st_unit_of_apt(r[4])]
+                for r in receipts if st_receipt_type(r[1], r[2]) and not st_unit_of_apt(r[4], r[6])]
     return {'today': today, 'units': [{'key': k, 'name': n, 'sub': s} for k, n, s in st_units()], 'people': st_people(),
             'cats': ST_CATS, 'unplaced': unplaced, 'data': st_compute(dep, receipts, entries, covers, pct, today)}
 
@@ -330,6 +339,8 @@ def so_tien_api():
                 datetime.strptime(day, '%Y-%m-%d')
             except ValueError:
                 return jsonify({'success': False, 'error': 'Ngày không đúng'}), 400
+            if unit in DEP_OLD_POTS and not sr_cfg() and day >= DEP_SPLIT_DAY:      # Dec 17: the old shared book is closed
+                return jsonify({'success': False, 'error': 'Sổ 3 căn chung cũ đã khóa — chọn đúng căn (Hàng Bạc / Hàng Bè / Hội Vũ)'}), 400
             cf, cn = day[:7], 1
             if typ == 'nha':
                 cf = d.get('cover_from') if _st_month_ok(d.get('cover_from')) else day[:7]
