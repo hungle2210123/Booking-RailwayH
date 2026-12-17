@@ -149,3 +149,8 @@ Owner's answers (Dec 6): **6/4 for Thọ Nhuộm + Hàng Muối**, 3 căn chung 
   "Tổng tiền vào" box shows "Doanh thu … · Vốn góp …" under it.
 - Data: the 78 Thu chi rows on/before 4/12 with no căn (books nha / ps) were set to apt 'Hàng Muối' (owner asked);
   the 'rieng' rows and the 6/12 thu 2tr were left as they were.
+
+### Dec 17 (evening) — Doanh thu split in the overview table
+- Owner: "doanh thu … chưa thấy số tiền được tách ra từ khoản chuyển khoản". /chi-tieu "Gồm những gì": under 💵 Doanh thu two
+  sub rows per book — └ Tiền mặt (N lần nộp · %) and └ Chuyển khoản (N khoản khách CK · %), from `pfig` nop / ck (+ nNop / nCk);
+  tap = 📒 Nộp tiền tab. The top card says "Doanh thu X (tiền mặt a · CK b)".

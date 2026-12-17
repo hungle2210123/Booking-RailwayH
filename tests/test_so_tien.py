@@ -95,7 +95,7 @@ def test_page_script_and_links(client):
     assert 'href="/so-tien' not in html
     # the overview = ONE way of counting (owner Dec 7 evening): Tổng vào − Tổng ra = Còn lại, "Gồm" rows + every hạng mục
     for w in ('Tổng tiền vào', 'Tổng tiền ra', 'Còn lại (vào − ra)', 'Gồm những gì', "'💵 Doanh thu'", "'🏠 Góp vào tiền nhà'", "'🔨 Vốn góp đầu tư'", "'🏠 Trả tiền nhà'",
-              "'🔨 Chi đầu tư phát sinh'", 'Doanh thu ${mshort(C.g.pot.vao)} · Vốn góp', "Chi.only('${c.k}')",  # owner Dec 11: doanh thu ≠ vốn, a column per book
+              "'🔨 Chi đầu tư phát sinh'", 'Doanh thu ${mshort(C.g.pot.vao)}', "Chi.only('${c.k}')",  # owner Dec 11: doanh thu ≠ vốn, a column per book
 
               'Chi.catGo(', 'Lãi kinh doanh từ đầu'):
         assert w in html, w
@@ -106,6 +106,9 @@ def test_page_script_and_links(client):
     for w in ('function detailPanel(C, keys)', 'function potDetail(keys)', "Chi.gsel('pot')", 'const POT = b ? 0 : C.g.pot.vao', 'Trả cho ai / mua gì'):
         assert w in html, w
     assert 'class="dn"' not in html.split('function detailPanel')[1].split('function potDetail')[0]   # .dn = the donut's class
+    # owner Dec 17: Doanh thu split into its 2 parts per book (tiền mặt nộp / khách chuyển khoản), with count + %
+    for w in ("vrow('sub', '└ Tiền mặt'", "vrow('sub', '└ Chuyển khoản'", 'nNop', 'nCk', '.ovm tr.sub td'):
+        assert w in html, w
     for btn in ("Chi.lai('${k}', 'nha')", "Chi.lai('${k}', 'von')", "Chi.lai('${k}', 'rut')", 'Chi.cover(', 'Chi.pct(', 'Chi.vonDel('):
         assert btn in html, btn
     node = shutil.which('node')
