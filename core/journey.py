@@ -46,6 +46,7 @@ DEFAULT_MAP = {
     ('luggage', 1): 'Check-in Instructions - Để hành ly 118 Hang Bac',
     ('luggage', 2): 'Check-in Instructions - Để hành lý - 18 Hang Be',
     ('luggage', 506): 'Check-in Instructions - Để hành lý 25 HV',
+    ('luggage', 878): 'Check-in Instructions - Để hành lý - 10 Hàng Muối',   # Dec 17, owner's words
     ('checkin', 1): 'Check-in Instructions DEFAULT',
     ('checkin', 2): 'Check-in Instructions - Check In - 18 Hang Be',
     ('checkin', 506): 'Check-in Instructions - CHECK IN - 25 Hoi Vu',

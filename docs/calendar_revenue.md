@@ -173,5 +173,6 @@ word ("Suite 104", "Studio 101–103"), rate plans (" + …") cut. No listing (p
   apartment-0 default). Made template 493 "WELCOME - 10 Hàng Muối" (address + Google Maps search link, same text as the
   others) → journey_map welcome/878. Check-in: template 496 "Check-in Instructions - 10 Hàng Muối" (owner's words: Homies Barbershop → inside → upstairs, key
   in the room, Wi-Fi, outside door code (codes only in the DB, never in git), at night close the glass door (self-locking) + pull the roller shutter down; EN + VI) →
-  journey_map checkin/878 + DEFAULT_MAP. Still the owner's: a picture of the shop front (/journey ⚙️ Tin & ảnh);
+  journey_map checkin/878 + DEFAULT_MAP. Luggage (Dec 17): template 498 → journey_map luggage/878 (into the
+  shop, bags by the stairs, we message when the room is ready). Still the owner's: a picture of the shop front (/journey ⚙️ Tin & ảnh);
   payment uses the shared default (cash bag → box on the 1st floor) until a Hàng Muối one is chosen.
