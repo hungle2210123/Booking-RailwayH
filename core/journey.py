@@ -56,6 +56,7 @@ DEFAULT_MAP = {
     ('payment', 1): 'THU TIỀN - 118 Hang Bac',
     ('payment', 2): 'payment - 18 Hang Be',
     ('payment', 506): 'Payment - 25 hoi vu',
+    ('payment', 878): 'Payment - 10 Hàng Muối',   # Dec 18: cash straight into the wooden box at the top of the stairs (Room 101)
     ('thanks', 0): 'Feedback Message DEFAULT',
 }
 
