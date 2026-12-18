@@ -736,6 +736,12 @@ def ext_booking_parse():
             return jsonify({'success': False, 'error': 'Không nhận ra các cột của bảng đặt phòng',
                             'diag': {'headers': page.get('headers'), 'cols': [len(r) for r in (page.get('rows') or [])[:5]]}}), 400
         parsed = parse_reservation_page(page)
+        if parsed.get('booking_id') and parsed.get('guests') and len(parsed.get('rooms') or []) < 2:
+            try:                        # 🛏 p16 (owner Dec 18): 5 guests → the cleaner sets up one more mattress
+                from core.models import db as _gdb
+                guestn_note(_gdb, str(parsed['booking_id']), parsed['guests'])
+            except Exception as e:
+                print(f"[guestn] not saved: {e}")
         existing = _ext_existing(parsed['booking_id']) if parsed.get('booking_id') else None
         if not existing and parsed.get('booking_id'):
             tmp = _provisional_match(_ext_fields(parsed))

@@ -1555,3 +1555,32 @@ def test_paylog_history_of_collections(client):
             assert e['total'] == sum(i['amount'] for i in e['items']) and e['who'] and e['at']
     html = client.get('/moi').get_data(as_text=True)
     assert 'Lịch sử đã thu' in html and 'plBox(a)' in html
+
+
+@pytest.mark.db_write
+def test_extra_bed_for_five_guests(client, db, booking):
+    """🛏 owner Dec 18 (screenshot "Total guests: 5 adults"): the parsed page stores the guest count; an arrival with 5
+    guests is in the cleaner's 8:00 message ("kê thêm 1 nệm + đồ cho người thứ 5") and on the guest card."""
+    import app as A
+    from datetime import date
+    bid = booking(checkin_date='2030-01-10', checkout_date='2030-01-12', listing='Standard Family Room (2 Giường Hội Vũ)')
+    try:
+        db.session.execute(text("UPDATE bookings SET actual_apartment = '506' WHERE booking_id = :b"), {'b': bid})
+        db.session.commit()
+        page = {'text': f'Reservation details\nCheck-in\nThu 10 Jan 2030\nCheck-out\nSat 12 Jan 2030\nTotal guests:\n5 adults\n'
+                        f'Total rooms\n1\nTotal price\nVND 1,000,000\nGuest name:\nTest Guest\nBooking number:\n{bid}',
+                'url': f'https://admin.booking.com/hotel/hoteladmin/extranet_ng/manage/booking.html?res_id={bid}&hotel_id=16980252'}
+        assert client.post('/api/ext/booking/parse', json=page).get_json()['parsed']['guests'] == 5
+        assert A.guestn_of(db, [bid]) == {bid: 5}
+        rows = [x for x in A.extra_beds(db, date(2030, 1, 10)) if x['id'] == bid]
+        assert rows and rows[0]['apt'] == 506 and rows[0]['label'] == 'Hội Vũ (chưa xếp phòng)'
+        her = A.clean_message(db, date(2030, 1, 10), {'role': 'staff', 'name': 'ZZ Hường', 'apts': [506]})
+        assert '🛏 KHÁCH ĐÔNG' in her and 'kê thêm 1 nệm' in her and 'người thứ 5' in her
+        assert 'Test Guest' in A.clean_message(db, date(2030, 1, 10), {'name': 'owner'})
+        assert 'thêm 2 nệm' in A.extra_bed_text(6) and 'người thứ 5, 6' in A.extra_bed_text(6)
+        A.guestn_save(db, bid, 4)
+        assert not [x for x in A.extra_beds(db, date(2030, 1, 10)) if x['id'] == bid]
+        assert 'const gx = (b, big)' in client.get('/moi').get_data(as_text=True)
+    finally:
+        db.session.execute(text("DELETE FROM booking_guest_n WHERE booking_id = :b"), {'b': bid})
+        db.session.commit()

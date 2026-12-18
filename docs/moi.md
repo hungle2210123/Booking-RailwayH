@@ -354,3 +354,16 @@ are real cancellations (Hàng Bè had 10).
   stays with only today's history.
 - Bug found on the way: p16 defined its own `_vnd` (shared namespace) → log lines read "1.020.000.0đđ" for a while; p16's is
   now `_staff_vnd`; the parser reads both formats (`moi_pl_amount`).
+
+### Dec 18 — 🛏 Khách đông: 5 guests → one more mattress (Zalo bot → cleaner)
+- Owner: "khi mà khách để là 5 người thì cần phải làm cho bot Zalo báo cho cái cô dọn dẹp là phải set up thêm một nệm nữa
+  cho người thứ 5 và đồ cho người thứ 5".
+- Guest count: the page parser already read "Total guests: 5 adults" (`parsed['guests']`) but nothing stored it. Now
+  `ext_booking_parse` (p02, every reservation page the extension opens — 7:00 run, new guests, owner clicks) → p16
+  `guestn_note` → table `booking_guest_n (booking_id, n)` (own table, no ALTER on bookings). Several-room reservations skipped.
+- `EXTRA_BED_FROM = 5`; `extra_beds(day)` = arrivals of the day with ≥ 5 (one room). 8:00 `clean_message`: cleaner gets
+  "🛏 KHÁCH ĐÔNG hôm nay — chuẩn bị thêm: • Hội Vũ 102: khách 5 người → kê thêm 1 nệm + đủ đồ cho người thứ 5 (…)" for her
+  apartments (+ uncovered ones, same rule as clean_view); the owner's copy lists all with guest names (also "Chưa xếp căn").
+- Learned AFTER today's 8:00 message (clean_sent day = today) → `_clean_send` tells that apartment's cleaner at once; no
+  apartment yet → only the owner ("xếp căn để bot báo cô dọn").
+- /moi: `guests` in /api/moi/data, badge `gx(b)` "👥 5 khách · +1 nệm" on the guest cards / sheet.

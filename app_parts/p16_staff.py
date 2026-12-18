@@ -548,12 +548,153 @@ def clean_message(_xdb, day, chat=None):
         SELECT COUNT(*) FROM bookings WHERE checkout_date = :d AND COALESCE(booking_status, '') NOT IN ('cancelled', 'deleted')
           AND checkin_status = 'confirmed' AND (room_no IS NULL OR COALESCE(actual_apartment, '') = '')"""), {'d': day}).scalar() or 0
     tail = f'\nChưa ghi số phòng: {loose} phòng' if loose else ''
+    beds = extra_beds(_xdb, day)        # 🛏 owner Dec 18: 5 guests → one more mattress + set
     if clean_side(chat):
         v = clean_view(_xdb, day, chat, got)
-        return head + (clean_lines(v) + tail + '\n\n' + CLEAN_HINT if v else 'Hôm nay bên mình không có phòng trả.' + tail)
+        eb = extra_bed_lines(extra_beds_for(_xdb, day, chat, beds))
+        eb = '\n\n' + eb if eb else ''
+        return head + (clean_lines(v) + tail + eb + '\n\n' + CLEAN_HINT if v else 'Hôm nay bên mình không có phòng trả.' + tail + eb)
+    eb = extra_bed_lines(beds, names=True)
     if not got[0]:
-        return _moi_clean_text(_xdb, day)
-    return head + clean_groups(clean_board(_xdb, day, got)) + tail
+        return _moi_clean_text(_xdb, day) + ('\n\n' + eb if eb else '')
+    return head + clean_groups(clean_board(_xdb, day, got)) + tail + ('\n\n' + eb if eb else '')
+
+
+# ── 🛏 Khách đông (owner Dec 18: "khi khách để là 5 người thì cần phải làm cho bot Zalo báo cho cô dọn dẹp là phải set up
+#    thêm một nệm nữa cho người thứ 5 và đồ cho người thứ 5"). The guest count ("Total guests: 5 adults") is read by the
+#    extension's page parser every time a reservation is opened (p02 ext_booking_parse → guestn_note) and kept in
+#    booking_guest_n (own small table: no ALTER on bookings). Arrivals of the day with ≥ EXTRA_BED_FROM guests are listed
+#    in the 8:00 message of the cleaner of that apartment; learned after the 8:00 message → she is told at once.
+EXTRA_BED_FROM = 5          # rooms are made up for 4 → from the 5th guest: one more mattress + one more set per guest
+_GUESTN_READY = False
+
+
+def _guestn_ready(_xdb):
+    global _GUESTN_READY
+    if not _GUESTN_READY:
+        _xdb.session.execute(text("""CREATE TABLE IF NOT EXISTS booking_guest_n (
+            booking_id VARCHAR(50) PRIMARY KEY, n INTEGER NOT NULL, updated_at TIMESTAMP NOT NULL DEFAULT NOW())"""))
+        _xdb.session.commit()
+        _GUESTN_READY = True
+
+
+def guestn_save(_xdb, bid, n):
+    """Store the guest count of a reservation. Returns the count stored before (None = none)."""
+    _guestn_ready(_xdb)
+    old = _xdb.session.execute(text("SELECT n FROM booking_guest_n WHERE booking_id = :b"), {'b': bid}).scalar()
+    if old != n:
+        _xdb.session.execute(text("""INSERT INTO booking_guest_n (booking_id, n) VALUES (:b, :n)
+            ON CONFLICT (booking_id) DO UPDATE SET n = :n, updated_at = NOW()"""), {'b': bid, 'n': n})
+        _xdb.session.commit()
+    return old
+
+
+def guestn_of(_xdb, bids):
+    """{booking_id: guests} — a room of a split reservation (<id>-2) has no count of its own (the total is for all rooms)."""
+    bids = [b for b in bids if b]
+    if not bids:
+        return {}
+    try:
+        _guestn_ready(_xdb)
+        return {r[0]: r[1] for r in _xdb.session.execute(text(
+            "SELECT booking_id, n FROM booking_guest_n WHERE booking_id = ANY(:b)"), {'b': bids}).fetchall()}
+    except Exception:
+        _xdb.session.rollback()
+        return {}
+
+
+def extra_bed_text(n):
+    k = n - EXTRA_BED_FROM + 1
+    who = ', '.join(str(i) for i in range(EXTRA_BED_FROM, n + 1))
+    return (f"khách {n} người → kê thêm {k} nệm + đủ đồ cho người thứ {who} "
+            f"(ga, gối, chăn, khăn tắm, dép, bàn chải)")
+
+
+def extra_beds(_xdb, day):
+    """Arrivals of `day` with ≥ EXTRA_BED_FROM guests (one room only): [{id, apt, no, label, n, name}]."""
+    try:
+        _guestn_ready(_xdb)
+        rows = _xdb.session.execute(text("""
+            SELECT b.booking_id, b.actual_apartment, b.room_no, g.n, b.guest_name FROM bookings b
+            JOIN booking_guest_n g ON g.booking_id = b.booking_id
+            WHERE b.checkin_date = :d AND g.n >= :k AND COALESCE(b.booking_status, '') NOT IN ('cancelled', 'deleted')
+              AND COALESCE(b.checkin_status, '') NOT IN ('cancelling', 'no_show')
+              AND NOT EXISTS (SELECT 1 FROM bookings s WHERE s.booking_id = b.booking_id || '-2')
+            ORDER BY b.actual_apartment, b.room_no"""), {'d': day, 'k': EXTRA_BED_FROM}).fetchall()
+    except Exception:
+        _xdb.session.rollback()
+        return []
+    apts = {a['id']: a for a in _moi_apartments(_xdb)}
+    out = []
+    for bid, apt, no, n, name in rows:
+        try:
+            aid = int(apt) if apt not in (None, '') else None
+        except ValueError:
+            aid = None
+        a = apts.get(aid)
+        label = (clean_label(a, no) if no else f"{MOI_STREET.get(a['id']) or a['name']} (chưa xếp phòng)") if a else 'Chưa xếp căn'
+        out.append({'id': bid, 'apt': aid if a else None, 'no': no, 'label': label, 'n': n, 'name': name or bid})
+    return out
+
+
+def extra_bed_lines(rows, names=False):
+    if not rows:
+        return ''
+    return ('🛏 KHÁCH ĐÔNG hôm nay — chuẩn bị thêm:\n'
+            + '\n'.join(f"• {x['label']}{' · ' + x['name'] if names else ''}: {extra_bed_text(x['n'])}" for x in rows))
+
+
+def _clean_covered(_xdb, day):
+    off = staff_off_on(_xdb, day)
+    return {i for cid, c in _staff_people(_xdb).items() if cid not in off for i in clean_side(c)}
+
+
+def extra_beds_for(_xdb, day, chat, rows=None):
+    """The 🛏 rows a cleaner must prepare: her apartments + those nobody working today has (same rule as clean_view)."""
+    side = clean_side(chat)
+    rows = extra_beds(_xdb, day) if rows is None else rows
+    if not side:
+        return rows
+    covered = _clean_covered(_xdb, day)
+    return [x for x in rows if x['apt'] is not None and (x['apt'] in side or x['apt'] not in covered)]
+
+
+def guestn_note(_xdb, bid, n):
+    """Called with every parsed reservation page. Stores the count; a guest of ≥ EXTRA_BED_FROM arriving TODAY learned
+    after today's 8:00 message → the cleaner of that apartment is told at once (the owner gets one line)."""
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return
+    if not (1 <= n <= 30) or not bid:
+        return
+    old = guestn_save(_xdb, bid, n)
+    if n < EXTRA_BED_FROM or (old or 0) >= EXTRA_BED_FROM:
+        return
+    now = _vn_now()
+    raw = _xdb.session.execute(text("SELECT value FROM moi_settings WHERE key = 'clean_sent'")).scalar()
+    try:
+        sent = json.loads(raw) if raw else None
+    except ValueError:
+        sent = None
+    if not sent or sent.get('day') != now.date().isoformat():
+        return                          # the 8:00 message is still to come and will carry it
+    x = next((r for r in extra_beds(_xdb, now.date()) if r['id'] == bid), None)
+    if not x:
+        return                          # not arriving today (or cancelled / several rooms)
+    line = f"🛏 Khách mới đông người: {x['label']} — {extra_bed_text(x['n'])}."
+    if x['apt'] is None:                # no apartment yet → only the owner, to place the guest
+        for cid, c in _staff_chats(_xdb).items():
+            if c.get('on') and not clean_side(c):
+                _zbot_call('sendMessage', {'chat_id': cid, 'text': line + f" ({x['name']}) — xếp căn để bot báo cô dọn."})
+        return
+    rows = [x]
+
+    def make(c):
+        if clean_side(c):
+            return line if extra_beds_for(_xdb, now.date(), c, rows) else ''
+        return line + f" ({x['name']})"
+    _clean_send(_xdb, now.date(), make, lambda: f"🛏 Đã báo cô dọn: {x['label']} — khách {x['n']} người, kê thêm nệm + đồ.")
 
 
 def clean_mark(_xdb, key, on, by=''):

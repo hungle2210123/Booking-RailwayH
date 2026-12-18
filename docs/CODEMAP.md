@@ -25,7 +25,7 @@ _p01_health_cancellations — health, cancellations centre, OK status, auto-sync
 - app_parts/p01_health_cancellations.py:112 `_t_header`
 - app_parts/p01_health_cancellations.py:127 `healthcheck` ← `/health` — Railway healthcheck endpoint - returns 200 OK without database access
 
-## app_parts/p02_pages_extension.py (999 lines)
+## app_parts/p02_pages_extension.py (1005 lines)
 - app_parts/p02_pages_extension.py:6 `index` ← `/` — Opening the app: computer → /may-tinh, phone → /moi. The old pages were removed (owner, Nov 11: "xóa toàn bộ
 - app_parts/p02_pages_extension.py:20 `extension_zip` ← `/extension.zip` — The Chrome extension as a zip, built from chrome_extension/ at request time (owner, Oct 30: download it from t
 - app_parts/p02_pages_extension.py:50 `_tool_files` — [(full path, path inside HotelPro/)] of every file of the bundle, sorted (same order → same version).
@@ -61,15 +61,15 @@ _p01_health_cancellations — health, cancellations centre, OK status, auto-sync
 - app_parts/p02_pages_extension.py:684 `_ext_known_listings`
 - app_parts/p02_pages_extension.py:690 `_ext_listings`
 - app_parts/p02_pages_extension.py:700 `ext_booking_parse` ← `/api/ext/booking/parse` POST — Turn a captured page into fields + what is already in the system.
-- app_parts/p02_pages_extension.py:751 `ext_booking_save` ← `/api/ext/booking/save` POST — Save one booking checked by the user in the extension panel.
-- app_parts/p02_pages_extension.py:774 `ext_booking_save_many` ← `/api/ext/booking/save_many` POST — Save the rows ticked on the reservation list page — each one independently.
-- app_parts/p02_pages_extension.py:796 `booking_from_photo_parse` ← `/api/booking_from_photo/parse` POST — /messages "📷 Thêm từ ảnh": text OCR'd on the phone from Booking app screenshots → fields to check.
-- app_parts/p02_pages_extension.py:845 `_name_starts` — Every word OCR'd from the app ("Maheshwaran S") starts a word of the web name ("Maheshwaran Subramanian in").
-- app_parts/p02_pages_extension.py:854 `_name_shares` — False only when both names are readable and no word of one starts like a word of the other (3 letters).
-- app_parts/p02_pages_extension.py:862 `_photo_booking_by_name` — The one not-yet-finished booking whose guest has this name (any case / accents / word order), else None.
-- app_parts/p02_pages_extension.py:881 `booking_from_photo_save` ← `/api/booking_from_photo/save` POST — Save the checked fields — same rules as the Chrome extension (only Booking facts; collected money,
-- app_parts/p02_pages_extension.py:904 `ext_booking_phone` ← `/api/ext/booking/phone` POST — A reservation page now shows the guest phone (the owner clicked Booking's own
-- app_parts/p02_pages_extension.py:986 `_typed_phone` — A number the owner typed / pasted ("0905 123 456", "+33 6 12 34 56 78", "0033…") → '+<digits>' or ''.
+- app_parts/p02_pages_extension.py:757 `ext_booking_save` ← `/api/ext/booking/save` POST — Save one booking checked by the user in the extension panel.
+- app_parts/p02_pages_extension.py:780 `ext_booking_save_many` ← `/api/ext/booking/save_many` POST — Save the rows ticked on the reservation list page — each one independently.
+- app_parts/p02_pages_extension.py:802 `booking_from_photo_parse` ← `/api/booking_from_photo/parse` POST — /messages "📷 Thêm từ ảnh": text OCR'd on the phone from Booking app screenshots → fields to check.
+- app_parts/p02_pages_extension.py:851 `_name_starts` — Every word OCR'd from the app ("Maheshwaran S") starts a word of the web name ("Maheshwaran Subramanian in").
+- app_parts/p02_pages_extension.py:860 `_name_shares` — False only when both names are readable and no word of one starts like a word of the other (3 letters).
+- app_parts/p02_pages_extension.py:868 `_photo_booking_by_name` — The one not-yet-finished booking whose guest has this name (any case / accents / word order), else None.
+- app_parts/p02_pages_extension.py:887 `booking_from_photo_save` ← `/api/booking_from_photo/save` POST — Save the checked fields — same rules as the Chrome extension (only Booking facts; collected money,
+- app_parts/p02_pages_extension.py:910 `ext_booking_phone` ← `/api/ext/booking/phone` POST — A reservation page now shows the guest phone (the owner clicked Booking's own
+- app_parts/p02_pages_extension.py:992 `_typed_phone` — A number the owner typed / pasted ("0905 123 456", "+33 6 12 34 56 78", "0033…") → '+<digits>' or ''.
 
 ## app_parts/p03_messages_journey.py (1432 lines)
 _p03_messages_journey — phone from chat screenshots, /api/messages/phone, auto messages, AI reply, Booking screenshots, journey, Thu tiền (pay), /tin-nhanh, /messages_
@@ -215,7 +215,7 @@ _p12_sync_crawl_duplicates — sync services, crawl admin bookings, bulk save, d
 - app_parts/p13_misc_railway.py:1087 `extract_meter_data_with_openrouter` — Extract electricity meter data using various free models via OpenRouter API
 - app_parts/p13_misc_railway.py:1198 `extract_meter_data_with_multi_api` — Extract electricity meter data using multiple APIs with automatic fallback
 
-## app_parts/p15_moi.py (1501 lines)
+## app_parts/p15_moi.py (1502 lines)
 _p15_moi — /moi: the new phone-first app (owner, Oct 26), built from the approved mockup. Runs NEXT TO the old pages_
 - app_parts/p15_moi.py:12 `_moi_ensure` — bookings.room_no (room 1..N inside the placed apartment) — added once per process.
 - app_parts/p15_moi.py:62 `_moi_apartments` — Active apartments with short name, colour (index among ALL apartments, like the calendar) and room count.
@@ -224,54 +224,54 @@ _p15_moi — /moi: the new phone-first app (owner, Oct 26), built from the appro
 - app_parts/p15_moi.py:102 `desk_page` ← `/may-tinh` — The desktop app (owner, Oct 30): Hôm nay · Chi tiết ngày · Lịch phòng · Nhắn khách · Thu tiền · Doanh thu, gue
 - app_parts/p15_moi.py:111 `moi_shot_times` — {booking_id: seconds of the saved Booking picture} — owner Dec 7 (Doanh Ly 6939686583: "lại xảy ra lỗi không l
 - app_parts/p15_moi.py:131 `moi_data` ← `/api/moi/data` — Everything /moi shows: apartments, journey steps and every booking that touches [today − 10 days, today + 21 d
-- app_parts/p15_moi.py:243 `moi_pl_amount` — '1.020.000' → 1020000; also the old broken '1.020.000.0' (written Dec 14–17 when p16's _vnd shadowed p03's).
-- app_parts/p15_moi.py:249 `moi_paylog` — 🧾 Lịch sử đã thu per apartment (owner Dec 17: "mỗi lần bấm thu xong cần hiển thị lịch sử … tổng thu những khác
-- app_parts/p15_moi.py:299 `_moi_clean_now` — Today's cleaning board with every data load (owner, Nov 23: after "gia hạn" Hội Vũ 101/102 stayed on
-- app_parts/p15_moi.py:310 `moi_search` ← `/api/moi/search` — 🔍 Tìm khách (owner, Nov 19): any booking (past or future) by part of the name, phone digits or booking id —
-- app_parts/p15_moi.py:349 `_greet_name` — "Hi , I hope…" → "Hi John Werner, I hope…" (owner, Nov 19): the guest's full name after a bare greeting, for
-- app_parts/p15_moi.py:357 `_out_list_get` — The guest list sent from a Booking reservations page ('💬 Hỏi thăm các khách này', ext 1.39): {ids, at}.
-- app_parts/p15_moi.py:368 `ext_commissions` ← `/api/ext/commissions` POST — 💰 1.61 (owner Nov 28): Booking's list hides the commission ("N/A · Net Rate"). The extension sends the booking
-- app_parts/p15_moi.py:391 `ext_out_list` ← `/api/ext/out_list` POST — 💬 Hỏi thăm các khách này (owner, Nov 19): the extension sends the booking numbers of the Booking list the owne
-- app_parts/p15_moi.py:436 `moi_after_stay` ← `/api/moi/after_stay` — 💬 Hỏi thăm khách đã trả phòng (owner, Nov 19): guests who checked out from 1 Nov 2026 (owner: "từ tháng 11 này
-- app_parts/p15_moi.py:505 `_moi_room_clash` — Guests (other than bid) who have room `room` of apartment `apt` on any night of `ranges` [(ci, co), …].
-- app_parts/p15_moi.py:529 `moi_set_room` ← `/api/moi/room` POST — Put a guest in room N of an apartment (or only the apartment when room_no is empty). Refused (409) when anothe
-- app_parts/p15_moi.py:562 `moi_set_stay` ← `/api/moi/stay` POST — Edit a guest's dates and/or total from the guest card (owner, Oct 29: tap "Ngày ở" / "Giá / đêm" / "Tổng tiền"
-- app_parts/p15_moi.py:601 `moi_split` ← `/api/moi/split` POST — Split a stay over two rooms (owner, Nov 5: "ngày 3 ở một phòng, ngày 4 một phòng khác"): {booking_id, at (the
-- app_parts/p15_moi.py:659 `moi_reminder` ← `/api/moi/reminder` POST — ⏰ Add a reminder on a guest ({booking_id, at: 'YYYY-MM-DDTHH:MM' Vietnam time, note}), or tick / untick one
-- app_parts/p15_moi.py:685 `_ics_text`
-- app_parts/p15_moi.py:690 `moi_ics` ← `/api/moi/ics` — An iPhone Calendar event with an alarm for one guest — opened by a plain link, so Safari shows "Thêm vào Lịch"
-- app_parts/p15_moi.py:737 `_moi_feed_token` — Secret part of the calendar-subscription link (made once, kept in moi_settings).
-- app_parts/p15_moi.py:751 `moi_feed_link` ← `/api/moi/feed` — The webcal:// link the owner subscribes to ONCE on the iPhone (Lịch → every reminder and promised arrival time
-- app_parts/p15_moi.py:763 `moi_feed` ← `/cal/<token>.ics` — Subscribed calendar: open reminders (alarm at the time) + promised arrival times of guests not arrived yet
-- app_parts/p15_moi.py:839 `_moi_clean_text` — The cleaners' message for `day` (owner, Nov 5: short — "Dọn phòng thứ năm 5/11 / Hàng Bạc: 102, 201"): the roo
-- app_parts/p15_moi.py:865 `moi_clean_feed` ← `/don-phong/<token>.txt` — Plain text of today's cleaning message (?d=1 tomorrow) — for an iPhone Shortcut that sends it at 8:00. The tok
-- app_parts/p15_moi.py:893 `_zbot_token` — Railway Variable ZALO_BOT_TOKEN, or the one the owner pasted in the /moi bot tab (moi_settings 'zbot_token' —
-- app_parts/p15_moi.py:906 `_zbot_call`
-- app_parts/p15_moi.py:924 `_zbot_get`
-- app_parts/p15_moi.py:935 `_zbot_put`
-- app_parts/p15_moi.py:942 `moi_dayuse` ← `/api/moi/dayuse` POST — ☀ Ở trong ngày {booking_id, on}: the guest used the room only during the day of arrival (owner, Nov 7: 104 Hội
-- app_parts/p15_moi.py:957 `_zbot_secret`
-- app_parts/p15_moi.py:966 `_zbot_send_clean` — Send the cleaning message of `day` to every chat that is on (or only `only`). Returns [(name, ok, error)].
-- app_parts/p15_moi.py:998 `zbot_tick` — One check (called every minute by zbot_loop): between 8:00 and 10:00 Vietnam time, the first worker that claim
-- app_parts/p15_moi.py:1048 `zbot_loop`
-- app_parts/p15_moi.py:1063 `zbot_hook` ← `/zalo-bot/hook` POST — Zalo calls this when someone messages the bot: remember the chat (new people are switched on) and answer.
-- app_parts/p15_moi.py:1107 `moi_zbot` ← `/api/moi/zbot` GET,POST — Setup sheet in /moi: status · connect (setWebhook) · switch a person on/off · rename · send a test now.
-- app_parts/p15_moi.py:1171 `_moi_room_label` — The owner's name for room `no` of this apartment, else "Phòng N".
-- app_parts/p15_moi.py:1177 `moi_room_name` ← `/api/moi/room_name` POST — Rename room N of an apartment ({apartment_id, room_no, name}); an empty name goes back to "Phòng N".
-- app_parts/p15_moi.py:1211 `_pay_remind_id` — Id of the reminder template — made the first time (the owner edits it in Mẫu Câu afterwards).
-- app_parts/p15_moi.py:1223 `_pay_left`
-- app_parts/p15_moi.py:1229 `_pay_tien`
-- app_parts/p15_moi.py:1233 `pay_remind_step` — ⏰ Nhắc thanh toán as a step of the send sheet (p03 journey_guest) — shown for guests already marked arrived.
-- app_parts/p15_moi.py:1248 `moi_pay_msg` ← `/api/moi/pay_msg/<booking_id>` GET,POST — GET → {wa, ask, remind} filled in for this guest. POST {kind} → remember that the message was opened (journey 
-- app_parts/p15_moi.py:1295 `dep_pot_of` — The pot of a guest's money: its apartment's own pot; before DEP_SPLIT_DAY Hàng Bạc / Hàng Bè / Hội Vũ (or no
-- app_parts/p15_moi.py:1307 `_dep_ensure`
-- app_parts/p15_moi.py:1326 `moi_deposits` ← `/api/moi/deposits` GET,POST — GET ?month=YYYY-MM → that month's rows + total per pot + the last 6 months' totals.
-- app_parts/p15_moi.py:1443 `_dep_book` — 📒 Every entry of the book, newest first = cash deposits + 💳 guests who paid into Thảo Lê's account (collector
-- app_parts/p15_moi.py:1471 `_dep_ck_rows` — 💳 Guests paid into Thảo Lê's account (collector THAO LE), check-in from `since`, newest first.
-- app_parts/p15_moi.py:1487 `_dep_log` — Copy the row as it is NOW into cash_deposit_log before it is changed / deleted (same transaction).
-- app_parts/p15_moi.py:1494 `_dep_log_list`
+- app_parts/p15_moi.py:244 `moi_pl_amount` — '1.020.000' → 1020000; also the old broken '1.020.000.0' (written Dec 14–17 when p16's _vnd shadowed p03's).
+- app_parts/p15_moi.py:250 `moi_paylog` — 🧾 Lịch sử đã thu per apartment (owner Dec 17: "mỗi lần bấm thu xong cần hiển thị lịch sử … tổng thu những khác
+- app_parts/p15_moi.py:300 `_moi_clean_now` — Today's cleaning board with every data load (owner, Nov 23: after "gia hạn" Hội Vũ 101/102 stayed on
+- app_parts/p15_moi.py:311 `moi_search` ← `/api/moi/search` — 🔍 Tìm khách (owner, Nov 19): any booking (past or future) by part of the name, phone digits or booking id —
+- app_parts/p15_moi.py:350 `_greet_name` — "Hi , I hope…" → "Hi John Werner, I hope…" (owner, Nov 19): the guest's full name after a bare greeting, for
+- app_parts/p15_moi.py:358 `_out_list_get` — The guest list sent from a Booking reservations page ('💬 Hỏi thăm các khách này', ext 1.39): {ids, at}.
+- app_parts/p15_moi.py:369 `ext_commissions` ← `/api/ext/commissions` POST — 💰 1.61 (owner Nov 28): Booking's list hides the commission ("N/A · Net Rate"). The extension sends the booking
+- app_parts/p15_moi.py:392 `ext_out_list` ← `/api/ext/out_list` POST — 💬 Hỏi thăm các khách này (owner, Nov 19): the extension sends the booking numbers of the Booking list the owne
+- app_parts/p15_moi.py:437 `moi_after_stay` ← `/api/moi/after_stay` — 💬 Hỏi thăm khách đã trả phòng (owner, Nov 19): guests who checked out from 1 Nov 2026 (owner: "từ tháng 11 này
+- app_parts/p15_moi.py:506 `_moi_room_clash` — Guests (other than bid) who have room `room` of apartment `apt` on any night of `ranges` [(ci, co), …].
+- app_parts/p15_moi.py:530 `moi_set_room` ← `/api/moi/room` POST — Put a guest in room N of an apartment (or only the apartment when room_no is empty). Refused (409) when anothe
+- app_parts/p15_moi.py:563 `moi_set_stay` ← `/api/moi/stay` POST — Edit a guest's dates and/or total from the guest card (owner, Oct 29: tap "Ngày ở" / "Giá / đêm" / "Tổng tiền"
+- app_parts/p15_moi.py:602 `moi_split` ← `/api/moi/split` POST — Split a stay over two rooms (owner, Nov 5: "ngày 3 ở một phòng, ngày 4 một phòng khác"): {booking_id, at (the
+- app_parts/p15_moi.py:660 `moi_reminder` ← `/api/moi/reminder` POST — ⏰ Add a reminder on a guest ({booking_id, at: 'YYYY-MM-DDTHH:MM' Vietnam time, note}), or tick / untick one
+- app_parts/p15_moi.py:686 `_ics_text`
+- app_parts/p15_moi.py:691 `moi_ics` ← `/api/moi/ics` — An iPhone Calendar event with an alarm for one guest — opened by a plain link, so Safari shows "Thêm vào Lịch"
+- app_parts/p15_moi.py:738 `_moi_feed_token` — Secret part of the calendar-subscription link (made once, kept in moi_settings).
+- app_parts/p15_moi.py:752 `moi_feed_link` ← `/api/moi/feed` — The webcal:// link the owner subscribes to ONCE on the iPhone (Lịch → every reminder and promised arrival time
+- app_parts/p15_moi.py:764 `moi_feed` ← `/cal/<token>.ics` — Subscribed calendar: open reminders (alarm at the time) + promised arrival times of guests not arrived yet
+- app_parts/p15_moi.py:840 `_moi_clean_text` — The cleaners' message for `day` (owner, Nov 5: short — "Dọn phòng thứ năm 5/11 / Hàng Bạc: 102, 201"): the roo
+- app_parts/p15_moi.py:866 `moi_clean_feed` ← `/don-phong/<token>.txt` — Plain text of today's cleaning message (?d=1 tomorrow) — for an iPhone Shortcut that sends it at 8:00. The tok
+- app_parts/p15_moi.py:894 `_zbot_token` — Railway Variable ZALO_BOT_TOKEN, or the one the owner pasted in the /moi bot tab (moi_settings 'zbot_token' —
+- app_parts/p15_moi.py:907 `_zbot_call`
+- app_parts/p15_moi.py:925 `_zbot_get`
+- app_parts/p15_moi.py:936 `_zbot_put`
+- app_parts/p15_moi.py:943 `moi_dayuse` ← `/api/moi/dayuse` POST — ☀ Ở trong ngày {booking_id, on}: the guest used the room only during the day of arrival (owner, Nov 7: 104 Hội
+- app_parts/p15_moi.py:958 `_zbot_secret`
+- app_parts/p15_moi.py:967 `_zbot_send_clean` — Send the cleaning message of `day` to every chat that is on (or only `only`). Returns [(name, ok, error)].
+- app_parts/p15_moi.py:999 `zbot_tick` — One check (called every minute by zbot_loop): between 8:00 and 10:00 Vietnam time, the first worker that claim
+- app_parts/p15_moi.py:1049 `zbot_loop`
+- app_parts/p15_moi.py:1064 `zbot_hook` ← `/zalo-bot/hook` POST — Zalo calls this when someone messages the bot: remember the chat (new people are switched on) and answer.
+- app_parts/p15_moi.py:1108 `moi_zbot` ← `/api/moi/zbot` GET,POST — Setup sheet in /moi: status · connect (setWebhook) · switch a person on/off · rename · send a test now.
+- app_parts/p15_moi.py:1172 `_moi_room_label` — The owner's name for room `no` of this apartment, else "Phòng N".
+- app_parts/p15_moi.py:1178 `moi_room_name` ← `/api/moi/room_name` POST — Rename room N of an apartment ({apartment_id, room_no, name}); an empty name goes back to "Phòng N".
+- app_parts/p15_moi.py:1212 `_pay_remind_id` — Id of the reminder template — made the first time (the owner edits it in Mẫu Câu afterwards).
+- app_parts/p15_moi.py:1224 `_pay_left`
+- app_parts/p15_moi.py:1230 `_pay_tien`
+- app_parts/p15_moi.py:1234 `pay_remind_step` — ⏰ Nhắc thanh toán as a step of the send sheet (p03 journey_guest) — shown for guests already marked arrived.
+- app_parts/p15_moi.py:1249 `moi_pay_msg` ← `/api/moi/pay_msg/<booking_id>` GET,POST — GET → {wa, ask, remind} filled in for this guest. POST {kind} → remember that the message was opened (journey 
+- app_parts/p15_moi.py:1296 `dep_pot_of` — The pot of a guest's money: its apartment's own pot; before DEP_SPLIT_DAY Hàng Bạc / Hàng Bè / Hội Vũ (or no
+- app_parts/p15_moi.py:1308 `_dep_ensure`
+- app_parts/p15_moi.py:1327 `moi_deposits` ← `/api/moi/deposits` GET,POST — GET ?month=YYYY-MM → that month's rows + total per pot + the last 6 months' totals.
+- app_parts/p15_moi.py:1444 `_dep_book` — 📒 Every entry of the book, newest first = cash deposits + 💳 guests who paid into Thảo Lê's account (collector
+- app_parts/p15_moi.py:1472 `_dep_ck_rows` — 💳 Guests paid into Thảo Lê's account (collector THAO LE), check-in from `since`, newest first.
+- app_parts/p15_moi.py:1488 `_dep_log` — Copy the row as it is NOW into cash_deposit_log before it is changed / deleted (same transaction).
+- app_parts/p15_moi.py:1495 `_dep_log_list`
 
-## app_parts/p16_staff.py (1031 lines)
+## app_parts/p16_staff.py (1172 lines)
 _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bot (p15_moi zbot_*) in plain words._
 - app_parts/p16_staff.py:18 `_staff_ensure`
 - app_parts/p16_staff.py:34 `zbot_log` — Keep one message of a CLEANER's chat ('out' = bot → her, 'in' = she → bot). Never raises; test chats (zz-…) ar
@@ -313,19 +313,28 @@ _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bo
 - app_parts/p16_staff.py:516 `clean_short` — 'Thợ Nhuộm 103 · Hội Vũ 101, 103' — room names for the owner (numbers are only for the cleaners).
 - app_parts/p16_staff.py:525 `clean_status` — One line per cleaner for the owner: what is left (or, every=True, all her rooms of the day).
 - app_parts/p16_staff.py:543 `clean_message` — The 8:00 message. A cleaner gets HER rooms with her fixed numbers + how to answer; the owner gets both lists.
-- app_parts/p16_staff.py:559 `clean_mark` — Mark / unmark one room of today as cleaned (the owner, in the app). Returns the fresh board.
-- app_parts/p16_staff.py:572 `_clean_send` — make(chat) → text or '' for every cleaner that is on and not off that day; then the other chats (the owner) ge
-- app_parts/p16_staff.py:596 `clean_prio` — ⚡ The owner picks a room to clean first (a guest comes early) → saved; the cleaner who has that room (and the
-- app_parts/p16_staff.py:621 `clean_stay` — 🧽 owner Dec 2 ("thêm một nút để yêu cầu dọn phòng cho những khách đang ở"): the owner asks to clean the room o
-- app_parts/p16_staff.py:667 `staff_clean_reply` — '1' / '1 3' / 'xong một' / 'xong hết' / 'bỏ 2' from a cleaner → mark HER rooms of today. None = the message is
-- app_parts/p16_staff.py:732 `clean_ask` — 12:30 "dọn tới đâu rồi", 13:00 and 13:30 reminders → each cleaner gets HER open rooms, the owner gets all of t
-- app_parts/p16_staff.py:768 `clean_sent_save`
-- app_parts/p16_staff.py:774 `_clean_gone_why` — Why a room left today's list: the guest of that room now stays past today → 'khách ở thêm đến 16/11'.
-- app_parts/p16_staff.py:784 `clean_changes` — Tell the cleaners about rooms removed from / added to today's list since the 8:00 message. True = something se
-- app_parts/p16_staff.py:850 `_clean_after_booking_change`
-- app_parts/p16_staff.py:861 `staff_handle_text` — A message to the bot from a cleaner or the owner. Returns the reply text ('' = none).
-- app_parts/p16_staff.py:949 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
-- app_parts/p16_staff.py:1020 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
+- app_parts/p16_staff.py:572 `_guestn_ready`
+- app_parts/p16_staff.py:581 `guestn_save` — Store the guest count of a reservation. Returns the count stored before (None = none).
+- app_parts/p16_staff.py:592 `guestn_of` — {booking_id: guests} — a room of a split reservation (<id>-2) has no count of its own (the total is for all ro
+- app_parts/p16_staff.py:606 `extra_bed_text`
+- app_parts/p16_staff.py:613 `extra_beds` — Arrivals of `day` with ≥ EXTRA_BED_FROM guests (one room only): [{id, apt, no, label, n, name}].
+- app_parts/p16_staff.py:640 `extra_bed_lines`
+- app_parts/p16_staff.py:647 `_clean_covered`
+- app_parts/p16_staff.py:652 `extra_beds_for` — The 🛏 rows a cleaner must prepare: her apartments + those nobody working today has (same rule as clean_view).
+- app_parts/p16_staff.py:662 `guestn_note` — Called with every parsed reservation page. Stores the count; a guest of ≥ EXTRA_BED_FROM arriving TODAY learne
+- app_parts/p16_staff.py:700 `clean_mark` — Mark / unmark one room of today as cleaned (the owner, in the app). Returns the fresh board.
+- app_parts/p16_staff.py:713 `_clean_send` — make(chat) → text or '' for every cleaner that is on and not off that day; then the other chats (the owner) ge
+- app_parts/p16_staff.py:737 `clean_prio` — ⚡ The owner picks a room to clean first (a guest comes early) → saved; the cleaner who has that room (and the
+- app_parts/p16_staff.py:762 `clean_stay` — 🧽 owner Dec 2 ("thêm một nút để yêu cầu dọn phòng cho những khách đang ở"): the owner asks to clean the room o
+- app_parts/p16_staff.py:808 `staff_clean_reply` — '1' / '1 3' / 'xong một' / 'xong hết' / 'bỏ 2' from a cleaner → mark HER rooms of today. None = the message is
+- app_parts/p16_staff.py:873 `clean_ask` — 12:30 "dọn tới đâu rồi", 13:00 and 13:30 reminders → each cleaner gets HER open rooms, the owner gets all of t
+- app_parts/p16_staff.py:909 `clean_sent_save`
+- app_parts/p16_staff.py:915 `_clean_gone_why` — Why a room left today's list: the guest of that room now stays past today → 'khách ở thêm đến 16/11'.
+- app_parts/p16_staff.py:925 `clean_changes` — Tell the cleaners about rooms removed from / added to today's list since the 8:00 message. True = something se
+- app_parts/p16_staff.py:991 `_clean_after_booking_change`
+- app_parts/p16_staff.py:1002 `staff_handle_text` — A message to the bot from a cleaner or the owner. Returns the reply text ('' = none).
+- app_parts/p16_staff.py:1090 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
+- app_parts/p16_staff.py:1161 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
 
 ## app_parts/p17_mail.py (1429 lines)
 _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận được mail thì hệ thống tự cập nhật trên app là đang có_
@@ -907,26 +916,26 @@ _-------------------------------------------------------------------------------
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`
 
-## templates/moi.html (2169 lines)
-- templates/moi.html: 329 `roomKind` · 355 `M_staffBadge` · 359 `load` · 442 `Mai.onDone` · 443 `M.reload` · 444 `M.tab` · 445 `M.set` · 446 `M.day`
-- templates/moi.html: 447 `M.open` · 448 `M.close` · 449 `M.add` · 452 `M.addDates` · 453 `M.addPick` · 459 `M.addRooms` · 472 `M.addSave` · 492 `M.place`
-- templates/moi.html: 497 `M.unplace` · 503 `M.room` · 510 `M.confirm` · 544 `M.cleanLink` · 547 `M.staffLoad` · 549 `M.staffOpen` · 551 `M.logOpen` · 553 `M.logSet`
-- templates/moi.html: 554 `M.staffRe` · 555 `M.calOpen` · 556 `M.stfSet` · 559 `M.st` · 576 `M.cleanSetup` · 578 `M.zbotLoad` · 580 `M.zbTokSet` · 581 `M.zbotSave`
-- templates/moi.html: 582 `M.zbot` · 593 `M.zbotResend` · 600 `M.cleanDone` · 605 `M.cleanPrio` · 613 `M.stayClean` · 630 `M.stayClose` · 631 `M.stayAsk` · 639 `M.cleanCopy`
-- templates/moi.html: 640 `M.cancel` · 648 `M.quickCancel` · 658 `M.undoCancel` · 667 `M.cxList` · 685 `M.dueRestore` · 693 `M.cxTog` · 694 `M.plTog` · 695 `M.cxClose`
-- templates/moi.html: 696 `M.cxRestore` · 702 `M.mark` · 706 `M.status` · 708 `M.dayuse` · 716 `M.payMsgLoad` · 724 `M.payMsgTap` · 727 `M.payMsgCopy` · 731 `M.payImgs`
-- templates/moi.html: 737 `M.copyPhone` · 738 `M.unreach` · 739 `M.renameRoom` · 747 `M.calDone` · 748 `M.remind` · 750 `M.eta` · 751 `M.remPreset` · 754 `M.remSave`
-- templates/moi.html: 763 `M.remDone` · 766 `M.etaSave` · 789 `M.phone` · 796 `M.send` · 797 `M.pickApt` · 798 `M.quick` · 800 `M.photo` · 801 `M.chatPhone`
-- templates/moi.html: 808 `M.edit` · 810 `M.extN` · 814 `M.splitApt` · 820 `M.extTyped` · 821 `M.editCalc` · 849 `M.editSave` · 886 `M.depLoad` · 891 `M.stbLoad`
-- templates/moi.html: 894 `M.depOpen` · 895 `M.depBookOpen` · 896 `M.depF` · 897 `M.depAll` · 898 `M.depGo` · 899 `M.depAF` · 900 `M.depChip` · 901 `M.depTyped`
-- templates/moi.html: 902 `M.depSave` · 910 `M.depDel` · 912 `M.depMonth` · 914 `M.payOpen` · 917 `M.allOpen` · 919 `M.allTog` · 920 `M.collectAll` · 931 `M.collect`
-- templates/moi.html: 939 `M.partial` · 941 `M.undoPay` · 944 `M.claim` · 947 `M.payCycle` · 952 `M.pickG` · 953 `M.auto` · 968 `render` · 983 `renderNav`
-- templates/moi.html: 992 `renderFloat` · 1009 `viewDay` · 1155 `viewCal` · 1308 `M.cal` · 1312 `msgCard` · 1353 `M.outLoad` · 1369 `M.outGo` · 1373 `M.outSrc`
-- templates/moi.html: 1377 `M.outFind` · 1380 `M.outWa` · 1384 `M.outCopy` · 1385 `M.outSent` · 1391 `M.outPhone` · 1400 `M.askWa` · 1409 `isBk` · 1410 `M.askHuy`
-- templates/moi.html: 1423 `M.findOpen` · 1429 `M.findRun` · 1459 `M.findTplGet` · 1464 `M.findWaOne` · 1471 `M.findWa` · 1480 `M.findWaDraw` · 1490 `M.findWaPick` · 1502 `M.findWaGo`
-- templates/moi.html: 1503 `M.findBack` · 1505 `M.outPick` · 1512 `M.outPickDraw` · 1521 `M.outChoose` · 1522 `outRow` · 1539 `viewOut` · 1576 `viewMsg` · 1613 `M.aptSheetOpen`
-- templates/moi.html: 1626 `viewPay` · 1668 `depAllView` · 1704 `depCkAll` · 1715 `depEvery` · 1732 `depCard` · 1750 `shotErr` · 1762 `stbRows` · 1780 `depLedger`
-- templates/moi.html: 1794 `depBars` · 1806 `payMsgBox` · 1825 `renderSheet` · 2153 `S_set` · 2154 `renderSheetPub` · 2155 `S_put`
+## templates/moi.html (2172 lines)
+- templates/moi.html: 330 `roomKind` · 356 `M_staffBadge` · 360 `load` · 445 `Mai.onDone` · 446 `M.reload` · 447 `M.tab` · 448 `M.set` · 449 `M.day`
+- templates/moi.html: 450 `M.open` · 451 `M.close` · 452 `M.add` · 455 `M.addDates` · 456 `M.addPick` · 462 `M.addRooms` · 475 `M.addSave` · 495 `M.place`
+- templates/moi.html: 500 `M.unplace` · 506 `M.room` · 513 `M.confirm` · 547 `M.cleanLink` · 550 `M.staffLoad` · 552 `M.staffOpen` · 554 `M.logOpen` · 556 `M.logSet`
+- templates/moi.html: 557 `M.staffRe` · 558 `M.calOpen` · 559 `M.stfSet` · 562 `M.st` · 579 `M.cleanSetup` · 581 `M.zbotLoad` · 583 `M.zbTokSet` · 584 `M.zbotSave`
+- templates/moi.html: 585 `M.zbot` · 596 `M.zbotResend` · 603 `M.cleanDone` · 608 `M.cleanPrio` · 616 `M.stayClean` · 633 `M.stayClose` · 634 `M.stayAsk` · 642 `M.cleanCopy`
+- templates/moi.html: 643 `M.cancel` · 651 `M.quickCancel` · 661 `M.undoCancel` · 670 `M.cxList` · 688 `M.dueRestore` · 696 `M.cxTog` · 697 `M.plTog` · 698 `M.cxClose`
+- templates/moi.html: 699 `M.cxRestore` · 705 `M.mark` · 709 `M.status` · 711 `M.dayuse` · 719 `M.payMsgLoad` · 727 `M.payMsgTap` · 730 `M.payMsgCopy` · 734 `M.payImgs`
+- templates/moi.html: 740 `M.copyPhone` · 741 `M.unreach` · 742 `M.renameRoom` · 750 `M.calDone` · 751 `M.remind` · 753 `M.eta` · 754 `M.remPreset` · 757 `M.remSave`
+- templates/moi.html: 766 `M.remDone` · 769 `M.etaSave` · 792 `M.phone` · 799 `M.send` · 800 `M.pickApt` · 801 `M.quick` · 803 `M.photo` · 804 `M.chatPhone`
+- templates/moi.html: 811 `M.edit` · 813 `M.extN` · 817 `M.splitApt` · 823 `M.extTyped` · 824 `M.editCalc` · 852 `M.editSave` · 889 `M.depLoad` · 894 `M.stbLoad`
+- templates/moi.html: 897 `M.depOpen` · 898 `M.depBookOpen` · 899 `M.depF` · 900 `M.depAll` · 901 `M.depGo` · 902 `M.depAF` · 903 `M.depChip` · 904 `M.depTyped`
+- templates/moi.html: 905 `M.depSave` · 913 `M.depDel` · 915 `M.depMonth` · 917 `M.payOpen` · 920 `M.allOpen` · 922 `M.allTog` · 923 `M.collectAll` · 934 `M.collect`
+- templates/moi.html: 942 `M.partial` · 944 `M.undoPay` · 947 `M.claim` · 950 `M.payCycle` · 955 `M.pickG` · 956 `M.auto` · 971 `render` · 986 `renderNav`
+- templates/moi.html: 995 `renderFloat` · 1012 `viewDay` · 1158 `viewCal` · 1311 `M.cal` · 1315 `msgCard` · 1356 `M.outLoad` · 1372 `M.outGo` · 1376 `M.outSrc`
+- templates/moi.html: 1380 `M.outFind` · 1383 `M.outWa` · 1387 `M.outCopy` · 1388 `M.outSent` · 1394 `M.outPhone` · 1403 `M.askWa` · 1412 `isBk` · 1413 `M.askHuy`
+- templates/moi.html: 1426 `M.findOpen` · 1432 `M.findRun` · 1462 `M.findTplGet` · 1467 `M.findWaOne` · 1474 `M.findWa` · 1483 `M.findWaDraw` · 1493 `M.findWaPick` · 1505 `M.findWaGo`
+- templates/moi.html: 1506 `M.findBack` · 1508 `M.outPick` · 1515 `M.outPickDraw` · 1524 `M.outChoose` · 1525 `outRow` · 1542 `viewOut` · 1579 `viewMsg` · 1616 `M.aptSheetOpen`
+- templates/moi.html: 1629 `viewPay` · 1671 `depAllView` · 1707 `depCkAll` · 1718 `depEvery` · 1735 `depCard` · 1753 `shotErr` · 1765 `stbRows` · 1783 `depLedger`
+- templates/moi.html: 1797 `depBars` · 1809 `payMsgBox` · 1828 `renderSheet` · 2156 `S_set` · 2157 `renderSheetPub` · 2158 `S_put`
 
 ## templates/quick.html (357 lines)
 - templates/quick.html: 158 `toast` · 163 `go` · 171 `copyNow` · 179 `sendText` · 184 `copyText` · 185 `sendImgs` · 196 `setIn` · 218 `takeOut`

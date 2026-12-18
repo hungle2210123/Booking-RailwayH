@@ -47,6 +47,7 @@ body.wide #app{max-width:1180px}
 .pill.red.on{border-color:#DC2626;background:#DC2626}
 .pill.green.on{border-color:#15803D;background:#15803D}
 .row{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+.gx{flex-shrink:0;font-size:10px;font-weight:800;color:#9A3412;background:#FFEDD5;border-radius:6px;padding:2px 6px}
 .tb{flex-shrink:0;font-size:10px;font-weight:800;letter-spacing:.3px;color:#fff;background:#6D28D9;border-radius:6px;padding:2px 6px}
 .gh{display:flex;align-items:center;gap:8px;margin:14px 0 6px;font-size:13px;font-weight:800}
 .gh i{width:6px;height:18px;border-radius:3px;display:inline-block}
@@ -392,6 +393,8 @@ button.info.on{border-color:#0E1525;background:#fff}
     return { k: 'todo', c: '#DC2626', t: 'Chưa nhắn', s: 'Chạm nếu đã nhắn ngoài app (Booking, gọi…)', line: 'Chưa nhắn', bg: '#FEE2E2', fg: '#7F1D1D' };
   };
   // room name: the owner's own ("Kitchen", "Ban công") or "Phòng N"
+  // 👥 owner Dec 18: 5 guests in one room → the cleaner sets up one more mattress + set (bot tells her at 8:00)
+  const gx = (b, big) => b.guests >= 5 ? `<span class="gx"${big ? ' style="font-size:11px;padding:3px 8px"' : ''}>👥 ${b.guests} khách · +${b.guests - 4} nệm</span>` : '';
   const rn = (aid, no) => ((aptById[aid] || {}).room_names || {})[no] || 'Phòng ' + no;
   const pad = (n) => String(n).padStart(2, '0');
   const localStr = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
@@ -1096,12 +1099,12 @@ button.info.on{border-color:#0E1525;background:#fff}
     h += `<div class="seg"><button class="${S.seg === 'pair' ? 'on' : ''}" onclick="M.set('seg','pair')">Trả ↔ Đến</button><button class="${S.seg === 'stay' ? 'on' : ''}" onclick="M.set('seg','stay')">Đang ở · ${stays.length}</button></div>`;
     if (S.seg === 'stay') {
       h += '<div class="card" style="padding:4px 16px 6px">' + (stays.sort((p, q) => p.coO - q.coO).map((b) => { const a = aptById[b.apt], left = b.coO - d;
-        return `<div class="g" role="button" tabindex="0" onclick="M.open('${b.id}')" style="padding:12px 0"><div class="g1"><span class="dot" style="background:${a ? a.color : '#94A3B8'}"></span><span class="gn">${esc(b.name)}</span>${b.tb ? '<span class="tb">2PN</span>' : ''}<span style="font-size:11px;font-weight:800;color:${left === 1 ? '#B45309' : '#64748B'}">${left === 1 ? 'Trả mai' : 'Còn ' + left + ' đêm'}</span>${bell(b)}</div>
+        return `<div class="g" role="button" tabindex="0" onclick="M.open('${b.id}')" style="padding:12px 0"><div class="g1"><span class="dot" style="background:${a ? a.color : '#94A3B8'}"></span><span class="gn">${esc(b.name)}</span>${b.tb ? '<span class="tb">2PN</span>' : ''}${gx(b)}<span style="font-size:11px;font-weight:800;color:${left === 1 ? '#B45309' : '#64748B'}">${left === 1 ? 'Trả mai' : 'Còn ' + left + ' đêm'}</span>${bell(b)}</div>
           <div class="g2 num">${a ? esc(a.short) + (b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : '') : 'chưa xếp'} · ${b.nights} đêm · <b>${short(b.per_night)}</b>/đêm${b.paid ? ' · <span style="color:#15803D;font-weight:800">đã thu</span>' : ''}</div>${remLine(b)}</div>`; }).join('') || '<div class="empty">Không có khách ở lại đêm này.</div>') + '</div>';
     } else {
       const row = (b, kind) => { const st = stOf(b);
         return `<div class="g" role="button" tabindex="0" onclick="M.open('${b.id}')" style="${kind === 'in' && st.k === 'unreach' ? 'opacity:.5;filter:grayscale(.7)' : ''}">
-          <div class="g1"><span class="dot" style="background:${kind === 'out' ? '#CBD5E1' : st.c}"></span><span class="gn">${esc(b.name)}</span>${b.tb ? '<span class="tb">2PN</span>' : ''}${bell(b)}</div>
+          <div class="g1"><span class="dot" style="background:${kind === 'out' ? '#CBD5E1' : st.c}"></span><span class="gn">${esc(b.name)}</span>${b.tb ? '<span class="tb">2PN</span>' : ''}${gx(b)}${bell(b)}</div>
           <div class="g2 num">${b.nights} đêm · <b>${short(b.per_night)}</b>/đêm${b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : ''}</div>
           <div class="g3">${esc(b.listing)}</div>
           ${kind === 'in' ? `<div class="g4" style="color:${st.c === '#F59E0B' ? '#B45309' : st.c}">${st.line}</div>` : (b.paid ? '' : '<div class="g4" style="color:#DC2626">Chưa thu</div>')}${remLine(b)}</div>`; };
@@ -1315,7 +1318,7 @@ button.info.on{border-color:#0E1525;background:#fff}
       + `<button class="stp" onclick="M.send('${b.id}','__more')"><b>➕ Mẫu khác</b><small>tất cả mẫu</small></button>`;
     return `<div class="card mc" style="${tier ? 'border:1.5px solid #FCD34D;' : ''}${st.k === 'unreach' ? 'opacity:.55;filter:grayscale(.6);' : ''}"><div class="top" style="background:${st.c}"></div><div class="in">
       <div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0"><div style="font-size:17px;font-weight:800;line-height:1.25">${esc(b.name)}</div>
-        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px">${tier ? `<span style="font-size:10px;font-weight:800;color:#78350F;background:#FDE68A;border-radius:6px;padding:2px 7px">${tier}</span>` : ''}${b.tb ? '<span class="tb">2PN</span>' : ''}<span style="font-size:10px;font-weight:700;color:#475569;background:#F1F5F9;border-radius:6px;padding:2px 7px">${b.vn ? 'Tiếng Việt' : 'English'}</span></div></div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px">${tier ? `<span style="font-size:10px;font-weight:800;color:#78350F;background:#FDE68A;border-radius:6px;padding:2px 7px">${tier}</span>` : ''}${b.tb ? '<span class="tb">2PN</span>' : ''}${gx(b)}<span style="font-size:10px;font-weight:700;color:#475569;background:#F1F5F9;border-radius:6px;padding:2px 7px">${b.vn ? 'Tiếng Việt' : 'English'}</span></div></div>
         <div style="text-align:right;flex-shrink:0"><div class="num" style="font-size:16px;font-weight:800">${fmt(b.total)}</div><div class="num" style="font-size:11px;color:#64748B;font-weight:600">${short(b.per_night)}/đêm</div></div></div>
       <div class="num" style="font-size:12px;color:#334155;font-weight:700;margin-top:8px">${dm(b.ciO)} → ${dm(b.coO)} · ${b.nights} đêm</div>
       <div class="num" style="font-size:11px;color:#64748B;font-weight:600;margin-top:2px">${esc(b.listing)} · Mã ${esc(b.id)}</div>
@@ -2115,7 +2118,7 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
       return `<button class="chip" style="${on ? `background:${a.color}` : ok ? `background:#fff;color:${a.color};border:2px solid ${a.color}` : 'background:#F1F5F9;color:#94A3B8;border:1px dashed #CBD5E1'}" onclick="M.room('${b.id}',${a.id},${no})">${esc(rn(a.id, no))}<small>${on ? 'đang ở đây' : ok ? 'trống' : 'trùng'}</small></button>`; }).join('') : '';
     el.innerHTML = `<div class="ov" onclick="if(event.target===this)M.close()"><div class="sh"><div class="handle"></div>
       <div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0"><div style="font-size:22px;font-weight:800;letter-spacing:-.3px">${esc(b.name)}</div>
-        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><span style="font-size:11px;font-weight:800;color:#fff;background:${a ? a.color : '#64748B'};border-radius:7px;padding:3px 8px">${a ? esc(a.name) + (b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : '') : 'Chưa xếp căn'}</span>${b.tb ? '<span class="tb" style="font-size:11px;padding:3px 8px">2PN</span>' : ''}
+        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><span style="font-size:11px;font-weight:800;color:#fff;background:${a ? a.color : '#64748B'};border-radius:7px;padding:3px 8px">${a ? esc(a.name) + (b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : '') : 'Chưa xếp căn'}</span>${b.tb ? '<span class="tb" style="font-size:11px;padding:3px 8px">2PN</span>' : ''}${gx(b, true)}
           <span style="font-size:11px;font-weight:800;border-radius:7px;padding:3px 8px;background:${st.bg};color:${st.fg}">${status} · ${st.line}</span></div></div>
         <button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px">

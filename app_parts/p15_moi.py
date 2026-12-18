@@ -172,6 +172,7 @@ def moi_data():
     apt_ids = {a['id'] for a in apts}
     dayuse = set(_zbot_get(_xdb, 'dayuse', []) or [])   # ☀ guests who only used the room during the day (owner, Nov 7)
     shots = moi_shot_times(_xdb, [r[0] for r in rows])
+    gnum = guestn_of(_xdb, bids)        # 👥 p16: guest count read from the Booking page (owner Dec 18: 5 → +1 nệm)
     out = []
     for r in rows:
         bid, ci, co = r[0], r[2], r[3]
@@ -202,7 +203,7 @@ def moi_data():
             'no_wa': 'no_whatsapp' in done, 'no_zalo': 'no_zalo' in done,
             'claimed': bool(m and m[1]), 'claim_method': (m[2] or '') if m else '', 'note': (m[3] or '') if m else '',
             'skipped': bool(m and m[4]), 'asked': 'payment' in done,
-            'du': bid in dayuse,
+            'du': bid in dayuse, 'guests': gnum.get(bid) or 0,
             'shot': shots.get(bid) or shots.get(re.sub(r'-p\d+$', '', bid)) or 0,
             # owner Dec 13: when the guest came into the web app (created_at is UTC → Vietnam time)
             'added': (r[15] + timedelta(hours=7)).strftime('%H:%M %d/%m') if r[15] else '',
