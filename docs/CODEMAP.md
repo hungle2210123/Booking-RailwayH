@@ -679,29 +679,29 @@ _-------------------------------------------------------------------------------
 - core/database_service_postgresql.py:786 `get_use_postgresql` — Always return True - PostgreSQL only
 - core/database_service_postgresql.py:790 `get_primary_backend` — Always return postgresql
 
-## core/journey.py (337 lines)
-- core/journey.py:65 `ensure` — Create the tables / columns once per process and seed the first mapping.
-- core/journey.py:99 `_seed`
-- core/journey.py:117 `load_map` — {step: {apartment_id: template_id}}
-- core/journey.py:125 `apartments`
-- core/journey.py:131 `templates_brief` — All Mẫu Câu templates (id, name, category, number of usable pictures) for pickers.
-- core/journey.py:140 `images_of` — {template_id: [{'id', 'url'}]} — only pictures stored in the database.
-- core/journey.py:154 `sent_status` — {booking_id: {step: iso time}}
-- core/journey.py:166 `apt_id_of`
-- core/journey.py:171 `template_for`
-- core/journey.py:176 `recommended_step` — First step not sent yet whose time has come (optional and hidden steps are never suggested).
-- core/journey.py:188 `_fold`
-- core/journey.py:193 `clean_name` — Booking names often end with the country code ("Lucas de Kok nl").
-- core/journey.py:198 `fill` — Tokens: {ten} guest · {nhan} check-in dd/mm · {tra} check-out · {phong} " (room)" · {can} apartment ·
-- core/journey.py:213 `log_sent`
-- core/journey.py:245 `is_step_key` — Keys that can be logged: journey steps, pinned templates (not groups), the manual, unreachable and
-- core/journey.py:256 `unreachable_at` — VN time of a "📵 không liên lạc được" mark that still holds, else None. A guest who confirmed arrival, or got
-- core/journey.py:267 `vn_time` — 'HH:MM dd/mm' in Vietnam time for a journey_log time (stored in UTC).
-- core/journey.py:277 `last_contact` — The latest thing sent to a guest → {'label', 'at'} (VN time 'HH:MM dd/mm'), None when nothing yet.
-- core/journey.py:289 `_clean_fav`
-- core/journey.py:299 `get_prefs`
-- core/journey.py:310 `set_prefs`
-- core/journey.py:320 `favorites_named` — Pinned buttons ready to show: label (own, else the template / group name), key, kind.
+## core/journey.py (338 lines)
+- core/journey.py:66 `ensure` — Create the tables / columns once per process and seed the first mapping.
+- core/journey.py:100 `_seed`
+- core/journey.py:118 `load_map` — {step: {apartment_id: template_id}}
+- core/journey.py:126 `apartments`
+- core/journey.py:132 `templates_brief` — All Mẫu Câu templates (id, name, category, number of usable pictures) for pickers.
+- core/journey.py:141 `images_of` — {template_id: [{'id', 'url'}]} — only pictures stored in the database.
+- core/journey.py:155 `sent_status` — {booking_id: {step: iso time}}
+- core/journey.py:167 `apt_id_of`
+- core/journey.py:172 `template_for`
+- core/journey.py:177 `recommended_step` — First step not sent yet whose time has come (optional and hidden steps are never suggested).
+- core/journey.py:189 `_fold`
+- core/journey.py:194 `clean_name` — Booking names often end with the country code ("Lucas de Kok nl").
+- core/journey.py:199 `fill` — Tokens: {ten} guest · {nhan} check-in dd/mm · {tra} check-out · {phong} " (room)" · {can} apartment ·
+- core/journey.py:214 `log_sent`
+- core/journey.py:246 `is_step_key` — Keys that can be logged: journey steps, pinned templates (not groups), the manual, unreachable and
+- core/journey.py:257 `unreachable_at` — VN time of a "📵 không liên lạc được" mark that still holds, else None. A guest who confirmed arrival, or got
+- core/journey.py:268 `vn_time` — 'HH:MM dd/mm' in Vietnam time for a journey_log time (stored in UTC).
+- core/journey.py:278 `last_contact` — The latest thing sent to a guest → {'label', 'at'} (VN time 'HH:MM dd/mm'), None when nothing yet.
+- core/journey.py:290 `_clean_fav`
+- core/journey.py:300 `get_prefs`
+- core/journey.py:311 `set_prefs`
+- core/journey.py:321 `favorites_named` — Pinned buttons ready to show: label (own, else the template / group name), key, kind.
 
 ## core/logic_postgresql.py (1881 lines)
 - core/logic_postgresql.py:24 `clear_booking_cache` — Clear the global booking data cache - call after any data modification
@@ -916,26 +916,26 @@ _-------------------------------------------------------------------------------
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`
 
-## templates/moi.html (2172 lines)
-- templates/moi.html: 330 `roomKind` · 356 `M_staffBadge` · 360 `load` · 445 `Mai.onDone` · 446 `M.reload` · 447 `M.tab` · 448 `M.set` · 449 `M.day`
-- templates/moi.html: 450 `M.open` · 451 `M.close` · 452 `M.add` · 455 `M.addDates` · 456 `M.addPick` · 462 `M.addRooms` · 475 `M.addSave` · 495 `M.place`
-- templates/moi.html: 500 `M.unplace` · 506 `M.room` · 513 `M.confirm` · 547 `M.cleanLink` · 550 `M.staffLoad` · 552 `M.staffOpen` · 554 `M.logOpen` · 556 `M.logSet`
-- templates/moi.html: 557 `M.staffRe` · 558 `M.calOpen` · 559 `M.stfSet` · 562 `M.st` · 579 `M.cleanSetup` · 581 `M.zbotLoad` · 583 `M.zbTokSet` · 584 `M.zbotSave`
-- templates/moi.html: 585 `M.zbot` · 596 `M.zbotResend` · 603 `M.cleanDone` · 608 `M.cleanPrio` · 616 `M.stayClean` · 633 `M.stayClose` · 634 `M.stayAsk` · 642 `M.cleanCopy`
-- templates/moi.html: 643 `M.cancel` · 651 `M.quickCancel` · 661 `M.undoCancel` · 670 `M.cxList` · 688 `M.dueRestore` · 696 `M.cxTog` · 697 `M.plTog` · 698 `M.cxClose`
-- templates/moi.html: 699 `M.cxRestore` · 705 `M.mark` · 709 `M.status` · 711 `M.dayuse` · 719 `M.payMsgLoad` · 727 `M.payMsgTap` · 730 `M.payMsgCopy` · 734 `M.payImgs`
-- templates/moi.html: 740 `M.copyPhone` · 741 `M.unreach` · 742 `M.renameRoom` · 750 `M.calDone` · 751 `M.remind` · 753 `M.eta` · 754 `M.remPreset` · 757 `M.remSave`
-- templates/moi.html: 766 `M.remDone` · 769 `M.etaSave` · 792 `M.phone` · 799 `M.send` · 800 `M.pickApt` · 801 `M.quick` · 803 `M.photo` · 804 `M.chatPhone`
-- templates/moi.html: 811 `M.edit` · 813 `M.extN` · 817 `M.splitApt` · 823 `M.extTyped` · 824 `M.editCalc` · 852 `M.editSave` · 889 `M.depLoad` · 894 `M.stbLoad`
-- templates/moi.html: 897 `M.depOpen` · 898 `M.depBookOpen` · 899 `M.depF` · 900 `M.depAll` · 901 `M.depGo` · 902 `M.depAF` · 903 `M.depChip` · 904 `M.depTyped`
-- templates/moi.html: 905 `M.depSave` · 913 `M.depDel` · 915 `M.depMonth` · 917 `M.payOpen` · 920 `M.allOpen` · 922 `M.allTog` · 923 `M.collectAll` · 934 `M.collect`
-- templates/moi.html: 942 `M.partial` · 944 `M.undoPay` · 947 `M.claim` · 950 `M.payCycle` · 955 `M.pickG` · 956 `M.auto` · 971 `render` · 986 `renderNav`
-- templates/moi.html: 995 `renderFloat` · 1012 `viewDay` · 1158 `viewCal` · 1311 `M.cal` · 1315 `msgCard` · 1356 `M.outLoad` · 1372 `M.outGo` · 1376 `M.outSrc`
-- templates/moi.html: 1380 `M.outFind` · 1383 `M.outWa` · 1387 `M.outCopy` · 1388 `M.outSent` · 1394 `M.outPhone` · 1403 `M.askWa` · 1412 `isBk` · 1413 `M.askHuy`
-- templates/moi.html: 1426 `M.findOpen` · 1432 `M.findRun` · 1462 `M.findTplGet` · 1467 `M.findWaOne` · 1474 `M.findWa` · 1483 `M.findWaDraw` · 1493 `M.findWaPick` · 1505 `M.findWaGo`
-- templates/moi.html: 1506 `M.findBack` · 1508 `M.outPick` · 1515 `M.outPickDraw` · 1524 `M.outChoose` · 1525 `outRow` · 1542 `viewOut` · 1579 `viewMsg` · 1616 `M.aptSheetOpen`
-- templates/moi.html: 1629 `viewPay` · 1671 `depAllView` · 1707 `depCkAll` · 1718 `depEvery` · 1735 `depCard` · 1753 `shotErr` · 1765 `stbRows` · 1783 `depLedger`
-- templates/moi.html: 1797 `depBars` · 1809 `payMsgBox` · 1828 `renderSheet` · 2156 `S_set` · 2157 `renderSheetPub` · 2158 `S_put`
+## templates/moi.html (2179 lines)
+- templates/moi.html: 335 `roomKind` · 361 `M_staffBadge` · 365 `load` · 450 `Mai.onDone` · 451 `M.reload` · 452 `M.tab` · 453 `M.set` · 454 `M.day`
+- templates/moi.html: 455 `M.open` · 456 `M.close` · 457 `M.add` · 460 `M.addDates` · 461 `M.addPick` · 467 `M.addRooms` · 480 `M.addSave` · 500 `M.place`
+- templates/moi.html: 505 `M.unplace` · 511 `M.room` · 518 `M.confirm` · 552 `M.cleanLink` · 555 `M.staffLoad` · 557 `M.staffOpen` · 559 `M.logOpen` · 561 `M.logSet`
+- templates/moi.html: 562 `M.staffRe` · 563 `M.calOpen` · 564 `M.stfSet` · 567 `M.st` · 584 `M.cleanSetup` · 586 `M.zbotLoad` · 588 `M.zbTokSet` · 589 `M.zbotSave`
+- templates/moi.html: 590 `M.zbot` · 601 `M.zbotResend` · 608 `M.cleanDone` · 613 `M.cleanPrio` · 621 `M.stayClean` · 638 `M.stayClose` · 639 `M.stayAsk` · 647 `M.cleanCopy`
+- templates/moi.html: 648 `M.cancel` · 656 `M.quickCancel` · 666 `M.undoCancel` · 675 `M.cxList` · 693 `M.dueRestore` · 701 `M.cxTog` · 702 `M.plTog` · 703 `M.cxClose`
+- templates/moi.html: 704 `M.cxRestore` · 710 `M.mark` · 714 `M.status` · 716 `M.dayuse` · 724 `M.payMsgLoad` · 732 `M.payMsgTap` · 735 `M.payMsgCopy` · 739 `M.payImgs`
+- templates/moi.html: 745 `M.copyPhone` · 746 `M.unreach` · 747 `M.renameRoom` · 755 `M.calDone` · 756 `M.remind` · 758 `M.eta` · 759 `M.remPreset` · 762 `M.remSave`
+- templates/moi.html: 771 `M.remDone` · 774 `M.etaSave` · 797 `M.phone` · 804 `M.send` · 805 `M.pickApt` · 806 `M.quick` · 808 `M.photo` · 809 `M.chatPhone`
+- templates/moi.html: 816 `M.edit` · 818 `M.extN` · 822 `M.splitApt` · 828 `M.extTyped` · 829 `M.editCalc` · 857 `M.editSave` · 894 `M.depLoad` · 899 `M.stbLoad`
+- templates/moi.html: 902 `M.depOpen` · 903 `M.depBookOpen` · 904 `M.depF` · 905 `M.depAll` · 906 `M.depGo` · 907 `M.depAF` · 908 `M.depChip` · 909 `M.depTyped`
+- templates/moi.html: 910 `M.depSave` · 918 `M.depDel` · 920 `M.depMonth` · 922 `M.payOpen` · 925 `M.allOpen` · 927 `M.allTog` · 928 `M.collectAll` · 939 `M.collect`
+- templates/moi.html: 947 `M.partial` · 949 `M.undoPay` · 952 `M.claim` · 955 `M.payCycle` · 960 `M.pickG` · 961 `M.auto` · 976 `render` · 991 `renderNav`
+- templates/moi.html: 1000 `renderFloat` · 1017 `viewDay` · 1163 `viewCal` · 1316 `M.cal` · 1320 `msgCard` · 1361 `M.outLoad` · 1377 `M.outGo` · 1381 `M.outSrc`
+- templates/moi.html: 1385 `M.outFind` · 1388 `M.outWa` · 1392 `M.outCopy` · 1393 `M.outSent` · 1399 `M.outPhone` · 1408 `M.askWa` · 1417 `isBk` · 1418 `M.askHuy`
+- templates/moi.html: 1431 `M.findOpen` · 1437 `M.findRun` · 1467 `M.findTplGet` · 1472 `M.findWaOne` · 1479 `M.findWa` · 1488 `M.findWaDraw` · 1498 `M.findWaPick` · 1510 `M.findWaGo`
+- templates/moi.html: 1511 `M.findBack` · 1513 `M.outPick` · 1520 `M.outPickDraw` · 1529 `M.outChoose` · 1530 `outRow` · 1547 `viewOut` · 1584 `viewMsg` · 1621 `M.aptSheetOpen`
+- templates/moi.html: 1634 `viewPay` · 1676 `depAllView` · 1712 `depCkAll` · 1723 `depEvery` · 1740 `depCard` · 1758 `shotErr` · 1770 `stbRows` · 1788 `depLedger`
+- templates/moi.html: 1802 `depBars` · 1814 `payMsgBox` · 1833 `renderSheet` · 2163 `S_set` · 2164 `renderSheetPub` · 2165 `S_put`
 
 ## templates/quick.html (357 lines)
 - templates/quick.html: 158 `toast` · 163 `go` · 171 `copyNow` · 179 `sendText` · 184 `copyText` · 185 `sendImgs` · 196 `setIn` · 218 `takeOut`

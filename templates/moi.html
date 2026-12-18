@@ -215,6 +215,11 @@ a.big{display:flex;align-items:center;justify-content:center;text-decoration:non
 .sh{width:100%;max-width:560px;background:#fff;border-radius:28px 28px 0 0;padding:10px 20px calc(24px + env(safe-area-inset-bottom));max-height:90vh;max-height:90dvh;overflow-y:auto;overscroll-behavior:contain}
 @media(min-width:700px){.ov{align-items:center}.sh{border-radius:24px}}
 .handle{width:40px;height:5px;border-radius:3px;background:#D9DCE3;margin:0 auto 14px}
+/* guest sheet header stays on top while scrolling: the iPhone share sheet covers the lower part, the owner must still
+   see WHO this is + the phone number to pick the right WhatsApp contact (owner Dec 18) */
+.shhd{position:sticky;top:-10px;z-index:4;background:#fff;margin:0 -20px;padding:4px 20px 10px;border-bottom:1px solid #EEF0F4}
+.shph{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:17px;font-weight:700;color:#1D4ED8;text-decoration:none}
+.shph b{font-size:19px;font-weight:900;background:#DBEAFE;border-radius:6px;padding:0 5px;letter-spacing:.5px}
 .x{width:44px;height:44px;border-radius:14px;border:1px solid #E2E5EB;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .info{background:#F4F5F8;border-radius:14px;padding:10px 12px}
 button.info{border:1.5px solid transparent;text-align:left;width:100%;font-family:inherit;color:#0E1525;cursor:pointer}
@@ -2116,8 +2121,10 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
       return `<button class="chip ${f > 0 ? '' : 'off'}" style="background:${x.color}" onclick="M.place('${b.id}',${x.id})">${esc(x.short)}<small>${f > 0 ? 'còn ' + f : 'hết'}</small></button>`; }).join('');
     const roomChips = a ? Array.from({ length: a.rooms }, (_, k) => { const no = k + 1, ok = fits(b, a.id, no), on = b.room_no === no;
       return `<button class="chip" style="${on ? `background:${a.color}` : ok ? `background:#fff;color:${a.color};border:2px solid ${a.color}` : 'background:#F1F5F9;color:#94A3B8;border:1px dashed #CBD5E1'}" onclick="M.room('${b.id}',${a.id},${no})">${esc(rn(a.id, no))}<small>${on ? 'đang ở đây' : ok ? 'trống' : 'trùng'}</small></button>`; }).join('') : '';
+    const ph = String(b.phone || '');
     el.innerHTML = `<div class="ov" onclick="if(event.target===this)M.close()"><div class="sh"><div class="handle"></div>
-      <div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0"><div style="font-size:22px;font-weight:800;letter-spacing:-.3px">${esc(b.name)}</div>
+      <div class="shhd" style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0"><div style="font-size:22px;font-weight:800;letter-spacing:-.3px">${esc(b.name)}</div>
+        ${ph ? `<a class="shph num" href="tel:${esc(ph)}">📞 ${esc(ph.slice(0, -4))}<b>${esc(ph.slice(-4))}</b></a>` : ''}
         <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><span style="font-size:11px;font-weight:800;color:#fff;background:${a ? a.color : '#64748B'};border-radius:7px;padding:3px 8px">${a ? esc(a.name) + (b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : '') : 'Chưa xếp căn'}</span>${b.tb ? '<span class="tb" style="font-size:11px;padding:3px 8px">2PN</span>' : ''}${gx(b, true)}
           <span style="font-size:11px;font-weight:800;border-radius:7px;padding:3px 8px;background:${st.bg};color:${st.fg}">${status} · ${st.line}</span></div></div>
         <button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>

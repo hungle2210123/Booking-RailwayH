@@ -1593,3 +1593,11 @@ def test_ask_whatsapp_in_send_sheet():
     s = js.read_text(encoding='utf-8')
     assert 'class="askwa"' in s and 'askWaHere' in s and "'/api/moi/ask_wa'" in s and 'j.already' in s
     assert subprocess.run(['node', '--check', str(js)]).returncode == 0
+
+
+def test_guest_sheet_phone_in_sticky_header():
+    """Owner Dec 18: the iPhone share sheet ('Gửi 2 ảnh') covers the lower half — the guest's phone must sit in the
+    sheet's header (sticky, under the name) so the right WhatsApp contact can be picked."""
+    import pathlib
+    s = (pathlib.Path(__file__).resolve().parent.parent / 'templates' / 'moi.html').read_text(encoding='utf-8')
+    assert '.shhd{position:sticky' in s and 'class="shhd"' in s and 'class="shph num"' in s and 'ph.slice(-4)' in s

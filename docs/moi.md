@@ -367,3 +367,9 @@ are real cancellations (Hàng Bè had 10).
 - Learned AFTER today's 8:00 message (clean_sent day = today) → `_clean_send` tells that apartment's cleaner at once; no
   apartment yet → only the owner ("xếp căn để bot báo cô dọn").
 - /moi: `guests` in /api/moi/data, badge `gx(b)` "👥 5 khách · +1 nệm" on the guest cards / sheet.
+
+### Dec 18 — 📞 Phone in the guest sheet header (sticky)
+Owner: tapping 'Gửi 2 ảnh' opens the iPhone share sheet over the lower half → the phone number was hidden, no way to
+pick the right WhatsApp contact. The sheet header (name + phone + apartment chip) is now `.shhd` position:sticky inside
+the scrolling `.sh`; phone under the name (`.shph`, tel: link) with the LAST 4 DIGITS boxed (match the share sheet's
+contact list). Test `test_guest_sheet_phone_in_sticky_header`.
