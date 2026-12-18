@@ -833,10 +833,10 @@ _-------------------------------------------------------------------------------
 - static/js/ck_history.js: 31 `draw`
 
 ## static/js/journey.js
-- static/js/journey.js: 11 `css` · 115 `toast` · 123 `copyNow` · 135 `copyText` · 145 `fetchGuest` · 159 `open` · 180 `sheetOpened` · 192 `close`
-- static/js/journey.js: 208 `render` · 239 `drawTabs` · 255 `renderStep` · 269 `imagesOnly` · 315 `toPng` · 325 `editor` · 379 `refreshLinks` · 450 `renderFav`
-- static/js/journey.js: 465 `editTemplate` · 507 `renderMore` · 558 `catButton` · 566 `togglePin` · 590 `askSent` · 623 `setNoChannel` · 632 `drawNoChannel` · 651 `markSent`
-- static/js/journey.js: 661 `setApartment` · 677 `zoom` · 710 `quick` · 726 `renderQuick` · 753 `pickTemplate`
+- static/js/journey.js: 11 `css` · 117 `toast` · 125 `copyNow` · 137 `copyText` · 147 `fetchGuest` · 161 `open` · 182 `sheetOpened` · 194 `close`
+- static/js/journey.js: 210 `render` · 241 `drawTabs` · 257 `renderStep` · 271 `imagesOnly` · 317 `toPng` · 327 `editor` · 381 `refreshLinks` · 452 `renderFav`
+- static/js/journey.js: 467 `editTemplate` · 509 `renderMore` · 560 `catButton` · 568 `togglePin` · 592 `askSent` · 632 `askWaHere` · 644 `setNoChannel` · 653 `drawNoChannel`
+- static/js/journey.js: 672 `markSent` · 682 `setApartment` · 698 `zoom` · 731 `quick` · 747 `renderQuick` · 774 `pickTemplate`
 
 ## static/js/mai.js
 - static/js/mai.js: 13 `inner` · 25 `ask`

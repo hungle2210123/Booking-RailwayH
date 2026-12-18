@@ -37,6 +37,9 @@ WhatsApp got "đã nhắn"): `askSent` puts a bar above the send buttons "Tin �
 `no_whatsapp` / `no_zalo` (`J.NO_CHANNEL_KEYS`, part of `J.NOT_A_MESSAGE`, ignored by last_contact / unreachable_at):
 the sheet shows "⚠️ Khách không dùng WhatsApp · bỏ" (tap = remove) and dims that button; the /messages card shows it
 next to the phone. The share sheet still logs on its own — it resolves only when sent.
+Dec 18 (owner: "không gửi được thì hiện nút hỏi WhatsApp luôn ngay tại đây"): ❌ also shows a big green
+"📩 Hỏi WhatsApp qua Booking" (Booking ids only) → `askWaHere` POSTs `/api/moi/ask_wa` (same job as /moi `M.askWa`:
+the PC at home types the Mẫu Câu into Booking's chat), answer shown in the bar, "already sent" → confirm → again.
 Without a guest (⚡ Tin nhanh / Mẫu Câu) the editor also has 📤 Gửi chữ = share sheet with the text (`.jr-sharetext`).
 Text and pictures are sent SEPARATELY (owner, Oct 18: WhatsApp drops one when both go in one share): the editor shows
 "① Gửi chữ" (textarea + WhatsApp / Zalo / SMS / copy) then "② Gửi N ảnh riêng" (thumbnails + 📤 Gửi ảnh cho khách =

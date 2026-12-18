@@ -1584,3 +1584,12 @@ def test_extra_bed_for_five_guests(client, db, booking):
     finally:
         db.session.execute(text("DELETE FROM booking_guest_n WHERE booking_id = :b"), {'b': bid})
         db.session.commit()
+
+
+def test_ask_whatsapp_in_send_sheet():
+    """Owner Dec 18: WhatsApp 'Không gửi được' → the 📩 Hỏi WhatsApp qua Booking button right there (no leaving the sheet)."""
+    import pathlib, subprocess
+    js = pathlib.Path(__file__).resolve().parent.parent / 'static' / 'js' / 'journey.js'
+    s = js.read_text(encoding='utf-8')
+    assert 'class="askwa"' in s and 'askWaHere' in s and "'/api/moi/ask_wa'" in s and 'j.already' in s
+    assert subprocess.run(['node', '--check', str(js)]).returncode == 0

@@ -66,6 +66,8 @@
       .jr-ask-b button{flex:1;min-width:120px;border:none;border-radius:10px;padding:11px 8px;font-weight:800;font-size:.92rem;font-family:inherit;}
       .jr-ask .ok{background:#16a34a;color:#fff;} .jr-ask .no{background:#fff;color:#b91c1c;border:1.5px solid #fca5a5;}
       .jr-ask .mark{background:#0f172a;color:#fff;} .jr-ask .skip{background:#fff;color:#475569;border:1.5px solid #cbd5e1;}
+      .jr-ask .askwa{background:#16a34a;color:#fff;font-size:1rem;padding:13px 8px;} .jr-ask .askwa:disabled{opacity:.85;}
+      .jr-ask-st:not(:empty){font-size:.85rem;color:#166534;font-weight:700;margin-top:6px;}
       .jr-ask-tip{font-size:.78rem;color:#64748b;margin-top:6px;}
       .jr-nochan{margin-left:6px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;border-radius:999px;padding:2px 9px;font-size:.74rem;font-weight:800;font-family:inherit;}
       .jr-dim{opacity:.45;}
@@ -602,10 +604,17 @@
       };
       bar.querySelector('.no').onclick = () => {
         const chan = ch === 'whatsapp' || ch === 'zalo' ? ch : null;
+        // 📩 owner Dec 18: "không gửi được → hiện nút Hỏi WhatsApp luôn ngay tại đây" (Booking reservations only —
+        // the PC at home types the 'Hỏi WhatsApp qua Booking' Mẫu Câu into Booking's chat, same as /moi M.askWa)
+        const bk = st && /^\d{6,12}$/.test(String(st.bid || ''));
         bar.innerHTML = `<div class="jr-ask-q">Không ghi là đã nhắn.${chan ? ` Khách không dùng <b>${CH[chan]}</b>?` : ''}</div>
+          ${bk ? `<div class="jr-ask-b"><button type="button" class="askwa">📩 Hỏi WhatsApp qua Booking</button></div>
+          <div class="jr-ask-st"></div>` : ''}
           <div class="jr-ask-b">${chan ? `<button type="button" class="mark">📌 Ghi nhớ: khách không có ${CH[chan]}</button>` : ''}
             <button type="button" class="skip">Bỏ qua</button></div>
-          <div class="jr-ask-tip">Thử <b>${ch === 'zalo' ? 'WhatsApp' : 'Zalo'}</b> hoặc <b>SMS</b> ở dưới, hoặc đánh dấu 📵 trên thẻ khách nếu không liên lạc được.</div>`;
+          <div class="jr-ask-tip">${bk ? '📩 = máy tính ở nhà nhắn khách trong Booking xin số WhatsApp, Zalo báo khi xong. ' : ''}Hoặc thử <b>${ch === 'zalo' ? 'WhatsApp' : 'Zalo'}</b> / <b>SMS</b> ở dưới.</div>`;
+        const aw = bar.querySelector('.askwa');
+        if (aw) aw.onclick = () => askWaHere(aw, bar.querySelector('.jr-ask-st'));
         const m = bar.querySelector('.mark');
         if (m) m.onclick = async () => {
           await setNoChannel(chan, true);
@@ -619,6 +628,18 @@
     const at = body.querySelector('.jr-btns');          // right above the send buttons, where the finger is
     if (at) at.before(bar); else body.prepend(bar);
     bar.scrollIntoView({ block: 'center' });
+  }
+  async function askWaHere(btn, out, again) {
+    if (!st) return;
+    btn.disabled = true; btn.textContent = '⏳ Đang gửi lệnh…';
+    const j = await fetch('/api/moi/ask_wa', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ booking_id: st.bid, again: !!again }) }).then(x => x.json()).catch(() => null);
+    btn.disabled = false; btn.textContent = '📩 Hỏi WhatsApp qua Booking';
+    if (j && j.already) { if (confirm(j.error)) askWaHere(btn, out, true); return; }
+    if (!j || !j.success) { if (out) out.textContent = '⚠️ Chưa gửi lệnh: ' + ((j && j.error) || 'lỗi mạng'); return; }
+    btn.textContent = '✅ Đã gửi lệnh hỏi WhatsApp'; btn.disabled = true;
+    if (out) out.textContent = j.queued ? `Đã có lệnh lúc ${j.job.at} — máy tính đang nhắn, Zalo sẽ báo.`
+      : '📩 Máy tính ở nhà nhắn khách qua Booking trong 1–2 phút, Zalo báo khi xong.';
   }
   async function setNoChannel(ch, on) {
     if (!st) return;
