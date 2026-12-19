@@ -560,6 +560,13 @@ button.info.on{border-color:#0E1525;background:#fff}
     try { const j = await (await fetch('/api/moi/zbot_log', { cache: 'no-store' })).json(); if (j.success) { S.log = j; if (S.stLog) renderSheet(); } } catch (e) {} };
   M.logSet = (k, v) => { if (v === 'back') S.stLog = null; else S.stLog[k] = v; renderSheet(); };
   M.staffRe = () => renderSheet();
+  // owner Dec 19: the apartments a cleaner cleans (tap = add / remove) and her name as the bot / app call her
+  M.staffApt = (id, apt) => { const c = ((S.st && S.st.chats) || []).find((x) => x.id === id); if (!c) return;
+    const cur = c.apts || [], v = cur.includes(apt) ? cur.filter((x) => x !== apt) : cur.concat(apt);
+    M.st('apts', { id, apts: v }); };
+  M.staffRename = (id) => { const c = ((S.st && S.st.chats) || []).find((x) => x.id === id); if (!c) return;
+    const v = prompt('Tên gọi của người này (vd: Tuyết) — bot và app sẽ dùng tên này', c.name || ''); if (v === null || !v.trim()) return;
+    M.st('rename', { id, name: v.trim() }); };
   M.calOpen = () => { S.sel = null; S.calSheet = true; renderSheet(); };
   M.stfSet = (k, v) => { S.stf[k] = v;
     if (k === 'rooms' && S.st && S.st.price) S.stf.amount = String(v * S.st.price);
@@ -1865,8 +1872,13 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
       } else if (!st) h += '<div style="padding:30px 0;text-align:center;color:#64748B;font-weight:700">Đang tải…</div>';
       else {
         h += `<button onclick="M.logOpen()" style="margin-top:12px;width:100%;min-height:46px;border-radius:12px;border:1.5px solid #E2E5EB;background:#fff;color:#0E1525;font-size:14px;font-weight:800">💬 Tin nhắn bot ↔ các cô</button>`;
-        const roleRow = (c) => `<div style="display:flex;align-items:center;gap:6px;margin-top:6px"><b style="flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name || 'Không tên')}</b>${[['staff', 'Nhân viên'], ['owner', 'Chủ'], ['', 'Khác']].map(([r, l]) => `<button onclick="M.st('role',{id:'${esc(c.id)}',role:'${r}'})" style="min-height:32px;padding:0 9px;border-radius:9px;border:1px solid ${c.role === r ? '#0E1525' : '#E2E5EB'};background:${c.role === r ? '#0E1525' : '#fff'};color:${c.role === r ? '#fff' : '#334155'};font-size:11.5px;font-weight:800">${l}</button>`).join('')}</div>`;
-        if (!st.staff.length) h += box(`<b style="font-size:14px">Chọn ai là nhân viên (người trong bot Zalo):</b>${st.chats.map(roleRow).join('')}<div style="font-size:12px;color:#64748B;margin-top:8px;line-height:1.5">"Chủ" = người được bot báo khi có cô xin nghỉ và trả lời "duyệt" ngay trong Zalo.</div>`, '#FEF3C7');
+        // owner Dec 19 ("thuê cô Tuyết cho Hàng Muối mà không có nút thêm ở đâu cả"): a cleaner's row also picks the
+        // apartments she cleans (her 8:00 rooms) and fixes her name (the Zalo name may not be her real one)
+        const roleRow = (c) => `<div style="margin-top:8px;padding:8px 0;border-top:1px solid #EEF0F4"><div style="display:flex;align-items:center;gap:6px"><b style="flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name || 'Không tên')}${c.seen ? ` <span style="font-weight:500;color:#94A3B8;font-size:11px">· nhắn ${esc(c.seen)}</span>` : ''}</b><button onclick="M.staffRename('${esc(c.id)}')" aria-label="Sửa tên" style="min-height:32px;padding:0 7px;border-radius:9px;border:1px solid #E2E5EB;background:#fff;font-size:12px">✏️</button>${[['staff', 'Nhân viên'], ['owner', 'Chủ'], ['', 'Khác']].map(([r, l]) => `<button onclick="M.st('role',{id:'${esc(c.id)}',role:'${r}'})" style="min-height:32px;padding:0 9px;border-radius:9px;border:1px solid ${c.role === r ? '#0E1525' : '#E2E5EB'};background:${c.role === r ? '#0E1525' : '#fff'};color:${c.role === r ? '#fff' : '#334155'};font-size:11.5px;font-weight:800">${l}</button>`).join('')}</div>`
+          + (c.role === 'staff' ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><span style="font-size:11.5px;color:#64748B;font-weight:700">Dọn căn:</span>${(st.apartments || []).map((a) => { const on = (c.apts || []).includes(a.id); return `<button class="stf-apt${on ? ' on' : ''}" onclick="M.staffApt('${esc(c.id)}',${a.id})" style="min-height:32px;padding:0 10px;border-radius:9px;border:1.5px solid ${on ? '#15803D' : '#E2E5EB'};background:${on ? '#DCFCE7' : '#fff'};color:${on ? '#166534' : '#334155'};font-size:12px;font-weight:800">${on ? '✓ ' : ''}${esc(a.abbr)}</button>`; }).join('')}${(c.apts || []).length ? '' : '<span style="font-size:11.5px;color:#B45309">chưa chọn căn → tin 8:00 không có phòng riêng</span>'}</div>` : '')
+          + '</div>';
+        const addHelp = `<div style="font-size:12.5px;color:#334155;line-height:1.55;background:#F0F9FF;border:1px solid #BAE6FD;border-radius:12px;padding:10px 12px;margin-top:10px"><b>➕ Thêm cô mới</b> (vd cô Tuyết):<br>1. Trong Zalo, gửi cho cô <b>bot dọn phòng</b> (bot cô Hường, cô Dung đang nhắn: mở bot → ⋯ → Chia sẻ danh thiếp).<br>2. Cô bấm vào bot và nhắn 1 tin bất kỳ, vd <b>"chào"</b> → bot trả lời "Đã kết nối ✅".<br>3. Kéo xuống lại đây: tên cô hiện ra → bấm <b>Nhân viên</b>, chọn <b>căn cô dọn</b>, ✏️ sửa tên nếu cần.</div>`;
+        if (!st.staff.length) h += box(`<b style="font-size:14px">Chọn ai là nhân viên (người trong bot Zalo):</b>${st.chats.map(roleRow).join('')}${addHelp}<div style="font-size:12px;color:#64748B;margin-top:8px;line-height:1.5">"Chủ" = người được bot báo khi có cô xin nghỉ và trả lời "duyệt" ngay trong Zalo.</div>`, '#FEF3C7');
         else {
           // waiting requests
           if (st.pending.length) h += `<div class="lbl">Chờ duyệt · ${st.pending.length}</div>` + st.pending.map((r) => box(`<div style="font-size:14px;font-weight:800">${r.kind === 'leave' ? '🙋' : '🧹'} ${esc(r.who)} ${r.kind === 'leave' ? 'xin nghỉ' : 'làm thêm'} ${esc(r.label)}${r.kind === 'extra' ? ' — ' + (r.rooms ? r.rooms + ' phòng' : '') + (r.amount ? ' · ' + fmt(r.amount) : '') : ''}</div>${r.note ? `<div style="font-size:12px;color:#64748B;margin-top:2px">"${esc(r.note)}"</div>` : ''}
@@ -1898,7 +1910,7 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
               ${fn.map((x) => `<div style="display:flex;align-items:center;font-size:13px;margin-top:6px"><span style="flex:1">➖ ${esc(x.label)}${x.note ? ' · ' + esc(x.note) : ''}</span><b class="num" style="color:#B91C1C;margin-right:4px">−${short(x.amount || 0)}</b>${del(x)}</div>`).join('')}
               ${!lv.length && !ex.length && !cov.length && !fn.length ? '<div style="font-size:12.5px;color:#94A3B8;margin-top:6px">Chưa có gì trong tháng này.</div>' : ''}`); }).join('');
           h += `<button class="big" style="margin-top:12px;min-height:46px;background:#fff;color:#0E1525;border:1.5px solid #0E1525" onclick="if(confirm('Gửi tổng kết tháng ${mm}/${yy} cho từng cô qua Zalo?'))M.st('summary')">📤 Gửi tổng kết tháng ${mm} cho các cô</button>`;
-          h += `<details style="margin-top:14px"><summary style="font-size:12.5px;font-weight:800;color:#475569">Ai là nhân viên / chủ trong bot</summary>${st.chats.map(roleRow).join('')}</details>`;
+          h += `<div class="lbl" style="margin-top:18px">👥 Người trong bot · thêm cô mới</div>${box(st.chats.map(roleRow).join('') + addHelp)}`;
           h += `<div style="font-size:12px;color:#64748B;margin-top:10px;line-height:1.55">Các cô nhắn bot: <b>"mai em xin nghỉ"</b>, <b>"nghỉ 10-12/11"</b>, <b>"hôm nay em làm thêm 2 phòng"</b>, <b>"xem tháng"</b>, <b>"hủy"</b>.<br>Bạn nhắn bot: <b>"duyệt"</b> / <b>"không"</b>, <b>"chị Hường xin nghỉ 6/11"</b> (tự duyệt), <b>"bồi dưỡng cô Dung 100"</b>.</div>`;
         }
       }

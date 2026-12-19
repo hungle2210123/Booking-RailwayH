@@ -373,3 +373,13 @@ Owner: tapping 'Gửi 2 ảnh' opens the iPhone share sheet over the lower half 
 pick the right WhatsApp contact. The sheet header (name + phone + apartment chip) is now `.shhd` position:sticky inside
 the scrolling `.sh`; phone under the name (`.shph`, tel: link) with the LAST 4 DIGITS boxed (match the share sheet's
 contact list). Test `test_guest_sheet_phone_in_sticky_header`.
+
+## Dec 19 — 👥 adding a new cleaner (cô Tuyết, Hàng Muối) + her apartments in the app
+Owner: "thuê một nhân viên cho hàng muối là cô Tuyết, mà không có nút thêm ở đâu cả". A person exists only after she
+messages the cleaners' Zalo bot once (zbot_chats). The 👥 sheet now shows "👥 Người trong bot · thêm cô mới" always open
+(no <details>) with a "➕ Thêm cô mới" how-to (share the bot's card in Zalo → she writes "chào" → tap Nhân viên); each
+staff row: ✏️ rename (act `rename`, the Zalo name may not be her real one — bot commands find cleaners by name), "Dọn căn:"
+apartment chips (act `apts` → chat['apts'], overrides CLEAN_SIDES; [] = back to the name rule). CLEAN_SIDES gained
+'tuyet': [878]. Staff API chats carry `apts` (effective clean_side) + `seen`; response has `apartments`.
+Test `test_staff_new_cleaner_apartments_and_name` (adds / removes only chat 'zz-new').
+

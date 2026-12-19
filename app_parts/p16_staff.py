@@ -423,7 +423,7 @@ CLEAN_DONE = {'xong', 'song', 'xog', 'xg', 'sog', 'sach'}          # "Đã song"
 CLEAN_BLOCK = {'nghi', 'them', 'thang', 'mai', 'hom', 'thu', 'ngay', 'tuan', 'k', 'nghin', 'ngan', 'trieu', 'tien', 'luong', 'xem'}
 STAFF_ACK = 'Dạ, bot đã chuyển lời cho anh Lộc ạ.'
 CLEAN_HINT = 'Dọn xong phòng nào, nhắn SỐ của phòng đó (vd: 1 — hoặc 1 3 nếu xong 2 phòng).'
-CLEAN_SIDES = {'dung': [1, 2], 'huong': [877, 506]}      # first name (folded) → her apartments, in number order
+CLEAN_SIDES = {'dung': [1, 2], 'huong': [877, 506], 'tuyet': [878]}   # first name (folded) → her apartments (owner Dec 19: cô Tuyết = Hàng Muối)
 
 
 def clean_side(chat):
@@ -1132,6 +1132,24 @@ def moi_staff():
             if d.get('id') in chats and d.get('role') in ('staff', 'owner', ''):
                 chats[d['id']]['role'] = d['role']
                 _zbot_put(_xdb, 'zbot_chats', chats)
+        elif act == 'apts':
+            # owner Dec 19 (cô Tuyết for Hàng Muối, "không có nút thêm ở đâu cả"): the apartments a cleaner looks after,
+            # chosen in the app — chat['apts'] overrides CLEAN_SIDES (by first name); [] = back to the name rule
+            chats = _staff_chats(_xdb)
+            if d.get('id') in chats:
+                ids = {a['id'] for a in _moi_apartments(_xdb)}
+                v = [int(x) for x in (d.get('apts') or []) if str(x).isdigit() and int(x) in ids]
+                if v:
+                    chats[d['id']]['apts'] = v
+                else:
+                    chats[d['id']].pop('apts', None)
+                _zbot_put(_xdb, 'zbot_chats', chats)
+        elif act == 'rename':
+            chats = _staff_chats(_xdb)
+            nm = ' '.join(str(d.get('name') or '').split())[:40]
+            if d.get('id') in chats and nm:
+                chats[d['id']]['name'] = nm
+                _zbot_put(_xdb, 'zbot_chats', chats)
         elif act == 'price':
             _zbot_put(_xdb, 'staff_room_price', max(0, int(d.get('price') or 0)))
         elif act == 'summary':
@@ -1150,7 +1168,9 @@ def moi_staff():
     off = staff_off_on(_xdb, today)
     return jsonify({'success': True, 'month': ym, 'today': today.isoformat(),
                     'staff': [{'id': k, 'name': _staff_name(c)} for k, c in people.items()],
-                    'chats': [{'id': k, 'name': c.get('name') or '', 'role': c.get('role') or ''} for k, c in _staff_chats(_xdb).items()],
+                    'chats': [{'id': k, 'name': c.get('name') or '', 'role': c.get('role') or '', 'apts': clean_side(c),
+                               'seen': c.get('seen') or ''} for k, c in _staff_chats(_xdb).items()],
+                    'apartments': [{'id': a['id'], 'abbr': a.get('short') or a.get('name') or str(a['id'])} for a in _moi_apartments(_xdb)],
                     'off_today': [_staff_name(people.get(o)) for o in off if o in people],
                     'pending': [{'id': r['id'], 'who': _staff_name(people.get(r['chat_id'])), 'kind': r['kind'],
                                  'label': _staff_day_label(r['day']), 'rooms': r['rooms'], 'amount': r['amount'],

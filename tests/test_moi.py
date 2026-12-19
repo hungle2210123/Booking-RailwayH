@@ -1601,3 +1601,37 @@ def test_guest_sheet_phone_in_sticky_header():
     import pathlib
     s = (pathlib.Path(__file__).resolve().parent.parent / 'templates' / 'moi.html').read_text(encoding='utf-8')
     assert '.shhd{position:sticky' in s and 'class="shhd"' in s and 'class="shph num"' in s and 'ph.slice(-4)' in s
+
+
+def test_staff_new_cleaner_apartments_and_name(client):
+    """Owner Dec 19: 'Tôi muốn thuê một nhân viên cho hàng muối là cô Tuyết, mà không có nút thêm ở đâu cả' — the 👥 sheet
+    explains how a new cleaner joins (she messages the bot once), and each cleaner row picks her apartments (chat['apts'],
+    her 8:00 rooms) and fixes her name. 'Tuyết' alone already means Hàng Muối (878). Only the throwaway chat is touched."""
+    import os
+    import app as appmod
+    from core.models import db
+    assert appmod.clean_side({'name': 'Tuyết', 'role': 'staff'}) == [878]
+    assert appmod.clean_side({'name': 'Tuyết', 'role': ''}) == []
+    with appmod.app.app_context():
+        chats = appmod._zbot_get(db, 'zbot_chats', {}) or {}
+        chats['zz-new'] = {'name': 'ZZTEST Snow', 'on': False}
+        appmod._zbot_put(db, 'zbot_chats', chats)
+    try:
+        post = lambda **b: client.post('/api/moi/staff', json=b).get_json()
+        j = post(action='role', id='zz-new', role='staff')
+        c = next(x for x in j['chats'] if x['id'] == 'zz-new')
+        assert c['apts'] == [] and any(a['id'] == 878 for a in j['apartments'])
+        j = post(action='apts', id='zz-new', apts=[878, 999999])            # unknown apartment dropped
+        assert next(x for x in j['chats'] if x['id'] == 'zz-new')['apts'] == [878]
+        j = post(action='rename', id='zz-new', name='  ZZTEST   Tuyết ')
+        assert next(x for x in j['chats'] if x['id'] == 'zz-new')['name'] == 'ZZTEST Tuyết'
+        assert any(p['name'] == 'ZZTEST Tuyết' for p in j['staff'])
+        j = post(action='apts', id='zz-new', apts=[])                        # back to the name rule → Tuyết = 878
+        assert next(x for x in j['chats'] if x['id'] == 'zz-new')['apts'] == [878]
+    finally:
+        with appmod.app.app_context():
+            chats = appmod._zbot_get(db, 'zbot_chats', {}) or {}
+            chats.pop('zz-new', None)
+            appmod._zbot_put(db, 'zbot_chats', chats)
+    html = open(os.path.join(os.path.dirname(__file__), '..', 'templates', 'moi.html'), encoding='utf-8').read()
+    assert '➕ Thêm cô mới' in html and 'M.staffApt(' in html and 'M.staffRename(' in html and 'Dọn căn:' in html
