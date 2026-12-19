@@ -394,6 +394,14 @@ there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_pri
 - `/api/ext/bkcal_view` (p24, ext auth) {hotel_id, from, to, pub?} → {apt, days {free,total,occ,arr,dep,pend,who},
   pub, pub_job}; a pub job is queued by itself when the first 14 nights are not all read or older than 6 h — at most once
   per 2 h per property (a waiting one is returned). `_bkcal_queue_pub` shared with /api/moi/bkcal {pub}.
+- 1.84.1 (owner Dec 19, screenshot: "app thực tế thì hơi khó nhìn … làm đúng cái giao diện của trên web app … tách riêng
+  ra, lấy 4 cái phòng … tạo thành một cái ô riêng"): the 🏠 row under each room type is GONE → ONE box `.hp-ov-box` above
+  the first room type: title "🛏️ Phòng trong app · <apt>", row "Cả căn" (web app rule free = total − (placed + unplaced):
+  trống n / đầy / quá n, ↓↑; red "Bk bán n!", amber "Bk đóng"), one row per app room (moi_room_names) with guest bars like
+  static/js/bkcal.js r3Html (afternoon → morning, apartment colour when arrived + confirmed, tint coming, amber not
+  confirmed, grey past, red outline + "trùng khách!" on overlap, "trống" in free future nights), "⏳ Chưa xếp" lanes.
+  Bars are absolutely placed from our own day cells' boxes after insertion (redrawn on resize). bkcal_view now returns
+  `rooms` + `guests` (same fields as the phone sheet) and days {total, occ, arr, dep, pend}.
 - Refresh: on start (2.5 s), every 2 min while visible, on tab return; MutationObserver on scroll-sync (Booking redraws,
   other dates) → re-ask when the range changed, redraw only when grid / data changed (signature).
 - Tests: `tests/bkover_check.js` (mock_bkcal_en.html, boxes from data-hp-r) ← `test_bkover_rows_on_real_booking_calendar`;

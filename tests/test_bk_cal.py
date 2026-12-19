@@ -554,10 +554,18 @@ def test_bkover_rows_on_real_booking_calendar():
     r = subprocess.run([node, os.path.join(root, 'tests', 'bkover_check.js')], cwd=root, capture_output=True, text=True, encoding='utf-8')
     assert r.returncode == 0, r.stderr
     o = json.loads(r.stdout)
-    assert o['rows'] == [[1, 1]] * 4 and o['cells'] == o['bookingDays'] == 31
-    assert o['sell13'] == 1 and 'bad' in o['d13'] and o['d13t'].startswith('Bk bán 1!')
-    assert ' ok' in o['d14'] and o['d15'][0] and o['d15'][2]
+    # 1.84.1 owner: 'tách riêng ra, lấy 4 cái phòng ở trên web app tạo thành một cái ô riêng' → ONE box above the room types
+    assert o['boxes'] == 1 and o['boxFirst'] and o['title'] == '🛏️ Phòng trong app · 25 Hội Vũ'
+    assert o['lines'][:4] == ['P.101', 'P.102trùng khách!', 'P.201', 'P.202'] and o['lines'][4].endswith('Chưa xếp')
+    assert o['cells'] == o['bookingDays'] == 31
+    assert o['sell13'] == 1 and 'bad' in o['d13'] and o['d13t'] == 'Bk bán 1!đầy'      # 3 placed + 1 unplaced = full
+    assert ' ok' in o['d14'] and o['d14t'] == 'trống 9↑1' and o['d15'][0] and o['d15'][2]
+    assert [b[:3] for b in o['bars']] == [['P.101', 'Anna Smith', 'hp-ov-bar'], ['P.102', 'Tom Lee', 'hp-ov-bar'],
+                                          ['P.102', 'Kim Park', 'hp-ov-bar clash'], [o['lines'][4], 'Wait Guest', 'hp-ov-bar pd']]
+    assert o['bars'][0][3] == '3 đêm · chưa thu · 900k/đêm' and o['free101'] == ['2026-12-15', '2026-12-16']
+    assert o['anna'] and o['anna'][1] != '0px'
+    assert o['perType'] == [[1, 0]] * 4                                  # 💲 under each room type, no app row there
     assert o['pub13'] == '612k765k' and o['pub14'] == 'Khách: hết' and o['pubOther'] == '—'
-    assert o['sticky'] and o['noTestIds'] == 0 and o['sameRead'] and o['twice'] == 8
+    assert o['sticky'] and o['noTestIds'] == 0 and o['sameRead'] and o['twice'] == [1, 4]
     man = open(os.path.join(root, 'chrome_extension', 'manifest.json'), encoding='utf-8').read()
     assert '"bkover.js"' in man

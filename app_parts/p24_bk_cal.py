@@ -408,7 +408,8 @@ def ext_bkcal_view():
     """1.84 (owner Dec 19: 'làm những cái dòng … tình trạng phòng so với app thực tế … và cái giá hiển thị của khách
     lên cái trang Booking này luôn') — what the extension draws UNDER each room type on Booking's own calendar page:
     {hotel_id, from, to, pub?} → app = per day {free, total, occ, arr, dep, pend, who} of the apartment behind the
-    property (same rules as the phone sheet), pub = guest prices as last read, pub_job = a fresh read queued when the
+    property (same rules as the phone sheet) + its rooms and guests (1.84.1: drawn as the web app's room calendar in a
+    box of its own), pub = guest prices as last read, pub_job = a fresh read queued when the
     first 14 nights were never read / older than 6 h (or pub: true = the owner's ↻). Read-only on Booking."""
     err = _ext_auth_error()
     if err:
@@ -434,11 +435,8 @@ def ext_bkcal_view():
     app_ = _bkcal_app(_xdb, hid, a, b)
     days = {}
     if app_:
-        gs = app_['guests']
-        first = lambda bid: str((gs.get(bid) or {}).get('name') or bid).split(' ')[0][:14]
         for k, x in app_['days'].items():
-            days[k] = {'free': x['free'], 'total': x['total'], 'occ': x['occ'], 'arr': len(x['arr']), 'dep': len(x['dep']),
-                       'pend': len(x['pend']), 'who': [first(i) for i in x['stay']][:8]}
+            days[k] = {'total': x['total'], 'occ': x['occ'], 'arr': len(x['arr']), 'dep': len(x['dep']), 'pend': len(x['pend'])}
     pub = _bkcal_pub(_xdb, hid, a, b)
     job = None
     pa, pb = max(a, today), min(b, today + timedelta(days=BKCAL_PUB_DAYS - 1))
@@ -456,7 +454,8 @@ def ext_bkcal_view():
         if waiting or d.get('pub') or (stale and not recent):
             job = waiting or _bkcal_queue_pub(_xdb, hid, pa, pb)
     return jsonify({'success': True, 'today': today.isoformat(),
-                    'apt': (app_ or {}).get('apt'), 'days': days, 'pub': pub, 'pub_job': job})
+                    'apt': (app_ or {}).get('apt'), 'days': days, 'rooms': (app_ or {}).get('rooms') or [],
+                    'guests': (app_ or {}).get('guests') or {}, 'pub': pub, 'pub_job': job})
 
 
 @app.route('/api/moi/bkcal/hide', methods=['POST'])
