@@ -378,6 +378,15 @@ error / cancel and by a 15 s timer (after it a late guest picture is refused). V
 Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
 there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
+### Dec 19 — opening "Giá & phòng Booking" reads ALL properties (≥ 7 nights)
+- Owner: "mỗi lần mà tôi bấm vào giá booking … đọc lại tất cả các trang một lần luôn … cho từng nhiều căn, chứ không phải
+  mỗi lần chỉ đọc một căn, và cần phải đọc ít nhất là 7 ngày gần nhất".
+- static/js/bkcal.js `open()` → POST /api/moi/bkcal {all: true} → for every non-hidden property of `_bkcal_props`: one
+  'read' job (calendar) unless one is waiting or bk_cal_rooms.seen_at < 10 min old, one 'pub' job today … +BKCAL_ALL_NIGHTS−1
+  (7) unless waiting or all 7 nights read < 10 min ago. Each PC profile takes its own hotels' jobs one by one; the sheet's
+  6-s poll reloads numbers as jobs finish. Test `test_bkcal_open_reads_all_properties` (props monkeypatched — a test must
+  never queue jobs for real properties).
+
 ### 1.84 (owner Dec 19) — 🏠 App thực tế + 💲 Khách thấy rows ON Booking's own calendar page
 - Owner: "làm những cái dòng giá nhỏ … tình trạng phòng so với app thực tế … và cái giá hiển thị của khách lên cái trang
   Booking này luôn. Hai cái đối chiếu với nhau và hiển thị trực tiếp mỗi khi tôi dùng máy tính" (screenshot: the new

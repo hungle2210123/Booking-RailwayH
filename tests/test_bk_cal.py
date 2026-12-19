@@ -569,3 +569,23 @@ def test_bkover_rows_on_real_booking_calendar():
     assert o['sticky'] and o['noTestIds'] == 0 and o['sameRead'] and o['twice'] == [1, 4]
     man = open(os.path.join(root, 'chrome_extension', 'manifest.json'), encoding='utf-8').read()
     assert '"bkover.js"' in man
+
+
+def test_bkcal_open_reads_all_properties(client, app_module, db, prop, monkeypatch):
+    """Owner Dec 19: 'mỗi lần mà tôi bấm vào giá booking … cần phải đọc lại tất cả các trang một lần luôn … cho từng nhiều
+    căn … và cần phải đọc ít nhất là 7 ngày gần nhất' — POST {all} queues, for every open property, one calendar read + one
+    guest-price read of the next 7 nights; nothing twice while waiting, nothing for a hidden property.
+    Only the throwaway property is offered (a test must never make the real PC read real properties)."""
+    hidden = {'hotel_id': '99900002', 'name': 'ZZ hidden', 'rooms': [], 'hidden': True}
+    monkeypatch.setattr(app_module, '_bkcal_props', lambda _db: [{'hotel_id': HID, 'name': 'ZZ TEST Prop', 'rooms': []}, hidden])
+    today = app_module._vn_now().date()
+    j = client.post('/api/moi/bkcal', json={'all': True}).get_json()
+    assert j['success'] and (j['read'], j['pub']) == (1, 1)
+    rows = db.session.execute(text("SELECT kind, d_from, d_to FROM bk_cal_jobs WHERE hotel_id = :h ORDER BY kind"), {'h': HID}).fetchall()
+    assert [r[0] for r in rows] == ['pub', 'read']
+    assert rows[0][1] == today and (rows[0][2] - rows[0][1]).days + 1 == app_module.BKCAL_ALL_NIGHTS >= 7
+    again = client.post('/api/moi/bkcal', json={'all': True}).get_json()
+    assert (again['read'], again['pub']) == (0, 0)                   # already waiting → not twice
+    assert not db.session.execute(text("SELECT 1 FROM bk_cal_jobs WHERE hotel_id = '99900002'")).fetchone()
+    js = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'static', 'js', 'bkcal.js'), encoding='utf-8').read()
+    assert "post('/api/moi/bkcal', { all: true })" in js

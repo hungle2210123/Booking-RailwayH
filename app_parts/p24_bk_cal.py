@@ -13,6 +13,7 @@ _BKCAL_READY = False
 BKCAL_PRICE_MIN, BKCAL_PRICE_MAX = 300_000, 8_000_000
 BKCAL_MAX_DAYS, BKCAL_AHEAD_DAYS, BKCAL_JUMP = 31, 365, 0.30
 BKCAL_SNAP_KEEP, BKCAL_SNAP_MAX = 30, 900_000
+BKCAL_ALL_NIGHTS = 7                # owner Dec 19: every opening of the sheet reads ALL properties, ≥ 7 nights
 BKCAL_PUB_DAYS = 14                 # 1.82 💲 guest prices: nights read per tap (one public page each)
 # owner Dec 13: "chỉ lấy những căn hộ hiện tại thôi, những căn đã đóng thì không nên lấy" → hidden in this sheet and never
 # read / changed by the extension. A list of Booking property ids in moi_settings 'bkcal_hidden' (the sheet's
@@ -355,6 +356,34 @@ def moi_bkcal():
         except ValueError:
             b = a + timedelta(days=BKCAL_PUB_DAYS - 1)
         return jsonify({'success': True, 'job': _bkcal_queue_pub(_xdb, hid, a, b)})
+    if d.get('all'):
+        # owner Dec 19: "mỗi lần bấm vào giá Booking … đọc lại tất cả các trang một lần luôn … cho từng nhiều căn, chứ không
+        # phải mỗi lần chỉ đọc một căn, và ít nhất là 7 ngày gần nhất" — every open property: its calendar (read) + the
+        # guests' prices of the next BKCAL_ALL_NIGHTS nights (pub); skipped when one is waiting or was read < 10 min ago
+        fresh = now - timedelta(minutes=10)
+        b = today + timedelta(days=BKCAL_ALL_NIGHTS - 1)
+        out = {'read': 0, 'pub': 0, 'fresh': 0}
+        for p in _bkcal_props(_xdb):
+            hid = p['hotel_id']
+            if p.get('hidden'):
+                continue
+            busy = {r[0] for r in _xdb.session.execute(text("""SELECT DISTINCT kind FROM bk_cal_jobs WHERE hotel_id = :h
+                AND status IN ('wait', 'taken')"""), {'h': hid}).fetchall()}
+            seen = _xdb.session.execute(text("SELECT MAX(seen_at) FROM bk_cal_rooms WHERE hotel_id = :h"), {'h': hid}).scalar()
+            if 'read' not in busy and not (seen and seen > fresh):
+                _xdb.session.execute(text("INSERT INTO bk_cal_jobs (kind, hotel_id, created_at) VALUES ('read', :h, :now)"),
+                                     {'h': hid, 'now': now})
+                out['read'] += 1
+            elif seen and seen > fresh:
+                out['fresh'] += 1
+            pub_old = _xdb.session.execute(text("""SELECT COUNT(DISTINCT day) FILTER (WHERE read_at > :f) FROM bk_cal_pub
+                WHERE hotel_id = :h AND day BETWEEN :a AND :b"""), {'h': hid, 'a': today, 'b': b, 'f': fresh}).scalar() or 0
+            if 'pub' not in busy and pub_old < BKCAL_ALL_NIGHTS:
+                _xdb.session.execute(text("""INSERT INTO bk_cal_jobs (kind, hotel_id, d_from, d_to, created_at)
+                    VALUES ('pub', :h, :a, :b, :now)"""), {'h': hid, 'a': today, 'b': b, 'now': now})
+                out['pub'] += 1
+        _xdb.session.commit()
+        return jsonify({'success': True, **out})
     if d.get('read'):
         hid = str(d.get('hotel_id') or '').strip()
         if not hid.isdigit():

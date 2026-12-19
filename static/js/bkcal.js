@@ -513,7 +513,12 @@
       document.body.appendChild(ov);
       msg = ''; err = false; autoRead = {};
       paint();
-      load(!!S.hid);
+      // owner Dec 19: every opening reads ALL properties again (calendar + guests' prices of the next 7 nights), not only
+      // the one on screen — the server skips what is waiting or was read in the last 10 minutes
+      post('/api/moi/bkcal', { all: true }).then((j) => {
+        if (j && j.success && (j.read || j.pub)) { msg = `📖 Máy tính đang đọc lại lịch + giá khách 7 đêm tới của tất cả các căn (${j.read + j.pub} việc, vài phút) — số tự cập nhật.`; err = false; }
+        load(!!S.hid);
+      }).catch(() => load(!!S.hid));
     },
     close() { clearTimeout(timer); if (ov) ov.remove(); ov = null; },
     hid(h) {
