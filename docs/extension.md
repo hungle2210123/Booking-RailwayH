@@ -378,6 +378,27 @@ error / cancel and by a 15 s timer (after it a late guest picture is refused). V
 Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
 there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
+### 1.84 (owner Dec 19) — 🏠 App thực tế + 💲 Khách thấy rows ON Booking's own calendar page
+- Owner: "làm những cái dòng giá nhỏ … tình trạng phòng so với app thực tế … và cái giá hiển thị của khách lên cái trang
+  Booking này luôn. Hai cái đối chiếu với nhau và hiển thị trực tiếp mỗi khi tôi dùng máy tính" (screenshot: the new
+  list calendar of 17866134 + its public page).
+- `chrome_extension/bkover.js` (content script after bkcal.js; started by bkcal.js only when the tab is NOT a job tab):
+  under each room block two rows of ours (`.hp-ov`, Booking's own grid classes copied → same columns, sticky label, they
+  scroll with the grid; NO data-test-id → bkcal.js never reads them; `ours()` skips `.hp-ov`):
+  🏠 after net-booked-row = app free rooms of the apartment (Trống n/total · ↓ arrivals ↑ departures ⏳ unplaced, tooltip
+  = guests' first names); RED "Bk bán n!" when Booking's open to_sell (all room types summed) > app free (double-booking
+  risk), AMBER "Bk đóng" when app has free rooms, all room types shown ("Tất cả phòng") and Booking sells 0; past = faded.
+  💲 after the last rate = guest price of the public page (`k` format 612k, struck-out "was", or −n% vs the grid's
+  Standard Rate), "hết" = guests see no room (AMBER "Khách: hết" when the grid says open + to_sell > 0 → restriction),
+  "—" not read; label "đọc HH:MM · ↻ đọc lại" (↻ = POST pub:true).
+- `/api/ext/bkcal_view` (p24, ext auth) {hotel_id, from, to, pub?} → {apt, days {free,total,occ,arr,dep,pend,who},
+  pub, pub_job}; a pub job is queued by itself when the first 14 nights are not all read or older than 6 h — at most once
+  per 2 h per property (a waiting one is returned). `_bkcal_queue_pub` shared with /api/moi/bkcal {pub}.
+- Refresh: on start (2.5 s), every 2 min while visible, on tab return; MutationObserver on scroll-sync (Booking redraws,
+  other dates) → re-ask when the range changed, redraw only when grid / data changed (signature).
+- Tests: `tests/bkover_check.js` (mock_bkcal_en.html, boxes from data-hp-r) ← `test_bkover_rows_on_real_booking_calendar`;
+  `test_bkcal_view_for_rows_on_booking_page` (throwaway property 99900001).
+
 ### 1.83 (owner Dec 14 22:01, job 165 'không mở được khung "Ngày & giá"') — Booking's NEW calendar: popover on the grid
 - Owner: "vẫn ko thể nào lấy đc — cần phải ultrathink để xem lại tất cả và đảm bảo ko xảy ra bất kì lỗi nào nữa".
 - bk_cal_snaps: up to snap 48 (Dec 14 11:53) the sidebar had `rna-sidebar-icon-tab-MANAGE_AV` + the "Ngày & giá" panel;

@@ -354,15 +354,7 @@ def moi_bkcal():
             b = datetime.strptime(str(d.get('to') or ''), '%Y-%m-%d').date()
         except ValueError:
             b = a + timedelta(days=BKCAL_PUB_DAYS - 1)
-        a = max(a, today)
-        b = min(max(a, b), a + timedelta(days=BKCAL_PUB_DAYS - 1), today + timedelta(days=BKCAL_AHEAD_DAYS))
-        old = _xdb.session.execute(text("""SELECT id FROM bk_cal_jobs WHERE kind = 'pub' AND hotel_id = :h
-            AND status IN ('wait', 'taken')"""), {'h': hid}).scalar()
-        if not old:
-            old = _xdb.session.execute(text("""INSERT INTO bk_cal_jobs (kind, hotel_id, d_from, d_to, created_at)
-                VALUES ('pub', :h, :a, :b, :now) RETURNING id"""), {'h': hid, 'a': a, 'b': b, 'now': now}).scalar()
-            _xdb.session.commit()
-        return jsonify({'success': True, 'job': old})
+        return jsonify({'success': True, 'job': _bkcal_queue_pub(_xdb, hid, a, b)})
     if d.get('read'):
         hid = str(d.get('hotel_id') or '').strip()
         if not hid.isdigit():
@@ -394,6 +386,77 @@ def moi_bkcal():
                              {**job, 'before': json.dumps(job['before']), 'now': now}).scalar()
     _xdb.session.commit()
     return jsonify({'success': True, 'job': i})
+
+
+def _bkcal_queue_pub(_xdb, hid, a, b):
+    """One 'pub' job (guest prices of the public page) for nights a..b (from today, ≤ BKCAL_PUB_DAYS) — or the one
+    already waiting for that property. Returns the job id."""
+    today, now = _vn_now().date(), _vn_now()
+    a = max(a, today)
+    b = min(max(a, b), a + timedelta(days=BKCAL_PUB_DAYS - 1), today + timedelta(days=BKCAL_AHEAD_DAYS))
+    old = _xdb.session.execute(text("""SELECT id FROM bk_cal_jobs WHERE kind = 'pub' AND hotel_id = :h
+        AND status IN ('wait', 'taken')"""), {'h': hid}).scalar()
+    if not old:
+        old = _xdb.session.execute(text("""INSERT INTO bk_cal_jobs (kind, hotel_id, d_from, d_to, created_at)
+            VALUES ('pub', :h, :a, :b, :now) RETURNING id"""), {'h': hid, 'a': a, 'b': b, 'now': now}).scalar()
+        _xdb.session.commit()
+    return old
+
+
+@app.route('/api/ext/bkcal_view', methods=['POST'])
+def ext_bkcal_view():
+    """1.84 (owner Dec 19: 'làm những cái dòng … tình trạng phòng so với app thực tế … và cái giá hiển thị của khách
+    lên cái trang Booking này luôn') — what the extension draws UNDER each room type on Booking's own calendar page:
+    {hotel_id, from, to, pub?} → app = per day {free, total, occ, arr, dep, pend, who} of the apartment behind the
+    property (same rules as the phone sheet), pub = guest prices as last read, pub_job = a fresh read queued when the
+    first 14 nights were never read / older than 6 h (or pub: true = the owner's ↻). Read-only on Booking."""
+    err = _ext_auth_error()
+    if err:
+        return err
+    from core.models import db as _xdb
+    _bkcal_ensure(_xdb)
+    d = request.get_json(silent=True) or {}
+    hid = str(d.get('hotel_id') or '').strip()
+    if not hid.isdigit():
+        return jsonify({'success': False, 'error': 'hotel_id'})
+    if hid in _bkcal_hidden(_xdb):
+        return jsonify({'success': False, 'hidden': True})
+    today = _vn_now().date()
+    try:
+        a = datetime.strptime(str(d.get('from') or ''), '%Y-%m-%d').date()
+    except ValueError:
+        a = today
+    try:
+        b = datetime.strptime(str(d.get('to') or ''), '%Y-%m-%d').date()
+    except ValueError:
+        b = a + timedelta(days=30)
+    b = min(max(a, b), a + timedelta(days=62))
+    app_ = _bkcal_app(_xdb, hid, a, b)
+    days = {}
+    if app_:
+        gs = app_['guests']
+        first = lambda bid: str((gs.get(bid) or {}).get('name') or bid).split(' ')[0][:14]
+        for k, x in app_['days'].items():
+            days[k] = {'free': x['free'], 'total': x['total'], 'occ': x['occ'], 'arr': len(x['arr']), 'dep': len(x['dep']),
+                       'pend': len(x['pend']), 'who': [first(i) for i in x['stay']][:8]}
+    pub = _bkcal_pub(_xdb, hid, a, b)
+    job = None
+    pa, pb = max(a, today), min(b, today + timedelta(days=BKCAL_PUB_DAYS - 1))
+    if pa <= pb:
+        newest = _xdb.session.execute(text("""SELECT MIN(r) FROM (SELECT day, MAX(read_at) AS r FROM bk_cal_pub
+            WHERE hotel_id = :h AND day BETWEEN :a AND :b GROUP BY day) t"""), {'h': hid, 'a': pa, 'b': pb}).scalar()
+        n_read = _xdb.session.execute(text("""SELECT COUNT(DISTINCT day) FROM bk_cal_pub
+            WHERE hotel_id = :h AND day BETWEEN :a AND :b"""), {'h': hid, 'a': pa, 'b': pb}).scalar() or 0
+        stale = n_read < (pb - pa).days + 1 or not newest or newest < _vn_now() - timedelta(hours=6)
+        # never more than one automatic read per property per 2 h (a page that cannot be read must not reopen every poll)
+        recent = _xdb.session.execute(text("""SELECT 1 FROM bk_cal_jobs WHERE kind = 'pub' AND hotel_id = :h
+            AND created_at > :t LIMIT 1"""), {'h': hid, 't': _vn_now() - timedelta(hours=2)}).scalar()
+        waiting = _xdb.session.execute(text("""SELECT id FROM bk_cal_jobs WHERE kind = 'pub' AND hotel_id = :h
+            AND status IN ('wait', 'taken')"""), {'h': hid}).scalar()
+        if waiting or d.get('pub') or (stale and not recent):
+            job = waiting or _bkcal_queue_pub(_xdb, hid, pa, pb)
+    return jsonify({'success': True, 'today': today.isoformat(),
+                    'apt': (app_ or {}).get('apt'), 'days': days, 'pub': pub, 'pub_job': job})
 
 
 @app.route('/api/moi/bkcal/hide', methods=['POST'])

@@ -516,3 +516,48 @@ def test_bkcal_reads_the_public_page():
     assert o['urls'][0].startswith('https://www.booking.com/searchresults.html?dest_id=17144562&dest_type=hotel&checkin=2026-12-31&checkout=2027-01-01&group_adults=2')
     assert o['urls'][1].startswith('https://www.booking.com/hotel/vn/x.html?checkin=2026-12-31&checkout=2027-01-01')
     assert o['nights'] == ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']
+
+
+def test_bkcal_view_for_rows_on_booking_page(client, app_module, db, prop):
+    """1.84 owner Dec 19: 'làm những cái dòng … tình trạng phòng so với app thực tế … và cái giá hiển thị của khách lên
+    cái trang Booking này luôn' — /api/ext/bkcal_view gives the extension the app's free rooms per day + guest prices and
+    queues ONE guest-price read when they are missing (never again within 2 h unless the owner taps ↻)."""
+    today = app_module._vn_now().date()
+    db.session.execute(text("""INSERT INTO bk_cal_pub (hotel_id, room_id, day, avail, price, was, read_at)
+        VALUES (:h, :r, :d, TRUE, 612000, 765000, NOW())"""), {'h': HID, 'r': ROOM, 'd': today})
+    db.session.commit()
+    body = {'hotel_id': HID, 'from': str(today), 'to': str(today + timedelta(days=20))}
+    j = client.post('/api/ext/bkcal_view', json=body).get_json()
+    assert j['success'] and j['pub'][ROOM][str(today)]['price'] == 612000
+    assert j['pub_job']                                              # 13 nights never read → one read queued
+    assert client.post('/api/ext/bkcal_view', json=body).get_json()['pub_job'] == j['pub_job']
+    r = db.session.execute(text("SELECT kind, d_from, d_to FROM bk_cal_jobs WHERE id = :i"), {'i': j['pub_job']}).fetchone()
+    assert r[0] == 'pub' and r[1] == today and r[2] == today + timedelta(days=13)
+    db.session.execute(text("UPDATE bk_cal_jobs SET status = 'fail' WHERE id = :i"), {'i': j['pub_job']})
+    db.session.commit()
+    assert client.post('/api/ext/bkcal_view', json=body).get_json()['pub_job'] is None   # just tried → not every poll
+    again = client.post('/api/ext/bkcal_view', json={**body, 'pub': True}).get_json()['pub_job']
+    assert again and again != j['pub_job']                           # the owner's ↻
+    past = client.post('/api/ext/bkcal_view', json={'hotel_id': HID, 'from': '2020-01-01', 'to': '2020-01-05'}).get_json()
+    assert past['success'] and past['pub_job'] is None               # old days: nothing to read
+
+
+def test_bkover_rows_on_real_booking_calendar():
+    """1.84: chrome_extension/bkover.js draws 🏠 App thực tế + 💲 Khách thấy under every room type of the REAL English
+    calendar page, one cell per Booking day, red when Booking sells more than the app has free, amber when the app has
+    free rooms and Booking sells none; bkcal.js still reads the same grid (tests/bkover_check.js, jsdom)."""
+    import json
+    node = shutil.which('node')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if not node or subprocess.run([node, '-e', "require('jsdom')"], cwd=root, capture_output=True).returncode:
+        pytest.skip('node + jsdom not installed')
+    r = subprocess.run([node, os.path.join(root, 'tests', 'bkover_check.js')], cwd=root, capture_output=True, text=True, encoding='utf-8')
+    assert r.returncode == 0, r.stderr
+    o = json.loads(r.stdout)
+    assert o['rows'] == [[1, 1]] * 4 and o['cells'] == o['bookingDays'] == 31
+    assert o['sell13'] == 1 and 'bad' in o['d13'] and o['d13t'].startswith('Bk bán 1!')
+    assert ' ok' in o['d14'] and o['d15'][0] and o['d15'][2]
+    assert o['pub13'] == '612k765k' and o['pub14'] == 'Khách: hết' and o['pubOther'] == '—'
+    assert o['sticky'] and o['noTestIds'] == 0 and o['sameRead'] and o['twice'] == 8
+    man = open(os.path.join(root, 'chrome_extension', 'manifest.json'), encoding='utf-8').read()
+    assert '"bkover.js"' in man

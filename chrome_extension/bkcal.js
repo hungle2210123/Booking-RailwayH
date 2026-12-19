@@ -15,7 +15,7 @@
   const fold = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
     .toLowerCase().replace(/\s+/g, ' ').trim();
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const ours = (el) => !!(el.closest && el.closest('#hotel-pro-ext, #hp-cal-banner'));
+  const ours = (el) => !!(el.closest && el.closest('#hotel-pro-ext, #hp-cal-banner, .hp-ov'));
   const own = (el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join(' ').replace(/\s+/g, ' ').trim();
   const shown = (el) => {
     if (!el || !el.getClientRects().length) return false;
@@ -1549,7 +1549,7 @@
   if (EXT && /admin\.booking\.com$/.test(location.hostname)) {
     setTimeout(async () => {
       if (await calJob()) return;
-      if (isCal()) { setTimeout(passive, 6000); setInterval(passive, 120000); }
+      if (isCal()) { setTimeout(passive, 6000); setInterval(passive, 120000); if (window.__hpOver) window.__hpOver.start(); }   // 1.84 our rows on the page
     }, 2200);
   }
 })();
