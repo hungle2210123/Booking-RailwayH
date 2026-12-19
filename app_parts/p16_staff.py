@@ -196,6 +196,30 @@ def _staff_people(_xdb):
     return {k: c for k, c in _staff_chats(_xdb).items() if c.get('role') == 'staff'}
 
 
+def staff_bot_name(_xdb):
+    """The cleaning bot's name as people see it in Zalo ("Bot - cleanning message"), asked once and kept."""
+    v = _zbot_get(_xdb, 'zbot_name') or ''
+    if not v and _zbot_get(_xdb, 'zbot_token'):
+        me = (_zbot_call('getMe', {}) or {}).get('result') or {}
+        v = me.get('display_name') or me.get('account_name') or ''
+        if v:
+            _zbot_put(_xdb, 'zbot_name', v)
+    return v
+
+
+def staff_wrong_bot(_xdb):
+    """Owner Dec 19 (cô Tuyết wrote to the booking bot): people in the booking / expenses bots who are NOT in the
+    cleaning bot → [{name, bot}] so the 👥 sheet can say "nhắn nhầm bot"."""
+    have = {_fold(c.get('name') or '') for c in _staff_chats(_xdb).values()}
+    out = []
+    for key, label in (('zbot2_chats', 'Bot đặt phòng (Gmail Booking)'), ('zbot3_chats', 'Bot Chi tiêu')):
+        for c in (_zbot_get(_xdb, key, {}) or {}).values():
+            nm = (c or {}).get('name') or ''
+            if nm and _fold(nm) not in have:
+                out.append({'name': nm, 'bot': label})
+    return out
+
+
 def _staff_name(c):
     return (c or {}).get('name') or 'Nhân viên'
 
@@ -1170,6 +1194,7 @@ def moi_staff():
                     'staff': [{'id': k, 'name': _staff_name(c)} for k, c in people.items()],
                     'chats': [{'id': k, 'name': c.get('name') or '', 'role': c.get('role') or '', 'apts': clean_side(c),
                                'seen': c.get('seen') or ''} for k, c in _staff_chats(_xdb).items()],
+                    'bot_name': staff_bot_name(_xdb), 'wrong_bot': staff_wrong_bot(_xdb),
                     'apartments': [{'id': a['id'], 'abbr': a.get('short') or a.get('name') or str(a['id'])} for a in _moi_apartments(_xdb)],
                     'off_today': [_staff_name(people.get(o)) for o in off if o in people],
                     'pending': [{'id': r['id'], 'who': _staff_name(people.get(r['chat_id'])), 'kind': r['kind'],

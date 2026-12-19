@@ -271,7 +271,7 @@ _p15_moi — /moi: the new phone-first app (owner, Oct 26), built from the appro
 - app_parts/p15_moi.py:1488 `_dep_log` — Copy the row as it is NOW into cash_deposit_log before it is changed / deleted (same transaction).
 - app_parts/p15_moi.py:1495 `_dep_log_list`
 
-## app_parts/p16_staff.py (1192 lines)
+## app_parts/p16_staff.py (1217 lines)
 _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bot (p15_moi zbot_*) in plain words._
 - app_parts/p16_staff.py:18 `_staff_ensure`
 - app_parts/p16_staff.py:34 `zbot_log` — Keep one message of a CLEANER's chat ('out' = bot → her, 'in' = she → bot). Never raises; test chats (zz-…) ar
@@ -287,56 +287,58 @@ _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bo
 - app_parts/p16_staff.py:186 `staff_parse_rooms`
 - app_parts/p16_staff.py:191 `_staff_chats`
 - app_parts/p16_staff.py:195 `_staff_people`
-- app_parts/p16_staff.py:199 `_staff_name`
-- app_parts/p16_staff.py:203 `_staff_find` — A cleaner named in the owner's message ("cô Dung", "chị Hường") → (chat id, chat) or (None, None).
-- app_parts/p16_staff.py:214 `_staff_say` — Send to one chat; anything sent to a cleaner is also copied to the owner(s) (owner, Nov 6: "tôi muốn nhìn thấy
-- app_parts/p16_staff.py:228 `_staff_tell_owners`
-- app_parts/p16_staff.py:234 `staff_off_on` — chat ids of cleaners with an approved day off on `day`.
-- app_parts/p16_staff.py:241 `staff_clean_note` — Line put on top of the 8:00 message for cleaner `cid` when another cleaner is off that day.
-- app_parts/p16_staff.py:252 `_staff_add`
-- app_parts/p16_staff.py:262 `_staff_row`
-- app_parts/p16_staff.py:268 `_staff_extra_text`
-- app_parts/p16_staff.py:275 `staff_leave` — ONE day off per cleaner per day, whoever writes it (owner, Nov 6: "nếu cả hai cùng nhắn thì cũng phải lọc").
-- app_parts/p16_staff.py:296 `staff_decide` — Owner approves / refuses a waiting leave or extra → the cleaner is told; an approved day off today/tomorrow is
-- app_parts/p16_staff.py:325 `staff_recall_text` — Message to the cleaner when the owner deletes a bồi dưỡng / day off she was already told about.
-- app_parts/p16_staff.py:335 `staff_month` — {chat id: {name, leaves: [...], extras: [...], extra_total}} for month 'YYYY-MM' (+ pending list).
-- app_parts/p16_staff.py:383 `_staff_vnd`
-- app_parts/p16_staff.py:388 `staff_month_text`
-- app_parts/p16_staff.py:429 `clean_side` — Apartment ids a cleaner looks after ([] = not a cleaner with a side, e.g. the owner). chat['apts'] overrides t
-- app_parts/p16_staff.py:439 `clean_nums` — {"apt:room": her fixed number} — her apartments first (in her order), then the others (used when she covers).
-- app_parts/p16_staff.py:451 `clean_label`
-- app_parts/p16_staff.py:455 `clean_rooms` — Rooms to clean on `day` (guests marked arrived who leave that day, with a room number) →
-- app_parts/p16_staff.py:479 `clean_view` — The rooms of the day THIS cleaner must clean, with her numbers: her side + the apartments nobody working today
-- app_parts/p16_staff.py:492 `clean_board` — All rooms of the day for the owner / the app: each with the number and name of the cleaner whose side it is.
-- app_parts/p16_staff.py:503 `clean_lines`
-- app_parts/p16_staff.py:509 `clean_groups`
-- app_parts/p16_staff.py:516 `clean_short` — 'Thợ Nhuộm 103 · Hội Vũ 101, 103' — room names for the owner (numbers are only for the cleaners).
-- app_parts/p16_staff.py:525 `clean_status` — One line per cleaner for the owner: what is left (or, every=True, all her rooms of the day).
-- app_parts/p16_staff.py:543 `clean_message` — The 8:00 message. A cleaner gets HER rooms with her fixed numbers + how to answer; the owner gets both lists.
-- app_parts/p16_staff.py:572 `_guestn_ready`
-- app_parts/p16_staff.py:581 `guestn_save` — Store the guest count of a reservation. Returns the count stored before (None = none).
-- app_parts/p16_staff.py:592 `guestn_of` — {booking_id: guests} — a room of a split reservation (<id>-2) has no count of its own (the total is for all ro
-- app_parts/p16_staff.py:606 `extra_bed_text`
-- app_parts/p16_staff.py:613 `extra_beds` — Arrivals of `day` with ≥ EXTRA_BED_FROM guests (one room only): [{id, apt, no, label, n, name}].
-- app_parts/p16_staff.py:640 `extra_bed_lines`
-- app_parts/p16_staff.py:647 `_clean_covered`
-- app_parts/p16_staff.py:652 `extra_beds_for` — The 🛏 rows a cleaner must prepare: her apartments + those nobody working today has (same rule as clean_view).
-- app_parts/p16_staff.py:662 `guestn_note` — Called with every parsed reservation page. Stores the count; a guest of ≥ EXTRA_BED_FROM arriving TODAY learne
-- app_parts/p16_staff.py:700 `clean_mark` — Mark / unmark one room of today as cleaned (the owner, in the app). Returns the fresh board.
-- app_parts/p16_staff.py:713 `_clean_send` — make(chat) → text or '' for every cleaner that is on and not off that day; then the other chats (the owner) ge
-- app_parts/p16_staff.py:737 `clean_prio` — ⚡ The owner picks a room to clean first (a guest comes early) → saved; the cleaner who has that room (and the
-- app_parts/p16_staff.py:762 `clean_stay` — 🧽 owner Dec 2 ("thêm một nút để yêu cầu dọn phòng cho những khách đang ở"): the owner asks to clean the room o
-- app_parts/p16_staff.py:808 `staff_clean_reply` — '1' / '1 3' / 'xong một' / 'xong hết' / 'bỏ 2' from a cleaner → mark HER rooms of today. None = the message is
-- app_parts/p16_staff.py:873 `clean_ask` — 12:30 "dọn tới đâu rồi", 13:00 and 13:30 reminders → each cleaner gets HER open rooms, the owner gets all of t
-- app_parts/p16_staff.py:909 `clean_sent_save`
-- app_parts/p16_staff.py:915 `_clean_gone_why` — Why a room left today's list: the guest of that room now stays past today → 'khách ở thêm đến 16/11'.
-- app_parts/p16_staff.py:925 `clean_changes` — Tell the cleaners about rooms removed from / added to today's list since the 8:00 message. True = something se
-- app_parts/p16_staff.py:991 `_clean_after_booking_change`
-- app_parts/p16_staff.py:1002 `staff_handle_text` — A message to the bot from a cleaner or the owner. Returns the reply text ('' = none).
-- app_parts/p16_staff.py:1090 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
-- app_parts/p16_staff.py:1181 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
+- app_parts/p16_staff.py:199 `staff_bot_name` — The cleaning bot's name as people see it in Zalo ("Bot - cleanning message"), asked once and kept.
+- app_parts/p16_staff.py:210 `staff_wrong_bot` — Owner Dec 19 (cô Tuyết wrote to the booking bot): people in the booking / expenses bots who are NOT in the
+- app_parts/p16_staff.py:223 `_staff_name`
+- app_parts/p16_staff.py:227 `_staff_find` — A cleaner named in the owner's message ("cô Dung", "chị Hường") → (chat id, chat) or (None, None).
+- app_parts/p16_staff.py:238 `_staff_say` — Send to one chat; anything sent to a cleaner is also copied to the owner(s) (owner, Nov 6: "tôi muốn nhìn thấy
+- app_parts/p16_staff.py:252 `_staff_tell_owners`
+- app_parts/p16_staff.py:258 `staff_off_on` — chat ids of cleaners with an approved day off on `day`.
+- app_parts/p16_staff.py:265 `staff_clean_note` — Line put on top of the 8:00 message for cleaner `cid` when another cleaner is off that day.
+- app_parts/p16_staff.py:276 `_staff_add`
+- app_parts/p16_staff.py:286 `_staff_row`
+- app_parts/p16_staff.py:292 `_staff_extra_text`
+- app_parts/p16_staff.py:299 `staff_leave` — ONE day off per cleaner per day, whoever writes it (owner, Nov 6: "nếu cả hai cùng nhắn thì cũng phải lọc").
+- app_parts/p16_staff.py:320 `staff_decide` — Owner approves / refuses a waiting leave or extra → the cleaner is told; an approved day off today/tomorrow is
+- app_parts/p16_staff.py:349 `staff_recall_text` — Message to the cleaner when the owner deletes a bồi dưỡng / day off she was already told about.
+- app_parts/p16_staff.py:359 `staff_month` — {chat id: {name, leaves: [...], extras: [...], extra_total}} for month 'YYYY-MM' (+ pending list).
+- app_parts/p16_staff.py:407 `_staff_vnd`
+- app_parts/p16_staff.py:412 `staff_month_text`
+- app_parts/p16_staff.py:453 `clean_side` — Apartment ids a cleaner looks after ([] = not a cleaner with a side, e.g. the owner). chat['apts'] overrides t
+- app_parts/p16_staff.py:463 `clean_nums` — {"apt:room": her fixed number} — her apartments first (in her order), then the others (used when she covers).
+- app_parts/p16_staff.py:475 `clean_label`
+- app_parts/p16_staff.py:479 `clean_rooms` — Rooms to clean on `day` (guests marked arrived who leave that day, with a room number) →
+- app_parts/p16_staff.py:503 `clean_view` — The rooms of the day THIS cleaner must clean, with her numbers: her side + the apartments nobody working today
+- app_parts/p16_staff.py:516 `clean_board` — All rooms of the day for the owner / the app: each with the number and name of the cleaner whose side it is.
+- app_parts/p16_staff.py:527 `clean_lines`
+- app_parts/p16_staff.py:533 `clean_groups`
+- app_parts/p16_staff.py:540 `clean_short` — 'Thợ Nhuộm 103 · Hội Vũ 101, 103' — room names for the owner (numbers are only for the cleaners).
+- app_parts/p16_staff.py:549 `clean_status` — One line per cleaner for the owner: what is left (or, every=True, all her rooms of the day).
+- app_parts/p16_staff.py:567 `clean_message` — The 8:00 message. A cleaner gets HER rooms with her fixed numbers + how to answer; the owner gets both lists.
+- app_parts/p16_staff.py:596 `_guestn_ready`
+- app_parts/p16_staff.py:605 `guestn_save` — Store the guest count of a reservation. Returns the count stored before (None = none).
+- app_parts/p16_staff.py:616 `guestn_of` — {booking_id: guests} — a room of a split reservation (<id>-2) has no count of its own (the total is for all ro
+- app_parts/p16_staff.py:630 `extra_bed_text`
+- app_parts/p16_staff.py:637 `extra_beds` — Arrivals of `day` with ≥ EXTRA_BED_FROM guests (one room only): [{id, apt, no, label, n, name}].
+- app_parts/p16_staff.py:664 `extra_bed_lines`
+- app_parts/p16_staff.py:671 `_clean_covered`
+- app_parts/p16_staff.py:676 `extra_beds_for` — The 🛏 rows a cleaner must prepare: her apartments + those nobody working today has (same rule as clean_view).
+- app_parts/p16_staff.py:686 `guestn_note` — Called with every parsed reservation page. Stores the count; a guest of ≥ EXTRA_BED_FROM arriving TODAY learne
+- app_parts/p16_staff.py:724 `clean_mark` — Mark / unmark one room of today as cleaned (the owner, in the app). Returns the fresh board.
+- app_parts/p16_staff.py:737 `_clean_send` — make(chat) → text or '' for every cleaner that is on and not off that day; then the other chats (the owner) ge
+- app_parts/p16_staff.py:761 `clean_prio` — ⚡ The owner picks a room to clean first (a guest comes early) → saved; the cleaner who has that room (and the
+- app_parts/p16_staff.py:786 `clean_stay` — 🧽 owner Dec 2 ("thêm một nút để yêu cầu dọn phòng cho những khách đang ở"): the owner asks to clean the room o
+- app_parts/p16_staff.py:832 `staff_clean_reply` — '1' / '1 3' / 'xong một' / 'xong hết' / 'bỏ 2' from a cleaner → mark HER rooms of today. None = the message is
+- app_parts/p16_staff.py:897 `clean_ask` — 12:30 "dọn tới đâu rồi", 13:00 and 13:30 reminders → each cleaner gets HER open rooms, the owner gets all of t
+- app_parts/p16_staff.py:933 `clean_sent_save`
+- app_parts/p16_staff.py:939 `_clean_gone_why` — Why a room left today's list: the guest of that room now stays past today → 'khách ở thêm đến 16/11'.
+- app_parts/p16_staff.py:949 `clean_changes` — Tell the cleaners about rooms removed from / added to today's list since the 8:00 message. True = something se
+- app_parts/p16_staff.py:1015 `_clean_after_booking_change`
+- app_parts/p16_staff.py:1026 `staff_handle_text` — A message to the bot from a cleaner or the owner. Returns the reply text ('' = none).
+- app_parts/p16_staff.py:1114 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
+- app_parts/p16_staff.py:1206 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
 
-## app_parts/p17_mail.py (1429 lines)
+## app_parts/p17_mail.py (1432 lines)
 _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận được mail thì hệ thống tự cập nhật trên app là đang có_
 - app_parts/p17_mail.py:21 `_mail_ensure`
 - app_parts/p17_mail.py:37 `_mail_token`
@@ -355,42 +357,42 @@ _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận �
 - app_parts/p17_mail.py:381 `_zbot2_call`
 - app_parts/p17_mail.py:396 `mail_notify` — Booking alert → the booking bot's receivers; the cleaning bot's owner chats only while the booking bot is not 
 - app_parts/p17_mail.py:408 `zbot2_hook` ← `/zalo-bot2/hook` POST — Zalo calls this when someone writes to the BOOKING bot: that person becomes a receiver of the booking alerts.
-- app_parts/p17_mail.py:438 `login_code_take` — A Zalo message that is just a 4–8 digit code while a code is awaited → kept for the extension; returns the rep
-- app_parts/p17_mail.py:458 `ext_login_code` ← `/api/ext/login_code` POST — {action:'ask', nonce} → the bot asks the owner for the code · {action:'get', nonce} → {code} once ('' = not ye
-- app_parts/p17_mail.py:497 `_vn_today`
-- app_parts/p17_mail.py:502 `ext_morning` ← `/api/ext/morning` POST
-- app_parts/p17_mail.py:559 `_pending_rows` — Guests this Chrome profile should fetch now. 1st try: a profile whose Booking account has the hotel. A RETRY
-- app_parts/p17_mail.py:579 `_pending_query`
-- app_parts/p17_mail.py:612 `mail_fetched` — The extension saved this booking from its Booking page → it is no longer waiting to be fetched.
-- app_parts/p17_mail.py:628 `_property_from_mail` — Owner Dec 5 (Guia Gill 6083139863, 'Hỏi WhatsApp qua Booking' → "Chưa biết chỗ nghỉ Booking"): a guest saved
-- app_parts/p17_mail.py:644 `ext_pending` ← `/api/ext/pending` POST
-- app_parts/p17_mail.py:722 `_chat_ensure`
-- app_parts/p17_mail.py:744 `_hotel_by_room` — Last resort (Dec 11): the room type ("Studio with Terrace (101 - 103 TN)") belongs to one Booking property → t
-- app_parts/p17_mail.py:758 `_huy_template` — The last-minute cancellation template: by its name, else any template whose name says 'PHÚT CHÓT'.
-- app_parts/p17_mail.py:767 `_ask_wa_text` — (job fields, error) for the Booking-chat message of this booking: 'wa' = ask for a number, 'huy' = last-minute
-- app_parts/p17_mail.py:825 `_chat_job_info`
-- app_parts/p17_mail.py:831 `moi_ask_wa` ← `/api/moi/ask_wa` GET,POST — GET ?booking_id=&kind= → the last job of this guest. POST {booking_id, kind?, again?} → queue the message (the
-- app_parts/p17_mail.py:864 `ext_chat_jobs` ← `/api/ext/chat_jobs` POST — The extension asks for ONE waiting job of its Booking account's properties (and takes it).
-- app_parts/p17_mail.py:900 `ext_chat_done` ← `/api/ext/chat_done` POST — {job, ok, clicked, final, why} — the extension finished one job → status + one Zalo line.
-- app_parts/p17_mail.py:925 `_claim_today` — True for the first caller of the day only (several gunicorn workers tick at the same minute).
-- app_parts/p17_mail.py:935 `morning_watch` — 7:20–7:59 VN: no run started today → one warning; a run started > 30 min ago and not finished → one warning.
-- app_parts/p17_mail.py:972 `moi_mail_bot` ← `/api/moi/mail_bot` POST — Setup of the booking bot: token (checked with getMe, then setWebhook) · test · remove a receiver · off (back t
-- app_parts/p17_mail.py:1009 `_mail_setup_info`
-- app_parts/p17_mail.py:1051 `moi_mail_setup` ← `/api/moi/mail_setup` — 📧 setup sheet: the script to paste into Google Apps Script (with this app's private address) + the last mail r
-- app_parts/p17_mail.py:1069 `_month_range_ok`
-- app_parts/p17_mail.py:1075 `ext_month_sync` ← `/api/ext/month_sync` POST
-- app_parts/p17_mail.py:1143 `ext_month_report` ← `/api/ext/month_report` POST — One Zalo line after the whole month run (all properties of this profile) — only when something is new / gone.
-- app_parts/p17_mail.py:1184 `_mai_acc` — Which Booking account a Chrome profile has: its properties include Thọ Nhuộm's (hotel 17144562) or not.
-- app_parts/p17_mail.py:1189 `_mai_min` — Minutes since 'YYYY-MM-DD HH:MM:SS'.
-- app_parts/p17_mail.py:1197 `_mai_offer` — The waiting request for this Chrome profile (today's first), or None (asked > 3 h ago / this account has it al
-- app_parts/p17_mail.py:1209 `_mai_missing` — Bookings for TODAY whose mail came > 5 min ago but that are not in the app (the automatic fetch did not get th
-- app_parts/p17_mail.py:1223 `moi_mai` ← `/api/moi/mai` GET,POST — POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is.
-- app_parts/p17_mail.py:1247 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
-- app_parts/p17_mail.py:1303 `redo_numbers` — Booking numbers in a text (OCR of a Zalo screenshot / typed): 'Mã 6373767596' first, else any 9–11 digit numbe
-- app_parts/p17_mail.py:1319 `_redo_info` — What the app knows of one booking number: guest, stay, place, whether it is complete, its Booking property (ho
-- app_parts/p17_mail.py:1355 `_redo_candidates` — Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, 
-- app_parts/p17_mail.py:1374 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
-- app_parts/p17_mail.py:1413 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
+- app_parts/p17_mail.py:441 `login_code_take` — A Zalo message that is just a 4–8 digit code while a code is awaited → kept for the extension; returns the rep
+- app_parts/p17_mail.py:461 `ext_login_code` ← `/api/ext/login_code` POST — {action:'ask', nonce} → the bot asks the owner for the code · {action:'get', nonce} → {code} once ('' = not ye
+- app_parts/p17_mail.py:500 `_vn_today`
+- app_parts/p17_mail.py:505 `ext_morning` ← `/api/ext/morning` POST
+- app_parts/p17_mail.py:562 `_pending_rows` — Guests this Chrome profile should fetch now. 1st try: a profile whose Booking account has the hotel. A RETRY
+- app_parts/p17_mail.py:582 `_pending_query`
+- app_parts/p17_mail.py:615 `mail_fetched` — The extension saved this booking from its Booking page → it is no longer waiting to be fetched.
+- app_parts/p17_mail.py:631 `_property_from_mail` — Owner Dec 5 (Guia Gill 6083139863, 'Hỏi WhatsApp qua Booking' → "Chưa biết chỗ nghỉ Booking"): a guest saved
+- app_parts/p17_mail.py:647 `ext_pending` ← `/api/ext/pending` POST
+- app_parts/p17_mail.py:725 `_chat_ensure`
+- app_parts/p17_mail.py:747 `_hotel_by_room` — Last resort (Dec 11): the room type ("Studio with Terrace (101 - 103 TN)") belongs to one Booking property → t
+- app_parts/p17_mail.py:761 `_huy_template` — The last-minute cancellation template: by its name, else any template whose name says 'PHÚT CHÓT'.
+- app_parts/p17_mail.py:770 `_ask_wa_text` — (job fields, error) for the Booking-chat message of this booking: 'wa' = ask for a number, 'huy' = last-minute
+- app_parts/p17_mail.py:828 `_chat_job_info`
+- app_parts/p17_mail.py:834 `moi_ask_wa` ← `/api/moi/ask_wa` GET,POST — GET ?booking_id=&kind= → the last job of this guest. POST {booking_id, kind?, again?} → queue the message (the
+- app_parts/p17_mail.py:867 `ext_chat_jobs` ← `/api/ext/chat_jobs` POST — The extension asks for ONE waiting job of its Booking account's properties (and takes it).
+- app_parts/p17_mail.py:903 `ext_chat_done` ← `/api/ext/chat_done` POST — {job, ok, clicked, final, why} — the extension finished one job → status + one Zalo line.
+- app_parts/p17_mail.py:928 `_claim_today` — True for the first caller of the day only (several gunicorn workers tick at the same minute).
+- app_parts/p17_mail.py:938 `morning_watch` — 7:20–7:59 VN: no run started today → one warning; a run started > 30 min ago and not finished → one warning.
+- app_parts/p17_mail.py:975 `moi_mail_bot` ← `/api/moi/mail_bot` POST — Setup of the booking bot: token (checked with getMe, then setWebhook) · test · remove a receiver · off (back t
+- app_parts/p17_mail.py:1012 `_mail_setup_info`
+- app_parts/p17_mail.py:1054 `moi_mail_setup` ← `/api/moi/mail_setup` — 📧 setup sheet: the script to paste into Google Apps Script (with this app's private address) + the last mail r
+- app_parts/p17_mail.py:1072 `_month_range_ok`
+- app_parts/p17_mail.py:1078 `ext_month_sync` ← `/api/ext/month_sync` POST
+- app_parts/p17_mail.py:1146 `ext_month_report` ← `/api/ext/month_report` POST — One Zalo line after the whole month run (all properties of this profile) — only when something is new / gone.
+- app_parts/p17_mail.py:1187 `_mai_acc` — Which Booking account a Chrome profile has: its properties include Thọ Nhuộm's (hotel 17144562) or not.
+- app_parts/p17_mail.py:1192 `_mai_min` — Minutes since 'YYYY-MM-DD HH:MM:SS'.
+- app_parts/p17_mail.py:1200 `_mai_offer` — The waiting request for this Chrome profile (today's first), or None (asked > 3 h ago / this account has it al
+- app_parts/p17_mail.py:1212 `_mai_missing` — Bookings for TODAY whose mail came > 5 min ago but that are not in the app (the automatic fetch did not get th
+- app_parts/p17_mail.py:1226 `moi_mai` ← `/api/moi/mai` GET,POST — POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is.
+- app_parts/p17_mail.py:1250 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
+- app_parts/p17_mail.py:1306 `redo_numbers` — Booking numbers in a text (OCR of a Zalo screenshot / typed): 'Mã 6373767596' first, else any 9–11 digit numbe
+- app_parts/p17_mail.py:1322 `_redo_info` — What the app knows of one booking number: guest, stay, place, whether it is complete, its Booking property (ho
+- app_parts/p17_mail.py:1358 `_redo_candidates` — Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, 
+- app_parts/p17_mail.py:1377 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
+- app_parts/p17_mail.py:1416 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
 
 ## app_parts/p18_chi.py (1115 lines)
 _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zalo "Chi tiêu" (owner, Nov 22 2026:_
@@ -918,7 +920,7 @@ _-------------------------------------------------------------------------------
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`
 
-## templates/moi.html (2191 lines)
+## templates/moi.html (2192 lines)
 - templates/moi.html: 335 `roomKind` · 361 `M_staffBadge` · 365 `load` · 450 `Mai.onDone` · 451 `M.reload` · 452 `M.tab` · 453 `M.set` · 454 `M.day`
 - templates/moi.html: 455 `M.open` · 456 `M.close` · 457 `M.add` · 460 `M.addDates` · 461 `M.addPick` · 467 `M.addRooms` · 480 `M.addSave` · 500 `M.place`
 - templates/moi.html: 505 `M.unplace` · 511 `M.room` · 518 `M.confirm` · 552 `M.cleanLink` · 555 `M.staffLoad` · 557 `M.staffOpen` · 559 `M.logOpen` · 561 `M.logSet`
@@ -937,7 +939,7 @@ _-------------------------------------------------------------------------------
 - templates/moi.html: 1424 `isBk` · 1425 `M.askHuy` · 1438 `M.findOpen` · 1444 `M.findRun` · 1474 `M.findTplGet` · 1479 `M.findWaOne` · 1486 `M.findWa` · 1495 `M.findWaDraw`
 - templates/moi.html: 1505 `M.findWaPick` · 1517 `M.findWaGo` · 1518 `M.findBack` · 1520 `M.outPick` · 1527 `M.outPickDraw` · 1536 `M.outChoose` · 1537 `outRow` · 1554 `viewOut`
 - templates/moi.html: 1591 `viewMsg` · 1628 `M.aptSheetOpen` · 1641 `viewPay` · 1683 `depAllView` · 1719 `depCkAll` · 1730 `depEvery` · 1747 `depCard` · 1765 `shotErr`
-- templates/moi.html: 1777 `stbRows` · 1795 `depLedger` · 1809 `depBars` · 1821 `payMsgBox` · 1840 `renderSheet` · 2175 `S_set` · 2176 `renderSheetPub` · 2177 `S_put`
+- templates/moi.html: 1777 `stbRows` · 1795 `depLedger` · 1809 `depBars` · 1821 `payMsgBox` · 1840 `renderSheet` · 2176 `S_set` · 2177 `renderSheetPub` · 2178 `S_put`
 
 ## templates/quick.html (357 lines)
 - templates/quick.html: 158 `toast` · 163 `go` · 171 `copyNow` · 179 `sendText` · 184 `copyText` · 185 `sendImgs` · 196 `setIn` · 218 `takeOut`

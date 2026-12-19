@@ -382,4 +382,9 @@ staff row: ✏️ rename (act `rename`, the Zalo name may not be her real one �
 apartment chips (act `apts` → chat['apts'], overrides CLEAN_SIDES; [] = back to the name rule). CLEAN_SIDES gained
 'tuyet': [878]. Staff API chats carry `apts` (effective clean_side) + `seen`; response has `apartments`.
 Test `test_staff_new_cleaner_apartments_and_name` (adds / removes only chat 'zz-new').
+- Same day: cô Tuyết wrote to the BOOKING bot ("Bot - Gmail Booking", zbot2_chats) instead of the cleaning bot ("Bot -
+  cleanning message") → she never showed up. `staff_wrong_bot` (people of zbot2/zbot3 not in zbot_chats) → amber "Nhắn
+  nhầm bot" box in the 👥 sheet; `staff_bot_name` (getMe once → moi_settings 'zbot_name') named in the how-to; the booking
+  bot's every answer now adds "Nhân viên dọn phòng: hãy tìm và nhắn bot <name>". NB anyone writing to bot 2 becomes a
+  booking-alert receiver (Nov 12 rule).
 

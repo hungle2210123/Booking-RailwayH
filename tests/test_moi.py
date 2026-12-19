@@ -1616,7 +1616,13 @@ def test_staff_new_cleaner_apartments_and_name(client):
         chats = appmod._zbot_get(db, 'zbot_chats', {}) or {}
         chats['zz-new'] = {'name': 'ZZTEST Snow', 'on': False}
         appmod._zbot_put(db, 'zbot_chats', chats)
+        c2 = appmod._zbot_get(db, 'zbot2_chats', {}) or {}
+        c2['zz-wrong'] = {'name': 'ZZTEST Nham Bot'}                        # wrote to the booking bot by mistake
+        appmod._zbot_put(db, 'zbot2_chats', c2)
     try:
+        j0 = client.get('/api/moi/staff').get_json()
+        assert {'name': 'ZZTEST Nham Bot', 'bot': 'Bot đặt phòng (Gmail Booking)'} in j0['wrong_bot'] and 'bot_name' in j0
+        assert not any(w['name'] == 'ZZTEST Snow' for w in j0['wrong_bot'])
         post = lambda **b: client.post('/api/moi/staff', json=b).get_json()
         j = post(action='role', id='zz-new', role='staff')
         c = next(x for x in j['chats'] if x['id'] == 'zz-new')
@@ -1633,5 +1639,11 @@ def test_staff_new_cleaner_apartments_and_name(client):
             chats = appmod._zbot_get(db, 'zbot_chats', {}) or {}
             chats.pop('zz-new', None)
             appmod._zbot_put(db, 'zbot_chats', chats)
+            c2 = appmod._zbot_get(db, 'zbot2_chats', {}) or {}
+            c2.pop('zz-wrong', None)
+            appmod._zbot_put(db, 'zbot2_chats', c2)
     html = open(os.path.join(os.path.dirname(__file__), '..', 'templates', 'moi.html'), encoding='utf-8').read()
+    assert 'Nhắn nhầm bot' in html and 'Không phải</b> bot "Gmail Booking"' in html
+    mail = open(os.path.join(os.path.dirname(__file__), '..', 'app_parts', 'p17_mail.py'), encoding='utf-8').read()
+    assert 'Nhân viên dọn phòng: hãy tìm và nhắn bot' in mail
     assert '➕ Thêm cô mới' in html and 'M.staffApt(' in html and 'M.staffRename(' in html and 'Dọn căn:' in html

@@ -422,8 +422,11 @@ def zbot2_hook():
                 return jsonify({'ok': True})
         chats[cid] = {'name': (m.get('from') or {}).get('display_name') or (chats.get(cid) or {}).get('name') or ''}
         _zbot_put(_xdb, 'zbot2_chats', chats)
-        _zbot2_call(_xdb, 'sendMessage', {'chat_id': cid, 'text': 'Đã kết nối ✅ Bot này sẽ báo ngay khi Booking gửi thư đặt phòng mới / hủy.'
-                                          if new else 'Bot này chỉ báo đặt phòng mới / hủy từ Booking ạ.'})
+        # owner Dec 19: cô Tuyết (new cleaner) wrote HERE instead of the cleaning bot → every answer names the right bot
+        b1 = staff_bot_name(_xdb)
+        tip = f'\n👉 Nhân viên dọn phòng: hãy tìm và nhắn bot "{b1}" (bot dọn phòng) — không phải bot này.' if b1 else ''
+        _zbot2_call(_xdb, 'sendMessage', {'chat_id': cid, 'text': ('Đã kết nối ✅ Bot này sẽ báo ngay khi Booking gửi thư đặt phòng mới / hủy.'
+                                          if new else 'Bot này chỉ báo đặt phòng mới / hủy từ Booking ạ.') + tip})
     return jsonify({'ok': True})
 
 
