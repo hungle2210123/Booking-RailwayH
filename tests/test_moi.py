@@ -1558,6 +1558,14 @@ def test_paylog_history_of_collections(client):
     assert 'Lịch sử đã thu' in html and 'plBox(a)' in html
 
 
+def test_calendar_jump_to_apartment(client):
+    """🏠 owner Dec 20: "lướt quá dài … nút giống nút Tìm khách nhưng chọn căn, chọn Hội Vũ là nhảy đến Hội Vũ luôn" —
+    a floating "Chọn căn" button on the calendar opens the apartments (with what is left to collect) and scrolls there."""
+    html = client.get('/moi').get_data(as_text=True)
+    assert 'onclick="M.aptJump()"' in html and 'id="capt-${a.id}"' in html and "M.aptGo('top')" in html
+    assert '.capt{scroll-margin-top:64px' in html          # lands under the red "đặt phòng mới" banner, not behind it
+
+
 def test_deposit_vs_ticked_guests(client):
     """📦 owner Dec 20 (final: "nộp tiền không cần gắn khách … chỉ biết số tiền trong hộp … việc tích là đã tích … bao quát dễ
     dàng nhất"): ☑ ticked guests = what must be in the box; each deposit saves the ticked guests of that moment and the
