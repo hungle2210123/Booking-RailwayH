@@ -235,7 +235,7 @@ def moi_data():
                     'cancelled': cancelled,
                     'steps': [{'key': s['key'], 'emoji': s['emoji'], 'label': s['label']} for s in buttons],
                     'collectors': list(PAY_COLLECTORS), 'clean': _moi_clean_now(_xdb, today),
-                    'paylog': moi_paylog(_xdb, today), **dict(zip(('depcheck', 'deplinked'), moi_depcheck(_xdb, today)))})
+                    'paylog': moi_paylog(_xdb, today), 'depcheck': moi_depcheck(_xdb, today)})
 
 
 _PL_LINE = re.compile(r'^(\d{1,2}:\d{2}) (\d{1,2})/(\d{1,2}) · (💰|↩️ Hoàn tác) ?([\d.]+)đ+ · ([A-Z ]+?)(?: · (.*))?$')
@@ -247,7 +247,7 @@ def moi_pl_amount(s):
     return int(s.replace('.', '') or 0)
 
 
-def moi_paylog(_xdb, today, days=7, raw=False):
+def moi_paylog(_xdb, today, days=7):
     """🧾 Lịch sử đã thu per apartment (owner Dec 17: "mỗi lần bấm thu xong cần hiển thị lịch sử … tổng thu những khách
     đã tích là bao nhiêu, để check lại thực tế"). Read from payment_marks.log lines (written by /api/pay/collect and
     collect_many): one "✓ Thu cả" tap = one entry (same minute + collector + apartment), a single "Đã thu" = its own entry.
@@ -288,8 +288,6 @@ def moi_paylog(_xdb, today, days=7, raw=False):
             v = moi_pl_amount(amt)
             e['total'] += v
             e['items'].append({'id': bid, 'name': J.clean_name((name or bid).strip()), 'room_no': room_no, 'amount': v})
-    if raw:                             # every event, oldest first, apartment kept (moi_depcheck)
-        return sorted(ev.values(), key=lambda x: x['sort'])
     out = {}
     for e in sorted(ev.values(), key=lambda x: x['sort'], reverse=True):
         lst = out.setdefault(str(e.pop('apt') or ''), [])
@@ -299,35 +297,13 @@ def moi_paylog(_xdb, today, days=7, raw=False):
     return out
 
 
-# 🏦 Tiền mặt & nộp tiền (owner Dec 20, 2nd round: "tôi thu tiền mặt rồi thì vẫn để trong ví thôi, chưa nộp vào tài khoản
-# công ty, thì vẫn tính là chưa nộp dù đã thu rồi … làm mọi thứ chặt chẽ hơn"): a deposit is LINKED to the guests whose money
-# is in it (cash_deposit_items). 👛 Đang giữ = cash "Đã thu" taps (LOC LE, not transfer) since DEP_LINK_AT + ☑ ticked guests'
-# rest − what is already linked to a deposit. Taps before DEP_LINK_AT were handed in before this existed.
-DEP_LINK_AT = '2026-12-20 13:30'
-
-
-def dep_cash_taps(events, cut=DEP_LINK_AT):
-    """{booking_id: {id, apt, name, room_no, amount, at}} = net cash taps (LOC LE, not Chuyển khoản, undo = minus) from `cut`.
-    THAO LE / transfers go into the book by themselves (_dep_ck_rows) → never 'held'."""
-    cut = datetime.strptime(cut, '%Y-%m-%d %H:%M')
-    out = {}
-    for e in events:
-        if e['who'] != 'LOC LE' or e['method'] == 'Chuyển khoản' or datetime.strptime(e['sort'], '%Y-%m-%d %H:%M') < cut:
-            continue
-        sg = -1 if e['undo'] else 1
-        for it in e['items']:
-            c = out.setdefault(it['id'], {'id': it['id'], 'apt': str(e['apt'] or ''), 'name': it['name'],
-                                          'room_no': it['room_no'], 'amount': 0, 'at': e['at']})
-            c['amount'] += sg * it['amount']
-            c['at'] = e['at']
-    return out
-
-
+# 📦 Hộp tiền ↔ nộp tiền (owner Dec 20: "nộp tiền không cần gắn khách … tôi chỉ biết số tiền trong hộp tiền là bao nhiêu
+# thôi. Còn việc tích là đã tích … làm cho mọi thứ bao quát dễ dàng nhất"): ☑ ticked guests = what must be in the box; a
+# deposit = the money taken out. Each deposit keeps the ticked guests of that moment (cash_deposit_items, sent by the page).
 def moi_depcheck(_xdb, today, days=7):
-    """→ ({apt: {cash: [held cash taps], deps: [deposits of the last `days` days, newest first, each with its linked
-    guests]}}, {booking_id: amount linked to any deposit}). The page adds the ☑ ticked guests and subtracts the links."""
+    """{apt: {deps: [deposits of the last `days` days, newest first, each with its saved ticked guests + their total]}}."""
     if sr_cfg():
-        return {}, {}
+        return {}
     _dep_ensure(_xdb)
     try:
         start = datetime.combine(today - timedelta(days=days), datetime.min.time())
@@ -338,22 +314,15 @@ def moi_depcheck(_xdb, today, days=7):
             FROM cash_deposit_items i LEFT JOIN bookings b ON b.booking_id = i.booking_id
             LEFT JOIN guests g ON g.guest_id = b.guest_id WHERE i.deposit_id = ANY(:d) ORDER BY i.id"""),
             {'d': [r[0] for r in rows] or [0]}).fetchall()
-        linked = {r[0]: int(r[1]) for r in _xdb.session.execute(text(
-            "SELECT booking_id, SUM(amount) FROM cash_deposit_items GROUP BY booking_id")).fetchall()}
-        boxes = _xdb.session.execute(text("""SELECT id, apt, expected, counted, n, names, who, counted_at FROM cash_box_counts
-                                              WHERE counted_at >= :s ORDER BY counted_at DESC"""), {'s': start}).fetchall()
     except Exception:
         _xdb.session.rollback()
-        return {}, {}
+        return {}
     from core import journey as J
-    out = {}
-    for c in dep_cash_taps(moi_paylog(_xdb, today, days=40, raw=True)).values():
-        if c['amount'] > 0 and c['apt']:
-            out.setdefault(c.pop('apt'), {}).setdefault('cash', []).append(c)
     its = {}
     for did, bid, amt, name, room in items:
         its.setdefault(did, []).append({'id': bid, 'name': J.clean_name((name or bid).strip()), 'room_no': room, 'amount': int(amt)})
     pot_apt = {p: a for a, p in DEP_APT_POT.items()}
+    out = {}
     for i, pot, amt, at in rows:
         a = pot_apt.get(pot)
         if a:
@@ -362,12 +331,7 @@ def moi_depcheck(_xdb, today, days=7):
                 it = its.get(i, [])
                 lst.append({'id': i, 'amount': int(amt), 'at': at.strftime('%H:%M %d/%m'), 'today': at.date() == today,
                             'items': it, 'linked': sum(x['amount'] for x in it)})
-    for i, apt, exp, cnt, n, names, who, at in boxes:      # 📦 box counts, newest first
-        lst = out.setdefault(str(apt), {}).setdefault('box', [])
-        if len(lst) < 6:
-            lst.append({'id': i, 'expected': int(exp), 'counted': int(cnt), 'n': n, 'names': names, 'who': who,
-                        'at': at.strftime('%H:%M %d/%m'), 'today': at.date() == today})
-    return out, linked
+    return out
 
 
 def _moi_clean_now(_xdb, today):
@@ -1392,18 +1356,12 @@ def _dep_ensure(_xdb):
             id SERIAL PRIMARY KEY, deposit_id INTEGER NOT NULL, action VARCHAR(10) NOT NULL, changed_at TIMESTAMP NOT NULL,
             deposited_at TIMESTAMP, old_pot VARCHAR(10), old_amount BIGINT, old_note TEXT,
             new_pot VARCHAR(10), new_amount BIGINT, new_note TEXT)"""))
-    # 🔗 which guests' money is in each deposit (owner Dec 20: "chặt chẽ hơn" — moi_depcheck)
+    # 📦 the ticked guests (what had to be in the box) at the moment of each deposit (owner Dec 20 — moi_depcheck)
     _xdb.session.execute(text("""
         CREATE TABLE IF NOT EXISTS cash_deposit_items (
             id SERIAL PRIMARY KEY, deposit_id INTEGER NOT NULL, booking_id VARCHAR(40) NOT NULL, amount BIGINT NOT NULL,
             created_at TIMESTAMP NOT NULL DEFAULT NOW())"""))
     _xdb.session.execute(text("CREATE INDEX IF NOT EXISTS cash_deposit_items_dep ON cash_deposit_items (deposit_id)"))
-    # 📦 each "✓ Đã thu cả" with the money counted out of the box vs the ticked guests' total (p03 pay_collect_many)
-    _xdb.session.execute(text("""
-        CREATE TABLE IF NOT EXISTS cash_box_counts (
-            id SERIAL PRIMARY KEY, apt VARCHAR(10) NOT NULL DEFAULT '', expected BIGINT NOT NULL, counted BIGINT NOT NULL,
-            n INTEGER NOT NULL DEFAULT 0, names TEXT NOT NULL DEFAULT '', who VARCHAR(20) NOT NULL DEFAULT '',
-            counted_at TIMESTAMP NOT NULL)"""))
     _xdb.session.commit()
     _DEP_READY = True
 
@@ -1427,14 +1385,6 @@ def moi_deposits():
             _xdb.session.execute(text("DELETE FROM cash_deposit_items WHERE deposit_id = :i"), {'i': int(d['delete'])})
             _xdb.session.commit()
             return jsonify({'success': bool(n)})
-        if d.get('link'):               # 🔗 the guests whose money is in this deposit (replaces the old list)
-            did = int(d['link'])
-            if not _xdb.session.execute(text("SELECT 1 FROM cash_deposits WHERE id = :i"), {'i': did}).first():
-                return jsonify({'success': False, 'error': 'Không thấy lần nộp này'}), 404
-            _xdb.session.execute(text("DELETE FROM cash_deposit_items WHERE deposit_id = :i"), {'i': did})
-            n = _dep_items_add(_xdb, did, d.get('items'))
-            _xdb.session.commit()
-            return jsonify({'success': True, 'n': n})
         if d.get('edit'):
             err = chi_pin_check(_xdb, d.get('pin'))
             if err:
@@ -1581,7 +1531,7 @@ def _dep_ck_rows(_xdb, since='2000-01-01'):
 
 
 def _dep_items_add(_xdb, did, items):
-    """🔗 [{booking_id, amount}] → cash_deposit_items rows of deposit `did` (≤ 60, amount > 0). Returns how many."""
+    """📦 [{booking_id, amount}] = the ticked guests at the deposit → cash_deposit_items rows (≤ 60, amount > 0)."""
     n = 0
     for it in (items if isinstance(items, list) else [])[:60]:
         try:

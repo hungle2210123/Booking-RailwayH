@@ -1498,21 +1498,6 @@ def test_collect_all_ticked_guests_of_an_apartment(client, db, booking):
     assert 'M.allOpen(' in src and '/api/pay/collect_many' in src
 
 
-@pytest.mark.db_write
-def test_collect_all_with_box_count(client, db, booking):
-    """📦 owner Dec 20: ☑ = guest put the money in the box ("phải có"); "Đã thu cả" with the money counted out of the box
-    is stored next to the ticked total so the two can be compared (cash_box_counts)."""
-    b1 = booking(guest_name='Zed Box', room_amount=1_000_000)
-    try:
-        r = client.post('/api/pay/collect_many', json={'collector': 'LOC LE', 'method': 'cash', 'apt': 'zz-test',
-                                                       'counted': 950000, 'items': [{'booking_id': b1, 'amount': 1_000_000}]})
-        assert r.status_code == 200 and r.get_json()['n'] == 1
-        row = db.session.execute(text("SELECT expected, counted, n, who FROM cash_box_counts WHERE apt = 'zz-test'")).fetchall()
-        assert [tuple(x) for x in row] == [(1000000, 950000, 1, 'LOC LE')]
-    finally:
-        db.session.execute(text("DELETE FROM cash_box_counts WHERE apt = 'zz-test'"))
-        db.session.commit()
-
 
 @pytest.mark.db_write
 def test_new_property_guests_placed_by_themselves(client, db, booking, app_module):
@@ -1574,32 +1559,19 @@ def test_paylog_history_of_collections(client):
 
 
 def test_deposit_vs_ticked_guests(client):
-    """🏦 owner Dec 20 ("mỗi lần nộp tiền đều dựa vào khách đã tích" → "thu tiền mặt rồi vẫn để trong ví, chưa nộp thì vẫn
-    tính là chưa nộp … chặt chẽ hơn"): a deposit is linked to its guests; 👛 held = cash taps (LOC LE, not transfer, undo
-    minus) since DEP_LINK_AT + ticked rest − linked. THAO LE / Chuyển khoản never held; taps before the cut-off not held."""
-    import app as A
-    ev = lambda srt, who, tot, method='Tiền mặt', undo=False, bid='b1': {'apt': 1, 'sort': srt, 'at': srt[11:], 'who': who,
-        'method': method, 'undo': undo, 'total': tot, 'items': [{'id': bid, 'name': 'G', 'room_no': 1, 'amount': tot}]}
-    c = A.dep_cash_taps([ev('2026-12-20 10:00', 'LOC LE', 500000, bid='old'),            # before the cut-off
-                         ev('2026-12-20 14:00', 'LOC LE', 1000000),
-                         ev('2026-12-20 14:05', 'THAO LE', 700000, bid='b2'),
-                         ev('2026-12-20 14:06', 'LOC LE', 300000, 'Chuyển khoản', bid='b3'),
-                         ev('2026-12-20 15:00', 'LOC LE', 1000000, undo=True, bid='b4'),
-                         ev('2026-12-20 15:01', 'LOC LE', 400000, bid='b4')], '2026-12-20 13:30')
-    assert set(c) == {'b1', 'b4'} and c['b1']['amount'] == 1000000 and c['b4']['amount'] == -600000 and c['b1']['apt'] == '1'
+    """📦 owner Dec 20 (final: "nộp tiền không cần gắn khách … chỉ biết số tiền trong hộp … việc tích là đã tích … bao quát dễ
+    dàng nhất"): ☑ ticked guests = what must be in the box; each deposit saves the ticked guests of that moment and the
+    phone shows deposit vs that total. No linking, no picking, no box-count field."""
     d = client.get('/api/moi/data').get_json()
-    assert isinstance(d['depcheck'], dict) and isinstance(d['deplinked'], dict)
+    assert isinstance(d['depcheck'], dict) and 'deplinked' not in d
     for v in d['depcheck'].values():
         for x in v.get('deps', []):
-            assert x['linked'] == sum(i['amount'] for i in x['items'])
-        for x in v.get('box', []):
-            assert {'expected', 'counted', 'n', 'at'} <= set(x)
-    r = client.post('/api/moi/deposits', json={'link': 999999999, 'items': []})
-    assert r.status_code == 404
+            assert x['linked'] == sum(i['amount'] for i in x['items']) and {'amount', 'at', 'today'} <= set(x)
     html = client.get('/moi').get_data(as_text=True)
-    for k in ('dcCard(a.id)', 'dcPick(POT_APT[S.depPot])', 'dcTicks(POT_APT[S.depPot])', 'M.depLinkSave()', 'Trong hộp, chưa lấy',
-              'Đã thu, đang giữ trong ví', 'id="caCount"', 'counted: cnt'):
+    for k in ('dcCard(a.id)', 'dcCard(POT_APT[S.depPot], true)', 'dcTicks(POT_APT[S.depPot])', 'dcOf(aid).box.map', 'Hộp tiền ↔ Nộp tiền'):
         assert k in html
+    for k in ('depLinkSave', 'caCount', 'dcPick', 'Đang giữ trong ví'):
+        assert k not in html
 
 
 @pytest.mark.db_write

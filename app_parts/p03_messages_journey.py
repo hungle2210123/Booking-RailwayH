@@ -1185,21 +1185,6 @@ def pay_collect_many():
             {'b': bid, 'l': line})
         done.append({'booking_id': bid, 'name': name, 'amount': amount})
         total += amount
-    # 📦 the money actually counted out of the cash box (owner Dec 20: "tích để biết số tiền cần phải thu là bao nhiêu,
-    # còn số tiền sau khi tôi thu rồi là bao nhiêu — hai cái cần đối chiếu với nhau") → cash_box_counts (p15 moi_depcheck)
-    counted = d.get('counted')
-    if done and counted not in (None, ''):
-        try:
-            counted = int(round(float(counted)))
-        except (TypeError, ValueError):
-            counted = None
-        if counted is not None and 0 <= counted <= 10_000_000_000:
-            _dep_ensure(_xdb)
-            _xdb.session.execute(text("""INSERT INTO cash_box_counts (apt, expected, counted, n, names, who, counted_at)
-                                          VALUES (:a, :e, :c, :n, :m, :w, :t)"""),
-                                 {'a': str(d.get('apt') or '')[:10], 'e': int(round(total)), 'c': counted, 'n': len(done),
-                                  'm': ', '.join(str(x['name']) for x in done)[:500], 'w': collector,
-                                  't': _vn_now().replace(microsecond=0)})
     _xdb.session.commit()
     return jsonify({'success': True, 'n': len(done), 'total': total, 'total_str': _vnd(total),
                     'done': done, 'skipped': skipped})
