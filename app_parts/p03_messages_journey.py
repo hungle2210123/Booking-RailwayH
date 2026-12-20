@@ -824,6 +824,7 @@ def _journey_booking(_xdb, booking_id):
         nm = _xdb.session.execute(text("SELECT name FROM moi_room_names WHERE apartment_id = :a AND room_no = :n"),
                                   {'a': apt_id, 'n': row[9]}).scalar() or ''
         guest['so'] = nm.strip() if re.fullmatch(r'\s*[\w-]{1,6}\s*', nm or '') else ''
+        guest['room_set'] = True             # placed in a room (its number may still be unnamed)
     partner = bool(row[7])
     return {'id': row[0], 'name': row[1] or row[0], 'checkin': row[2], 'checkout': row[3], 'guest': guest,
             'phone': _real_guest_phone(row[5], partner),
@@ -837,6 +838,13 @@ def _journey_texts(_xdb, tids):
         "WHERE template_id = ANY(:t)"),
         {'t': [t for t in set(tids) if t]}).fetchall() if any(tids) else []
     return {r[0]: {'id': r[0], 'name': r[1], 'content': r[2] or '', 'content_vi': (r[3] or '').strip()} for r in rows}
+
+
+def _needs_room(t, guest):
+    """'' = fine; else why the text has no room number yet (template uses {so_phong}, guest has none)."""
+    if not t or guest.get('so') or '{so_phong}' not in (t.get('content') or '') + (t.get('content_vi') or ''):
+        return ''
+    return 'unnamed' if guest.get('room_set') else 'unplaced'
 
 
 def _journey_tpl(J, t, guest):
@@ -885,7 +893,9 @@ def journey_guest(booking_id):
                           'text': J.fill(t['content'], b['guest']) if t else '',
                           'images': pics, 'sent_at': sent.get(s['key']),
                           'images_only': bool(s.get('images_only') and pics),
-                          'needs_apt': bool(unplaced)})
+                          'needs_apt': bool(unplaced),
+                          # owner Dec 20: check-in texts say "phòng{so_phong} của bạn" — warn when the number is missing
+                          'needs_room': _needs_room(t, b['guest'])})
         prefs = J.get_prefs(_xdb.session)
         favs = J.favorites_named(_xdb.session, prefs)
         for f in favs:

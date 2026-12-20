@@ -322,3 +322,9 @@ Owner: "tách … đầu tư cố định giống tiền nhà, tiền khách c�
   press the button by the door", Wi-Fi list; new token `{so_phong}` = " 102" (placed room's number, `_journey_booking` from
   moi_room_names). Ask templates 217/214 now give the owner's own WhatsApp number. Prompt for a new 19 TN check-in picture +
   old template texts: local only (docs/prompts/, BACKUP_BEFORE_CLEANUP/ — git-ignored, they hold door codes).
+- Dec 20 (owner: "tại sao Hội Vũ lại kèm số phòng … không bị nhầm số phòng"): NO check-in text has a fixed room number —
+  7 / 52 (Hàng Bạc), 110 (Hàng Bè), 152 / 186 (Hội Vũ) now say "phòng{so_phong} của bạn" / "your room{so_phong}" like 178/496
+  (room names as landmarks — "thấy phòng 102 thì đi tiếp", luggage / payment box "trước phòng 101" — stay). Not placed /
+  no number → "phòng của bạn" (Tin nhanh too); the send sheet shows ⚠ (`needs_room`: 'unplaced' / 'unnamed' = room has
+  no number name in moi_room_names — Hàng Muối's 4 rooms have none yet → name them in Lịch). Old texts:
+  BACKUP_BEFORE_CLEANUP/checkin_templates_before_so_phong_2026-12-20.json. Test `test_checkin_texts_take_room_number_from_placement`.

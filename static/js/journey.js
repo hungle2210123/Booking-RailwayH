@@ -265,6 +265,10 @@
       return;
     }
     if (s.images_only) imagesOnly(body, s); else editor(body, s.template, s.text, s.images, s);
+    // owner Dec 20: check-in texts fill the room number by themselves — say so when it is still missing
+    if (s.needs_room && !s.images_only) body.insertAdjacentHTML('afterbegin', `<div class="jr-warn">⚠ ${s.needs_room === 'unnamed'
+      ? 'Phòng của khách chưa có số (vào Lịch → bấm tên phòng → đặt số, ví dụ 101).'
+      : 'Khách chưa được xếp phòng — tin chỉ ghi "phòng của bạn".'} Có số phòng rồi tin sẽ tự ghi đúng số.</div>`);
   }
 
   // Check-in: only the guide picture(s) — no text (the picture has every detail)
@@ -472,7 +476,7 @@
     const box = document.createElement('div');
     box.className = 'jr-editbox';
     box.innerHTML = `<div class="jr-tpl" style="margin-top:0">✏️ Sửa mẫu gốc <b>${esc(template.name)}</b> — lưu là dùng cho <b>mọi khách</b>.
-        Tự thay: {ten} tên · {nhan} ngày nhận · {tra} ngày trả · {phong} (phòng) · {can} tên căn · {cho} tên chỗ nghỉ trên Booking</div>
+        Tự thay: {ten} tên · {nhan} ngày nhận · {tra} ngày trả · {phong} (phòng) · {can} tên căn · {cho} tên chỗ nghỉ trên Booking · {so_phong} số phòng đã xếp</div>
       <div class="jr-cat">🇬🇧 English (WhatsApp / SMS)</div>
       <textarea class="jr-ta">${esc(r.template.Message || '')}</textarea>
       <div class="jr-cat">🇻🇳 Tiếng Việt (Zalo) — để trống nếu không cần</div>

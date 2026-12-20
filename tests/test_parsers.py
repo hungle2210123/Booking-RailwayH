@@ -215,6 +215,23 @@ def test_fill_room_number_token():
     assert J.fill('your room{so_phong} is', {}) == 'your room is'
 
 
+def test_checkin_texts_take_room_number_from_placement(app, db):
+    """Owner Dec 20: Hội Vũ's check-in text said "phòng 102" for every guest. Check-in texts must say
+    "phòng{so_phong} của bạn" (number of the room the guest is placed in); the send sheet warns when it is missing."""
+    import re
+    from sqlalchemy import text
+    import app as A
+    t = {'content': 'to your room{so_phong}.', 'content_vi': ''}
+    assert A._needs_room(t, {'so': '102'}) == ''
+    assert A._needs_room(t, {}) == 'unplaced'
+    assert A._needs_room(t, {'room_set': True}) == 'unnamed'
+    assert A._needs_room({'content': 'Room 102', 'content_vi': ''}, {}) == ''
+    rows = db.session.execute(text("""SELECT template_id, COALESCE(template_content, '') || ' ' || COALESCE(template_content_vi, '')
+        FROM message_templates WHERE category LIKE '3 ·%'""")).fetchall()
+    bad = [r[0] for r in rows if re.search(r'(?:phòng|[Rr]oom)\s*(?:number\s*)?\(?\d{3}', r[1]) and '{so_phong}' not in r[1]]
+    assert not bad, f'check-in texts with a fixed room number: {bad}'
+
+
 def test_list_with_so_dat_cho_header():
     """Owner Dec 2: Booking renamed the list column "Mã số đặt phòng" → "Số đặt chỗ"; the list was not recognised and
     clicked guests were no longer added to the messaging list."""
