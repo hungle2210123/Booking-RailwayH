@@ -1557,37 +1557,30 @@ def test_paylog_history_of_collections(client):
     assert 'Lịch sử đã thu' in html and 'plBox(a)' in html
 
 
-def test_deposit_vs_ticked_guests(client, monkeypatch):
-    """🏦 owner Dec 20 ("mỗi lần tôi nộp tiền là đều dựa vào những cái khách đã được tích, thì hai cái số tiền này nó phải
-    gần sát nhau" + "làm kết hợp … tích thao tác ngược cho nhau"): each deposit of an apartment's pot is matched with the
-    cash "Đã thu" taps it covers; THAO LE / transfer apart; same-day taps beat a deposit days later; later days = pending."""
+def test_deposit_vs_ticked_guests(client):
+    """🏦 owner Dec 20 ("mỗi lần nộp tiền đều dựa vào khách đã tích" → "thu tiền mặt rồi vẫn để trong ví, chưa nộp thì vẫn
+    tính là chưa nộp … chặt chẽ hơn"): a deposit is linked to its guests; 👛 held = cash taps (LOC LE, not transfer, undo
+    minus) since DEP_LINK_AT + ticked rest − linked. THAO LE / Chuyển khoản never held; taps before the cut-off not held."""
     import app as A
-    from datetime import datetime, date
-
-    class _S:
-        def execute(self, *a, **k):
-            rows = [(2, 'hb', 8600000, datetime(2026, 12, 17, 19, 0)), (1, 'hb', 5300000, datetime(2026, 12, 20, 12, 42))]
-            return type('R', (), {'fetchall': lambda self: rows})()
-        def rollback(self):
-            pass
-
-    class _X:
-        session = _S()
-    ev = lambda srt, who, tot, method='Tiền mặt', apt=1: {'apt': apt, 'sort': srt, 'at': srt[11:] + ' x', 'who': who,
-                                                          'method': method, 'undo': False, 'total': tot,
-                                                          'items': [{'name': 'G', 'room_no': 1, 'amount': tot}]}
-    evs = [ev('2026-12-17 21:40', 'LOC LE', 8000000),            # same day, after the 19:00 deposit → that deposit
-           ev('2026-12-18 10:00', 'THAO LE', 900000),            # → 20/12 deposit, but not cash
-           ev('2026-12-20 12:50', 'LOC LE', 1000000),            # tapped just after today's deposit → today's
-           ev('2026-12-21 09:00', 'LOC LE', 700000)]             # nothing after it → đã thu, chưa nộp
-    monkeypatch.setattr(A, 'moi_paylog', lambda *a, **k: evs)
-    monkeypatch.setattr(A, 'sr_cfg', lambda: None)
-    r = A.moi_depcheck(_X(), date(2026, 12, 21))['1']
-    new, old = r['deps']
-    assert (new['amount'], new['got'], new['ck'], old['got'], r['pending']['got']) == (5300000, 1000000, 900000, 8000000, 700000)
-    assert 'depcheck' in client.get('/api/moi/data').get_json()
+    ev = lambda srt, who, tot, method='Tiền mặt', undo=False, bid='b1': {'apt': 1, 'sort': srt, 'at': srt[11:], 'who': who,
+        'method': method, 'undo': undo, 'total': tot, 'items': [{'id': bid, 'name': 'G', 'room_no': 1, 'amount': tot}]}
+    c = A.dep_cash_taps([ev('2026-12-20 10:00', 'LOC LE', 500000, bid='old'),            # before the cut-off
+                         ev('2026-12-20 14:00', 'LOC LE', 1000000),
+                         ev('2026-12-20 14:05', 'THAO LE', 700000, bid='b2'),
+                         ev('2026-12-20 14:06', 'LOC LE', 300000, 'Chuyển khoản', bid='b3'),
+                         ev('2026-12-20 15:00', 'LOC LE', 1000000, undo=True, bid='b4'),
+                         ev('2026-12-20 15:01', 'LOC LE', 400000, bid='b4')], '2026-12-20 13:30')
+    assert set(c) == {'b1', 'b4'} and c['b1']['amount'] == 1000000 and c['b4']['amount'] == -600000 and c['b1']['apt'] == '1'
+    d = client.get('/api/moi/data').get_json()
+    assert isinstance(d['depcheck'], dict) and isinstance(d['deplinked'], dict)
+    for v in d['depcheck'].values():
+        for x in v.get('deps', []):
+            assert x['linked'] == sum(i['amount'] for i in x['items'])
+    r = client.post('/api/moi/deposits', json={'link': 999999999, 'items': []})
+    assert r.status_code == 404
     html = client.get('/moi').get_data(as_text=True)
-    assert 'dcCard(a.id)' in html and 'dcCard(POT_APT[S.depPot], true)' in html and 'dcTicks(POT_APT[S.depPot])' in html
+    for k in ('dcCard(a.id)', 'dcPick(POT_APT[S.depPot])', 'dcTicks(POT_APT[S.depPot])', 'M.depLinkSave()', 'Đang giữ, chưa nộp'):
+        assert k in html
 
 
 @pytest.mark.db_write
