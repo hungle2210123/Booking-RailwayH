@@ -947,7 +947,7 @@ button.info.on{border-color:#0E1525;background:#fff}
   // live: the money typed vs 📦 the ticked guests' total (= what must be in the box)
   M.depTyped = () => { const i = $('#depAmt'), n = $('#depNote2'), aid = POT_APT[S.depPot]; if (!i) return;
     S.depAmtV = i.value; const v = money(i.value), c = aid ? dcOf(aid) : null; let t = v > 0 ? '= ' + fmt(v) : '';
-    if (v > 0 && c && c.mSum) { const [, fg, bt] = dcBadge(v - c.mSum); t += ` · so với ${fmt(c.mSum)} phải có: <span style="color:${fg}">${bt}</span>`; }
+    if (v > 0 && c && c.mSum > 0) { const [, fg, bt] = dcBadge(v - c.mSum); t += ` · so với ${fmt(c.mSum)} còn phải nộp: <span style="color:${fg}">${bt}</span>`; }
     if (n) n.innerHTML = t; };
   M.depSave = async () => { const pot = S.depPot, amt = money(($('#depAmt') || {}).value);
     if (!(amt > 0)) { toast('Gõ số tiền nộp (vd 10tr, 5000000)'); return; }
@@ -962,8 +962,8 @@ button.info.on{border-color:#0E1525;background:#fff}
   // 🏦 Hộp tiền ↔ nộp tiền (owner Dec 20, final: "nộp tiền không cần gắn khách … tôi chỉ biết số tiền trong hộp tiền là bao
   // nhiêu thôi. Còn việc tích là đã tích, khi khách báo đã bỏ tiền … làm cho mọi thứ bao quát dễ dàng nhất"): ☑ ticked
   // guests = 📦 what must be in the box; a deposit = the money taken out of the box. Each deposit saves the ticked guests of
-  // that moment (cash_deposit_items, automatic) → deposit vs that total = Chênh. Older deposits without it: today's are
-  // compared with the guests ticked now. Shown in the apartment's Cần thu box and in its Nộp tiền sheet.
+  // that moment (cash_deposit_items, automatic; listed in 🕘 Xem lại đợt trước). Chênh = ONE running balance since 18/12
+  // (ticked + "Đã thu" tiền mặt − deposits), never per deposit. Shown in the apartment's Cần thu box and its Nộp tiền sheet.
   const POT_APT = { tn: 877, hm: 878, hb: 1, hbe: 2, hv: 506 }, APT_POT = { 877: 'tn', 878: 'hm', 1: 'hb', 2: 'hbe', 506: 'hv' };
   const leftAmt = (b) => b.paid ? 0 : Math.max((b.total || 0) - (b.collected || 0), 0);
   const dcOf = (aid) => {
@@ -989,27 +989,31 @@ button.info.on{border-color:#0E1525;background:#fff}
       // 🕘 the guests of this round (owner Dec 20: "nút để lùi về để check lại những khách của đợt trước")
       d.list = d.items.length ? d.items.map((i) => ({ ...i, s: cm[i.id] ? cm[i.id].s : '', tick: cm[i.id] ? 0 : 1 }))
         : d.exp == null ? null : [...c.map((o) => ({ ...o, tick: 0 })), ...(d.today ? box : [])]; });
-    return { box, bSum, handed, pend, pSum, must: [...box, ...pend], mSum: bSum + pSum, deps, today: deps.filter((d) => d.today), old: deps.filter((d) => !d.today) };
+    // 🧮 running balance since DEP_CASH_FROM (owner Dec 20: nộp 7tr lúc 12:38, bấm "Đã thu" lúc 16:08 → "Dư 7 triệu"?): ticked
+    // (still in the box) + every "Đã thu" tiền mặt LOC LE − every deposit. The order of collecting / depositing never matters.
+    const all = cashIn('', '9999'), aSum = sum(all), tAll = ticked.map((b) => ({ amount: leftAmt(b) })), tSum = sum(tAll);
+    const need = tSum + aSum, dSum = x.dep_sum || 0;
+    return { box: ticked.map((b) => ({ id: b.id, name: b.name, room_no: b.room_no, amount: leftAmt(b), tick: 1 })), bSum: tSum, all, aSum, need, dSum, dN: x.dep_n || 0,
+      must: [...box, ...pend], mSum: need - dSum, deps, today: deps.filter((d) => d.today) };
   };
   const dcBadge = (diff) => { const a = Math.abs(diff);
-    return a < 1000 ? ['#DCFCE7', '#166534', '✓ Khớp', 'Tiền nộp khớp với tiền các khách']
-      : diff > 0 ? ['#FEF3C7', '#92400E', 'Dư +' + fmt(a), 'Nhiều hơn — có khách bỏ tiền mà chưa tích ☑?']
-      : ['#FEE2E2', '#991B1B', 'Thiếu −' + fmt(a), 'Ít hơn — khách nào chưa bỏ / bỏ thiếu, hoặc tích nhầm?']; };
+    return a < 1000 ? ['#DCFCE7', '#166534', '✓ Khớp', 'Đã nộp đủ tiền các khách']
+      : diff > 0 ? ['#FEF3C7', '#92400E', 'Nộp dư +' + fmt(a), 'Nộp nhiều hơn — có khách bỏ tiền mà chưa tích ☑ / chưa bấm "Đã thu"?']
+      : ['#FEE2E2', '#991B1B', 'Chưa nộp ' + fmt(a), 'Tiền đang giữ chưa nộp — hoặc khách chưa bỏ / tích nhầm?']; };
   const dcRow = (l, v, sub) => `<div class="dcr"><span>${l}${sub ? `<small>${sub}</small>` : ''}</span><b class="num">${v}</b></div>`;
-  const dcDep = (d) => { if (d.exp == null) return `<div class="dci"><span>${d.at} · nộp ${fmt(d.amount)}</span><span></span></div>`;
-    const [bg, fg, t, hint] = dcBadge(d.amount - d.exp);
-    return dcRow(`💵 Nộp lúc ${d.at.slice(0, 5)}${d.today ? '' : ' · ' + d.at.slice(6)}`, fmt(d.amount), `phải có ${fmt(d.exp)} · ${d.expN} khách`) +
-      `<div class="dcb" style="background:${bg};color:${fg}"><span>Chênh lệch<small>${hint}</small></span><b class="num" style="text-align:right">${t}</b></div>`; };
+  const dcDep = (d) => dcRow(`🏦 Nộp lúc ${d.at.slice(0, 5)} · ${d.at.slice(6)}`, fmt(d.amount));
   const dcCard = (aid, inSheet) => {
     const c = dcOf(aid), a = aptById[aid] || {}, pot = APT_POT[aid];
-    if (!pot || (!inSheet && !c.mSum && !c.today.length)) return '';
+    if (!pot || (!inSheet && !c.need && !c.dSum)) return '';
     let h = `<div class="dcc" data-aid="${aid}"><div class="dct"><span>📦 Hộp tiền ↔ Nộp tiền</span><small>${esc(a.short || a.name || '')}</small></div>`;
     const nm = (l) => l.map((o) => esc(String(o.name).split(' ')[0])).join(', ');
-    h += dcRow(`☑ Khách đã tích · ${c.box.length}`, fmt(c.bSum), (c.box.length ? 'tiền trong hộp: ' + nm(c.box) : 'chưa tích khách nào') + (c.handed ? ` · ${c.handed} khách đã nộp, chưa bấm Đã thu` : ''));
-    if (c.pend.length) h += dcRow(`💵 Đưa tiền mặt tận tay · ${c.pend.length}`, fmt(c.pSum), 'đã bấm "Đã thu", chưa nộp: ' + nm(c.pend));
-    if (c.pend.length && c.box.length) h += dcRow('= Phải có khi nộp', fmt(c.mSum));
-    c.today.forEach((d) => { h += dcDep(d); });
-    if (!inSheet) h += `<button class="dcx" onclick="M.depOpen('${pot}')">＋ Nộp tiền ${esc(a.short || '')}<small>gõ số tiền nộp — app tự so với ${fmt(c.mSum)} phải có</small></button>`;
+    h += dcRow(`☑ Khách đã tích · ${c.box.length}`, fmt(c.bSum), c.box.length ? 'tiền trong hộp, chưa bấm "Đã thu": ' + nm(c.box) : 'chưa tích khách nào');
+    h += dcRow(`💵 Đã bấm "Đã thu" tiền mặt · ${c.all.length}`, fmt(c.aSum), c.all.length ? 'từ 18/12: ' + nm(c.all) : 'từ 18/12 — chưa có');
+    h += dcRow('= Phải nộp', fmt(c.need));
+    h += dcRow(`🏦 Đã nộp · ${c.dN} lần`, fmt(c.dSum), 'từ 18/12' + (c.today.length ? ' · hôm nay ' + c.today.map((d) => d.at.slice(0, 5) + ' ' + short(d.amount)).join(', ') : ''));
+    { const [bg, fg, t, hint] = dcBadge(c.dSum - c.need);
+      h += `<div class="dcb" style="background:${bg};color:${fg}"><span>Chênh lệch<small>${hint}</small></span><b class="num" style="text-align:right">${t}</b></div>`; }
+    if (!inSheet) h += `<button class="dcx" onclick="M.depOpen('${pot}')">＋ Nộp tiền ${esc(a.short || '')}<small>${c.mSum > 0 ? 'còn ' + fmt(c.mSum) + ' chưa nộp — app tự so khi gõ' : 'gõ số tiền nộp'}</small></button>`;
     if (c.deps.length) h += dcView(aid, c);
     return h + '</div>';
   };

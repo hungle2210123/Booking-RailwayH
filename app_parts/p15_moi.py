@@ -342,7 +342,18 @@ def moi_depcheck(_xdb, today, days=7):
                             'items': it, 'linked': sum(x['amount'] for x in it),
                             # window end for the cash taps: "Đã thu" pressed up to 10 min after handing in = part of it
                             's': (at + timedelta(minutes=10)).strftime('%Y-%m-%d %H:%M')})
-    for e in moi_paylog(_xdb, today, days=days + 3, raw=True):
+    # 🧮 running balance since DEP_CASH_FROM (owner Dec 20: deposited 7tr at 12:38, pressed "Đã thu" at 16:08 → a per-deposit
+    # compare said "Dư 7.000.000"; the order of the two never matters for the total): all deposits since then per apartment
+    try:
+        for pot, tot, n in _xdb.session.execute(text("""SELECT pot, COALESCE(SUM(amount), 0), COUNT(*) FROM cash_deposits
+                                                    WHERE deposited_at >= :f GROUP BY pot"""), {'f': DEP_CASH_FROM}).fetchall():
+            a = pot_apt.get(pot)
+            if a:
+                out.setdefault(a, {})['dep_sum'], out[a]['dep_n'] = int(tot), int(n)
+    except Exception:
+        _xdb.session.rollback()
+    since = (today - datetime.strptime(DEP_CASH_FROM[:10], '%Y-%m-%d').date()).days + 2
+    for e in moi_paylog(_xdb, today, days=max(days + 3, since), raw=True):
         a = str(e['apt'] or '')
         if a and e['who'] == 'LOC LE' and e['method'] != 'Chuyển khoản' and e['sort'] >= DEP_CASH_FROM:
             sg = -1 if e['undo'] else 1

@@ -1580,10 +1580,12 @@ def test_deposit_vs_ticked_guests(client):
     # for the next deposit by itself — no ticking needed; only LOC LE cash, from DEP_CASH_FROM
     import app as A
     for v in d['depcheck'].values():
+        # running balance (owner Dec 20: nộp 12:38, bấm Đã thu 16:08 → was "Dư 7 triệu"): deposits since DEP_CASH_FROM
+        assert isinstance(v.get('dep_sum', 0), int) and v.get('dep_n', 0) >= (1 if v.get('dep_sum') else 0)
         for c in v.get('cash', []):
             assert c['s'] >= A.DEP_CASH_FROM and {'id', 'name', 'amount'} <= set(c)
     for k in ('dcCard(a.id)', 'dcCard(POT_APT[S.depPot], true)', 'dcTicks(POT_APT[S.depPot])', 'dcOf(aid).must.map',
-              'Hộp tiền ↔ Nộp tiền', 'Đưa tiền mặt tận tay',
+              'Hộp tiền ↔ Nộp tiền', '= Phải nộp', 'dcBadge(c.dSum - c.need)', 'x.dep_sum',
               'M.dcNav(this,1)', 'Xem lại đợt trước', 'd.list = d.items.length'):
         assert k in html
     for k in ('depLinkSave', 'caCount', 'dcPick', 'Đang giữ trong ví'):
