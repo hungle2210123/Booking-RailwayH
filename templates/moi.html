@@ -969,13 +969,22 @@ button.info.on{border-color:#0E1525;background:#fff}
       o.tick = leftAmt(b); o.amount += o.tick; });
     const held = Object.values(h).map((o) => ({ ...o, amount: o.amount - (lk[o.id] || 0) })).filter((o) => o.amount >= 1000)
       .sort((p, q) => (p.room_no || 99) - (q.room_no || 99));
-    const deps = x.deps || [];
-    return { held, hSum: held.reduce((t, o) => t + o.amount, 0), deps, today: deps.filter((d) => d.today), old: deps.filter((d) => !d.today) };
+    const deps = x.deps || [], sum = (l) => l.reduce((t, o) => t + o.amount, 0);
+    // ☑ = guest said the money is in the box (owner: "đã xác nhận là ok rồi, chứ tôi cũng chưa có thu") → 📦 phải có trong hộp
+    const box = B.filter((b) => b.apt === aid && b.claimed && !b.skipped && leftAmt(b) > 0)
+      .map((b) => ({ id: b.id, name: b.name, room_no: b.room_no, amount: leftAmt(b), tick: 1 })).sort((p, q) => (p.room_no || 99) - (q.room_no || 99));
+    // ✓ cash taken by LOC LE (owner: "đã thu của khách rồi nhưng vẫn để trong ví") − what is linked to a deposit → 👛
+    const wallet = (x.cash || []).map((c) => ({ ...c, amount: c.amount - (lk[c.id] || 0) })).filter((o) => o.amount >= 1000);
+    return { held, hSum: sum(held), box, bSum: sum(box), wallet, wSum: sum(wallet), boxes: x.box || [],
+      deps, today: deps.filter((d) => d.today), old: deps.filter((d) => !d.today) };
   };
-  const dcBadge = (diff) => { const a = Math.abs(diff);
-    return a < 100000 ? ['#DCFCE7', '#166534', a ? '✓ Khớp · lệch lẻ ' + fmt(a) : '✓ Khớp đúng', 'Số nộp khớp với tiền các khách']
-      : diff > 0 ? ['#FEF3C7', '#92400E', 'Nộp dư +' + fmt(a), 'Nộp nhiều hơn tiền các khách đã gắn — còn khách nào chưa gắn?']
-      : ['#FEE2E2', '#991B1B', 'Nộp thiếu −' + fmt(a), 'Nộp ít hơn tiền các khách đã gắn — kiểm tra lại']; };
+  const dcBadge = (diff, box) => { const a = Math.abs(diff);
+    return a < (box ? 1000 : 100000) ? ['#DCFCE7', '#166534', a ? '✓ Khớp · lệch lẻ ' + fmt(a) : '✓ Khớp đúng', box ? 'Tiền trong hộp khớp với các khách đã tích' : 'Số nộp khớp với tiền các khách']
+      : diff > 0 ? ['#FEF3C7', '#92400E', (box ? 'Dư +' : 'Nộp dư +') + fmt(a), box ? 'Trong hộp nhiều hơn — có khách bỏ tiền mà chưa tích ☑?' : 'Nộp nhiều hơn tiền các khách đã gắn — còn khách nào chưa gắn?']
+      : ['#FEE2E2', '#991B1B', (box ? 'Thiếu −' : 'Nộp thiếu −') + fmt(a), box ? 'Trong hộp ít hơn — khách nào chưa bỏ / bỏ thiếu?' : 'Nộp ít hơn tiền các khách đã gắn — kiểm tra lại']; };
+  const dcBox = (x) => { const [bg, fg, t, hint] = dcBadge(x.counted - x.expected, true);   // one "lấy tiền trong hộp"
+    return dcRow(`📦 Lấy hộp lúc ${x.at.slice(0, 5)}${x.today ? '' : ' · ' + x.at.slice(6)} · ${x.n} khách`, fmt(x.counted), 'đếm được · phải có ' + fmt(x.expected) + ' · ' + esc(x.names)) +
+      `<div class="dcb" style="background:${bg};color:${fg}"><span>Chênh tiền trong hộp<small>${hint}</small></span><b class="num" style="text-align:right">${t}</b></div>`; };
   const dcRow = (l, v, sub) => `<div class="dcr"><span>${l}${sub ? `<small>${sub}</small>` : ''}</span><b class="num">${v}</b></div>`;
   const dcWho = (o) => (o.tick ? '☑ ' : '✓ ') + esc(String(o.name).split(' ')[0]);
   const dcDep = (d, pot) => { const n = d.items.length;   // one deposit vs the guests linked to it
@@ -987,12 +996,19 @@ button.info.on{border-color:#0E1525;background:#fff}
     return h + `<button class="dcl" onclick="M.depLinkOpen(${d.id},'${pot}')">${n ? '✎ Sửa khách của lần nộp này' : '🔗 Gắn khách cho lần nộp này'}</button>`; };
   const dcCard = (aid) => {   // the apartment's Cần thu box
     const c = dcOf(aid), a = aptById[aid] || {}, pot = APT_POT[aid];
-    if (!pot || (!c.hSum && !c.today.length)) return '';
-    let h = `<div class="dcc"><div class="dct"><span>🏦 Tiền mặt & nộp tiền</span><small>${esc(a.short || a.name || '')}</small></div>`;
-    h += dcRow(`👛 Đang giữ, chưa nộp · ${c.held.length} khách`, fmt(c.hSum),
-      c.held.length ? c.held.map(dcWho).join(', ') + '<br>☑ đã tích · ✓ đã bấm "Đã thu"' : 'đã nộp hết');
+    const bx = c.boxes.filter((x) => x.today);
+    if (!pot || (!c.hSum && !c.bSum && !c.wSum && !c.today.length && !bx.length)) return '';
+    let h = `<div class="dcc"><div class="dct"><span>🏦 Tiền mặt: hộp → ví → nộp</span><small>${esc(a.short || a.name || '')}</small></div>`;
+    // 1 📦 trong hộp (☑ tích = phải có) · 2 lấy hộp (đếm được vs phải có) · 3 👛 trong ví · 4 💵 nộp (vs khách đã gắn)
+    h += dcRow(`📦 Trong hộp, chưa lấy · ${c.box.length} khách`, fmt(c.bSum),
+      c.box.length ? c.box.map(dcWho).join(', ') + ' — khách báo đã bỏ tiền (☑)' : 'không còn khách nào');
+    bx.forEach((x) => { h += dcBox(x); });
+    h += dcRow(`👛 Đã thu, đang giữ trong ví · ${c.wallet.length} khách`, fmt(c.wSum),
+      c.wallet.length ? c.wallet.map(dcWho).join(', ') + ' — chưa nộp vào tài khoản' : 'không giữ tiền khách nào');
     c.today.forEach((d) => { h += dcDep(d, pot); });
-    if (c.hSum) h += `<button class="dcx" onclick="M.depOpen('${pot}')">＋ Nộp tiền ${esc(a.short || '')}<small class="num">${c.held.length} khách đang giữ · ${fmt(c.hSum)}</small></button>`;
+    if (c.hSum) h += `<button class="dcx" onclick="M.depOpen('${pot}')">＋ Nộp tiền ${esc(a.short || '')}<small class="num">${c.held.length} khách chưa nộp · ${fmt(c.hSum)}</small></button>`;
+    const ob = c.boxes.filter((x) => !x.today);
+    if (ob.length) h += `<details><summary>Các lần lấy hộp trước · ${ob.length}</summary>${ob.map(dcBox).join('')}</details>`;
     if (c.old.length) h += `<details><summary>Các lần nộp trước · ${c.old.length}</summary>${c.old.map((d) => dcDep(d, pot)).join('')}</details>`;
     return h + '</div>';
   };
@@ -1005,7 +1021,7 @@ button.info.on{border-color:#0E1525;background:#fff}
   const dcPick = (aid) => { const { d, list } = dcList(aid), sel = list.filter(dcOn), sum = sel.reduce((t, o) => t + o.amount, 0);
     S.depSelSum = sum;
     let h = `<div class="dcc"><div class="dct"><span>${d ? '🔗 Khách của lần nộp ' + d.at.slice(0, 5) + ' · ' + fmt(d.amount) : '👛 Tiền khách nộp lần này'}</span><small>chạm để chọn / bỏ</small></div>`;
-    h += list.length ? list.map((o) => `<button class="dcg${dcOn(o) ? ' on' : ''}" onclick="M.depPick('${o.id}')"><i>${dcOn(o) ? '✓' : ''}</i><span>${esc(o.name)}<small>${esc(o.room_no ? rn(aid, o.room_no) : '—')} · ${o.cur ? 'đã gắn lần nộp này' : o.tick && o.cash ? '✓ đã thu + ☑ đã tích' : o.tick ? '☑ đã tích' : '✓ đã bấm Đã thu'}</small></span><b class="num">${fmt(o.amount)}</b></button>`).join('')
+    h += list.length ? list.map((o) => `<button class="dcg${dcOn(o) ? ' on' : ''}" onclick="M.depPick('${o.id}')"><i>${dcOn(o) ? '✓' : ''}</i><span>${esc(o.name)}<small>${esc(o.room_no ? rn(aid, o.room_no) : '—')} · ${o.cur ? 'đã gắn lần nộp này' : o.tick && o.cash ? '👛 trong ví + 📦 trong hộp' : o.tick ? '📦 còn trong hộp (☑ tích)' : '👛 đã thu, trong ví'}</small></span><b class="num">${fmt(o.amount)}</b></button>`).join('')
       : '<div class="dci" style="padding:6px 0"><span>Không có tiền khách nào đang giữ — tích ☑ khách ở dưới</span></div>';
     h += dcRow(`Đã chọn · ${sel.length} khách`, fmt(sum));
     if (d) { const [bg, fg, t, hint] = dcBadge(d.amount - sum);
@@ -1037,17 +1053,24 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.payOpen = (id) => { S.sel = null; S.collect = id; S.cmethod = 'cash'; renderSheet(); };
   // ✓ Thu cả (owner Dec 14): the ☑ guests of one apartment → one sheet (untick to leave one out) → one tap on who = saved
   const leftOf = (b) => b.paid ? 0 : Math.max((b.total || 0) - (b.collected || 0), 0);
-  M.allOpen = (apt, ids) => { S.sel = null; S.collect = null; S.cmethod = 'cash';
+  M.allOpen = (apt, ids) => { S.sel = null; S.collect = null; S.cmethod = 'cash'; S.caCount = ''; S.depPot = null;
     S.collectAll = { apt, ids: String(ids).split(',').filter((i) => byId[i]), off: [] }; renderSheet(); };
+  // 📦 money counted out of the box vs the ticked guests (owner Dec 20: "hai cái việc đó cần đối chiếu với nhau")
+  M.caCount = (v) => { const i = $('#caCount'); if (!i) return; if (v != null) i.value = v; S.caCount = i.value;
+    const ca = S.collectAll, sum = ca ? ca.ids.filter((x) => !ca.off.includes(x) && byId[x]).reduce((t, x) => t + leftOf(byId[x]), 0) : 0;
+    const n = $('#caNote'), c = money(i.value); if (!n) return;
+    if (!String(i.value).trim()) { n.innerHTML = ''; return; }
+    const [, fg, t, hint] = dcBadge(c - sum, true); n.innerHTML = `= ${fmt(c)} · <span style="color:${fg}">${t}</span><br><span style="color:#64748B;font-weight:600">${hint}</span>`; };
   M.allTog = (id) => { const o = S.collectAll.off, i = o.indexOf(id); i < 0 ? o.push(id) : o.splice(i, 1); renderSheet(); };
   M.collectAll = async (who) => { const ca = S.collectAll; if (!ca || ca.busy) return;
     const items = ca.ids.filter((i) => !ca.off.includes(i) && byId[i] && leftOf(byId[i]) > 0).map((i) => ({ booking_id: i, amount: leftOf(byId[i]) }));
     if (!items.length) return toast('Chưa chọn khách nào');
     ca.busy = true; renderSheet();
-    const r = await post('/api/pay/collect_many', { items, collector: who, method: S.cmethod === 'bank' ? 'transfer' : 'cash' });
+    const cnt = S.cmethod === 'cash' && String(S.caCount || '').trim() ? money(S.caCount) : null;
+    const r = await post('/api/pay/collect_many', { items, collector: who, method: S.cmethod === 'bank' ? 'transfer' : 'cash', apt: ca.apt, counted: cnt });
     ca.busy = false;
     if (!r.ok) { renderSheet(); return toast('Lỗi: ' + (r.j.error || 'không lưu được')); }
-    S.collectAll = null; renderSheet();
+    S.collectAll = null; S.caCount = ''; renderSheet();
     const sk = (r.j.skipped || []).map((x) => (x.name || x.booking_id) + ' (' + x.why + ')');
     toast(who + ' đã thu ' + r.j.n + ' khách · ' + fmt(r.j.total) + (sk.length ? ' — bỏ qua: ' + sk.join(', ') : ''));
     await load(true); };
@@ -2205,8 +2228,12 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
           return `<button onclick="M.allTog('${b.id}')" style="display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;border:none;border-top:1px solid #F1F5F9;background:${x ? '#fff' : '#F5F3FF'};text-align:left;color:${x ? '#94A3B8' : '#0E1525'}"><i class="ck${x ? '' : ' on'}" style="font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;flex:none;${x ? 'border:2px solid #CBD5E1' : 'background:#6D28D9;color:#fff'}">${x ? '' : '✓'}</i><span style="flex:1;min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis${x ? ';text-decoration:line-through' : ''}">${esc(b.room_no ? rn(b.apt, b.room_no) + ' · ' : '')}${esc(b.name)}</b><small style="font-size:11px;font-weight:600;color:#64748B">${b.nights} đêm · trả ${dm(b.coO)}${b.collected ? ' · đã thu ' + short(b.collected) : ''}</small></span><b class="num" style="font-size:14px">${fmt(leftOf(b))}</b></button>`; }).join('')}</div>
         <div style="font-size:11px;color:#64748B;font-weight:600;margin-top:6px">Chạm vào khách để bỏ ra / thêm vào</div>
         <div class="seg" style="margin-top:12px"><button class="${S.cmethod === 'cash' ? 'on' : ''}" onclick="S_set('cmethod','cash')">Tiền mặt</button><button class="${S.cmethod === 'bank' ? 'on' : ''}" onclick="S_set('cmethod','bank')">Chuyển khoản</button></div>
+        ${S.cmethod === 'cash' ? `<label class="fld"><span>📦 Đếm được trong hộp — phải có ${fmt(sum)}</span><input id="caCount" inputmode="decimal" autocomplete="off" placeholder="vd 3,9tr — để trống nếu chưa đếm" value="${esc(S.caCount || '')}" oninput="M.caCount()" style="font-size:20px;font-weight:800"></label>
+        <div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="tchip" style="flex:1;min-height:40px" onclick="M.caCount('${sum}')">Đúng ${fmt(sum)}</button></div>
+        <div id="caNote" class="num" style="font-size:13px;font-weight:800;min-height:18px;margin:6px 2px 0"></div>` : ''}
         <div class="lbl">Ai đã thu? — chạm là lưu cả ${on.length} khách</div>
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${S.data.collectors.map((p) => `<button onclick="M.collectAll('${p}')"${on.length && !ca.busy ? '' : ' disabled'} style="min-height:72px;border-radius:16px;border:none;background:${on.length ? '#0E1525' : '#CBD5E1'};color:#fff"><div style="font-size:18px;font-weight:800">${ca.busy ? 'Đang lưu…' : p}</div><div class="num" style="font-size:11px;font-weight:600;color:#A7B0C0">thu ${fmt(sum)}</div></button>`).join('')}</div></div></div>`;
+      setTimeout(() => M.caCount(), 0);
       return;
     }
     if (S.collect && byId[S.collect]) {

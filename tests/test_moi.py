@@ -1499,6 +1499,22 @@ def test_collect_all_ticked_guests_of_an_apartment(client, db, booking):
 
 
 @pytest.mark.db_write
+def test_collect_all_with_box_count(client, db, booking):
+    """📦 owner Dec 20: ☑ = guest put the money in the box ("phải có"); "Đã thu cả" with the money counted out of the box
+    is stored next to the ticked total so the two can be compared (cash_box_counts)."""
+    b1 = booking(guest_name='Zed Box', room_amount=1_000_000)
+    try:
+        r = client.post('/api/pay/collect_many', json={'collector': 'LOC LE', 'method': 'cash', 'apt': 'zz-test',
+                                                       'counted': 950000, 'items': [{'booking_id': b1, 'amount': 1_000_000}]})
+        assert r.status_code == 200 and r.get_json()['n'] == 1
+        row = db.session.execute(text("SELECT expected, counted, n, who FROM cash_box_counts WHERE apt = 'zz-test'")).fetchall()
+        assert [tuple(x) for x in row] == [(1000000, 950000, 1, 'LOC LE')]
+    finally:
+        db.session.execute(text("DELETE FROM cash_box_counts WHERE apt = 'zz-test'"))
+        db.session.commit()
+
+
+@pytest.mark.db_write
 def test_new_property_guests_placed_by_themselves(client, db, booking, app_module):
     """Owner Dec 15 (new apartment Hàng Muối = Booking 17866134, "làm sao để cho nó tự lấy tự động"): a Booking property
     mapped to an apartment (moi_settings 'bkcal_apt') → its new guests land in that apartment; other properties stay
@@ -1576,10 +1592,13 @@ def test_deposit_vs_ticked_guests(client):
     for v in d['depcheck'].values():
         for x in v.get('deps', []):
             assert x['linked'] == sum(i['amount'] for i in x['items'])
+        for x in v.get('box', []):
+            assert {'expected', 'counted', 'n', 'at'} <= set(x)
     r = client.post('/api/moi/deposits', json={'link': 999999999, 'items': []})
     assert r.status_code == 404
     html = client.get('/moi').get_data(as_text=True)
-    for k in ('dcCard(a.id)', 'dcPick(POT_APT[S.depPot])', 'dcTicks(POT_APT[S.depPot])', 'M.depLinkSave()', 'Đang giữ, chưa nộp'):
+    for k in ('dcCard(a.id)', 'dcPick(POT_APT[S.depPot])', 'dcTicks(POT_APT[S.depPot])', 'M.depLinkSave()', 'Trong hộp, chưa lấy',
+              'Đã thu, đang giữ trong ví', 'id="caCount"', 'counted: cnt'):
         assert k in html
 
 

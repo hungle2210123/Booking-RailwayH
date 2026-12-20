@@ -340,6 +340,8 @@ def moi_depcheck(_xdb, today, days=7):
             {'d': [r[0] for r in rows] or [0]}).fetchall()
         linked = {r[0]: int(r[1]) for r in _xdb.session.execute(text(
             "SELECT booking_id, SUM(amount) FROM cash_deposit_items GROUP BY booking_id")).fetchall()}
+        boxes = _xdb.session.execute(text("""SELECT id, apt, expected, counted, n, names, who, counted_at FROM cash_box_counts
+                                              WHERE counted_at >= :s ORDER BY counted_at DESC"""), {'s': start}).fetchall()
     except Exception:
         _xdb.session.rollback()
         return {}, {}
@@ -360,6 +362,11 @@ def moi_depcheck(_xdb, today, days=7):
                 it = its.get(i, [])
                 lst.append({'id': i, 'amount': int(amt), 'at': at.strftime('%H:%M %d/%m'), 'today': at.date() == today,
                             'items': it, 'linked': sum(x['amount'] for x in it)})
+    for i, apt, exp, cnt, n, names, who, at in boxes:      # 📦 box counts, newest first
+        lst = out.setdefault(str(apt), {}).setdefault('box', [])
+        if len(lst) < 6:
+            lst.append({'id': i, 'expected': int(exp), 'counted': int(cnt), 'n': n, 'names': names, 'who': who,
+                        'at': at.strftime('%H:%M %d/%m'), 'today': at.date() == today})
     return out, linked
 
 
@@ -1391,6 +1398,12 @@ def _dep_ensure(_xdb):
             id SERIAL PRIMARY KEY, deposit_id INTEGER NOT NULL, booking_id VARCHAR(40) NOT NULL, amount BIGINT NOT NULL,
             created_at TIMESTAMP NOT NULL DEFAULT NOW())"""))
     _xdb.session.execute(text("CREATE INDEX IF NOT EXISTS cash_deposit_items_dep ON cash_deposit_items (deposit_id)"))
+    # 📦 each "✓ Đã thu cả" with the money counted out of the box vs the ticked guests' total (p03 pay_collect_many)
+    _xdb.session.execute(text("""
+        CREATE TABLE IF NOT EXISTS cash_box_counts (
+            id SERIAL PRIMARY KEY, apt VARCHAR(10) NOT NULL DEFAULT '', expected BIGINT NOT NULL, counted BIGINT NOT NULL,
+            n INTEGER NOT NULL DEFAULT 0, names TEXT NOT NULL DEFAULT '', who VARCHAR(20) NOT NULL DEFAULT '',
+            counted_at TIMESTAMP NOT NULL)"""))
     _xdb.session.commit()
     _DEP_READY = True
 
