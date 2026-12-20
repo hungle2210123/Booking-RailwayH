@@ -140,6 +140,12 @@ div.gfree{cursor:default}.gfree .gn{color:#64748B}.gfree .g2{color:#94A3B8}
 .dcg{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:46px;padding:5px 2px;border:none;border-bottom:1px solid #EEF2F7;background:none;text-align:left;font:inherit;color:#0E1525}
 .dcg i{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;border:2px solid #94A3B8;font-style:normal;font-weight:900;color:#fff}
 .dcg.on{background:#F5F3FF}.dcg.on i{background:#7C3AED;border-color:#7C3AED}
+.dcv{margin-top:9px;border-top:1.5px solid #E2E8F0;padding-top:7px}.dcv[hidden]{display:none}
+.dcvn{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center}
+.dcvn button{min-height:40px;min-width:44px;padding:0 10px;border-radius:10px;border:1.5px solid #0E1525;background:#fff;color:#0E1525;font-size:13px;font-weight:800}
+.dcvn button:disabled{opacity:.3}.dcvn b{text-align:center;font-size:12.5px;font-weight:800;color:#0E1525}.dcvn b small{display:block;font-size:10.5px;color:#64748B}
+.dcvg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:6px 0;border-bottom:1px solid #EEF2F7;font-size:12.5px;font-weight:700;color:#0E1525}
+.dcvg small{display:block;font-size:10.5px;font-weight:600;color:#64748B}.dcvg span{overflow:hidden;text-overflow:ellipsis}
 .dcg span{font-size:13.5px;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.dcg span small{display:block;font-size:11px;font-weight:600;color:#64748B}
 .dcg b{font-size:14px;white-space:nowrap}
 .due .dall{display:block;width:100%;min-height:46px;border:none;border-radius:12px;background:#15803D;color:#fff;font-size:14px;font-weight:800}
@@ -975,10 +981,14 @@ button.info.on{border-color:#0E1525;background:#fff}
     const pend = cashIn(deps.length ? deps[0].s : '', '9999'), bSum = sum(box), pSum = sum(pend);
     // what had to be handed in at each deposit: saved with it, or (older ones) the cash taken since the deposit before it
     // (+ the guests ticked now, for today's)
-    deps.forEach((d, k) => { const prev = deps[k + 1], c = cashIn(prev ? prev.s : '', d.s);
+    deps.forEach((d, k) => { const prev = deps[k + 1], c = cashIn(prev ? prev.s : '', d.s), cm = {};
+      c.forEach((o) => { cm[o.id] = o; });
       if (d.items.length) { d.exp = d.linked; d.expN = d.items.length; }
       else if (d.today || prev) { d.exp = sum(c) + (d.today ? bSum : 0); d.expN = c.length + (d.today ? box.length : 0); }
-      else { d.exp = null; d.expN = 0; } });
+      else { d.exp = null; d.expN = 0; }
+      // 🕘 the guests of this round (owner Dec 20: "nút để lùi về để check lại những khách của đợt trước")
+      d.list = d.items.length ? d.items.map((i) => ({ ...i, s: cm[i.id] ? cm[i.id].s : '', tick: cm[i.id] ? 0 : 1 }))
+        : d.exp == null ? null : [...c.map((o) => ({ ...o, tick: 0 })), ...(d.today ? box : [])]; });
     return { box, bSum, handed, pend, pSum, must: [...box, ...pend], mSum: bSum + pSum, deps, today: deps.filter((d) => d.today), old: deps.filter((d) => !d.today) };
   };
   const dcBadge = (diff) => { const a = Math.abs(diff);
@@ -993,15 +1003,43 @@ button.info.on{border-color:#0E1525;background:#fff}
   const dcCard = (aid, inSheet) => {
     const c = dcOf(aid), a = aptById[aid] || {}, pot = APT_POT[aid];
     if (!pot || (!inSheet && !c.mSum && !c.today.length)) return '';
-    let h = `<div class="dcc"><div class="dct"><span>📦 Hộp tiền ↔ Nộp tiền</span><small>${esc(a.short || a.name || '')}</small></div>`;
+    let h = `<div class="dcc" data-aid="${aid}"><div class="dct"><span>📦 Hộp tiền ↔ Nộp tiền</span><small>${esc(a.short || a.name || '')}</small></div>`;
     const nm = (l) => l.map((o) => esc(String(o.name).split(' ')[0])).join(', ');
     h += dcRow(`☑ Khách đã tích · ${c.box.length}`, fmt(c.bSum), (c.box.length ? 'tiền trong hộp: ' + nm(c.box) : 'chưa tích khách nào') + (c.handed ? ` · ${c.handed} khách đã nộp, chưa bấm Đã thu` : ''));
     if (c.pend.length) h += dcRow(`💵 Đưa tiền mặt tận tay · ${c.pend.length}`, fmt(c.pSum), 'đã bấm "Đã thu", chưa nộp: ' + nm(c.pend));
     if (c.pend.length && c.box.length) h += dcRow('= Phải có khi nộp', fmt(c.mSum));
     c.today.forEach((d) => { h += dcDep(d); });
     if (!inSheet) h += `<button class="dcx" onclick="M.depOpen('${pot}')">＋ Nộp tiền ${esc(a.short || '')}<small>gõ số tiền nộp — app tự so với ${fmt(c.mSum)} phải có</small></button>`;
-    if (c.old.length) h += `<details><summary>Các lần nộp trước · ${c.old.length}</summary>${c.old.map(dcDep).join('')}</details>`;
+    if (c.deps.length) h += dcView(aid, c);
     return h + '</div>';
+  };
+  // 🕘 Xem lại đợt trước (owner Dec 20: "thêm một cái phần để bấm lại lịch sử những khách đã bấm thu của đợt trước … đang dư
+  // 1 triệu mấy thì có nút để lùi về để check lại những khách của đợt trước"): one deposit at a time, newest first —
+  // its amount, phải có, Chênh and EVERY guest that made up "phải có" (☑ ticked / 💵 "Đã thu" tiền mặt + when). ◀ ▶ step
+  // through the rounds without reloading (DOM only; the open round is kept in S.dcIx across re-renders).
+  const dcG = (o, aid) => `<div class="dcvg"><span>${o.tick ? '☑' : '💵'} ${esc(o.room_no ? rn(aid, o.room_no) : '—')} · ${esc(o.name)}<small>${o.tick ? 'đã tích (khách báo bỏ tiền vào hộp)' : 'bấm "Đã thu" tiền mặt ' + (o.s ? o.s.slice(11, 16) + ' ' + (o.s.slice(8, 10) * 1) + '/' + (o.s.slice(5, 7) * 1) : '')}</small></span><b class="num">${fmt(o.amount)}</b></div>`;
+  const dcView = (aid, c) => {
+    const n = c.deps.length, cur = Math.min((S.dcIx || {})[aid] || 0, n);
+    // deposits from before the guest lists (Dec 17): show the "Đã thu" taps (LOC LE, tiền mặt) made before it instead
+    const pl = (((S.data && S.data.paylog) || {})[aid] || []).filter((e) => e.who === 'LOC LE' && e.method !== 'Chuyển khoản');
+    const taps = (d, k) => { const lo = c.deps[k + 1] ? c.deps[k + 1].s : '', l = pl.filter((e) => e.sort > lo && e.sort <= d.s);
+      return l.length ? `<div class="dci" style="padding-top:6px"><span>🧾 Các lần bấm "Đã thu" tiền mặt trước lần nộp này</span><span></span></div>` +
+        l.map((e) => e.items.map((i) => dcG({ ...i, amount: e.undo ? -i.amount : i.amount, s: e.sort, tick: 0 }, aid)).join('')).join('') +
+        `<div class="dcvg" style="border:none"><span>Cộng</span><b class="num">${fmt(l.reduce((t, e) => t + (e.undo ? -e.total : e.total), 0))}</b></div>`
+        : '<div class="dci"><span>Lần nộp này chưa có danh sách khách (trước 18/12)</span><span></span></div>'; };
+    const panes = c.deps.map((d, k) => `<div class="dcv" data-k="${k + 1}"${cur === k + 1 ? '' : ' hidden'}>
+      <div class="dcvn"><button onclick="M.dcNav(this,1)"${k + 1 >= n ? ' disabled' : ''} aria-label="Đợt trước">◀</button><b>Đợt nộp ${d.at.slice(0, 5)} · ${d.at.slice(6)}<small>đợt ${n - k}/${n} · 7 ngày qua</small></b><button onclick="M.dcNav(this,-1)" aria-label="Đợt sau">▶</button></div>
+      ${dcDep(d)}${d.list == null ? taps(d, k)
+        : d.list.length ? d.list.map((o) => dcG(o, aid)).join('') + `<div class="dcvg" style="border:none"><span>Cộng ${d.list.length} khách</span><b class="num">${fmt(d.list.reduce((t, o) => t + o.amount, 0))}</b></div>`
+        : '<div class="dci"><span>Không có khách nào tích / bấm "Đã thu" tiền mặt trong đợt này</span><span></span></div>'}</div>`).join('');
+    return `<button class="dcx" style="min-height:40px" data-k="0"${cur ? ' hidden' : ''} onclick="M.dcNav(this,1)">🕘 Xem lại đợt trước<small>${n} lần nộp · xem từng khách của mỗi đợt</small></button>${panes}`;
+  };
+  M.dcNav = (el, step) => {
+    const card = el.closest('.dcc'), all = [...card.querySelectorAll('[data-k]')];
+    const now = all.find((x) => !x.hidden), k = Math.max(0, Math.min(all.length - 1, +now.dataset.k + step));
+    all.forEach((x) => { x.hidden = +x.dataset.k !== k; });
+    const aid = +card.dataset.aid; (S.dcIx = S.dcIx || {})[aid] = k;
+    if (k && card.querySelector('[data-k="' + k + '"]')) card.querySelector('[data-k="' + k + '"]').scrollIntoView({ block: 'nearest' });
   };
   // the sheet, folded under the save button: tick / untick a guest right there
   const dcTicks = (aid) => {

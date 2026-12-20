@@ -1583,7 +1583,8 @@ def test_deposit_vs_ticked_guests(client):
         for c in v.get('cash', []):
             assert c['s'] >= A.DEP_CASH_FROM and {'id', 'name', 'amount'} <= set(c)
     for k in ('dcCard(a.id)', 'dcCard(POT_APT[S.depPot], true)', 'dcTicks(POT_APT[S.depPot])', 'dcOf(aid).must.map',
-              'Hộp tiền ↔ Nộp tiền', 'Đưa tiền mặt tận tay'):
+              'Hộp tiền ↔ Nộp tiền', 'Đưa tiền mặt tận tay',
+              'M.dcNav(this,1)', 'Xem lại đợt trước', 'd.list = d.items.length'):
         assert k in html
     for k in ('depLinkSave', 'caCount', 'dcPick', 'Đang giữ trong ví'):
         assert k not in html
