@@ -247,7 +247,7 @@ def moi_pl_amount(s):
     return int(s.replace('.', '') or 0)
 
 
-def moi_paylog(_xdb, today, days=7):
+def moi_paylog(_xdb, today, days=7, raw=False):
     """🧾 Lịch sử đã thu per apartment (owner Dec 17: "mỗi lần bấm thu xong cần hiển thị lịch sử … tổng thu những khách
     đã tích là bao nhiêu, để check lại thực tế"). Read from payment_marks.log lines (written by /api/pay/collect and
     collect_many): one "✓ Thu cả" tap = one entry (same minute + collector + apartment), a single "Đã thu" = its own entry.
@@ -288,6 +288,8 @@ def moi_paylog(_xdb, today, days=7):
             v = moi_pl_amount(amt)
             e['total'] += v
             e['items'].append({'id': bid, 'name': J.clean_name((name or bid).strip()), 'room_no': room_no, 'amount': v})
+    if raw:                             # every event, oldest first, apartment kept (moi_depcheck)
+        return sorted(ev.values(), key=lambda x: x['sort'])
     out = {}
     for e in sorted(ev.values(), key=lambda x: x['sort'], reverse=True):
         lst = out.setdefault(str(e.pop('apt') or ''), [])
@@ -300,8 +302,15 @@ def moi_paylog(_xdb, today, days=7):
 # 📦 Hộp tiền ↔ nộp tiền (owner Dec 20: "nộp tiền không cần gắn khách … tôi chỉ biết số tiền trong hộp tiền là bao nhiêu
 # thôi. Còn việc tích là đã tích … làm cho mọi thứ bao quát dễ dàng nhất"): ☑ ticked guests = what must be in the box; a
 # deposit = the money taken out. Each deposit keeps the ticked guests of that moment (cash_deposit_items, sent by the page).
+# 💵 cash taps count from here: on Dec 17 (the day the per-apartment books began) old guests were marked paid in bulk
+DEP_CASH_FROM = '2026-12-18 00:00'
+
+
 def moi_depcheck(_xdb, today, days=7):
-    """{apt: {deps: [deposits of the last `days` days, newest first, each with its saved ticked guests + their total]}}."""
+    """{apt: {deps: [deposits of the last `days` days, newest first, each with its saved guests + their total, s = sort
+    key], cash: [💵 cash handed straight to the owner = "✓ Đã thu" by LOC LE, not Chuyển khoản (undo = minus), with s]}}.
+    Owner Dec 20: "khách đưa tiền mặt trực tiếp cho tôi … đã thu rồi nhưng chưa nộp" → the page counts the cash taps after
+    the apartment's last deposit as "phải có" too (THAO LE / transfers enter the book by themselves → never)."""
     if sr_cfg():
         return {}
     _dep_ensure(_xdb)
@@ -330,7 +339,16 @@ def moi_depcheck(_xdb, today, days=7):
             if len(lst) < 8:
                 it = its.get(i, [])
                 lst.append({'id': i, 'amount': int(amt), 'at': at.strftime('%H:%M %d/%m'), 'today': at.date() == today,
-                            'items': it, 'linked': sum(x['amount'] for x in it)})
+                            'items': it, 'linked': sum(x['amount'] for x in it),
+                            # window end for the cash taps: "Đã thu" pressed up to 10 min after handing in = part of it
+                            's': (at + timedelta(minutes=10)).strftime('%Y-%m-%d %H:%M')})
+    for e in moi_paylog(_xdb, today, days=days + 3, raw=True):
+        a = str(e['apt'] or '')
+        if a and e['who'] == 'LOC LE' and e['method'] != 'Chuyển khoản' and e['sort'] >= DEP_CASH_FROM:
+            sg = -1 if e['undo'] else 1
+            for it in e['items']:
+                out.setdefault(a, {}).setdefault('cash', []).append({'id': it['id'], 'name': it['name'], 'room_no': it['room_no'],
+                                                                     'amount': sg * it['amount'], 's': e['sort']})
     return out
 
 

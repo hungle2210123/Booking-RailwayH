@@ -1576,7 +1576,14 @@ def test_deposit_vs_ticked_guests(client):
         for x in v.get('deps', []):
             assert x['linked'] == sum(i['amount'] for i in x['items']) and {'amount', 'at', 'today'} <= set(x)
     html = client.get('/moi').get_data(as_text=True)
-    for k in ('dcCard(a.id)', 'dcCard(POT_APT[S.depPot], true)', 'dcTicks(POT_APT[S.depPot])', 'dcOf(aid).box.map', 'Hộp tiền ↔ Nộp tiền'):
+    # 💵 owner Dec 20: a guest who handed the cash straight to the owner ("✓ Đã thu" LOC LE, tiền mặt) counts as "phải có"
+    # for the next deposit by itself — no ticking needed; only LOC LE cash, from DEP_CASH_FROM
+    import app as A
+    for v in d['depcheck'].values():
+        for c in v.get('cash', []):
+            assert c['s'] >= A.DEP_CASH_FROM and {'id', 'name', 'amount'} <= set(c)
+    for k in ('dcCard(a.id)', 'dcCard(POT_APT[S.depPot], true)', 'dcTicks(POT_APT[S.depPot])', 'dcOf(aid).must.map',
+              'Hộp tiền ↔ Nộp tiền', 'Đưa tiền mặt tận tay'):
         assert k in html
     for k in ('depLinkSave', 'caCount', 'dcPick', 'Đang giữ trong ví'):
         assert k not in html
