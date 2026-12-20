@@ -235,7 +235,7 @@ def moi_data():
                     'cancelled': cancelled,
                     'steps': [{'key': s['key'], 'emoji': s['emoji'], 'label': s['label']} for s in buttons],
                     'collectors': list(PAY_COLLECTORS), 'clean': _moi_clean_now(_xdb, today),
-                    'paylog': moi_paylog(_xdb, today)})
+                    'paylog': moi_paylog(_xdb, today), 'depcheck': moi_depcheck(_xdb, today)})
 
 
 _PL_LINE = re.compile(r'^(\d{1,2}:\d{2}) (\d{1,2})/(\d{1,2}) · (💰|↩️ Hoàn tác) ?([\d.]+)đ+ · ([A-Z ]+?)(?: · (.*))?$')
@@ -247,7 +247,7 @@ def moi_pl_amount(s):
     return int(s.replace('.', '') or 0)
 
 
-def moi_paylog(_xdb, today, days=7):
+def moi_paylog(_xdb, today, days=7, raw=False):
     """🧾 Lịch sử đã thu per apartment (owner Dec 17: "mỗi lần bấm thu xong cần hiển thị lịch sử … tổng thu những khách
     đã tích là bao nhiêu, để check lại thực tế"). Read from payment_marks.log lines (written by /api/pay/collect and
     collect_many): one "✓ Thu cả" tap = one entry (same minute + collector + apartment), a single "Đã thu" = its own entry.
@@ -288,12 +288,71 @@ def moi_paylog(_xdb, today, days=7):
             v = moi_pl_amount(amt)
             e['total'] += v
             e['items'].append({'id': bid, 'name': J.clean_name((name or bid).strip()), 'room_no': room_no, 'amount': v})
+    if raw:                             # every event, oldest first, apartment kept (moi_depcheck)
+        return sorted(ev.values(), key=lambda x: x['sort'])
     out = {}
     for e in sorted(ev.values(), key=lambda x: x['sort'], reverse=True):
         lst = out.setdefault(str(e.pop('apt') or ''), [])
         if len(lst) < 12:
             e['items'].sort(key=lambda i: (i['room_no'] or 99, i['name']))
             lst.append(e)
+    return out
+
+
+DEP_GRACE_H = 2
+
+
+def moi_depcheck(_xdb, today, days=7):
+    """🏦 Đối chiếu nộp tiền per apartment (owner Dec 20: "mỗi lần tôi nộp tiền là đều dựa vào những cái khách đã được tích,
+    thì hai cái số tiền này nó phải gần sát nhau nhất có thể"). Each cash deposit of the apartment's own pot (since
+    DEP_SPLIT_DAY) is matched with the "✓ Đã thu" taps it covers: a tap belongs to the first deposit made at most
+    DEP_GRACE_H hours before it or any time after it, else to the last deposit of the same day (that beats a deposit days later); later taps = 💵 đã thu chưa
+    nộp. Only LOC LE cash counts — THAO LE / Chuyển khoản land in the book by themselves (_dep_ck_rows) → listed apart (ck).
+    The page adds the ☑ ticked guests (not tapped yet) to today's deposit. {apt: {deps: [newest first], pending}}"""
+    if sr_cfg():
+        return {}
+    try:
+        start = max(datetime.strptime(DEP_SPLIT_DAY, '%Y-%m-%d'), datetime.combine(today - timedelta(days=days + 5), datetime.min.time()))
+        rows = _xdb.session.execute(text("""SELECT id, pot, amount, deposited_at FROM cash_deposits
+                                             WHERE deposited_at >= :s ORDER BY deposited_at"""), {'s': start}).fetchall()
+    except Exception:
+        _xdb.session.rollback()
+        return {}
+    pot_apt = {p: a for a, p in DEP_APT_POT.items()}
+    deps = {}
+    for i, pot, amt, at in rows:
+        a = pot_apt.get(pot)
+        if a:
+            deps.setdefault(a, []).append({'id': i, 'amount': int(amt), 'dt': at, 'at': at.strftime('%H:%M %d/%m'),
+                                           'today': at.date() == today, 'got': 0, 'n': 0, 'ck': 0, 'items': []})
+    out = {}
+    for e in moi_paylog(_xdb, today, days=days + 5, raw=True):
+        a = str(e['apt'] or '')
+        t = datetime.strptime(e['sort'], '%Y-%m-%d %H:%M')
+        if t < start or not a:
+            continue
+        lst = deps.get(a, [])
+        nxt = next((x for x in lst if x['dt'] >= t - timedelta(hours=DEP_GRACE_H)), None)
+        same = next((x for x in reversed(lst) if x['dt'] <= t and x['dt'].date() == t.date()), None)
+        d = nxt if nxt and (nxt['dt'].date() == t.date() or not same) else same
+        if d is None:
+            d = out.setdefault(a, {}).setdefault('pending', {'got': 0, 'n': 0, 'ck': 0, 'items': []})
+        cash = e['who'] == 'LOC LE' and e['method'] != 'Chuyển khoản'
+        sg = -1 if e['undo'] else 1
+        for it in e['items']:
+            d['items'].append({'name': it['name'], 'room_no': it['room_no'], 'amount': sg * it['amount'], 'at': e['at'],
+                               'who': e['who'], 'ck': not cash})
+        if cash:
+            d['got'] += sg * e['total']
+            d['n'] += sg * len(e['items'])
+        else:
+            d['ck'] += sg * e['total']
+    for a, lst in deps.items():
+        keep = [x for x in lst if (today - x['dt'].date()).days <= days][::-1][:6]
+        for x in keep:
+            del x['dt']
+        if keep:
+            out.setdefault(a, {})['deps'] = keep
     return out
 
 

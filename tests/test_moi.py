@@ -1557,6 +1557,39 @@ def test_paylog_history_of_collections(client):
     assert 'Lịch sử đã thu' in html and 'plBox(a)' in html
 
 
+def test_deposit_vs_ticked_guests(client, monkeypatch):
+    """🏦 owner Dec 20 ("mỗi lần tôi nộp tiền là đều dựa vào những cái khách đã được tích, thì hai cái số tiền này nó phải
+    gần sát nhau" + "làm kết hợp … tích thao tác ngược cho nhau"): each deposit of an apartment's pot is matched with the
+    cash "Đã thu" taps it covers; THAO LE / transfer apart; same-day taps beat a deposit days later; later days = pending."""
+    import app as A
+    from datetime import datetime, date
+
+    class _S:
+        def execute(self, *a, **k):
+            rows = [(2, 'hb', 8600000, datetime(2026, 12, 17, 19, 0)), (1, 'hb', 5300000, datetime(2026, 12, 20, 12, 42))]
+            return type('R', (), {'fetchall': lambda self: rows})()
+        def rollback(self):
+            pass
+
+    class _X:
+        session = _S()
+    ev = lambda srt, who, tot, method='Tiền mặt', apt=1: {'apt': apt, 'sort': srt, 'at': srt[11:] + ' x', 'who': who,
+                                                          'method': method, 'undo': False, 'total': tot,
+                                                          'items': [{'name': 'G', 'room_no': 1, 'amount': tot}]}
+    evs = [ev('2026-12-17 21:40', 'LOC LE', 8000000),            # same day, after the 19:00 deposit → that deposit
+           ev('2026-12-18 10:00', 'THAO LE', 900000),            # → 20/12 deposit, but not cash
+           ev('2026-12-20 12:50', 'LOC LE', 1000000),            # tapped just after today's deposit → today's
+           ev('2026-12-21 09:00', 'LOC LE', 700000)]             # nothing after it → đã thu, chưa nộp
+    monkeypatch.setattr(A, 'moi_paylog', lambda *a, **k: evs)
+    monkeypatch.setattr(A, 'sr_cfg', lambda: None)
+    r = A.moi_depcheck(_X(), date(2026, 12, 21))['1']
+    new, old = r['deps']
+    assert (new['amount'], new['got'], new['ck'], old['got'], r['pending']['got']) == (5300000, 1000000, 900000, 8000000, 700000)
+    assert 'depcheck' in client.get('/api/moi/data').get_json()
+    html = client.get('/moi').get_data(as_text=True)
+    assert 'dcCard(a.id)' in html and 'dcCard(POT_APT[S.depPot], true)' in html and 'dcTicks(POT_APT[S.depPot])' in html
+
+
 @pytest.mark.db_write
 def test_extra_bed_for_five_guests(client, db, booking):
     """🛏 owner Dec 18 (screenshot "Total guests: 5 adults"): the parsed page stores the guest count; an arrival with 5
