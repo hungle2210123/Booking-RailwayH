@@ -28,7 +28,7 @@ ST_CATS = {'chi': ['Điện nước & internet', 'Lương · dọn phòng', 'Đ�
            'thu': ['Tiền phòng khách', 'Khách thuê đóng tiền', 'Khác'],
            'von': ['Sửa nhà · mua đồ', 'Cọc nhà', 'Khác']}
 _RC_VON = {'Vật tư & thiết bị', 'Nhân công', 'Mộc', 'Nội thất', 'Cọc nhà', 'Môi giới'}
-_RC_SKIP_THU = {'Gia đình góp / cho mượn', 'Vốn đầu tư / vay', 'Góp vốn', 'Cọc khách thuê'}
+_RC_SKIP_THU = {'Gia đình góp / cho mượn', 'Vốn đầu tư / vay', 'Góp vốn', 'Cọc khách thuê', 'Tiền mượn (phải trả)'}
 ST_READY = False
 
 

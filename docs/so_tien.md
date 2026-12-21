@@ -85,6 +85,9 @@
 - **💰 Ai đầu tư bao nhiêu (Dec 21, owner: "rất khó nhìn được tổng tiền A Tí bỏ ra đầu tư, cần 1 mục bấm vào để hiển thị tất cả")** — `investCards`: a
   tile per person on top of the panel (phone: under the 3 big numbers) = Vốn đầu tư / vay + Góp vốn + Gia đình góp (`INV`, not tenants' deposits); tap
   (`PSEL`, `Chi.psel`, also the people lines) = total + every time with receipt; costs he paid by hand listed apart, NOT added.
+  Later that day ("tiền vào tách ra nhiều phần quá … bao quát chung hết và có cả tách ra … chia theo người"): tiles + hạng mục list + "Tiền vào từ ai"
+  → ONE table `inTree`: 💰 Vốn góp (`INV`) · 🔑 Phải trả lại (`LOAN`: cọc khách thuê, new hạng mục `CHI_LOAN` "Tiền mượn (phải trả)", never income) ·
+  💵 Kiếm được (tiền phòng + the rest); people inside each group with what it was for; the 3 groups = Tổng tiền vào.
   Thống kê groups: ✏️ Sửa on every line + tap 'Từ ai / Ai trả' (owner Dec 21); the edit sheet also has người + căn; an open group stays open.
   Open: 🤝 Lãi & chia still counts vốn per person from who PAID the costs, not from the money put in (asked the owner).
 - **Dec 10 (owner: "bảng bên phải ok nhưng quá dài, giao diện rất khó nhìn")** — compact panel: one line per hạng mục

@@ -332,15 +332,16 @@ def chi_book_of_apt(apt):
 #  · 'ps'    🔨 Đầu tư phát sinh — everything else (materials, labour, furniture …) and the capital for it.
 #  · 'rieng' 🔒 Riêng tôi — the owner's own money: locked by a PIN, never on the shared link / shared totals / bot totals.
 CHI_BOOKS = ('nha', 'ps', 'rieng')
+CHI_LOAN = 'Tiền mượn (phải trả)'      # Dec 21: borrowed money ≠ vốn góp; either book, never income (p22 _RC_SKIP_THU)
 CHI_BOOK_CATS = {
     'nha': {'chi': ['Thuê nhà', 'Cọc nhà', 'Môi giới', 'Khác'],
-            'thu': ['Khách thuê đóng tiền', 'Cọc khách thuê', 'Cọc hủy', 'Gia đình góp / cho mượn', 'Khác']},
+            'thu': ['Khách thuê đóng tiền', 'Cọc khách thuê', 'Cọc hủy', 'Gia đình góp / cho mượn', CHI_LOAN, 'Khác']},
     'ps': {'chi': ['Vật tư & thiết bị', 'Nhân công', 'Mộc', 'Nội thất', 'Đồ dùng', 'Sửa chữa & bảo trì', 'Điện nước & internet',
                    'Lương · dọn phòng', 'Phí Booking / Agoda', 'Khác'],
-           'thu': ['Vốn đầu tư / vay', 'Góp vốn', 'Tiền phòng khách', 'Khác']},
+           'thu': ['Vốn đầu tư / vay', 'Góp vốn', CHI_LOAN, 'Tiền phòng khách', 'Khác']},
     'rieng': {'chi': ['Chi cá nhân', 'Gia đình', 'Trả nợ', 'Khác'], 'thu': ['Thu nhập', 'Được trả nợ', 'Khác']},
 }
-_NHA_CATS = {c for k in ('chi', 'thu') for c in CHI_BOOK_CATS['nha'][k] if c != 'Khác'}
+_NHA_CATS = {c for k in ('chi', 'thu') for c in CHI_BOOK_CATS['nha'][k] if c not in ('Khác', CHI_LOAN)}
 _NHA_WORDS = r'tien nha|thue nha|dong tien nha|coc ?nha|coc ?can|coc hang muoi|giu cho thue|coc tang|khach t\d'
 CHI_CATS = [c for c in dict.fromkeys(CHI_BOOK_CATS['nha']['chi'] + CHI_BOOK_CATS['ps']['chi']) if c != 'Khác'] + ['Khác']
 THU_CATS = [c for c in dict.fromkeys(CHI_BOOK_CATS['nha']['thu'] + CHI_BOOK_CATS['ps']['thu']) if c != 'Khác'] + ['Khác']
@@ -1130,7 +1131,7 @@ def chi_set():
         cat = ' '.join(str(d.get('cat') or '').split())[:40]
         _xdb.session.execute(text("UPDATE chi_receipts SET cat = :v WHERE id = :i"), {'v': cat, 'i': rid})
         # a lease hạng mục moves a shared item to 🏠 Tiền nhà, a renovation one to 🔨 Phát sinh (private items stay private)
-        if 'book' not in d and cat and cat != 'Khác':
+        if 'book' not in d and cat and cat not in ('Khác', CHI_LOAN):
             to = 'nha' if cat in _NHA_CATS else 'ps' if any(cat in v[k] for b, v in CHI_BOOK_CATS.items() if b == 'ps' for k in v) else ''
             if to:
                 _xdb.session.execute(text("UPDATE chi_receipts SET book = :b WHERE id = :i AND COALESCE(book, '') <> 'rieng'"), {'b': to, 'i': rid})

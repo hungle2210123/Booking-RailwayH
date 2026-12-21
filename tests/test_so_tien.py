@@ -24,6 +24,8 @@ def test_spread_and_places(app_module):
     assert w('tien nha 44tr', '2026-12-06') is None
     assert A.st_receipt_type('thu', 'Gia đình góp / cho mượn') is None          # a loan is not income
     assert A.st_receipt_type('thu', 'Cọc khách thuê') is None                   # a tenant's deposit is not income
+    assert A.CHI_LOAN in A.THU_CATS and A.st_receipt_type('thu', A.CHI_LOAN) is None      # borrowed money neither, in both books
+    assert A.CHI_LOAN not in A._NHA_CATS
     assert [A.st_receipt_type('chi', c) for c in ('Thuê nhà', 'Nội thất', 'Cọc nhà', 'Điện nước & internet')] == \
         ['nha', 'von', 'von', 'chi']
 
@@ -133,7 +135,7 @@ def test_page_script_and_links(client):
     # owner Dec 21: money in is listed per PERSON (both names), never by its words
     for w in ("if (r.kind === 'thu') return r.payer ? pn(r.payer) : v.title;", 'const pn = (p)', 'chưa ghi từ ai',
               # … and 💰 Ai đầu tư bao nhiêu: a tile per person → every time he put money in; costs he paid by hand stay apart
-              'function investCards(xs)', 'Chi.psel(', 'Tổng tiền đã đầu tư', 'Đứng ra trả các khoản chi', 'class="edb" onclick="Chi.edit(', 'id="ePay"'):
+              'function inTree(xs, pot, only)', '🔑 Phải trả lại', '💵 Kiếm được', 'Chi.psel(', 'Tổng tiền đã đầu tư', 'Đứng ra trả các khoản chi', 'class="edb" onclick="Chi.edit(', 'id="ePay"'):
         assert w in html, w
     for btn in ("Chi.lai('${k}', 'nha')", "Chi.lai('${k}', 'von')", "Chi.lai('${k}', 'rut')", 'Chi.cover(', 'Chi.pct(', 'Chi.vonDel('):
         assert btn in html, btn
