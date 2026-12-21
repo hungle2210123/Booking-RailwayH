@@ -103,7 +103,7 @@ def test_page_script_and_links(client):
     assert "$('led').innerHTML = bookPanel()" in html and 'Chi.bc(' in html and "Lọc & phân loại" not in html
     # owner Dec 8: a "Gồm" row → its full detail on the right of the overview (every hạng mục, to whom, who paid, months);
     # nothing chosen = everything incl. the pots' tiền phòng, so it shows the same totals as the left
-    for w in ('function detailPanel(C, keys, blk)', 'function potDetail(keys)', "Chi.gsel('pot')", 'const POT = b || CSEL ? 0 : C.g.pot.vao', 'Trả cho ai / mua gì'):
+    for w in ('function detailPanel(C, keys)', 'function potDetail(keys)', "Chi.gsel('pot')", 'const POT = b ? 0 : C.g.pot.vao', 'Trả cho ai / mua gì'):
         assert w in html, w
     assert 'class="dn"' not in html.split('function detailPanel')[1].split('function potDetail')[0]   # .dn = the donut's class
     # owner Dec 17: Doanh thu split into its 2 parts per book (tiền mặt nộp / khách chuyển khoản), with count + %
@@ -114,8 +114,8 @@ def test_page_script_and_links(client):
     for w in ('MTB = WIDE.matches && cols.length > 1', "${cats('chi', 'ps', C.ra)}", 'Chi.csel(', 'Trả cho ai nhiều nhất', 'const byWho = (list)', 'const others = (rs)', 'lần tháng khác', 'recs(rec.slice(0, 20), T)', 'Chi.xo(', 'const each = (rs, old)', '.mt .ovsc { overflow-x:visible; }',
               'const NAR = !WIDE.matches && allC.length > 2', 'b ? C.R.filter((r) => r.book === b) : C.R'):
         assert w in html, w
-    # owner Dec 21 ("không cần làm chọn, thống kê liệt kê rõ ra luôn"): several books → one column per căn, all written out
-    for w in ('function canCols(keys, has, one)', 'detailPanel(cashOf([k]), [k], true)', 'const plist = (', 'const potOne = (k)', 'if (p) window.Chi.only(p)'):
+    # owner Dec 21 ("hiển thị hai phần có thể chọn riêng được của hai căn"): several books → the panel has a button per căn
+    for w in ('function detailBody(C, keys)', "let DP = null", 'Chi.dp(', 'Chi.dpc(', 'cashOf([one])', 'if (p) window.Chi.only(p)'):
         assert w in html, w
     for btn in ("Chi.lai('${k}', 'nha')", "Chi.lai('${k}', 'von')", "Chi.lai('${k}', 'rut')", 'Chi.cover(', 'Chi.pct(', 'Chi.vonDel('):
         assert btn in html, btn
