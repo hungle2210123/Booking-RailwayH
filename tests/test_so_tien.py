@@ -109,6 +109,11 @@ def test_page_script_and_links(client):
     # owner Dec 17: Doanh thu split into its 2 parts per book (tiền mặt nộp / khách chuyển khoản), with count + %
     for w in ("vrow('sub', '└ Tiền mặt'", "vrow('sub', '└ Chuyển khoản'", 'nNop', 'nCk', '.ovm tr.sub td'):
         assert w in html, w
+    # owner Dec 21 ("chọn nhiều căn thì phải kéo qua kéo lại … bảng bên phải quá nhiều chỗ trống"): computer + several places =
+    # one wide table with every place and every hạng mục; the right side = who paid / biggest items / the row tapped
+    for w in ('MTB = WIDE.matches && cols.length > 1', "${cats('chi', 'ps', C.ra)}", 'Chi.csel(', 'Khoản chi lớn nhất', '.mt .ovsc { overflow-x:visible; }',
+              'const NAR = !WIDE.matches && allC.length > 2', 'b ? C.R.filter((r) => r.book === b) : C.R'):
+        assert w in html, w
     for btn in ("Chi.lai('${k}', 'nha')", "Chi.lai('${k}', 'von')", "Chi.lai('${k}', 'rut')", 'Chi.cover(', 'Chi.pct(', 'Chi.vonDel('):
         assert btn in html, btn
     node = shutil.which('node')
@@ -246,7 +251,7 @@ def test_overview_and_books_agree(client):
         rows = client.get(f'/api/moi/deposits?{v}=1&pot=tn').get_json()['ck_rows']
         assert rows and all(r['pot'] == 'tn' for r in rows), v
     tm = dep.get('transfer_months') or {}
-    assert all(x['n'] == x['n_tn'] + x['n_chung'] for x in tm.values())
+    assert all(x['n'] == sum(v for k, v in x.items() if k.startswith('n_')) for x in tm.values())     # Dec 17: a pot per apartment
 
 
 def test_each_apartment_its_own_book(client, app_module):

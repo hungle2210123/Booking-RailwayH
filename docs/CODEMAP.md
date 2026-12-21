@@ -888,15 +888,15 @@ _-------------------------------------------------------------------------------
 
 # Templates (inline JS functions)
 
-## templates/chi.html (1842 lines)
-- templates/chi.html: 596 `desk` · 638 `det` · 661 `catColor` · 666 `sumBy` · 671 `donut` · 683 `legend` · 687 `dayChart` · 729 `groups`
-- templates/chi.html: 739 `drawGroups` · 764 `drawStat` · 803 `tab` · 816 `pfig` · 827 `potView` · 835 `drawPlaces` · 851 `drawLai` · 891 `laiSave`
-- templates/chi.html: 898 `vonList` · 904 `laiSheet` · 932 `coverSheet` · 942 `pctSheet` · 957 `nopCkAll` · 966 `nopEvery` · 983 `nopStrip` · 987 `nopAllView`
-- templates/chi.html: 1026 `drawNop` · 1035 `nopAdd` · 1055 `drawNopIn` · 1149 `view` · 1156 `breakdown` · 1173 `cashOf` · 1182 `drawBooks` · 1235 `detailPanel`
-- templates/chi.html: 1287 `potDetail` · 1304 `bookPanel` · 1328 `draw` · 1381 `load` · 1411 `photoField` · 1421 `usePhoto` · 1427 `pasteClip` · 1444 `photoWire`
-- templates/chi.html: 1452 `shrink` · 1462 `form` · 1467 `bookField` · 1474 `pinInline` · 1495 `bookWire` · 1504 `kindField` · 1510 `catField` · 1515 `kindWire`
-- templates/chi.html: 1525 `add` · 1565 `nopEdit` · 1591 `edit` · 1628 `pick` · 1645 `save` · 1652 `pinSheet` · 1687 `soRieng` · 1707 `share`
-- templates/chi.html: 1720 `copy` · 1726 `botGuide` · 1751 `drawBot` · 1767 `post`
+## templates/chi.html (1907 lines)
+- templates/chi.html: 624 `desk` · 666 `det` · 689 `catColor` · 694 `sumBy` · 699 `donut` · 711 `legend` · 715 `dayChart` · 757 `groups`
+- templates/chi.html: 767 `drawGroups` · 792 `drawStat` · 831 `tab` · 844 `pfig` · 855 `potView` · 863 `drawPlaces` · 879 `drawLai` · 919 `laiSave`
+- templates/chi.html: 926 `vonList` · 932 `laiSheet` · 960 `coverSheet` · 970 `pctSheet` · 985 `nopCkAll` · 994 `nopEvery` · 1011 `nopStrip` · 1015 `nopAllView`
+- templates/chi.html: 1054 `drawNop` · 1063 `nopAdd` · 1083 `drawNopIn` · 1177 `view` · 1184 `breakdown` · 1201 `cashOf` · 1210 `drawBooks` · 1280 `detailPanel`
+- templates/chi.html: 1349 `potDetail` · 1366 `bookPanel` · 1390 `draw` · 1443 `load` · 1473 `photoField` · 1483 `usePhoto` · 1489 `pasteClip` · 1506 `photoWire`
+- templates/chi.html: 1514 `shrink` · 1524 `form` · 1529 `bookField` · 1536 `pinInline` · 1557 `bookWire` · 1566 `kindField` · 1572 `catField` · 1577 `kindWire`
+- templates/chi.html: 1587 `add` · 1627 `nopEdit` · 1653 `edit` · 1690 `pick` · 1707 `save` · 1714 `pinSheet` · 1749 `soRieng` · 1769 `share`
+- templates/chi.html: 1782 `copy` · 1788 `botGuide` · 1813 `drawBot` · 1829 `post`
 
 ## templates/desk.html (1483 lines)
 - templates/desk.html: 256 `shotErr` · 346 `load` · 359 `loadRev` · 372 `needRev` · 390 `D.tab` · 391 `D.set` · 392 `D.q` · 393 `Mai.onDone`

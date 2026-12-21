@@ -53,6 +53,13 @@
   by sổ and by month + link to the Nộp tiền tab. Phone: the panel opens under the table only when a row is chosen. On the
   computer the left "Từng hạng mục" fold is hidden (the panel has it). Classes `.dcn` / `.dsh` (NOT `.dn` / `.dh`: taken by
   the donut and the day header).
+- **Dec 21 (owner: "chọn nhiều căn thì phải kéo qua kéo lại, rất khó nhìn, trong khi bảng bên phải quá nhiều chỗ trống … bao
+  quát nhất")** — computer + 2 or more places (`MTB`, `.ovw.mt`): ONE wide table — a column per place + Tổng + Tỉ lệ, every hạng
+  mục as a sub row (`cats()`), never scrolls sideways. Right side = only what the table does not say: 👤 ai trả / ai đưa, months,
+  🔝 18 khoản chi lớn nhất (tap = that item in the list, `Chi.big`), or the detail of the row tapped (`CSEL` / `Chi.csel`: căn, ai
+  trả, trả cho ai). < 1500 px: the right side goes under the table. One place = the Dec 8 / 10 layout (≥1250 px panel: people in a
+  3rd column). Phone + 3 or more places (`NAR`): places as LINES (Doanh thu · Vốn góp · Tiền ra · Còn lại), then "Gồm" with Tổng only.
+  The 🏠 / 🔨 detail now counts the same rows as the table (before: it also added the "Chưa rõ sổ" items).
 - **Dec 10 (owner: "bảng bên phải ok nhưng quá dài, giao diện rất khó nhìn")** — compact panel: one line per hạng mục
   (the book = a small 🏠/🔨 icon before the name, `.dbk`; names cut with …), ⬆️ Ra | ⬇️ Vào SIDE BY SIDE (`.dtwo`, container
   query ≥ 600 px of the panel), Ai bỏ tiền · Tiền vào từ ai · Theo tháng (T12/26, short numbers) in 3 columns, the panel
