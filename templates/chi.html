@@ -288,7 +288,15 @@
   .dbody { padding:4px 8px 12px 18px; } .dl { font-size:11.5px; font-weight:800; color:#64748B; margin:10px 0 2px; text-transform:uppercase; letter-spacing:.02em; }
   .dr { display:flex; align-items:baseline; gap:8px; padding:4px 0; border-bottom:1px dashed #EEF0F3; font-size:13px; } .dr span { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .dr em { color:#94A3B8; font-style:normal; font-size:12px; }
   .dr b { white-space:nowrap; } .dr .dpc { flex:0 0 48px; text-align:right; color:#64748B; font-size:12px; }
+  .dpw { border:1px solid #FCD34D; background:#FFFBEB; margin-bottom:12px; } .dpw > summary { cursor:pointer; font-weight:800; color:#92400E; font-size:15px; } .dpw > summary span { font-weight:600; font-size:13px; }
+  .dpp { background:#fff; border:1px solid #F3E3B0; border-radius:12px; padding:10px; margin-top:10px; } .dph { display:flex; align-items:center; gap:10px; } .dph b { flex:1; font-size:17px; } .dpw .btn { min-height:38px; font-size:13px; padding:0 12px; width:auto; }
+  .dpg { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; } .dpx { display:flex; gap:10px; min-width:0; } .dpx > img { width:70px; height:96px; object-fit:cover; object-position:center 22%; border-radius:8px; border:1px solid #DDE1E7; cursor:zoom-in; flex:none; } .dpx > .ico { width:44px; height:44px; flex:none; display:flex; align-items:center; justify-content:center; background:#EEF1F5; border-radius:8px; }
+  .dpb { min-width:0; font-size:13px; line-height:1.4; } .dpb > b, .dpb > span { display:block; overflow-wrap:anywhere; } .dpb .btn { margin-top:6px; color:#B91C1C; }
+  @media (min-width:1000px) { .dpw { display:block; } .dpl { display:grid; grid-template-columns:repeat(auto-fit, minmax(560px, 1fr)); gap:0 12px; } } @media (max-width:600px) { .dpg { grid-template-columns:1fr; } .dph { flex-wrap:wrap; } }
   .dl em { font-style:normal; font-weight:600; text-transform:none; letter-spacing:0; }
+  .dr em.oth { flex:none; white-space:nowrap; color:#92400E; font-weight:700; background:#FFFBEB; border-radius:6px; padding:1px 6px; } .drl.old { background:#fff; border-left-color:#FCD34D; }
+  .droh, .drot { display:flex; gap:8px; font-size:13px; font-weight:800; padding:7px 10px; } .droh { background:#FFFBEB; color:#92400E; border-left:3px solid #FCD34D; } .drot { background:#0E1525; color:#fff; border-radius:8px; margin:2px 0 10px; } .droh span, .drot span { flex:1; }
+  @media (max-width:600px) { .drx > summary { flex-wrap:wrap; row-gap:0; } .drx > summary > span:first-child { flex:1 1 0; min-width:120px; } .dr em.oth { order:9; margin-left:14px; } .dcat, .dbody, .dtwo, .dall { min-width:0; } }
   .dr em u { text-decoration:none; font-weight:800; color:#334155; }
   .drx > summary { list-style:none; cursor:pointer; min-height:32px; align-items:center; } .drx > summary::-webkit-details-marker { display:none; } .drx > summary:hover { background:#F8FAFC; }
   .drx > summary > span:first-child::before { content:'▸ '; color:#94A3B8; } .drx[open] > summary > span:first-child::before { content:'▾ '; } .drx[open] > summary { background:#F1F5F9; }
@@ -539,6 +547,7 @@
   </div>
   <div id="places" class="places"></div>
   <div id="chips" class="chips"></div>
+  <div id="dups"></div>
   <div id="sum" class="card"><div class="mut">Đang tải…</div></div>
   <div class="tabs {{ 't3' if share else 't4' }}"><button id="tChi" onclick="Chi.tab('chi')">💸 Thu chi</button><button id="tStat" onclick="Chi.tab('stat')">📊 Thống kê</button><button id="tNop" onclick="Chi.tab('nop')">📒 Nộp tiền</button>{% if not share %}<button id="tLai" onclick="Chi.tab('lai')">🤝 Lãi & chia</button>{% endif %}</div>
   <div id="pChi">
@@ -621,6 +630,7 @@
   };
   let BOOK = null;
   let CSEL = null;                // {k, b, c} = one hạng mục chosen in the big table (several places, computer)
+  let ALLI = null;                // every month's items (fetched in the background when one month is shown)
   const XO = new Set();           // names opened in the detail panel (stay open when an item is changed)
   let MTB = false;                // the big table is on: computer + several places
   let GSEL = null;                // 'pot' = the 💵 tiền phòng row chosen in the overview (its detail on the right)
@@ -1219,7 +1229,18 @@
     const vao = g.pot.vao + g.nha.vao + g.ps.vao, ra = g.nha.ra + g.ps.ra;
     return { R, nop, ck, nNop, nCk, g, vao, ra, con: vao - ra };
   }
+  // ⚠️ Nghi trùng (owner Dec 21: "đừng bao giờ để trường hợp trùng này xảy ra"): pairs that look like the same money, side by
+  // side with their receipts → delete one, or "Không trùng" (never asked again). All months, on top of the page.
+  function drawDups() {
+    const L = (!RO && J && J.dups) || [], el = $('dups'); if (!el) return;
+    const one = (r, i, p) => `<div class="dpx">${r.img ? `<img src="${BASE}/api/chi/img/${r.id}" loading="lazy" alt="Biên lai" onclick="Chi.show(${r.id})">` : '<div class="ico">🎤</div>'}
+      <div class="dpb"><b>${esc(r.to || r.note || '—')}</b><span>${esc(r.at)}</span>${r.to && r.note ? `<span>${esc(r.note)}</span>` : ''}<span class="mut">${esc([r.apt, r.cat, r.payer && r.payer + ' trả', 'lưu lúc ' + r.made].filter(Boolean).join(' · '))}</span>
+        <button class="btn" onclick="Chi.dupDel(${r.id}, '${money(p.amount)}', ${attr(r.to || r.note)})">🗑 Xóa cái này</button></div></div>`;
+    el.innerHTML = L.length ? `<details class="card dpw" open><summary>⚠️ ${L.length} cặp nghi trùng <span>· xem rồi xóa bớt một, hoặc bấm Không trùng</span></summary><div class="dpl">${L.map((p) => `<div class="dpp"><div class="dph"><b class="num">${p.kind === 'thu' ? '+' : ''}${money(p.amount)}</b><button class="btn" onclick="Chi.notDup(${p.rows[0].id}, ${p.rows[1].id})">✓ Không trùng, giữ cả hai</button></div>
+      <div class="dpg">${p.rows.map((r, i) => one(r, i, p)).join('')}</div></div>`).join('')}</div></details>` : '';
+  }
   function drawBooks() {
+    drawDups();
     const per = J.month === 'all' ? 'cả dự án' : monLbl(J.month).toLowerCase();
     const keys = PL === 'x' ? [] : plKeys(), C = cashOf(keys);
     const fm = innerWidth < 600 ? mshort : money, sg = (v) => (v < 0 ? '−' : '') + fm(Math.abs(v)), sgB = (v) => (v < 0 ? '−' : '') + money(Math.abs(v));
@@ -1304,17 +1325,24 @@
     const group = (list, f) => { const m = new Map(); for (const r of list) { const k = f(r); const x = m.get(k) || { v: 0, n: 0, rs: [] }; x.v += r.amount; x.n++; x.rs.push(r); m.set(k, x); }
       return [...m.entries()].sort((p, q) => q[1].v - p[1].v); };
     const who = (r) => { const v = view(r); return (r.to || (r.img && v.sub.replace(/^ND: /, '')) || v.title || '—').trim() || '—'; };   // no receiver on the receipt → its words, so two unknown transfers are not one person
-    const byWho = (list) => group(list, (r) => fold(who(r)).replace(/\s+/g, ' ').trim()).map(([, x]) => [who(x.rs[0]), x]);   // one person = one line, however it was typed
+    const byWho = (list) => group(list, (r) => wkey(r)).map(([, x]) => [who(x.rs[0]), x]);   // one person = one line, however it was typed
     // owner Dec 21 ("Nguyễn Văn Sĩ chuyển khoản 3 lần nhưng chưa biết những lần đó là như thế nào … bấm vào tên show ra tại bảng
     // này luôn"): a name opens in place → every transfer: receipt picture, day + time, what for, bank, who paid, place
     const q = SHARE ? '?t=' + encodeURIComponent(SHARE) : '';
-    const each = (rs) => `<div class="drl">${[...rs].sort((p, z) => (p.iso < z.iso ? 1 : -1)).map((r) => { const v = view(r), wh = r.img ? v.sub : [v.title, v.sub].filter(Boolean).join(' · ');
-      const tg = (key, txt, emp) => (RO ? (txt ? `<span class="tag">${esc(txt)}</span>` : '') : `<button class="tag${txt ? '' : ' empty'}" onclick="Chi.pick(${r.id}, '${key}')">${esc(txt || emp)}</button>`);
+    const each = (rs, old) => `<div class="drl${old ? ' old' : ''}">${[...rs].sort((p, z) => (p.iso < z.iso ? 1 : -1)).map((r) => { const v = view(r), wh = r.img ? v.sub : [v.title, v.sub].filter(Boolean).join(' · ');
+      const tg = (key, txt, emp) => (RO || old ? (txt ? `<span class="tag">${esc(txt)}</span>` : '') : `<button class="tag${txt ? '' : ' empty'}" onclick="Chi.pick(${r.id}, '${key}')">${esc(txt || emp)}</button>`);
       return `<div class="dri">${r.img ? `<img src="${BASE}/api/chi/img/${r.id}${q}" loading="lazy" alt="Biên lai" title="Bấm để xem biên lai to" onclick="Chi.show(${r.id})">` : '<div class="ico">🎤</div>'}
         <div class="drb"><div class="drt"><span>${esc(dName(r.day))} · ${esc(r.at.split(' ')[0])}</span><b class="num">${money(r.amount)}</b></div>
           <div class="drn">${esc(wh || 'Không ghi nội dung')}</div>
-          <div class="tags">${tg('payer', r.payer ? '👤 ' + r.payer + (r.kind === 'thu' ? ' đưa' : ' trả') : '', r.kind === 'thu' ? '👤 Từ ai?' : '👤 Ai trả?')}${tg('apt', r.apt ? '🏠 ' + r.apt : '', '🏠 Chọn căn')}${RO ? '' : `<button class="tag ed" onclick="Chi.edit(${r.id})">✏️ Sửa</button>`}</div></div></div>`; }).join('')}</div>`;
-    const drow = (key, head, v, rs, T) => `<details class="drx"${XO.has(key) ? ' open' : ''} ontoggle="Chi.xo(${attr(key)}, this.open)"><summary class="dr"><span>${head}</span><b class="num">${money(v)}</b>${T ? `<span class="dpc">${pc(v, T)}</span>` : ''}</summary>${each(rs)}</details>`;
+          <div class="tags">${tg('payer', r.payer ? '👤 ' + r.payer + (r.kind === 'thu' ? ' đưa' : ' trả') : '', r.kind === 'thu' ? '👤 Từ ai?' : '👤 Ai trả?')}${tg('apt', r.apt ? '🏠 ' + r.apt : '', '🏠 Chọn căn')}${RO || old ? '' : `<button class="tag ed" onclick="Chi.edit(${r.id})">✏️ Sửa</button>`}</div></div></div>`; }).join('')}</div>`;
+    // owner Dec 21 ("có một lần 6 triệu mà sao giờ bị mất rồi"): one month shown → a person's transfers of the OTHER months are
+    // listed under it too (grey, not added to this month's total), so nothing looks lost
+    const wkey = (r) => fold(who(r)).replace(/\s+/g, ' ').trim();
+    const others = (rs) => (J.month === 'all' || !ALLI ? [] : ALLI.filter((r) => r.day.slice(0, 7) !== J.month && r.kind === rs[0].kind && r.book !== 'rieng' && keys.includes(r.place) && wkey(r) === wkey(rs[0])));
+    const drow = (key, head, v, rs, T) => { const o = others(rs), ot = o.reduce((t, r) => t + r.amount, 0);
+      const oth = o.length ? `<em class="oth">+ ${o.length} lần tháng khác</em>` : '';
+      return `<details class="drx"${XO.has(key) ? ' open' : ''} ontoggle="Chi.xo(${attr(key)}, this.open)"><summary class="dr"><span>${head}</span>${oth}<b class="num">${money(v)}</b>${T ? `<span class="dpc">${pc(v, T)}</span>` : ''}</summary>${each(rs)}${o.length ? `<div class="droh"><span>🗓 Tháng khác · ${o.length} lần (không cộng vào ${esc(per)})</span><b class="num">${money(ot)}</b></div>${each(o, true)}
+        <div class="drot"><span>Tất cả các tháng · ${rs.length + o.length} lần</span><b class="num">${money(v + ot)}</b></div>` : ''}</details>`; };
     const recs = (rec, T) => rec.map(([nm, y]) => drow('n:' + nm, `${esc(nm)} <em>· ${y.n > 1 ? y.n + ' lần' : esc(y.rs[0].day.slice(8, 10) + '/' + y.rs[0].day.slice(5, 7))}</em>`, y.v, y.rs, T)).join('');
     const chipsOf = (list, f, emp) => group(list, f).map(([k, x]) => `<span class="dp">${esc(k || emp)} <b>${money(x.v)}</b>${x.n > 1 ? ` <em>${x.n} lần</em>` : ''}</span>`).join('');
     const sect = (k) => {
@@ -1492,8 +1520,11 @@
     const ms = [...new Set([j.month, ...j.months.map((x) => x.month), ...dm])].sort().reverse();
     $('chips').innerHTML = `<button class="chip${j.month === 'all' ? ' on' : ''}" onclick="Chi.load('all')">📊 Cả dự án</button>`
       + ms.filter((x) => x !== 'all').map((x) => `<button class="chip${x === j.month ? ' on' : ''}" onclick="Chi.load('${x}')">${esc(monLbl(x))}</button>`).join('');
+    if (j.month === 'all') ALLI = j.items;
     draw(); drawStat(); drawNop(); drawLai(); tab(TAB);
     if (!RO) drawBot(j);
+    if (j.month !== 'all') fetch('/api/chi/list?month=all' + (SHARE ? '&t=' + encodeURIComponent(SHARE) : ''), { cache: 'no-store' }).then((r) => r.json())
+      .then((x) => { if (x && x.success) { ALLI = x.items; if (J === j) drawBooks(); } }).catch(() => {});
   }
   // 📎 the transfer picture: shrunk on the phone (≤1600px JPEG) before it is sent — a phone photo is several MB
   let PH = { file: null, remove: false };
@@ -1642,7 +1673,11 @@
       fd.append('at', $('eAt').value); fd.append('apt', $('eApt').value); fd.append('payer', $('ePay').value); fd.append('kind', KIND); fd.append('cat', $('eCat').value);
       if (PH.file) fd.append('image', PH.file, 'bien-lai.jpg');
       $('eSave').disabled = true; $('eSave').textContent = 'Đang lưu…';
-      const j = await form('/api/chi/add', fd);
+      let j = await form('/api/chi/add', fd);
+      if (j.dup) {                          // 🛡 owner Dec 21: never the same money twice → ask before saving
+        if (confirm((j.dup === 'dup' ? '⛔ Khoản này ĐÃ CÓ trong sổ:' : '⚠️ Khoản này GIỐNG một khoản đã có:') + '\n' + j.near + '\n\nBấm Hủy nếu là một khoản. Bấm OK chỉ khi đây là khoản KHÁC.')) { fd.append('force', '1'); j = await form('/api/chi/add', fd); }
+        else { $('eSave').disabled = false; $('eSave').textContent = 'Lưu khoản này'; return; }
+      }
       if (!j.success) { $('eSave').disabled = false; $('eSave').textContent = 'Lưu khoản này'; return alert('Chưa lưu được: ' + (j.error || 'lỗi mạng')); }
       $('sh').style.display = 'none';
       const m = $('eAt').value.slice(0, 7);
@@ -1865,6 +1900,8 @@
     botGo: () => { tab('chi'); const b = $('bot'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     gsel: (g) => { GSEL = GSEL === g ? null : g; CSEL = null; if (GSEL) BOOK = null; drawBooks(); },
     csel: (k, b, c) => { CSEL = !k || (CSEL && CSEL.k === k && CSEL.b === b && CSEL.c === c) ? null : { k, b, c }; GSEL = null; const had = BOOK; BOOK = null; had ? draw() : drawBooks(); },
+    notDup: async (a, b) => { const j = await post('/api/chi/notdup', { a, b }); if (!j.success) return alert('Chưa lưu được, thử lại.'); J.dups = J.dups.filter((p) => !(p.rows[0].id === a && p.rows[1].id === b)); drawDups(); },
+    dupDel: async (id, amt, nm) => { if (!confirm('Xóa hẳn khoản ' + amt + ' · ' + nm + '?\nKhoản còn lại vẫn giữ.')) return; const j = await post('/api/chi/delete', { id }); if (!j.success) return alert(j.error || 'Chưa xóa được, thử lại.'); load(month); },
     xo: (k, on) => { on ? XO.add(k) : XO.delete(k); },
     catGo: (k, c, b) => { BOOK = b || null; GSEL = null; CSEL = null; F = { ...F, kind: k, cat: c, apt: null, payer: null, day: null, todo: false, q: '' }; SEL = null; tab('chi'); draw(); drawStat();
       const l = $('list'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); },

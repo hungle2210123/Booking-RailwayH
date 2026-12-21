@@ -1450,6 +1450,13 @@ def moi_deposits():
                 at = datetime.combine(day, now.time()) if day != now.date() else now
             except ValueError:
                 return jsonify({'success': False, 'error': 'Ngày không đúng'}), 400
+        # 🛡 Dec 21 ("đừng bao giờ để trùng"): Lưu tapped twice = the same place + amount again within 2 minutes → once only
+        _xdb.session.execute(text("SELECT pg_advisory_xact_lock(74120015)"))
+        old = None if d.get('force') else _xdb.session.execute(text("""SELECT id FROM cash_deposits WHERE pot = :p AND amount = :a
+            AND ABS(EXTRACT(EPOCH FROM (deposited_at - CAST(:t AS timestamp)))) < 120 LIMIT 1"""), {'p': d['pot'], 'a': amount, 't': at.replace(tzinfo=None)}).scalar()
+        if old:
+            _xdb.session.commit()
+            return jsonify({'success': True, 'id': old, 'dup': True})
         i = _xdb.session.execute(text("INSERT INTO cash_deposits (pot, amount, note, deposited_at) VALUES (:p, :a, :n, :t) RETURNING id"),
                                  {'p': d['pot'], 'a': amount, 'n': str(d.get('note') or '').strip()[:200], 't': at}).scalar()
         _dep_items_add(_xdb, i, d.get('items'))

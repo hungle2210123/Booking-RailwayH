@@ -214,7 +214,13 @@ def chi_parse_ocr(lines):
     if not to and not incoming and 0 <= at_line < len(L) - 1:
         # "Chuyển thành công!" screen: the receiver's name is the line under the amount, then the bank
         nx = L[at_line + 1]
-        if re.fullmatch(r'[A-Za-zÀ-ỹ .]{4,60}', nx) and nx.upper() == nx:
+        is_name = lambda x: bool(re.fullmatch(r'[A-Za-zÀ-ỹ .]{4,60}', x)) and x.upper() == x
+        acc = lambda x: bool(re.match(r'\d[\d ]{5,}', x))
+        if at_line + 4 < len(L) and is_name(nx) and acc(L[at_line + 2]) and is_name(L[at_line + 3]) and acc(L[at_line + 4]):
+            # "Đã gửi thành công" screen (owner Dec 21): SENDER + account, then RECEIVER + account | bank
+            frm, to = frm or chi_split_name(nx), chi_split_name(L[at_line + 3])
+            bank = bank or (L[at_line + 4].split('|', 1)[1].strip()[:80] if '|' in L[at_line + 4] else '')
+        elif is_name(nx):
             to = chi_split_name(nx)
             if at_line + 2 < len(L) and not re.search(r'\d{6,}', L[at_line + 2]):
                 bank = bank or L[at_line + 2][:80]
@@ -442,6 +448,99 @@ def chi_payer(_xdb, name):
     return name.title() if name.isupper() else name
 
 
+# ── 🛡 Không lưu trùng (owner Dec 21: "đừng bao giờ để trường hợp trùng này xảy ra, phải được kiểm tra thật là kỹ, nếu không số
+# liệu sẽ bị sai") ── ONE check for every way into the book (picture, spoken, typed on the web, 🤝 Lãi & chia):
+#   'dup'     = surely the same money → not saved   ·   'suspect' = looks the same → saved, but the bot says so and the page
+#   lists the pair on top (⚠️ Nghi trùng: xóa một / không trùng). Two different bank codes = two real transfers, never flagged.
+def _chi_tx(s):
+    """A bank code without dashes / spaces and with the letters the OCR mixes up made equal (O = 0, I = 1)."""
+    return re.sub(r'[^A-Z0-9]', '', str(s or '').upper()).replace('O', '0').replace('I', '1')
+
+
+def _chi_words(note):
+    """The words that make an item the same item: what was said (🎤 …), else the note."""
+    note = str(note or '')
+    return re.sub(r'[^a-z0-9]', '', _fold(note.split('🎤', 1)[1] if '🎤' in note else note))
+
+
+def _chi_pair(a, b):
+    """Two rows of the same kind + amount {at, to, tx, img, md5, note} → 'dup' / 'suspect' / ''."""
+    ta, tb = _chi_tx(a['tx']), _chi_tx(b['tx'])
+    if len(ta) >= 8 and len(tb) >= 8:        # the short screen shows only one half of the code
+        return 'dup' if ta == tb or ta.endswith(tb) or tb.endswith(ta) or ta.startswith(tb) or tb.startswith(ta) else ''
+    if a['md5'] and a['md5'] == b['md5']:
+        return 'dup'
+    na, nb = (re.sub(r'[^a-z0-9]', '', _fold(x['to'] or '')) for x in (a, b))
+    gap = abs((a['at'] - b['at']).total_seconds())
+    minute = a['at'].replace(second=0, microsecond=0) == b['at'].replace(second=0, microsecond=0)
+    if a['img'] and b['img'] and minute:
+        return 'dup' if na == nb or not na or not nb else 'suspect'
+    if not (a['img'] and b['img']) and na == nb and gap <= 600 and _chi_words(a['note']) and _chi_words(a['note']) == _chi_words(b['note']):
+        return 'dup'                          # the same words twice within 10 minutes (Zalo sent it again / Lưu tapped twice)
+    if gap <= 86400 and ((na and na == nb) or (a['img'] != b['img'] and (not na or not nb))):
+        return 'suspect'                      # e.g. said by voice AND its receipt sent
+    return ''
+
+
+def chi_find_dup(_xdb, amount, at, to, kind, tx='', img=None, note='', skip=(), private=True):
+    """→ ('dup' | 'suspect' | '', (id, at, amount, to_name)). Holds a lock until the caller commits, so two copies of the
+    same message arriving together (2 workers) cannot both be saved."""
+    import hashlib
+    _xdb.session.execute(text("SELECT pg_advisory_xact_lock(74120018)"))
+    me = {'at': at, 'to': to, 'tx': tx, 'img': bool(img), 'md5': hashlib.md5(img).hexdigest() if img else '', 'note': note}
+    best = ('', None)
+    for r in _xdb.session.execute(text("""SELECT id, at, amount, to_name, COALESCE(tx_code, ''), image IS NOT NULL,
+            CASE WHEN image IS NOT NULL AND :img THEN md5(image) ELSE '' END, COALESCE(note, '') FROM chi_receipts
+            WHERE amount = :a AND COALESCE(kind, 'chi') = :k AND (:p OR COALESCE(book, '') <> 'rieng') ORDER BY id"""),
+            {'a': amount, 'k': kind, 'img': bool(img), 'p': private}).fetchall():
+        if r[0] in skip:
+            continue
+        st = _chi_pair(me, {'at': r[1], 'to': r[3], 'tx': r[4], 'img': r[5], 'md5': r[6], 'note': r[7]})
+        if st == 'dup':
+            return st, tuple(r[:4])
+        if st and not best[0]:
+            best = (st, tuple(r[:4]))
+    return best
+
+
+def chi_suspects(_xdb, priv=False):
+    """⚠️ Nghi trùng: every pair in the book that looks like the same money and was not answered "Không trùng"."""
+    ok = set(_zbot_get(_xdb, 'chi_notdup', []) or [])
+    cols = ', '.join(f"{t}.id, {t}.at, {t}.to_name, COALESCE({t}.tx_code, ''), {t}.image IS NOT NULL, COALESCE({t}.note, ''), "
+                     f"{t}.payer, {t}.apt, {t}.cat, {t}.created_at" for t in ('a', 'b'))
+    out = []
+    for r in _xdb.session.execute(text(f"""SELECT a.amount, COALESCE(a.kind, 'chi'), {cols} FROM chi_receipts a JOIN chi_receipts b
+            ON b.id > a.id AND b.amount = a.amount AND COALESCE(b.kind, 'chi') = COALESCE(a.kind, 'chi')
+            AND ABS(EXTRACT(EPOCH FROM (a.at - b.at))) <= 86400
+            WHERE :p OR (COALESCE(a.book, '') <> 'rieng' AND COALESCE(b.book, '') <> 'rieng') ORDER BY b.id DESC"""), {'p': bool(priv)}).fetchall():
+        x, y = ({'id': v[0], 'at': v[1], 'to': v[2], 'tx': v[3], 'img': v[4], 'md5': '', 'note': v[5], 'payer': v[6], 'apt': v[7], 'cat': v[8],
+                 'made': v[9]} for v in (r[2:12], r[12:22]))
+        if f"{x['id']}-{y['id']}" in ok or not _chi_pair(x, y):
+            continue
+        out.append({'amount': int(r[0]), 'kind': r[1], 'rows': [
+            {'id': v['id'], 'at': f"{v['at']:%H:%M %d/%m/%Y}", 'to': v['to'] or '', 'img': bool(v['img']), 'payer': v['payer'] or '', 'apt': v['apt'] or '',
+             'cat': v['cat'] or '', 'note': str(v['note']).splitlines()[0][:120] if v['note'] else '',
+             'made': f"{v['made'] + timedelta(hours=7):%H:%M %d/%m}" if v['made'] else ''} for v in (x, y)]})
+    return out
+
+
+@app.route('/api/chi/notdup', methods=['POST'])
+def chi_notdup():
+    """⚠️ Nghi trùng → "Không trùng, giữ cả hai" {a, b}: this pair is not shown again."""
+    from core.models import db as _xdb
+    d = request.get_json(silent=True) or {}
+    try:
+        a, b = sorted((int(d.get('a')), int(d.get('b'))))
+    except (TypeError, ValueError):
+        return jsonify({'success': False}), 400
+    _zbot_put(_xdb, 'chi_notdup', ([x for x in (_zbot_get(_xdb, 'chi_notdup', []) or []) if x != f'{a}-{b}'] + [f'{a}-{b}'])[-500:])
+    return jsonify({'success': True})
+
+
+def _chi_near_txt(r):
+    return f"{chi_money(r[2])}" + (f" → {r[3]}" if r[3] else '') + f" · {r[1]:%H:%M %d/%m}"
+
+
 def chi_save(_xdb, info, img, mime, cid='', sender=''):
     """A read receipt → (status, row) — status 'saved' / 'dup' / 'bad'."""
     _chi_ensure(_xdb)
@@ -454,11 +553,12 @@ def chi_save(_xdb, info, img, mime, cid='', sender=''):
     tx = re.sub(r'\s+', '', str(info.get('tx_code') or ''))[:80]
     at = _chi_time(info.get('time')) or _vn_now().replace(tzinfo=None)
     to = str(info.get('to_name') or '').strip()[:120]
-    dup = _xdb.session.execute(text("""SELECT id, at, amount, to_name FROM chi_receipts
-        WHERE (tx_code = :t AND :t <> '') OR (amount = :a AND at = :at AND COALESCE(to_name, '') = :to) LIMIT 1"""),
-        {'t': tx, 'a': amount, 'at': at, 'to': to}).fetchone()
-    if dup:
-        return 'dup', dup
+    kind = 'thu' if str(info.get('direction') or '').lower() == 'in' else 'chi'
+    st, near = chi_find_dup(_xdb, amount, at, to, kind, tx=tx, img=img, note=str(info.get('note') or ''))
+    if st == 'dup':
+        _xdb.session.commit()                # frees the lock
+        return 'dup', near
+    info['_near'] = near if st == 'suspect' else None
     note = str(info.get('note') or '').strip()[:300]
     if to:                              # "TONG VAN HOANG" already saved as "Tong Van Hoang" / "TONGVAN HOANG" → same spelling
         key = re.sub(r'\s+', '', _fold(to))
@@ -466,7 +566,6 @@ def chi_save(_xdb, info, img, mime, cid='', sender=''):
             if re.sub(r'\s+', '', _fold(old)) == key:
                 to = old
                 break
-    kind = 'thu' if str(info.get('direction') or '').lower() == 'in' else 'chi'
     row = _xdb.session.execute(text("""INSERT INTO chi_receipts (at, amount, to_name, to_bank, note, tx_code, image, mime, chat_id, sender, apt, payer, kind)
         VALUES (:at, :a, :to, :bk, :n, :t, :img, :m, :c, :s, :apt, :p, :k) RETURNING id, at, amount, to_name, apt, payer, kind"""),
         {'at': at, 'a': amount, 'to': to, 'bk': str(info.get('to_bank') or '').strip()[:80],
@@ -480,7 +579,7 @@ def chi_save(_xdb, info, img, mime, cid='', sender=''):
 CHI_NUM_WORD = re.compile(r'\d|\b(nghin|ngan|trieu|tram|chuc|ty|k|cu|xi)\b')
 
 
-def chi_save_voice(_xdb, items, said, cid='', sender=''):
+def chi_save_voice(_xdb, items, said, cid='', sender='', dups=None, near=None):
     """Spoken items → saved rows [(id, at, amount, to_name, note)] (no picture; the words said are kept in the note)."""
     _chi_ensure(_xdb)
     rows = []
@@ -494,6 +593,14 @@ def chi_save_voice(_xdb, items, said, cid='', sender=''):
         at = _chi_time(it.get('time')) or _vn_now().replace(tzinfo=None, second=0, microsecond=0)
         note = ' · '.join(x for x in (str(it.get('what') or '').strip(), str(it.get('place') or '').strip(),
                                       str(it.get('pay') or '').strip()) if x)
+        st, old = chi_find_dup(_xdb, amount, at, str(it.get('to_name') or '').strip()[:120], 'chi', note='🎤 ' + str(said).strip()[:400],
+                               skip={r[0] for r in rows})       # (2 items of one message may cost the same)
+        if st == 'dup':
+            if dups is not None:
+                dups.append(old)
+            continue
+        if st and near is not None:
+            near.append(old)
         rows.append(_xdb.session.execute(text("""INSERT INTO chi_receipts (at, amount, to_name, to_bank, note, tx_code, chat_id, sender, apt, payer)
             VALUES (:at, :a, :to, '', :n, '', :c, :s, :apt, :p) RETURNING id, at, amount, to_name, note, apt, payer"""),
             {'at': at, 'a': amount, 'to': str(it.get('to_name') or '').strip()[:120],
@@ -564,13 +671,15 @@ def chi_handle(_xdb, m):
         if st == 'bad':
             return '⚠️ Ảnh này không giống biên lai chuyển khoản (không thấy số tiền). Gửi ảnh "Giao dịch thành công" giúp em.'
         if st == 'dup':
-            return f"↩️ Biên lai này đã lưu rồi ({chi_money(row[2])} · {row[1]:%H:%M %d/%m}) — không lưu lại."
+            return f"↩️ Biên lai này đã lưu rồi ({_chi_near_txt(row)}) — em không lưu lại."
         n, tot = chi_month_total(_xdb, row[1].year, row[1].month)
         note = str(info.get('note') or '').strip()
+        near = info.get('_near')
+        warn = f"\n⚠️ NGHI TRÙNG với khoản đã có: {_chi_near_txt(near)} — nếu là một thì nhắn \"xóa\"" if near else ''
         head = (f"✅ Đã lưu TIỀN VÀO +{chi_money(row[2])}" + (f" ← {row[3]}" if row[3] else '')) if row[6] == 'thu' \
             else (f"✅ Đã lưu {chi_money(row[2])}" + (f" → {row[3]}" if row[3] else ''))
         return (head + f"\n🕘 {row[1]:%H:%M %d/%m/%Y}"
-                + (f"\n📝 {note[:80]}" if note else '') + _chi_tags(row[4], row[5]) + f"\n📒 Tháng {row[1].month}: {chi_money(tot)} · {n} khoản")
+                + (f"\n📝 {note[:80]}" if note else '') + _chi_tags(row[4], row[5]) + warn + f"\n📒 Tháng {row[1].month}: {chi_money(tot)} · {n} khoản")
     t = _fold(str(m.get('text') or ''))
     if re.fullmatch(r'\s*(xoa|huy|bo)( khoan)?( vua (luu|roi))?\s*', t):
         last = _xdb.session.execute(text("SELECT id, at, amount FROM chi_receipts WHERE created_at > NOW() - INTERVAL '2 days' "
@@ -598,7 +707,10 @@ def chi_handle(_xdb, m):
             items = chi_read_voice(said)
         except Exception as e:
             return f'⚠️ Chưa ghi được ({str(e)[:80]}). Gửi lại sau 1 phút giúp em.'
-        rows = chi_save_voice(_xdb, items, said, cid, sender)
+        dups, near = [], []
+        rows = chi_save_voice(_xdb, items, said, cid, sender, dups, near)
+        if dups and not rows:
+            return '↩️ Khoản này vừa ghi rồi, em không ghi lại:\n' + '\n'.join(_chi_near_txt(r) for r in dups) + '\n(Nếu là mua lần nữa thì nói thêm "lần 2".)'
         if rows:
             n, tot = chi_month_total(_xdb, rows[-1][1].year, rows[-1][1].month)
             lines = [f"✅ {chi_money(r[2])} · {str(r[4]).splitlines()[0]}" + (f" → {r[3]}" if r[3] else '')
@@ -607,6 +719,8 @@ def chi_handle(_xdb, m):
                      + ('' if chi_book_of_apt(r[5]) else "\n⚠️ Chưa rõ căn nào — nói kèm Thọ Nhuộm / Hàng Muối / Hàng Bạc / Hàng Bè / Hội Vũ")
                      for r in rows]
             return ((f"Đã ghi {len(rows)} khoản:\n" if len(rows) > 1 else '') + '\n'.join(lines)
+                    + ''.join(f"\n↩️ Không ghi lại (đã có): {_chi_near_txt(r)}" for r in dups)
+                    + ''.join(f"\n⚠️ NGHI TRÙNG với khoản đã có: {_chi_near_txt(r)} — nếu là một thì nhắn \"xóa\"" for r in near)
                     + f"\n📒 Tháng {rows[-1][1].month}: {chi_money(tot)} · {n} khoản\n(Sai thì nhắn \"xóa\" rồi nói lại · "
                     "căn / ai trả: sửa trên trang Chi tiêu)")
     last = _xdb.session.execute(text("""SELECT id, amount, note FROM chi_receipts WHERE chat_id = :c AND image IS NOT NULL
@@ -645,7 +759,13 @@ def zbot3_hook():
     if mid and mid in CHI_SEEN:             # Zalo sent the same message again (a slow answer) → once only
         return jsonify({'ok': True})
     if mid:
-        CHI_SEEN.add(mid)
+        CHI_SEEN.add(mid)                    # this worker …
+        _xdb.session.execute(text("SELECT pg_advisory_xact_lock(74120019)"))
+        seen = _zbot_get(_xdb, 'zbot3_seen', []) or []       # … and every other worker (Dec 21: a copy must never save / delete twice)
+        if mid in seen:
+            _xdb.session.rollback()
+            return jsonify({'ok': True})
+        _zbot_put(_xdb, 'zbot3_seen', (seen + [mid])[-80:])
     if (m.get('photo_url') or m.get('text')) and CHI_BACKGROUND:
         # reading a picture / spoken words takes 5–40 s (Gemini) → answer Zalo now, read + reply in the background
         import threading
@@ -901,6 +1021,7 @@ def chi_list():
                                # 📒 the place book (p22, owner Dec 6 "Nộp & Chi cũng phải có 3 phần tách riêng"): tn / hm / chung,
                                # '' = chưa rõ (old rows with no căn = Hàng Muối, the project this page was made for)
                                **_chi_pm(r)} for r in rows],
+                    'dups': [] if viewer else chi_suspects(_xdb, priv),      # ⚠️ Nghi trùng (every month)
                     'cats': {'chi': CHI_CATS, 'thu': THU_CATS},
                     'bcats': {k: v for k, v in CHI_BOOK_CATS.items() if k != 'rieng' or priv},
                     'priv': {'set': bool(_zbot_get(_xdb, 'chi_pin')), 'open': priv} if not viewer else None,
@@ -1030,10 +1151,15 @@ def chi_add():
     if img is None and got:
         return jsonify({'success': False, 'error': got})
     apt = str(d.get('apt') or '')
+    to, what = ' '.join(str(d.get('to') or '').split())[:120], ' '.join(str(d.get('what') or '').split())[:300]
+    if not d.get('force'):                    # 🛡 looks like money already in the book → the page asks first
+        st, near = chi_find_dup(_xdb, amount, at, to, 'thu' if d.get('kind') == 'thu' else 'chi', img=img, note=what, private=chi_priv_ok(_xdb))
+        if st:
+            _xdb.session.rollback()
+            return jsonify({'success': False, 'dup': st, 'near': _chi_near_txt(near), 'error': 'Khoản này đã có: ' + _chi_near_txt(near)})
     rid = _xdb.session.execute(text("""INSERT INTO chi_receipts (at, amount, to_name, to_bank, note, tx_code, image, mime, chat_id, sender, apt, payer, kind)
         VALUES (:at, :a, :to, '', :n, '', :img, :m, '', 'Trang Chi tiêu', :apt, :p, :k) RETURNING id"""),
-        {'at': at, 'a': amount, 'to': ' '.join(str(d.get('to') or '').split())[:120],
-         'n': ' '.join(str(d.get('what') or '').split())[:300], 'img': img, 'm': got if img else None,
+        {'at': at, 'a': amount, 'to': to, 'n': what, 'img': img, 'm': got if img else None,
          'apt': apt if apt in chi_apts() else '', 'p': chi_payer(_xdb, d.get('payer')),
          'k': 'thu' if d.get('kind') == 'thu' else 'chi'}).scalar()
     _xdb.session.commit()

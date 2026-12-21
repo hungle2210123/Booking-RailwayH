@@ -697,6 +697,12 @@ def test_chi_ocr_receipt_parse(app_module, monkeypatch):
              'Chuyen nhanh 247:', '15:3123/11/2026']
     p = app_module.chi_parse_ocr(short)
     assert p['amount'] == 7000000 and p['to_name'] == 'NGUYEN VAN DUNG' and p['to_bank'] == 'MB Bank' and p['note'] == 'ung lam go'
+    # owner Dec 21: "Đã gửi thành công" screen = sender first, then receiver → the sender was saved as the receiver
+    sent = ['Da gui thanh cong', '7,000,000VND', 'LEVANAN', '00001112223', 'NGUYENVAN DUNG', '8240000000007|MBBank', '661V00000000A00Z-',
+            'Ma giao dich', '0000TPBVI2R00000', 'Loi nhan', 'ung lam go', 'Thoi gian', '15:31:23,Ngay23/11/2026', 'Trang thai', 'Thanh cong']
+    p = app_module.chi_parse_ocr(sent)
+    assert p['to_name'] == 'NGUYEN VAN DUNG' and p['from_name'] == 'LE VAN AN' and p['to_bank'] == 'MBBank'
+    assert p['amount'] == 7000000 and p['time'] == '15:31 23/11/2026' and p['note'].startswith('ung lam go') and p['direction'] == 'out'
     assert app_module.chi_parse_ocr(['Xin chao', 'khong co gi']) is None
     assert app_module.chi_split_name('TONGVANHOANG') == 'TONG VAN HOANG' and app_module.chi_split_name('MAITHINGA') == 'MAI THI NGA'
     # OCR found it → Gemini is never called; nothing found → Gemini
@@ -706,6 +712,82 @@ def test_chi_ocr_receipt_parse(app_module, monkeypatch):
     monkeypatch.setattr(app_module, 'chi_ocr_lines', lambda img: [])
     monkeypatch.setattr(app_module, 'chi_read_receipt', lambda img, mime='': {'amount': 1, 'by': 'gemini'})
     assert app_module.chi_read_fast(b'x')['by'] == 'gemini'
+
+
+def test_same_transfer_from_two_screens_saved_once(db, app_module):
+    """Owner Dec 21: thought a receipt was gone, sent it again from the bank's detail screen (this one has a code) → saved twice."""
+    A = app_module
+    base = {'is_receipt': True, 'amount': 7123457, 'time': '03:07 02/01/2099', 'to_name': 'ZZ TEST NGUOI GO', 'note': 'ZZ', 'direction': 'out'}
+    try:
+        assert A.chi_save(db, {**base}, b'x', 'image/jpeg')[0] == 'saved'
+        assert A.chi_save(db, {**base, 'to_name': 'ZZTEST NGUOI GO', 'tx_code': 'ZZTEST-1'}, b'y', 'image/jpeg')[0] == 'dup'
+        assert A.chi_save(db, {**base, 'to_name': '', 'tx_code': 'ZZTEST-1'}, b'y', 'image/jpeg')[0] == 'dup'
+        assert A.chi_save(db, {**base, 'to_name': 'ZZ TEST NGUOI KHAC'}, b'z', 'image/jpeg')[0] == 'saved'      # someone else, same minute
+        assert A.chi_save(db, {**base, 'time': '03:09 02/01/2099'}, b'w', 'image/jpeg')[0] == 'saved'           # another transfer
+    finally:
+        db.session.rollback()
+        db.session.execute(text("DELETE FROM chi_receipts WHERE to_name LIKE 'ZZ TEST%'"))
+        db.session.commit()
+
+
+def test_never_the_same_money_twice(client, db, app_module, monkeypatch):
+    """Owner Dec 21: "đừng bao giờ để trường hợp trùng này xảy ra, phải được kiểm tra thật là kỹ" — every way into the book."""
+    A = app_module
+    A._chi_ensure(db)
+    D = A.datetime(2099, 1, 2, 3, 7)
+    row = lambda **k: {'at': D, 'to': 'ZZ A', 'tx': '', 'img': True, 'md5': '', 'note': '', **k}
+    P = A._chi_pair
+    # two different bank codes = two real transfers (Tống Văn Hoàng 5tr 18:16 and 18:19), the same code read badly = one
+    assert P(row(tx='661V00926327A6H3-6326TPBVI2RDQFMG'), row(tx='661V00926327A6E8-6326TPBVI2RDYXXB')) == ''
+    assert P(row(tx='661V00926327A00Z-6327TPBVI2R64VC6'), row(tx='6327TPBVI2R64VC6', to='ZZ B')) == 'dup'
+    assert P(row(tx='AB0O1I234567'), row(tx='ab001l234567'.replace('l', 'i'))) == 'dup'
+    assert P(row(md5='x', at=D - A.timedelta(days=40)), row(md5='x')) == 'dup'                       # the same picture, any day
+    assert P(row(), row(to='ZZ B')) == 'suspect' and P(row(), row(at=D + A.timedelta(hours=3))) == 'suspect'
+    assert P(row(), row(at=D + A.timedelta(days=2))) == ''
+    assert P(row(), row(img=False, to='', note='mua go 🎤 mua go 7 trieu', at=D + A.timedelta(hours=2))) == 'suspect'   # said + receipt
+    v = lambda **k: row(img=False, to='', **k)
+    assert P(v(note='den 🎤 mua den 50 nghin'), v(note='mua 1 den 🎤 mua den 50 nghin')) == 'dup'
+    assert P(v(note='den'), v(note='khoa')) == ''
+    said, seen0, nd0 = [], A._zbot_get(db, 'zbot3_seen'), A._zbot_get(db, 'chi_notdup')
+    chats0 = A._zbot_get(db, 'zbot3_chats')
+    monkeypatch.setattr(A, '_chi_say', lambda _db, cid, msg: said.append(msg))
+    monkeypatch.setattr(A, 'CHI_BACKGROUND', False)
+    monkeypatch.setattr(A, 'chi_read_voice', lambda s: [{'amount': 7123451, 'what': 'ZZ den', 'to_name': 'ZZ TEST DEN'},
+                                                        {'amount': 7123451, 'what': 'ZZ khoa', 'to_name': 'ZZ TEST DEN'}])
+    n = lambda: db.session.execute(text("SELECT COUNT(*) FROM chi_receipts WHERE to_name LIKE 'ZZ TEST%'")).scalar()
+    hdr = {'X-Bot-Api-Secret-Token': A._zbot_secret(db) + '3'}
+    msg = lambda mid: {'message': {'message_id': mid, 'chat': {'id': 'zz-chi', 'chat_type': 'PRIVATE'}, 'from': {'display_name': 'ZZ'}, 'text': 'zz mua den va khoa 7 trieu'}}
+    try:
+        A._zbot_put(db, 'zbot3_chats', {**(chats0 or {}), 'zz-chi': {'name': 'ZZ'}})
+        client.post('/zalo-bot3/hook', json=msg('zz-1'), headers=hdr)
+        assert n() == 2                                                    # 2 items of one message may cost the same
+        A.CHI_SEEN.discard('zz-1')                                         # = Zalo's copy lands on another worker
+        client.post('/zalo-bot3/hook', json=msg('zz-1'), headers=hdr)
+        assert n() == 2 and len(said) == 1
+        client.post('/zalo-bot3/hook', json=msg('zz-2'), headers=hdr)      # the same words sent again
+        assert n() == 2 and said[-1].startswith('↩️ Khoản này vừa ghi rồi')
+        # typed on the web: Lưu twice → asked first, 'force' only after the owner says it is another one
+        add = lambda **k: client.post('/api/chi/add', data={'amount': '7123452', 'what': 'ZZ TEST go', 'to': 'ZZ TEST GO', 'at': '2099-01-02T03:07', **k},
+                                      content_type='multipart/form-data').get_json()
+        a = add()
+        j = add()
+        assert a['success'] and not j['success'] and j['dup'] == 'dup' and 'ZZ TEST GO' in j['near'] and n() == 3
+        assert add(at='2099-01-02T09:00')['dup'] == 'suspect' and n() == 3
+        b = add(force='1')
+        pair = lambda: [p for p in client.get('/api/chi/list').get_json()['dups'] if {r['id'] for r in p['rows']} == {a['id'], b['id']}]
+        assert b['success'] and len(pair()) == 1
+        assert client.post('/api/chi/notdup', json={'a': b['id'], 'b': a['id']}).get_json()['success'] and not pair()
+    finally:
+        db.session.rollback()
+        db.session.execute(text("DELETE FROM chi_receipts WHERE to_name LIKE 'ZZ TEST%'"))
+        db.session.commit()
+        for k, v0 in (('zbot3_seen', seen0), ('chi_notdup', nd0), ('zbot3_chats', chats0)):
+            if v0 is None:
+                db.session.execute(text("DELETE FROM moi_settings WHERE key = :k"), {'k': k}); db.session.commit()
+            else:
+                A._zbot_put(db, k, v0)
+    html = client.get('/chi-tieu').get_data(as_text=True)
+    assert 'id="dups"' in html and 'Chi.notDup(' in html and 'nghi trùng' in html and "fd.append('force', '1')" in html
 
 
 def test_chi_categories_and_stats(client, db, app_module):

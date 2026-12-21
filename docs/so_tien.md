@@ -53,6 +53,14 @@
   by sổ and by month + link to the Nộp tiền tab. Phone: the panel opens under the table only when a row is chosen. On the
   computer the left "Từng hạng mục" fold is hidden (the panel has it). Classes `.dcn` / `.dsh` (NOT `.dn` / `.dh`: taken by
   the donut and the day header).
+- **🛡 Never the same money twice (Dec 21, owner: "đừng bao giờ để trường hợp trùng này xảy ra, phải được kiểm tra thật là kỹ, nếu
+  không số liệu sẽ bị sai")** — he sent 2 November receipts again from TPBank's "Đã gửi thành công" screen: the parser took the SENDER as
+  receiver and the first copies had no code → saved twice. Now p18 `chi_find_dup` / `_chi_pair` = ONE check for the bot's pictures, spoken
+  items, ➕ web add and Lãi & chia. 'dup' (same code, also half a code / O↔0 I↔1 · same picture · same minute + receiver · same words within
+  10 min) → not saved. 'suspect' (same amount within 24 h + same receiver, voice + receipt, same minute with other names) → bot saves with
+  "⚠️ NGHI TRÙNG", web asks first (`force=1`). Two different bank codes = two real transfers. Page top `#dups` = ⚠️ N cặp nghi trùng
+  (`chi_suspects`, all months): Xóa cái này / Không trùng (`/api/chi/notdup`, moi_settings `chi_notdup`). Advisory lock + `zbot3_seen` =
+  a Zalo copy on another worker is ignored. Cash deposits: same căn + amount within 2 min = one. Test `test_never_the_same_money_twice`.
 - **Dec 21 (owner: "chọn nhiều căn thì phải kéo qua kéo lại, rất khó nhìn, trong khi bảng bên phải quá nhiều chỗ trống … bao
   quát nhất")** — computer + 2 or more places (`MTB`, `.ovw.mt`): ONE wide table — a column per place + Tổng + Tỉ lệ, every hạng
   mục as a sub row (`cats()`), never scrolls sideways. Right side = only what the table does not say: 👤 ai trả / ai đưa, months,
@@ -61,6 +69,8 @@
   3rd column). Phone + 3 or more places (`NAR`): places as LINES (Doanh thu · Vốn góp · Tiền ra · Còn lại), then "Gồm" with Tổng only.
   A name (or a big item) opens IN PLACE (`drow` / `each`, open names kept in `XO`): every transfer = receipt picture (tap = big),
   day + time, what for, bank, ai trả · căn (tap = change), ✏️ Sửa — owner: "tại cái bảng này luôn, không mở trang khác".
+  One month shown → the name also says "+ N lần tháng khác" and lists them (amber, read-only, not added; `ALLI` = month=all fetched
+  in the background) + a "Tất cả các tháng" total — owner thought the November transfers were lost.
   The 🏠 / 🔨 detail now counts the same rows as the table (before: it also added the "Chưa rõ sổ" items).
 - **Dec 10 (owner: "bảng bên phải ok nhưng quá dài, giao diện rất khó nhìn")** — compact panel: one line per hạng mục
   (the book = a small 🏠/🔨 icon before the name, `.dbk`; names cut with …), ⬆️ Ra | ⬇️ Vào SIDE BY SIDE (`.dtwo`, container

@@ -347,6 +347,12 @@ def so_tien_api():
                 cn = max(1, min(36, int(d.get('cover_n') or 1)))
             if typ in ('thu', 'chi', 'nha'):              # → the Thu chi book (Nộp & Chi shows it, the bot's rows sit beside it)
                 _chi_ensure(_xdb)
+                note = str(d.get('note') or '').strip()[:300] or ('Thuê nhà' if typ == 'nha' else str(d.get('cat') or '').strip()[:40]) or ('Thu' if typ == 'thu' else 'Chi')
+                st, near = chi_find_dup(_xdb, amount, datetime.combine(datetime.strptime(day, '%Y-%m-%d').date(), _vn_now().time().replace(tzinfo=None)), '',
+                                        'thu' if typ == 'thu' else 'chi', note=note)
+                if st == 'dup':                            # 🛡 Lưu tapped twice (Dec 21: never the same money twice)
+                    _xdb.session.rollback()
+                    return jsonify({'success': False, 'error': 'Khoản này vừa ghi rồi: ' + _chi_near_txt(near)}), 409
                 rid = st_add_receipt(_xdb, unit, typ, amount, str(d.get('cat') or '').strip()[:40],
                                      str(d.get('note') or ''), day, cf, cn)
                 return jsonify({'success': True, 'id': rid, 'src': 'thuchi'})

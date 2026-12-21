@@ -111,7 +111,7 @@ def test_page_script_and_links(client):
         assert w in html, w
     # owner Dec 21 ("chọn nhiều căn thì phải kéo qua kéo lại … bảng bên phải quá nhiều chỗ trống"): computer + several places =
     # one wide table with every place and every hạng mục; the right side = who paid / biggest items / the row tapped
-    for w in ('MTB = WIDE.matches && cols.length > 1', "${cats('chi', 'ps', C.ra)}", 'Chi.csel(', 'Trả cho ai nhiều nhất', 'const byWho = (list)', 'recs(rec.slice(0, 20), T)', 'Chi.xo(', 'const each = (rs)', '.mt .ovsc { overflow-x:visible; }',
+    for w in ('MTB = WIDE.matches && cols.length > 1', "${cats('chi', 'ps', C.ra)}", 'Chi.csel(', 'Trả cho ai nhiều nhất', 'const byWho = (list)', 'const others = (rs)', 'lần tháng khác', 'recs(rec.slice(0, 20), T)', 'Chi.xo(', 'const each = (rs, old)', '.mt .ovsc { overflow-x:visible; }',
               'const NAR = !WIDE.matches && allC.length > 2', 'b ? C.R.filter((r) => r.book === b) : C.R'):
         assert w in html, w
     for btn in ("Chi.lai('${k}', 'nha')", "Chi.lai('${k}', 'von')", "Chi.lai('${k}', 'rut')", 'Chi.cover(', 'Chi.pct(', 'Chi.vonDel('):
