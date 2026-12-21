@@ -72,6 +72,10 @@
   One month shown → the name also says "+ N lần tháng khác" and lists them (amber, read-only, not added; `ALLI` = month=all fetched
   in the background) + a "Tất cả các tháng" total — owner thought the November transfers were lost.
   The 🏠 / 🔨 detail now counts the same rows as the table (before: it also added the "Chưa rõ sổ" items).
+  **Căn buttons in the panel** (owner Dec 21: "hiển thị hai phần có thể chọn riêng được của hai căn"): 2 or more books shown → `.dpts` on
+  top of the detail panel: Cả hai căn / each căn with its own money for the row chosen (`DP`, `Chi.dp`). Only the panel changes
+  (`detailPanel` picks the books → `detailBody`). Tap a number in a căn's column = that row + that căn (`Chi.dpc`, cell `.pk`).
+  "Xem N khoản" then opens the list of that căn alone. Also on the phone (under the table when a row is chosen).
 - **Dec 10 (owner: "bảng bên phải ok nhưng quá dài, giao diện rất khó nhìn")** — compact panel: one line per hạng mục
   (the book = a small 🏠/🔨 icon before the name, `.dbk`; names cut with …), ⬆️ Ra | ⬇️ Vào SIDE BY SIDE (`.dtwo`, container
   query ≥ 600 px of the panel), Ai bỏ tiền · Tiền vào từ ai · Theo tháng (T12/26, short numbers) in 3 columns, the panel

@@ -114,6 +114,9 @@ def test_page_script_and_links(client):
     for w in ('MTB = WIDE.matches && cols.length > 1', "${cats('chi', 'ps', C.ra)}", 'Chi.csel(', 'Trả cho ai nhiều nhất', 'const byWho = (list)', 'const others = (rs)', 'lần tháng khác', 'recs(rec.slice(0, 20), T)', 'Chi.xo(', 'const each = (rs, old)', '.mt .ovsc { overflow-x:visible; }',
               'const NAR = !WIDE.matches && allC.length > 2', 'b ? C.R.filter((r) => r.book === b) : C.R'):
         assert w in html, w
+    # owner Dec 21 ("hiển thị hai phần có thể chọn riêng được của hai căn"): several books → the panel has a button per căn
+    for w in ('function detailBody(C, keys)', "let DP = null", 'Chi.dp(', 'Chi.dpc(', 'cashOf([one])', 'if (p) window.Chi.only(p)'):
+        assert w in html, w
     for btn in ("Chi.lai('${k}', 'nha')", "Chi.lai('${k}', 'von')", "Chi.lai('${k}', 'rut')", 'Chi.cover(', 'Chi.pct(', 'Chi.vonDel('):
         assert btn in html, btn
     node = shutil.which('node')
