@@ -1,5 +1,6 @@
 """End-to-end flows on the real database with throwaway rows (ids 9990xxxxxx / templates 'ZZ TEST …', always deleted).
 Each test is one thing the owner asked for and that broke or could break."""
+import json
 import os
 import re
 
@@ -549,9 +550,14 @@ def test_chi_receipt_bot(client, db, app_module, monkeypatch):
 
 def test_chi_share_link(client, db, app_module):
     # owner, Nov 23: a link for others to SEE the expenses (read-only); "Đổi link" makes the old one stop working
-    old = app_module._zbot_get(db, 'chi_share')
+    old, view = app_module._zbot_get(db, 'chi_share'), app_module._zbot_get(db, 'chi_share_view')
     try:
-        p = client.post('/api/chi/share', json={'action': 'get'}).get_json()['path']
+        # owner Dec 21 ("sửa cả link share để giống nhất có thể"): a link opens on the books + period the owner was looking at
+        p = client.post('/api/chi/share', json={'action': 'get', 'pl': 'tn,zz,hb', 'm': 'all'}).get_json()['path']
+        import re as _re
+        cfg = json.loads(_re.search(r'const CFG = (\{.*?\}), BASE', client.get(p).get_data(as_text=True)).group(1))
+        assert cfg['view'] == {'pl': 'tn,hb', 'm': 'all'}
+        assert 'view' not in json.loads(_re.search(r'const CFG = (\{.*?\}), BASE', client.get('/chi-tieu').get_data(as_text=True)).group(1))
         assert client.post('/api/chi/share', json={'action': 'get'}).get_json()['path'] == p      # same link each time
         tok = p.rsplit('/', 1)[1]
         page = client.get(p)
@@ -568,6 +574,10 @@ def test_chi_share_link(client, db, app_module):
             db.session.execute(text("DELETE FROM moi_settings WHERE key = 'chi_share'")); db.session.commit()
         else:
             app_module._zbot_put(db, 'chi_share', old)
+        if view is None:
+            db.session.execute(text("DELETE FROM moi_settings WHERE key = 'chi_share_view'")); db.session.commit()
+        else:
+            app_module._zbot_put(db, 'chi_share_view', view)
 
 
 @pytest.mark.db_write

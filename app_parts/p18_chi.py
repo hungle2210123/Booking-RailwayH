@@ -849,7 +849,8 @@ def chi_share_page(tok):
     _moi_ensure()
     if not _chi_share_ok(_xdb, tok):
         return 'Link này không còn dùng được — xin chủ nhà link mới.', 404
-    return render_template('chi.html', share=tok, cfg=chi_page_cfg())
+    # the view shared last (books + period) = what a link without ?pl= opens on (links sent before Dec 21)
+    return render_template('chi.html', share=tok, cfg={**chi_page_cfg(), 'view': _zbot_get(_xdb, 'chi_share_view') or ({} if sr_cfg() else {'pl': 'tn,hm', 'm': 'all'})})
 
 
 @app.route('/api/chi/nop')
@@ -867,8 +868,14 @@ def chi_share():
     """{action: 'get'} → the current link (made once) · {action: 'new'} → a new link, the old one stops working."""
     from core.models import db as _xdb
     _moi_ensure()
+    d = request.get_json(silent=True) or {}
+    if d.get('pl'):                     # what the owner was looking at when sharing
+        known = {p['k'] for p in chi_page_cfg()['places']}
+        pl = str(d['pl']) if d['pl'] in ('all', 'x') else ','.join(k for k in str(d['pl']).split(',') if k in known)
+        if pl:
+            _zbot_put(_xdb, 'chi_share_view', {'pl': pl, 'm': 'all' if d.get('m') == 'all' else ''})
     tok = str(_zbot_get(_xdb, 'chi_share') or '')
-    if not tok or (request.get_json(silent=True) or {}).get('action') == 'new':
+    if not tok or d.get('action') == 'new':
         tok = secrets.token_urlsafe(12)
         _zbot_put(_xdb, 'chi_share', tok)
     return jsonify({'success': True, 'path': f'/chi/xem/{tok}'})

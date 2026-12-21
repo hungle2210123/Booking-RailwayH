@@ -354,6 +354,9 @@
   .ovsc .ovt td:first-child, .ovsc .ovt th:first-child { position:sticky; left:0; background:#fff; z-index:1; min-width:118px; }
   .ovsc .ovt th.bk, .ovsc .ovt td:not(:first-child) { white-space:nowrap; }
   .ovsc .ovt td:first-child { max-width:150px; }
+  /* phone + 2 books: both and the Tổng fit without dragging sideways (owner Dec 21, shared link "dễ coi nhất") */
+  @media (max-width:600px) { .ovt.c2x { table-layout:fixed; } .ovsc .ovt.c2x th:first-child, .ovsc .ovt.c2x td:first-child { width:34%; min-width:0; max-width:none; }
+    .ovsc .ovt.c2x th.bk { white-space:normal; } .ovt.c2x .pdot { margin-right:0; } .ovt.c2x th.bk .pdot { display:flex; margin:0 0 3px auto; } .ovt.c2x td { overflow-wrap:break-word; } .ovt.c2x td:not(:first-child) { letter-spacing:-.2px; } }
 
   @media (min-width:1000px) { .places, .places.x5 { grid-template-columns:repeat(8,minmax(0,1fr)); } }
   .places button { min-height:64px; border-radius:14px; border:1px solid #E2E5EB; background:#fff; padding:7px 6px; text-align:left; color:var(--ink); }
@@ -613,8 +616,15 @@
   const plKeys = () => PKEYS.filter((k) => PS.has(k));           // in the owner's order 1 · 2 · 3
   const plCalc = () => { PL = PX ? 'x' : MULTI && PS.size === PKEYS.length ? '' : PS.size === 1 ? plKeys()[0] : 'multi'; };
   const plStr = () => (PX ? 'x' : MULTI && PS.size === PKEYS.length ? 'all' : plKeys().join(','));
-  (() => { let v = new URLSearchParams(location.search).get('pl');
-    if (v === null) { try { v = localStorage.getItem(LSK); } catch (e) {} }
+  // 🔗 the shared link opens on what the owner was looking at when sharing (owner Dec 21: "sửa cả link share để giống nhất có
+  // thể"): books + period in the link (?pl=tn,hm&m=all); a link sent before = the view shared last (CFG.view, kept by the server)
+  const VIEW = (RO && CFG.view) || {}, QP = new URLSearchParams(location.search);
+  const M0 = !RO ? '' : /^(all|\d{4}-\d{2})$/.test(QP.get('m') || '') ? QP.get('m') : QP.has('pl') ? '' : VIEW.m || '';
+  const mPar = () => { const n = new Date(), cur = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0'); return month && month !== cur ? '&m=' + month : ''; };   // this month = no m (next month the link shows next month)
+  const setUrl = () => { try { history.replaceState(null, '', location.pathname + '?pl=' + plStr() + (RO ? mPar() : '') + location.hash); } catch (e) {} };
+  (() => { let v = QP.get('pl');
+    if (v === null && RO) v = VIEW.pl || null;
+    else if (v === null) { try { v = localStorage.getItem(LSK); } catch (e) {} }
     v = v === null ? CFG.def : String(v); PX = v === 'x' && MULTI;
     const ks = v === '' || v === 'all' ? PKEYS : v.split(',').filter((k) => PLN[k]);
     PS = new Set(PX || !ks.length ? (PX ? PKEYS : [CFG.def]) : ks); plCalc(); })();
@@ -1014,7 +1024,7 @@
     const tm = D.transfer_months || {}, ks = Object.keys(tm).sort().reverse();
     if (!ks.length) return '';
     const fm = innerWidth < 600 ? ((v) => !v ? '—' : v < 1e6 ? Math.round(v / 1000) + 'k' : (v / 1e6).toFixed(1).replace('.', ',') + 'tr') : money;
-    const go = (m) => SHARE ? '' : ` onclick="Chi.nopGo('${m}')" style="cursor:pointer"`;
+    const go = (m) => ` onclick="Chi.nopGo('${m}')" style="cursor:pointer"`;
     return `<div class="card"><div class="h">💳 Khách chuyển khoản · Thảo Lê nhận (theo ngày nhận phòng · đã cộng vào sổ từ ${esc(monLbl((D.all || []).length ? D.all[D.all.length - 1].month : D.month))})</div><div style="overflow-x:auto"><table class="hist"><tr><th>Tháng</th>${D.pots.filter(() => D.pots.length > 1).map((p) => `<th>${esc(p.name)}</th>`).join('')}<th>Tổng</th><th class="hm">Số khách</th></tr>`
       + ks.map((k) => `<tr${go(k)}><td>T${+k.slice(5, 7)}/${k.slice(2, 4)}</td>${D.pots.filter(() => D.pots.length > 1).map((p) => `<td>${fm(tm[k][p.key])}</td>`).join('')}<td><b>${fm(D.pots.reduce((t, p) => t + (tm[k][p.key] || 0), 0))}</b></td><td class="hm">${tm[k].n}</td></tr>`).join('')
       + `<tr style="background:#0E1525;color:#fff"><td style="padding-left:8px"><b>Tổng</b></td>${D.pots.filter(() => D.pots.length > 1).map((p) => `<td>${fm(ks.reduce((t, k) => t + tm[k][p.key], 0))}</td>`).join('')}<td><b>${fm(ks.reduce((t, k) => t + D.pots.reduce((t, p) => t + (tm[k][p.key] || 0), 0), 0))}</b></td><td class="hm" style="padding-right:8px">${ks.reduce((t, k) => t + tm[k].n, 0)}</td></tr></table></div></div>`;
@@ -1047,7 +1057,7 @@
     const G = A.reduce((t, m) => t + tt(m), 0), had = A.filter(tt), pt = (k) => A.reduce((t, m) => t + (m[k] || 0), 0);
     const N = A.reduce((t, m) => t + D.pots.reduce((u, p) => u + (m['n_' + p.key] || 0), 0), 0);
     const best = had.reduce((b, m) => tt(m) > tt(b) ? m : b, had[0] || A[0]), done = had.filter((m) => m.month < D.today.slice(0, 7)), low = done.reduce((b, m) => tt(m) < tt(b) ? m : b, done[0]);   // the running month is not 'lowest'
-    const ms = A.slice().reverse(), mx = Math.max(1, ...ms.map(tt)), go = (m) => SHARE ? '' : ` onclick="Chi.nopGo('${m}')"`;
+    const ms = A.slice().reverse(), mx = Math.max(1, ...ms.map(tt)), go = (m) => ` onclick="Chi.nopGo('${m}')"`;
     const fm = innerWidth < 600 ? sh : money;   // phone width: short amounts so the table fits
     const TR = (D.all_rows || []).filter((r) => r.ck && !r.off), CK = TR.reduce((t, r) => t + r.amount, 0), OFF = (D.all_rows || []).reduce((t, r) => t - (r.off ? r.amount : 0), 0);
     const strip = nopStrip([
@@ -1187,7 +1197,7 @@
       const tt = (m) => ks.reduce((t, k) => t + (m[k] || 0), 0), mx = Math.max(1, ...ms.map(tt));
       const sh = (v) => !v ? '—' : v < 1e6 ? Math.round(v / 1000) + 'k' : (v / 1e6).toFixed(1).replace('.', ',') + 'tr';
       if (ms.some(tt)) html += `<div class="card"><div class="h">Biểu đồ 6 tháng${sel ? ' · ' + esc(sel.name) : ''}</div><div class="nbars">${ms.map((m) => { let b = 0;
-        return `<button class="nbar${m.month === D.month ? ' on' : ''}"${SHARE ? '' : ` onclick="Chi.load('${m.month}')"`} title="${esc(monLbl(m.month))}"><span class="v">${sh(tt(m))}</span>
+        return `<button class="nbar${m.month === D.month ? ' on' : ''}"${` onclick="Chi.load('${m.month}')"`} title="${esc(monLbl(m.month))}"><span class="v">${sh(tt(m))}</span>
           <span class="col">${ks.map((k) => { const hh = (m[k] || 0) * 100 / mx, o = `<i style="${potVar(k)};background:var(--pc);bottom:${b}%;height:${hh}%;${b ? 'border-top:2px solid #fff' : ''}"></i>`; b += hh; return o; }).join('')}</span>
           <span class="m">T${+m.month.slice(5, 7)}</span></button>`; }).join('')}</div>
         <div class="nleg">${D.pots.filter((p) => ks.includes(p.key)).map((p) => `<span style="${potVar(p.key)}"><i class="dot"></i>${esc(p.name)}</span>`).join('')}</div></div>`;
@@ -1285,7 +1295,7 @@
       h += `<div class="ovs">Từng căn <span class="mut">· bấm một căn để xem riêng</span></div>
       <table class="ovt ovy"><tr><th></th><th>Doanh thu</th><th>Vốn góp</th><th>Tiền ra</th><th>Còn lại</th></tr>${[...allC, { x: C }].map((c) => `<tr class="${c.k ? '' : 'tot'}"${c.k ? ` onclick="Chi.only('${c.k}')"` : ''}><td>${c.k ? `<i class="pdot" style="background:${PLC[c.k]}">${PKEYS.indexOf(c.k) + 1}</i>${PLN[c.k]}` : 'Tổng'}</td>${td(c.x.g.pot.vao)}${td(c.x.g.nha.vao + c.x.g.ps.vao)}${td(c.x.ra)}${td(c.x.con)}</tr>`).join('')}</table>`; }
     h += `<div class="ovs">Gồm những gì <span class="mut">· bấm một dòng để xem riêng</span></div>
-      <div class="ovsc"><table class="ovt ovg ovm"><tr><th></th>${cols.map((c) => `<th class="bk" onclick="Chi.only('${c.k}')"><i class="pdot" style="background:${PLC[c.k]}">${PKEYS.indexOf(c.k) + 1}</i>${PLN[c.k]}</th>`).join('')}<th>${cols.length || NAR ? 'Tổng' : 'Số tiền'}</th>${MTB ? '<th class="pc">Tỉ lệ</th>' : ''}</tr>
+      <div class="ovsc"><table class="ovt ovg ovm${cols.length === 2 ? ' c2x' : ''}"><tr><th></th>${cols.map((c) => `<th class="bk" onclick="Chi.only('${c.k}')"><i class="pdot" style="background:${PLC[c.k]}">${PKEYS.indexOf(c.k) + 1}</i>${PLN[c.k]}</th>`).join('')}<th>${cols.length || NAR ? 'Tổng' : 'Số tiền'}</th>${MTB ? '<th class="pc">Tỉ lệ</th>' : ''}</tr>
         ${hdr('⬇️ Tiền vào')}
         ${vrow('', '💵 Doanh thu', 'tiền phòng khách trả = 2 dòng dưới', (x) => x.g.pot.vao, GSEL === 'pot', "Chi.gsel('pot')", false, C.vao)}
         ${(() => { const pc = (v) => C.g.pot.vao > 0 && v ? ' · ' + Math.round(v * 100 / C.g.pot.vao) + '%' : '';
@@ -1541,6 +1551,7 @@
     if (!j.success) { $('sum').innerHTML = `<div class="mut">${esc(j.error || 'Chưa tải được — kéo xuống để tải lại.')}</div>`; return; }
     if (j.month !== month) F = { apt: null, payer: null, kind: null, day: null, todo: false, q: '', cat: null };
     month = j.month; J = j;
+    if (RO) setUrl();
     if (BOOK === 'rieng' && !privOpen()) BOOK = null;
     const dm = D && D.success ? D.months.filter((x) => D.pots.some((p) => x[p.key])).map((x) => x.month) : [];
     const ms = [...new Set([j.month, ...j.months.map((x) => x.month), ...dm])].sort().reverse();
@@ -1856,11 +1867,12 @@
   }
   async function share(fresh) {
     if (fresh && !confirm('Tạo link mới? Link cũ đã gửi cho mọi người sẽ KHÔNG mở được nữa.')) return;
-    const j = await post('/api/chi/share', { action: fresh ? 'new' : 'get' });
+    const j = await post('/api/chi/share', { action: fresh ? 'new' : 'get', pl: plStr(), m: month === 'all' ? 'all' : '' });
     if (!j.success) return alert('Chưa tạo được link');
-    const url = location.origin + BASE + j.path;
-    $('shIn').innerHTML = `<div style="font-size:16px;font-weight:800">🔗 Link xem chi tiêu</div>
-      <div class="mut" style="margin-top:4px;line-height:1.5">Ai có link này xem được <b>tất cả các tháng</b>: <b>sổ nộp tiền</b> và <b>chi tiêu</b> (ai đã bỏ tiền, chi cho căn nào, ảnh biên lai). Họ <b>không sửa, không xóa</b> được.</div>
+    const url = location.origin + BASE + j.path + '?pl=' + plStr() + mPar();
+    $('shIn').innerHTML = `<div style="font-size:16px;font-weight:800">🔗 Link xem Nộp & Chi</div>
+      <div style="margin-top:8px;padding:9px 12px;border-radius:10px;background:#F1F5F9;font-size:14px;line-height:1.45">Người nhận mở ra thấy đúng phần đang xem:<br><b>${esc(plName())} · ${esc(month === 'all' ? 'cả dự án' : monLbl(month).toLowerCase())}</b></div>
+      <div class="mut" style="margin-top:4px;line-height:1.5">Ai có link này cũng bấm xem được <b>mọi căn, mọi tháng</b>: <b>sổ nộp tiền</b> và <b>chi tiêu</b> (ai đã bỏ tiền, chi cho căn nào, ảnh biên lai). Họ <b>không sửa, không xóa</b> được.</div>
       <input id="shUrl" readonly value="${esc(url)}">
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn dark" id="shGo">Gửi link</button><button class="btn" id="shCopy">Chép link</button><button class="btn" onclick="Chi.share(true)">Đổi link</button></div>`;
     $('shGo').onclick = async () => { try { await navigator.share({ title: 'Nộp tiền & Chi tiêu', url }); } catch (e) { if (e.name !== 'AbortError') copy(url); } };
@@ -1942,7 +1954,7 @@
       else if (PS.has(k)) { if (PS.size > 1) PS.delete(k); }
       else PS.add(k);
       plCalc();
-      try { localStorage.setItem(LSK, plStr()); history.replaceState(null, '', location.pathname + '?pl=' + plStr() + location.hash); } catch (e) {}
+      if (!RO) { try { localStorage.setItem(LSK, plStr()); } catch (e) {} } setUrl();
       BOOK = null; F = { apt: null, payer: null, kind: null, day: null, todo: false, q: '', cat: null }; S = { kind: 'chi', cat: null, q: '' }; SEL = null;
       NOP = CFG.pots.includes(k) ? k : ''; draw(); drawStat(); drawNop(); drawLai(); },
     nopAll: (on) => { NALL = on; NCKV = ''; drawNop(); },
@@ -1992,7 +2004,7 @@
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); Chi.step(e.key === 'ArrowDown' ? 1 : -1); }
     if (e.key === 'Escape') $('ov').style.display = 'none';
   });
-  load('');
+  load(M0);
 })();
 </script>
 </body>

@@ -397,7 +397,7 @@ _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận �
 - app_parts/p17_mail.py:1377 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
 - app_parts/p17_mail.py:1416 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
 
-## app_parts/p18_chi.py (1241 lines)
+## app_parts/p18_chi.py (1248 lines)
 _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zalo "Chi tiêu" (owner, Nov 22 2026:_
 - app_parts/p18_chi.py:20 `_chi_ensure`
 - app_parts/p18_chi.py:48 `_chi_token`
@@ -440,23 +440,23 @@ _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zal
 - app_parts/p18_chi.py:832 `chi_page` ← `/chi-tieu`
 - app_parts/p18_chi.py:841 `_chi_share_ok`
 - app_parts/p18_chi.py:847 `chi_share_page` ← `/chi/xem/<tok>`
-- app_parts/p18_chi.py:856 `chi_share_nop` ← `/api/chi/nop` — The shared page's 📒 Sổ nộp tiền (read-only; the owner writes it in the Thu tiền tab of /moi).
-- app_parts/p18_chi.py:866 `chi_share` ← `/api/chi/share` POST — {action: 'get'} → the current link (made once) · {action: 'new'} → a new link, the old one stops working.
-- app_parts/p18_chi.py:884 `_chi_pin_hash`
-- app_parts/p18_chi.py:888 `chi_priv_ok`
-- app_parts/p18_chi.py:895 `_chi_priv_grant`
-- app_parts/p18_chi.py:904 `chi_pin_check` — The 🔒 PIN typed for one action (✏️ Sửa a Sổ nộp tiền row, owner Nov 27) → None if right, else the error text.
-- app_parts/p18_chi.py:922 `chi_pin` ← `/api/chi/pin` POST — {action: status | set (first time, or a new PIN from an unlocked device) | open | lock | forgot | reset}.
-- app_parts/p18_chi.py:981 `_chi_row_private`
-- app_parts/p18_chi.py:985 `_chi_pm` — place (tn / hm / chung, '' = chưa rõ) + mt (thu / chi / nha / von / vay, p22 st_item_type) of a chi_list row.
-- app_parts/p18_chi.py:992 `chi_list` ← `/api/chi/list`
-- app_parts/p18_chi.py:1040 `chi_img` ← `/api/chi/img/<int:rid>`
-- app_parts/p18_chi.py:1052 `chi_delete` ← `/api/chi/delete` POST
-- app_parts/p18_chi.py:1064 `chi_set` ← `/api/chi/set` POST — One tap on /chi-tieu: {id, apt} (one of CHI_APTS or '') or {id, payer} (any name, '' = not known).
-- app_parts/p18_chi.py:1120 `_chi_upload` — The picture sent from /chi-tieu (multipart 'image') → (bytes, mime) or (None, error).
-- app_parts/p18_chi.py:1134 `chi_add` ← `/api/chi/add` POST — ➕ Thêm khoản on /chi-tieu (owner, Nov 24: "một nút nữa để ghi nội dung và thêm hình ảnh chuyển khoản"):
-- app_parts/p18_chi.py:1175 `chi_photo` ← `/api/chi/photo/<int:rid>` POST — ✏️ Sửa → 📎 add / change the transfer picture of one item (multipart 'image'; remove=1 takes it away).
-- app_parts/p18_chi.py:1194 `chi_bot` ← `/api/chi/bot` POST — token (getMe → setWebhook) · open (30 min: new people may connect) · remove a chat · off.
+- app_parts/p18_chi.py:857 `chi_share_nop` ← `/api/chi/nop` — The shared page's 📒 Sổ nộp tiền (read-only; the owner writes it in the Thu tiền tab of /moi).
+- app_parts/p18_chi.py:867 `chi_share` ← `/api/chi/share` POST — {action: 'get'} → the current link (made once) · {action: 'new'} → a new link, the old one stops working.
+- app_parts/p18_chi.py:891 `_chi_pin_hash`
+- app_parts/p18_chi.py:895 `chi_priv_ok`
+- app_parts/p18_chi.py:902 `_chi_priv_grant`
+- app_parts/p18_chi.py:911 `chi_pin_check` — The 🔒 PIN typed for one action (✏️ Sửa a Sổ nộp tiền row, owner Nov 27) → None if right, else the error text.
+- app_parts/p18_chi.py:929 `chi_pin` ← `/api/chi/pin` POST — {action: status | set (first time, or a new PIN from an unlocked device) | open | lock | forgot | reset}.
+- app_parts/p18_chi.py:988 `_chi_row_private`
+- app_parts/p18_chi.py:992 `_chi_pm` — place (tn / hm / chung, '' = chưa rõ) + mt (thu / chi / nha / von / vay, p22 st_item_type) of a chi_list row.
+- app_parts/p18_chi.py:999 `chi_list` ← `/api/chi/list`
+- app_parts/p18_chi.py:1047 `chi_img` ← `/api/chi/img/<int:rid>`
+- app_parts/p18_chi.py:1059 `chi_delete` ← `/api/chi/delete` POST
+- app_parts/p18_chi.py:1071 `chi_set` ← `/api/chi/set` POST — One tap on /chi-tieu: {id, apt} (one of CHI_APTS or '') or {id, payer} (any name, '' = not known).
+- app_parts/p18_chi.py:1127 `_chi_upload` — The picture sent from /chi-tieu (multipart 'image') → (bytes, mime) or (None, error).
+- app_parts/p18_chi.py:1141 `chi_add` ← `/api/chi/add` POST — ➕ Thêm khoản on /chi-tieu (owner, Nov 24: "một nút nữa để ghi nội dung và thêm hình ảnh chuyển khoản"):
+- app_parts/p18_chi.py:1182 `chi_photo` ← `/api/chi/photo/<int:rid>` POST — ✏️ Sửa → 📎 add / change the transfer picture of one item (multipart 'image'; remove=1 takes it away).
+- app_parts/p18_chi.py:1201 `chi_bot` ← `/api/chi/bot` POST — token (getMe → setWebhook) · open (30 min: new people may connect) · remove a chat · off.
 
 ## app_parts/p19_diem_danh.py (623 lines)
 _p19_diem_danh — 📋 Điểm danh lớp học (owner, Dec 5 2026: "file điểm danh [Google Sheet 'Class Attendance_Cô Linh'] quá_
@@ -895,15 +895,15 @@ _-------------------------------------------------------------------------------
 
 # Templates (inline JS functions)
 
-## templates/chi.html (1999 lines)
-- templates/chi.html: 652 `desk` · 694 `det` · 717 `catColor` · 722 `sumBy` · 727 `donut` · 739 `legend` · 743 `dayChart` · 785 `groups`
-- templates/chi.html: 795 `drawGroups` · 820 `drawStat` · 859 `tab` · 872 `pfig` · 883 `potView` · 891 `drawPlaces` · 907 `drawLai` · 947 `laiSave`
-- templates/chi.html: 954 `vonList` · 960 `laiSheet` · 988 `coverSheet` · 998 `pctSheet` · 1013 `nopCkAll` · 1022 `nopEvery` · 1039 `nopStrip` · 1043 `nopAllView`
-- templates/chi.html: 1082 `drawNop` · 1091 `nopAdd` · 1111 `drawNopIn` · 1205 `view` · 1213 `breakdown` · 1230 `cashOf` · 1241 `drawDups` · 1249 `drawBooks`
-- templates/chi.html: 1324 `detailPanel` · 1337 `detailBody` · 1430 `potDetail` · 1447 `bookPanel` · 1471 `draw` · 1524 `load` · 1557 `photoField` · 1567 `usePhoto`
-- templates/chi.html: 1573 `pasteClip` · 1590 `photoWire` · 1598 `shrink` · 1608 `form` · 1613 `bookField` · 1620 `pinInline` · 1641 `bookWire` · 1650 `kindField`
-- templates/chi.html: 1656 `catField` · 1661 `kindWire` · 1671 `add` · 1715 `nopEdit` · 1741 `edit` · 1778 `pick` · 1795 `save` · 1802 `pinSheet`
-- templates/chi.html: 1837 `soRieng` · 1857 `share` · 1870 `copy` · 1876 `botGuide` · 1901 `drawBot` · 1917 `post`
+## templates/chi.html (2011 lines)
+- templates/chi.html: 662 `desk` · 704 `det` · 727 `catColor` · 732 `sumBy` · 737 `donut` · 749 `legend` · 753 `dayChart` · 795 `groups`
+- templates/chi.html: 805 `drawGroups` · 830 `drawStat` · 869 `tab` · 882 `pfig` · 893 `potView` · 901 `drawPlaces` · 917 `drawLai` · 957 `laiSave`
+- templates/chi.html: 964 `vonList` · 970 `laiSheet` · 998 `coverSheet` · 1008 `pctSheet` · 1023 `nopCkAll` · 1032 `nopEvery` · 1049 `nopStrip` · 1053 `nopAllView`
+- templates/chi.html: 1092 `drawNop` · 1101 `nopAdd` · 1121 `drawNopIn` · 1215 `view` · 1223 `breakdown` · 1240 `cashOf` · 1251 `drawDups` · 1259 `drawBooks`
+- templates/chi.html: 1334 `detailPanel` · 1347 `detailBody` · 1440 `potDetail` · 1457 `bookPanel` · 1481 `draw` · 1534 `load` · 1568 `photoField` · 1578 `usePhoto`
+- templates/chi.html: 1584 `pasteClip` · 1601 `photoWire` · 1609 `shrink` · 1619 `form` · 1624 `bookField` · 1631 `pinInline` · 1652 `bookWire` · 1661 `kindField`
+- templates/chi.html: 1667 `catField` · 1672 `kindWire` · 1682 `add` · 1726 `nopEdit` · 1752 `edit` · 1789 `pick` · 1806 `save` · 1813 `pinSheet`
+- templates/chi.html: 1848 `soRieng` · 1868 `share` · 1882 `copy` · 1888 `botGuide` · 1913 `drawBot` · 1929 `post`
 
 ## templates/desk.html (1483 lines)
 - templates/desk.html: 256 `shotErr` · 346 `load` · 359 `loadRev` · 372 `needRev` · 390 `D.tab` · 391 `D.set` · 392 `D.q` · 393 `Mai.onDone`
