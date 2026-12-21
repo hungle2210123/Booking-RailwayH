@@ -56,9 +56,11 @@
 - **Dec 21 (owner: "chọn nhiều căn thì phải kéo qua kéo lại, rất khó nhìn, trong khi bảng bên phải quá nhiều chỗ trống … bao
   quát nhất")** — computer + 2 or more places (`MTB`, `.ovw.mt`): ONE wide table — a column per place + Tổng + Tỉ lệ, every hạng
   mục as a sub row (`cats()`), never scrolls sideways. Right side = only what the table does not say: 👤 ai trả / ai đưa, months,
-  🔝 18 khoản chi lớn nhất (tap = that item in the list, `Chi.big`), or the detail of the row tapped (`CSEL` / `Chi.csel`: căn, ai
+  🔝 18 khoản chi lớn nhất, or the detail of the row tapped (`CSEL` / `Chi.csel`: căn, ai
   trả, trả cho ai). < 1500 px: the right side goes under the table. One place = the Dec 8 / 10 layout (≥1250 px panel: people in a
   3rd column). Phone + 3 or more places (`NAR`): places as LINES (Doanh thu · Vốn góp · Tiền ra · Còn lại), then "Gồm" with Tổng only.
+  A name (or a big item) opens IN PLACE (`drow` / `each`, open names kept in `XO`): every transfer = receipt picture (tap = big),
+  day + time, what for, bank, ai trả · căn (tap = change), ✏️ Sửa — owner: "tại cái bảng này luôn, không mở trang khác".
   The 🏠 / 🔨 detail now counts the same rows as the table (before: it also added the "Chưa rõ sổ" items).
 - **Dec 10 (owner: "bảng bên phải ok nhưng quá dài, giao diện rất khó nhìn")** — compact panel: one line per hạng mục
   (the book = a small 🏠/🔨 icon before the name, `.dbk`; names cut with …), ⬆️ Ra | ⬇️ Vào SIDE BY SIDE (`.dtwo`, container

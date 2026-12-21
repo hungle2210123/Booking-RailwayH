@@ -253,7 +253,7 @@
     .mt .ovt .pc { width:96px; } .mt td.pc { position:relative; color:#64748B; font-size:12.5px !important; font-weight:600; } .mt td.pc span { position:relative; }
     .mt td.pc i { position:absolute; right:4px; bottom:2px; height:3px; border-radius:2px; background:#CBD5E1; max-width:calc(100% - 8px); }
     .mt .ovR { position:static; max-height:none; border-left:0; padding-left:0; margin-top:16px; border-top:2px solid #0E1525; padding-top:12px; }
-    .dbig { font-size:24px; font-weight:800; margin-top:6px; } .dr.go { cursor:pointer; } .dr.go:hover { background:#F8FAFC; }
+    .dbig { font-size:24px; font-weight:800; margin-top:6px; }
   }
   @media (min-width:1000px) and (max-width:1199px) { .mt .ovt, .mt .ovt tr.sub td, .mt .ovt tr.sum td { font-size:12.5px; } .mt .ovt tr.tot td { font-size:13px; } .mt .ovt td, .mt .ovt tr.sub td { padding-left:3px; padding-right:3px; } .mt .ovt .pc { width:62px; } .mt .ovsc .ovt th:first-child, .mt .ovsc .ovt td:first-child { width:19%; } }
   @media (min-width:1000px) and (max-width:1499px) { .dbg { display:grid; grid-template-columns:1fr 1fr; gap:0 28px; } }
@@ -288,6 +288,15 @@
   .dbody { padding:4px 8px 12px 18px; } .dl { font-size:11.5px; font-weight:800; color:#64748B; margin:10px 0 2px; text-transform:uppercase; letter-spacing:.02em; }
   .dr { display:flex; align-items:baseline; gap:8px; padding:4px 0; border-bottom:1px dashed #EEF0F3; font-size:13px; } .dr span { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .dr em { color:#94A3B8; font-style:normal; font-size:12px; }
   .dr b { white-space:nowrap; } .dr .dpc { flex:0 0 48px; text-align:right; color:#64748B; font-size:12px; }
+  .dl em { font-style:normal; font-weight:600; text-transform:none; letter-spacing:0; }
+  .drx > summary { list-style:none; cursor:pointer; min-height:32px; align-items:center; } .drx > summary::-webkit-details-marker { display:none; } .drx > summary:hover { background:#F8FAFC; }
+  .drx > summary > span:first-child::before { content:'▸ '; color:#94A3B8; } .drx[open] > summary > span:first-child::before { content:'▾ '; } .drx[open] > summary { background:#F1F5F9; }
+  .drl { background:#F8FAFC; border-left:3px solid #CBD5E1; padding:2px 10px; margin-bottom:6px; }
+  .dri { display:flex; gap:10px; padding:9px 0; border-top:1px solid #E8EBF0; } .dri:first-child { border-top:0; }
+  .dri > img { width:62px; height:84px; object-fit:cover; object-position:center 22%; border-radius:8px; border:1px solid #DDE1E7; background:#eee; cursor:zoom-in; flex:none; }
+  .dri > .ico { width:62px; height:62px; flex:none; display:flex; align-items:center; justify-content:center; font-size:24px; background:#EEF1F5; border-radius:8px; }
+  .drb { flex:1; min-width:0; } .drt { display:flex; gap:8px; align-items:baseline; font-size:13.5px; } .drt span { flex:1; color:#475569; font-weight:700; } .drt b { font-size:15px; white-space:nowrap; }
+  .drn { font-size:13.5px; line-height:1.45; margin-top:2px; overflow-wrap:anywhere; }
   .dps { display:flex; flex-wrap:wrap; gap:6px; } .dp { background:#F1F5F9; border-radius:8px; padding:4px 8px; font-size:12.5px; } .dp em { color:#64748B; font-style:normal; }
   .dgrid { display:grid; grid-template-columns:1fr 1fr; gap:0 24px; } @media (max-width:600px) { .dgrid { grid-template-columns:1fr; } .dcols, .dcat > summary { grid-template-columns:minmax(0,1fr) 30px 108px 40px; gap:5px; } }
   .dsub { margin-top:12px; min-width:0; } .dmt { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; margin-top:4px; }
@@ -611,6 +620,7 @@
   };
   let BOOK = null;
   let CSEL = null;                // {k, b, c} = one hạng mục chosen in the big table (several places, computer)
+  const XO = new Set();           // names opened in the detail panel (stay open when an item is changed)
   let MTB = false;                // the big table is on: computer + several places
   let GSEL = null;                // 'pot' = the 💵 tiền phòng row chosen in the overview (its detail on the right)
   const IT = () => (J ? J.items.filter((r) => (BOOK ? r.book === BOOK : r.book !== 'rieng') && inPL(r)) : []);
@@ -1177,7 +1187,8 @@
   function view(r) {          // one item → title / details / the words said
     const lines = String(r.note || '').split('\n');
     const said = lines.filter((x) => x.startsWith('🎤')).map((x) => x.replace(/^🎤\s*/, '')).join(' ');
-    const note = lines.filter((x) => !x.startsWith('🎤')).join(' ').split(' · ').filter((x) => x && !AUTO_NOTE.test(x)).join(' · ');
+    const note = lines.filter((x) => !x.startsWith('🎤')).join(' ').split(' · ').filter((x) => x && !AUTO_NOTE.test(x)).join(' · ')
+      .replace(/\s*chuy[eể]n ti[eề]n th[uư][oơờ]ng\s*:\s*\d[\d:\/ ]*/i, '').trim();      // words the bank app adds by itself
     if (r.img) return { title: r.to || 'Chuyển khoản', sub: [note && 'ND: ' + note, r.bank].filter(Boolean).join(' · '), said: '' };
     return { title: note || said || '—', sub: r.to ? 'Trả cho: ' + r.to : '', said: said ? 'Lời nói: “' + said + '”' : '' };
   }
@@ -1292,6 +1303,17 @@
     const group = (list, f) => { const m = new Map(); for (const r of list) { const k = f(r); const x = m.get(k) || { v: 0, n: 0, rs: [] }; x.v += r.amount; x.n++; x.rs.push(r); m.set(k, x); }
       return [...m.entries()].sort((p, q) => q[1].v - p[1].v); };
     const who = (r) => { const v = view(r); return (r.img ? r.to || v.title : r.to || v.title || '—').trim() || '—'; };
+    // owner Dec 21 ("Nguyễn Văn Sĩ chuyển khoản 3 lần nhưng chưa biết những lần đó là như thế nào … bấm vào tên show ra tại bảng
+    // này luôn"): a name opens in place → every transfer: receipt picture, day + time, what for, bank, who paid, place
+    const q = SHARE ? '?t=' + encodeURIComponent(SHARE) : '';
+    const each = (rs) => `<div class="drl">${[...rs].sort((p, z) => (p.iso < z.iso ? 1 : -1)).map((r) => { const v = view(r), wh = r.img ? v.sub : [v.title, v.sub].filter(Boolean).join(' · ');
+      const tg = (key, txt, emp) => (RO ? (txt ? `<span class="tag">${esc(txt)}</span>` : '') : `<button class="tag${txt ? '' : ' empty'}" onclick="Chi.pick(${r.id}, '${key}')">${esc(txt || emp)}</button>`);
+      return `<div class="dri">${r.img ? `<img src="${BASE}/api/chi/img/${r.id}${q}" loading="lazy" alt="Biên lai" title="Bấm để xem biên lai to" onclick="Chi.show(${r.id})">` : '<div class="ico">🎤</div>'}
+        <div class="drb"><div class="drt"><span>${esc(dName(r.day))} · ${esc(r.at.split(' ')[0])}</span><b class="num">${money(r.amount)}</b></div>
+          <div class="drn">${esc(wh || 'Không ghi nội dung')}</div>
+          <div class="tags">${tg('payer', r.payer ? '👤 ' + r.payer + (r.kind === 'thu' ? ' đưa' : ' trả') : '', r.kind === 'thu' ? '👤 Từ ai?' : '👤 Ai trả?')}${tg('apt', r.apt ? '🏠 ' + r.apt : '', '🏠 Chọn căn')}${RO ? '' : `<button class="tag ed" onclick="Chi.edit(${r.id})">✏️ Sửa</button>`}</div></div></div>`; }).join('')}</div>`;
+    const drow = (key, head, v, rs, T) => `<details class="drx"${XO.has(key) ? ' open' : ''} ontoggle="Chi.xo(${attr(key)}, this.open)"><summary class="dr"><span>${head}</span><b class="num">${money(v)}</b>${T ? `<span class="dpc">${pc(v, T)}</span>` : ''}</summary>${each(rs)}</details>`;
+    const recs = (rec, T) => rec.map(([nm, y]) => drow('n:' + nm, `${esc(nm)} <em>· ${y.n > 1 ? y.n + ' lần' : esc(y.rs[0].day.slice(8, 10) + '/' + y.rs[0].day.slice(5, 7))}</em>`, y.v, y.rs, T)).join('');
     const chipsOf = (list, f, emp) => group(list, f).map(([k, x]) => `<span class="dp">${esc(k || emp)} <b>${money(x.v)}</b>${x.n > 1 ? ` <em>${x.n} lần</em>` : ''}</span>`).join('');
     const sect = (k) => {
       const L = xs.filter((r) => r.kind === k), P0 = k === 'thu' ? POT : 0; if (!L.length && !P0) return '';
@@ -1303,7 +1325,7 @@
         return `<details class="dcat${k === 'thu' ? ' in' : ''}"><summary><span class="dcn">${!b && bk.size === 1 && BK[[...bk][0]] ? `<span class="dbk" title="${esc(BK[[...bk][0]].name)}">${BK[[...bk][0]].ic}</span>` : ''}${esc(c || 'Chưa phân loại')}</span><span class="dk">${x.n}</span><b class="num">${money(x.v)}</b><span class="dpc">${pc(x.v, T)}</span><i style="width:${(x.v * 100 / top).toFixed(1)}%"></i></summary>
           <div class="dbody">
             <div class="dl">${k === 'thu' ? 'Từ ai / nội dung' : 'Trả cho ai / mua gì'}</div>
-            ${rec.slice(0, 12).map(([nm, y]) => `<div class="dr"><span>${esc(nm)}${y.n > 1 ? ` <em>· ${y.n} lần</em>` : ` <em>· ${esc(y.rs[0].day.slice(8, 10) + '/' + y.rs[0].day.slice(5, 7))}</em>`}</span><b class="num">${money(y.v)}</b></div>`).join('')}
+            ${recs(rec.slice(0, 12))}
             ${more > 0 ? `<div class="mut" style="font-size:12px;padding:4px 0">+ ${more} người / nơi khác</div>` : ''}
             <div class="dl">${k === 'thu' ? 'Ai đưa' : 'Ai trả'}</div><div class="dps">${chipsOf(x.rs, (r) => r.payer, 'Chưa ghi')}</div>
             ${keys.length > 1 ? `<div class="dl">Sổ</div><div class="dps">${chipsOf(x.rs, (r) => PLN[r.place] || '', 'Chưa rõ sổ')}</div>` : ''}
@@ -1329,15 +1351,15 @@
         <button class="bko" onclick="Chi.catGo('${k}', ${attr(CSEL.c)}, '${CSEL.b}')">Xem ${xs.length} khoản này trong danh sách ›</button>
         <div class="dl">Căn nào</div><div class="dps">${chipsOf(xs, (r) => PLN[r.place] || '', 'Chưa rõ sổ')}</div>
         <div class="dl">${k === 'thu' ? 'Ai đưa' : 'Ai trả'}</div><div class="dps">${chipsOf(xs, (r) => r.payer, 'Chưa ghi')}</div>
-        <div class="dl">${k === 'thu' ? 'Từ ai / nội dung' : 'Trả cho ai / mua gì'}</div>
-        ${rec.slice(0, 20).map(([nm, y]) => `<div class="dr"><span>${esc(nm)}${y.n > 1 ? ` <em>· ${y.n} lần</em>` : ` <em>· ${esc(y.rs[0].day.slice(8, 10) + '/' + y.rs[0].day.slice(5, 7))}</em>`}</span><b class="num">${money(y.v)}</b><span class="dpc">${pc(y.v, T)}</span></div>`).join('')}
+        <div class="dl">${k === 'thu' ? 'Từ ai / nội dung' : 'Trả cho ai / mua gì'} <em>· bấm tên để xem từng lần</em></div>
+        ${recs(rec.slice(0, 20), T)}
         ${more > 0 ? `<div class="mut" style="font-size:12px;padding:4px 0">+ ${more} người / nơi khác</div>` : ''}`;
     }
     if (MTB && !b) {              // nothing chosen: only what the big table does not say
       const big = xs.filter((r) => r.kind === 'chi').sort((p, q) => q.amount - p.amount).slice(0, 18);
       return `<div class="dhead"><div><b>🔎 Ai trả, ai đưa, khoản nào lớn</b><span class="mut">Bấm một dòng trong bảng để xem chi tiết ở đây</span></div></div>
         <div class="dgrid">${people('chi', '👤 Ai bỏ tiền ra')}${people('thu', '👤 Tiền vào từ ai')}${months()}</div>
-        ${big.length ? `<div class="dsub"><div class="dl">🔝 Khoản chi lớn nhất</div><div class="dbg">${big.map((r) => `<div class="dr go" onclick="Chi.big(${r.id})"><span>${PLN[r.place] ? `<i class="pdot" title="${esc(PLN[r.place])}" style="background:${PLC[r.place]}">${PKEYS.indexOf(r.place) + 1}</i>` : ''}${esc(who(r))} <em>· ${esc(r.cat || 'Chưa phân loại')} · ${r.day.slice(8, 10)}/${r.day.slice(5, 7)}</em></span><b class="num">${money(r.amount)}</b></div>`).join('')}</div></div>` : ''}`;
+        ${big.length ? `<div class="dsub"><div class="dl">🔝 Khoản chi lớn nhất <em>· bấm để xem biên lai</em></div><div class="dbg">${big.map((r) => drow('b:' + r.id, `${PLN[r.place] ? `<i class="pdot" title="${esc(PLN[r.place])}" style="background:${PLC[r.place]}">${PKEYS.indexOf(r.place) + 1}</i>` : ''}${esc(who(r))} <em>· ${esc(r.cat || 'Chưa phân loại')} · ${r.day.slice(8, 10)}/${r.day.slice(5, 7)}</em>`, r.amount, [r])).join('')}</div></div>` : ''}`;
     }
     return `<div class="dhead"><div><b>${b ? bookLbl(b) : '📚 Tất cả khoản thu chi'}</b><span class="mut">${esc(where)} · ${esc(per)} · ${xs.length} khoản</span></div>${b ? `<button onclick="Chi.book(null)" aria-label="Đóng">✕</button>` : ''}</div>
       ${b ? '' : '<div class="mut" style="font-size:12.5px;margin-top:2px">Bấm 🏠 Tiền nhà / 🔨 Đầu tư phát sinh / 💵 Tiền phòng bên trái để xem riêng từng phần.</div>'}
@@ -1838,8 +1860,7 @@
     botGo: () => { tab('chi'); const b = $('bot'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     gsel: (g) => { GSEL = GSEL === g ? null : g; CSEL = null; if (GSEL) BOOK = null; drawBooks(); },
     csel: (k, b, c) => { CSEL = !k || (CSEL && CSEL.k === k && CSEL.b === b && CSEL.c === c) ? null : { k, b, c }; GSEL = null; const had = BOOK; BOOK = null; had ? draw() : drawBooks(); },
-    big: (id) => { BOOK = null; GSEL = null; CSEL = null; F = { ...F, kind: 'chi', cat: null, apt: null, payer: null, day: null, todo: false, q: '' }; SEL = id; tab('chi'); draw();
-      const e = $('rw' + id); if (e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); },
+    xo: (k, on) => { on ? XO.add(k) : XO.delete(k); },
     catGo: (k, c, b) => { BOOK = b || null; GSEL = null; CSEL = null; F = { ...F, kind: k, cat: c, apt: null, payer: null, day: null, todo: false, q: '' }; SEL = null; tab('chi'); draw(); drawStat();
       const l = $('list'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     vonDel: async (id) => { if (!confirm('Xóa khoản này? (sổ vẫn giữ lịch sử)')) return; const j = await post('/api/sotien', { action: 'del', id }); if (!j.success) alert('Chưa xóa được'); load(month); },
