@@ -474,14 +474,16 @@ def write_xlsx(path, D):
     for (title, br, rev, t) in blocks:
         r += 1
         n, R1, p1 = r + 1, sum(rev), sum(b for _, b in t)
-        even = R1 - p1 / TNCN_LAI
-        p2 = max(R1 - (D['cost'] or 0), 0) * TNCN_LAI
+        con = 1 - (GIAM if R1 <= NGUONG_GIAM else 0)                            # giảm 30% cho cả hai cách (NĐ 398/2026, Điều 2 khoản 2)
+        even = R1 - p1 / (TNCN_LAI * con)
+        p2 = max(R1 - (D['cost'] or 0), 0) * TNCN_LAI * con
+        CUT = f'IF(B{br + 1}<={NGUONG_GIAM},1-$B$7,1)'
         cell(ws, r, 0, title[:2] + ' ' + ('Số app đang có' if title[0] == 'A' else 'Thêm đợt không nhập'), 't')
         cell(ws, r, 1, (f'=D{br + 1}', p1))
-        cell(ws, r, 2, (f'=IF($B${ci}="","chưa có chi phí",MAX(B{br + 1}-$B${ci},0)*$B$8)', p2 if D['cost'] else 'chưa có chi phí'))
+        cell(ws, r, 2, (f'=IF($B${ci}="","chưa có chi phí",MAX(B{br + 1}-$B${ci},0)*$B$8*{CUT})', p2 if D['cost'] else 'chưa có chi phí'))
         cell(ws, r, 3, (f'=IF($B${ci}="","?",IF(C{n}<B{n},"Cách 2 (trên lãi)","Cách 1 (trên doanh thu)"))',
                         '?' if not D['cost'] else 'Cách 2 (trên lãi)' if p2 < p1 else 'Cách 1 (trên doanh thu)'), 't')
-        cell(ws, r, 4, (f'=B{br + 1}-B{n}/$B$8', even))
+        cell(ws, r, 4, (f'=B{br + 1}-B{n}/($B$8*{CUT})', even))
         cmp_rows.append(even)
     r += 1
     ws.merge_range(r, 0, r, 5, 'Chi phí LỚN hơn cột "hòa vốn" thì cách 2 rẻ hơn. Thuế GTGT giống nhau ở cả hai cách.', grey)
@@ -622,7 +624,7 @@ def main():
              + '. Ngày mở lấy theo khách đầu tiên. App không ghi ngày đóng phòng sửa chữa nên chưa trừ.',
              f'ĐÊM BÁN NHIỀU HƠN SỐ PHÒNG: {len(over)} đêm ({", ".join(f"{d:%d/%m}" for d in over)}). Thường do khách đổi phòng hoặc nhập trùng, ảnh hưởng không đáng kể.',
              'ƯỚC TÍNH CUỐI NĂM: số phòng × số đêm còn lại × công suất và giá TB của tháng hiện tại.',
-             'THUẾ: GTGT 5% × toàn bộ doanh thu; TNCN 2% × phần vượt 1 tỷ, giảm 30%. Khoản 1 tỷ được trừ dần từ đầu năm, nên TNCN chỉ xuất hiện từ quý doanh thu cộng dồn qua 1 tỷ.']
+             'THUẾ: GTGT 5% × toàn bộ doanh thu; TNCN 2% × phần vượt 1 tỷ, giảm 30% (Nghị quyết 43/2026/QH16, áp dụng cho cả hai cách tính). Khoản 1 tỷ được trừ dần từ đầu năm, nên TNCN chỉ xuất hiện từ quý doanh thu cộng dồn qua 1 tỷ.']
     os.makedirs(a.ra, exist_ok=True)
     stem = os.path.join(a.ra, f'cong-suat-doanh-thu-{year}')
     D = dict(res=res, year=year, cutoff=cutoff, today=today, rest=rest, gaps=gaps, gap_est=gap_est, apts=apts, ten=ten, names=names,
