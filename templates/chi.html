@@ -289,6 +289,7 @@
   .dr { display:flex; align-items:baseline; gap:8px; padding:4px 0; border-bottom:1px dashed #EEF0F3; font-size:13px; } .dr span { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .dr em { color:#94A3B8; font-style:normal; font-size:12px; }
   .dr b { white-space:nowrap; } .dr .dpc { flex:0 0 48px; text-align:right; color:#64748B; font-size:12px; }
   .dl em { font-style:normal; font-weight:600; text-transform:none; letter-spacing:0; }
+  .dr em u { text-decoration:none; font-weight:800; color:#334155; }
   .drx > summary { list-style:none; cursor:pointer; min-height:32px; align-items:center; } .drx > summary::-webkit-details-marker { display:none; } .drx > summary:hover { background:#F8FAFC; }
   .drx > summary > span:first-child::before { content:'▸ '; color:#94A3B8; } .drx[open] > summary > span:first-child::before { content:'▾ '; } .drx[open] > summary { background:#F1F5F9; }
   .drl { background:#F8FAFC; border-left:3px solid #CBD5E1; padding:2px 10px; margin-bottom:6px; }
@@ -1302,7 +1303,8 @@
     const pc = (v, t) => (t ? (v * 100 / t).toFixed(v * 100 / t < 10 ? 1 : 0) + '%' : '');
     const group = (list, f) => { const m = new Map(); for (const r of list) { const k = f(r); const x = m.get(k) || { v: 0, n: 0, rs: [] }; x.v += r.amount; x.n++; x.rs.push(r); m.set(k, x); }
       return [...m.entries()].sort((p, q) => q[1].v - p[1].v); };
-    const who = (r) => { const v = view(r); return (r.img ? r.to || v.title : r.to || v.title || '—').trim() || '—'; };
+    const who = (r) => { const v = view(r); return (r.to || (r.img && v.sub.replace(/^ND: /, '')) || v.title || '—').trim() || '—'; };   // no receiver on the receipt → its words, so two unknown transfers are not one person
+    const byWho = (list) => group(list, (r) => fold(who(r)).replace(/\s+/g, ' ').trim()).map(([, x]) => [who(x.rs[0]), x]);   // one person = one line, however it was typed
     // owner Dec 21 ("Nguyễn Văn Sĩ chuyển khoản 3 lần nhưng chưa biết những lần đó là như thế nào … bấm vào tên show ra tại bảng
     // này luôn"): a name opens in place → every transfer: receipt picture, day + time, what for, bank, who paid, place
     const q = SHARE ? '?t=' + encodeURIComponent(SHARE) : '';
@@ -1320,7 +1322,7 @@
       const T = k === 'thu' ? TI : TO, G = group(L, (r) => r.cat || ''), top = Math.max(P0, G.length ? G[0][1].v : 0);
       const potRow = P0 ? `<button class="dcat in dpot" onclick="Chi.gsel('pot')"><span class="dcn"><span class="dbk">💵</span>Tiền phòng khách trả</span><span class="dk"></span><b class="num">${money(P0)}</b><span class="dpc">${pc(P0, T)}</span><i style="width:${(P0 * 100 / top).toFixed(1)}%"></i></button>` : '';
       const rows = G.map(([c, x]) => {
-        const rec = group(x.rs, who), more = rec.length - 12;
+        const rec = byWho(x.rs), more = rec.length - 12;
         const bk = new Set(x.rs.map((r) => r.book));
         return `<details class="dcat${k === 'thu' ? ' in' : ''}"><summary><span class="dcn">${!b && bk.size === 1 && BK[[...bk][0]] ? `<span class="dbk" title="${esc(BK[[...bk][0]].name)}">${BK[[...bk][0]].ic}</span>` : ''}${esc(c || 'Chưa phân loại')}</span><span class="dk">${x.n}</span><b class="num">${money(x.v)}</b><span class="dpc">${pc(x.v, T)}</span><i style="width:${(x.v * 100 / top).toFixed(1)}%"></i></summary>
           <div class="dbody">
@@ -1345,7 +1347,7 @@
         const i = x.rs.filter((r) => r.kind === 'thu').reduce((t, r) => t + r.amount, 0), o = x.v - i;
         return `<tr><td>T${+m.slice(5, 7)}/${m.slice(2, 4)}</td><td>${i ? mshort(i) : '–'}</td><td>${o ? mshort(o) : '–'}</td><td class="${i - o < 0 ? 'neg' : ''}">${mshort(i - o)}</td></tr>`; }).join('')}</table></div>`; };
     if (CSEL) {                   // one hạng mục of the big table: to whom, who paid, which place
-      const k = CSEL.k, T = xs.reduce((t, r) => t + r.amount, 0), rec = group(xs, who), more = rec.length - 20;
+      const k = CSEL.k, T = xs.reduce((t, r) => t + r.amount, 0), rec = byWho(xs), more = rec.length - 20;
       return `<div class="dhead"><div><b>${esc(CSEL.c || 'Chưa phân loại')}</b><span class="mut">${bookLbl(CSEL.b)} · ${k === 'thu' ? 'tiền vào' : 'tiền ra'} · ${esc(per)} · ${xs.length} khoản</span></div><button onclick="Chi.csel(null)" aria-label="Đóng">✕</button></div>
         <div class="dbig num">${money(T)}</div>
         <button class="bko" onclick="Chi.catGo('${k}', ${attr(CSEL.c)}, '${CSEL.b}')">Xem ${xs.length} khoản này trong danh sách ›</button>
@@ -1356,10 +1358,13 @@
         ${more > 0 ? `<div class="mut" style="font-size:12px;padding:4px 0">+ ${more} người / nơi khác</div>` : ''}`;
     }
     if (MTB && !b) {              // nothing chosen: only what the big table does not say
-      const big = xs.filter((r) => r.kind === 'chi').sort((p, q) => q.amount - p.amount).slice(0, 18);
-      return `<div class="dhead"><div><b>🔎 Ai trả, ai đưa, khoản nào lớn</b><span class="mut">Bấm một dòng trong bảng để xem chi tiết ở đây</span></div></div>
+      // owner Dec 21 ("Nguyễn Văn Sĩ 4 lần là 19,4 triệu mà bảng này chỉ hiển thị 8 triệu"): per PERSON, all their transfers added up
+      const big = byWho(xs.filter((r) => r.kind === 'chi')), rest = big.slice(18), uniq = (rs, f) => [...new Set(rs.map(f).filter(Boolean))];
+      const prow = ([nm, y]) => drow('p:' + nm, `${uniq(y.rs, (r) => PLN[r.place] && r.place).map((p) => `<i class="pdot" title="${esc(PLN[p])}" style="background:${PLC[p]}">${PKEYS.indexOf(p) + 1}</i>`).join('')}${esc(nm)} <em>· ${y.n > 1 ? `<u>${y.n} lần</u>` : y.rs[0].day.slice(8, 10) + '/' + y.rs[0].day.slice(5, 7)} · ${esc(uniq(y.rs, (r) => r.cat).join(', ') || 'Chưa phân loại')}</em>`, y.v, y.rs, TO);
+      return `<div class="dhead"><div><b>🔎 Ai trả, ai đưa, trả cho ai</b><span class="mut">Bấm một dòng trong bảng để xem chi tiết ở đây</span></div></div>
         <div class="dgrid">${people('chi', '👤 Ai bỏ tiền ra')}${people('thu', '👤 Tiền vào từ ai')}${months()}</div>
-        ${big.length ? `<div class="dsub"><div class="dl">🔝 Khoản chi lớn nhất <em>· bấm để xem biên lai</em></div><div class="dbg">${big.map((r) => drow('b:' + r.id, `${PLN[r.place] ? `<i class="pdot" title="${esc(PLN[r.place])}" style="background:${PLC[r.place]}">${PKEYS.indexOf(r.place) + 1}</i>` : ''}${esc(who(r))} <em>· ${esc(r.cat || 'Chưa phân loại')} · ${r.day.slice(8, 10)}/${r.day.slice(5, 7)}</em>`, r.amount, [r])).join('')}</div></div>` : ''}`;
+        ${big.length ? `<div class="dsub"><div class="dl">🔝 Trả cho ai nhiều nhất <em>· cộng tất cả các lần, bấm tên để xem từng lần</em></div><div class="dbg">${big.slice(0, 18).map(prow).join('')}</div>
+          ${rest.length ? `<details class="drx"${XO.has('rest') ? ' open' : ''} ontoggle="Chi.xo('rest', this.open)"><summary class="dr"><span>Còn ${rest.length} người / nơi khác</span><b class="num">${money(rest.reduce((t, [, y]) => t + y.v, 0))}</b><span class="dpc">${pc(rest.reduce((t, [, y]) => t + y.v, 0), TO)}</span></summary><div class="dbg">${rest.map(prow).join('')}</div></details>` : ''}</div>` : ''}`;
     }
     return `<div class="dhead"><div><b>${b ? bookLbl(b) : '📚 Tất cả khoản thu chi'}</b><span class="mut">${esc(where)} · ${esc(per)} · ${xs.length} khoản</span></div>${b ? `<button onclick="Chi.book(null)" aria-label="Đóng">✕</button>` : ''}</div>
       ${b ? '' : '<div class="mut" style="font-size:12.5px;margin-top:2px">Bấm 🏠 Tiền nhà / 🔨 Đầu tư phát sinh / 💵 Tiền phòng bên trái để xem riêng từng phần.</div>'}

@@ -56,7 +56,7 @@
 - **Dec 21 (owner: "chọn nhiều căn thì phải kéo qua kéo lại, rất khó nhìn, trong khi bảng bên phải quá nhiều chỗ trống … bao
   quát nhất")** — computer + 2 or more places (`MTB`, `.ovw.mt`): ONE wide table — a column per place + Tổng + Tỉ lệ, every hạng
   mục as a sub row (`cats()`), never scrolls sideways. Right side = only what the table does not say: 👤 ai trả / ai đưa, months,
-  🔝 18 khoản chi lớn nhất, or the detail of the row tapped (`CSEL` / `Chi.csel`: căn, ai
+  🔝 Trả cho ai nhiều nhất (per PERSON, all transfers added — `byWho`, 18 + "Còn N người khác" so it sums to Tiền ra), or the detail of the row tapped (`CSEL` / `Chi.csel`: căn, ai
   trả, trả cho ai). < 1500 px: the right side goes under the table. One place = the Dec 8 / 10 layout (≥1250 px panel: people in a
   3rd column). Phone + 3 or more places (`NAR`): places as LINES (Doanh thu · Vốn góp · Tiền ra · Còn lại), then "Gồm" with Tổng only.
   A name (or a big item) opens IN PLACE (`drow` / `each`, open names kept in `XO`): every transfer = receipt picture (tap = big),
