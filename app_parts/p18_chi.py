@@ -436,11 +436,42 @@ def chi_apt(*texts):
     return found[0] if len(found) == 1 else ''
 
 
-def chi_payer(_xdb, name):
-    """A payer name → the same spelling as an earlier payer when it is the same person ("LE DUC LOC" = "Lê Đức Lộc")."""
+# 👤 One person, several names (owner Dec 21: "a tí với phạm lương thắng là 1"): his bank account name, the nickname the owner
+# says, the letters a bank note cuts apart. moi_settings `chi_people` = [{name, full, alias: [...]}] (names stay out of the code);
+# every way into the book saves the one `name`, so sums per person, the split (p22) and the lists always agree.
+def _chi_glue(s):
+    return re.sub(r'[^a-z]', '', _fold(str(s or '')))
+
+
+def chi_people(_xdb):
+    """The people with several names. (Commits — call it before chi_find_dup takes its lock.)"""
+    v = _zbot_get(_xdb, 'chi_people', [])
+    return [p for p in v if isinstance(p, dict) and p.get('name')] if isinstance(v, list) else []
+
+
+def chi_person(people, name):
+    """Any of a person's names → his one name; '' = not one of them."""
+    k = _chi_glue(name)
+    return next((p['name'] for p in people if k and k in {_chi_glue(x) for x in [p['name'], p.get('full'), *(p.get('alias') or [])] if x}), '')
+
+
+def chi_person_in(people, words):
+    """The person named in the words of a money-in item ("A tí đầu tư thêm", "MBVCB.17…PHA MLUONGTHANG") → his one name, '' when
+    nobody or two people. Long names also match glued / cut apart; short ones only as whole words."""
+    f, g = _fold(str(words or '')), _chi_glue(words)
+    hit = {p['name'] for p in people for x in [p['name'], p.get('full'), *(p.get('alias') or [])] if x and
+           ((len(_chi_glue(x)) >= 10 and _chi_glue(x) in g) or re.search(r'(?<![a-z])' + re.escape(' '.join(_fold(x).split())) + r'(?![a-z])', f))}
+    return hit.pop() if len(hit) == 1 else ''
+
+
+def chi_payer(_xdb, name, kind='chi', words=''):
+    """A payer name → the one name of that person ("LE DUC LOC" = "Lê Đức Lộc", "PHAM LUONG THANG" = "A tí"); money in with no
+    name → the person its words name."""
     name = ' '.join(str(name or '').split())[:60]
-    if not name:
-        return ''
+    people = chi_people(_xdb)
+    one = chi_person(people, name) if name else chi_person_in(people, words) if kind == 'thu' else ''
+    if one or not name:
+        return one
     key = sorted(_fold(name).split())
     for (p,) in _xdb.session.execute(text("SELECT DISTINCT payer FROM chi_receipts WHERE COALESCE(payer, '') <> ''")).fetchall():
         if sorted(_fold(p).split()) == key or _fold(p) == _fold(name):
@@ -554,6 +585,7 @@ def chi_save(_xdb, info, img, mime, cid='', sender=''):
     at = _chi_time(info.get('time')) or _vn_now().replace(tzinfo=None)
     to = str(info.get('to_name') or '').strip()[:120]
     kind = 'thu' if str(info.get('direction') or '').lower() == 'in' else 'chi'
+    payer = chi_payer(_xdb, info.get('from_name'), kind, info.get('note'))       # before the lock below
     st, near = chi_find_dup(_xdb, amount, at, to, kind, tx=tx, img=img, note=str(info.get('note') or ''))
     if st == 'dup':
         _xdb.session.commit()                # frees the lock
@@ -570,7 +602,7 @@ def chi_save(_xdb, info, img, mime, cid='', sender=''):
         VALUES (:at, :a, :to, :bk, :n, :t, :img, :m, :c, :s, :apt, :p, :k) RETURNING id, at, amount, to_name, apt, payer, kind"""),
         {'at': at, 'a': amount, 'to': to, 'bk': str(info.get('to_bank') or '').strip()[:80],
          'n': note, 't': tx, 'img': img, 'm': mime, 'c': cid, 's': sender[:80],
-         'apt': chi_apt(note), 'p': chi_payer(_xdb, info.get('from_name')), 'k': kind}).fetchone()
+         'apt': chi_apt(note), 'p': payer, 'k': kind}).fetchone()
     _xdb.session.commit()
     _chi_autocat(_xdb, row[0])
     return 'saved', row
@@ -582,7 +614,7 @@ CHI_NUM_WORD = re.compile(r'\d|\b(nghin|ngan|trieu|tram|chuc|ty|k|cu|xi)\b')
 def chi_save_voice(_xdb, items, said, cid='', sender='', dups=None, near=None):
     """Spoken items → saved rows [(id, at, amount, to_name, note)] (no picture; the words said are kept in the note)."""
     _chi_ensure(_xdb)
-    rows = []
+    rows, who = [], {str(it.get('payer') or ''): chi_payer(_xdb, it.get('payer')) for it in items}       # names before the lock
     for it in items:
         try:
             amount = abs(int(re.sub(r'[^\d]', '', str(it.get('amount') or '')) or 0))
@@ -593,6 +625,7 @@ def chi_save_voice(_xdb, items, said, cid='', sender='', dups=None, near=None):
         at = _chi_time(it.get('time')) or _vn_now().replace(tzinfo=None, second=0, microsecond=0)
         note = ' · '.join(x for x in (str(it.get('what') or '').strip(), str(it.get('place') or '').strip(),
                                       str(it.get('pay') or '').strip()) if x)
+        payer = who.get(str(it.get('payer') or ''), '')
         st, old = chi_find_dup(_xdb, amount, at, str(it.get('to_name') or '').strip()[:120], 'chi', note='🎤 ' + str(said).strip()[:400],
                                skip={r[0] for r in rows})       # (2 items of one message may cost the same)
         if st == 'dup':
@@ -606,7 +639,7 @@ def chi_save_voice(_xdb, items, said, cid='', sender='', dups=None, near=None):
             {'at': at, 'a': amount, 'to': str(it.get('to_name') or '').strip()[:120],
              'n': (note or str(said).strip())[:300] + ('\n🎤 ' + str(said).strip()[:400] if note else ''),
              'c': cid, 's': sender[:80], 'apt': chi_apt(it.get('place'), it.get('what')),
-             'p': chi_payer(_xdb, it.get('payer'))}).fetchone())
+             'p': payer}).fetchone())
     _xdb.session.commit()
     for r in rows:
         _chi_autocat(_xdb, r[0])
@@ -1020,10 +1053,14 @@ def chi_list():
     months = _xdb.session.execute(text("""SELECT to_char(at, 'YYYY-MM'), COUNT(*), SUM(CASE WHEN kind = 'thu' THEN 0 ELSE amount END) FROM chi_receipts
         WHERE COALESCE(book, '') <> 'rieng' OR :p GROUP BY 1 ORDER BY 1 DESC LIMIT 12"""), {'p': priv}).fetchall()
     chats = _zbot_get(_xdb, 'zbot3_chats', {}) or {}
-    return jsonify({'success': True, 'month': 'all' if all_months else f'{y}-{mo:02d}',
+    people = chi_people(_xdb)
+    return jsonify({'success': True, 'full': {p['name']: p['full'] for p in people if p.get('full')},        # "A tí (Phạm …)"
+                    'month': 'all' if all_months else f'{y}-{mo:02d}',
                     'items': [{'id': r[0], 'at': f'{r[1]:%H:%M %d/%m/%Y}', 'day': f'{r[1]:%Y-%m-%d}', 'iso': f'{r[1]:%Y-%m-%dT%H:%M}', 'amount': int(r[2]), 'to': r[3] or '',
                                'bank': r[4] or '', 'note': r[5] or '', 'by': r[6] or '', 'img': bool(r[7]),
                                'apt': r[8] or '', 'payer': r[9] or '', 'kind': 'thu' if r[10] == 'thu' else 'chi', 'cat': r[11] or '',
+                               # money in: the account it came INTO (to_name is sometimes the sender himself → '')
+                               'acc': (r[3] or '') if r[10] == 'thu' and _chi_glue(chi_person(people, r[3]) or r[3]) != _chi_glue(r[9]) else '',
                                'book': r[12] if r[12] in CHI_BOOKS else 'ps',
                                # 📒 the place book (p22, owner Dec 6 "Nộp & Chi cũng phải có 3 phần tách riêng"): tn / hm / chung,
                                # '' = chưa rõ (old rows with no căn = Hàng Muối, the project this page was made for)
@@ -1159,6 +1196,7 @@ def chi_add():
         return jsonify({'success': False, 'error': got})
     apt = str(d.get('apt') or '')
     to, what = ' '.join(str(d.get('to') or '').split())[:120], ' '.join(str(d.get('what') or '').split())[:300]
+    payer = chi_payer(_xdb, d.get('payer'), 'thu' if d.get('kind') == 'thu' else 'chi', what)            # before the lock below
     if not d.get('force'):                    # 🛡 looks like money already in the book → the page asks first
         st, near = chi_find_dup(_xdb, amount, at, to, 'thu' if d.get('kind') == 'thu' else 'chi', img=img, note=what, private=chi_priv_ok(_xdb))
         if st:
@@ -1167,7 +1205,7 @@ def chi_add():
     rid = _xdb.session.execute(text("""INSERT INTO chi_receipts (at, amount, to_name, to_bank, note, tx_code, image, mime, chat_id, sender, apt, payer, kind)
         VALUES (:at, :a, :to, '', :n, '', :img, :m, '', 'Trang Chi tiêu', :apt, :p, :k) RETURNING id"""),
         {'at': at, 'a': amount, 'to': to, 'n': what, 'img': img, 'm': got if img else None,
-         'apt': apt if apt in chi_apts() else '', 'p': chi_payer(_xdb, d.get('payer')),
+         'apt': apt if apt in chi_apts() else '', 'p': payer,
          'k': 'thu' if d.get('kind') == 'thu' else 'chi'}).scalar()
     _xdb.session.commit()
     cat = ' '.join(str(d.get('cat') or '').split())[:40]

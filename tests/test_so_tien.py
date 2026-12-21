@@ -81,6 +81,19 @@ def test_month_profit_payback_then_split(app_module):
     assert {m['month']: m for m in hm2['months']}['2099-01']['nha'] == 12_000_000
 
 
+def test_one_person_several_names(app_module):
+    """owner Dec 21: "vừa thêm vào của Pham Luong Thang … k hiển thị … a tí với phạm lương thắng là 1" — every spelling is one person."""
+    A = app_module
+    P = [{'name': 'A tí', 'full': 'Phạm Văn Thử', 'alias': ['Anh Tí']}, {'name': 'Lê Văn Mẫu', 'alias': ['Mau Le']}]
+    for x in ('a tí', 'A Ti', 'anh tí', 'PHAM VAN THU', 'PHAMVAN THU', 'Phạm Văn Thử'):
+        assert A.chi_person(P, x) == 'A tí', x
+    assert A.chi_person(P, 'LE VAN MAU') == 'Lê Văn Mẫu' and A.chi_person(P, 'Nguyen Van Thu') == '' and A.chi_person(P, '') == ''
+    for x in ('A tí đầu tư thêm hàng muối', 'MBVCB.173924.63 40BFTVGLZNDK8K.PHA MVANTHU', 'Anh Tí đầu tư thêm · PHAM VAN THU transfer'):
+        assert A.chi_person_in(P, x) == 'A tí', x
+    assert A.chi_person_in(P, 'tra tien dien') == '' and A.chi_person_in(P, 'a tien thuong') == ''
+    assert A.chi_person_in(P, 'A tí nhờ LE VAN MAU chuyển') == ''               # two people = not guessed
+
+
 def test_page_script_and_links(client):
     """Dec 7 (owner: "Sổ thu chi này không cần thiết, xóa đi vì đã gộp chung" + "thống kê tôi đã chia ra tiền nhà riêng,
     đầu tư phát sinh riêng … đã bị mất"): /so-tien is gone (old links → that book's Lãi & chia), its buttons live in
@@ -116,6 +129,11 @@ def test_page_script_and_links(client):
         assert w in html, w
     # owner Dec 21 ("hiển thị hai phần có thể chọn riêng được của hai căn"): several books → the panel has a button per căn
     for w in ('function detailBody(C, keys)', "let DP = null", 'Chi.dp(', 'Chi.dpc(', 'cashOf([one])', 'if (p) window.Chi.only(p)'):
+        assert w in html, w
+    # owner Dec 21: money in is listed per PERSON (both names), never by its words
+    for w in ("if (r.kind === 'thu') return r.payer ? pn(r.payer) : v.title;", 'const pn = (p)', 'chưa ghi từ ai',
+              # … and 💰 Ai đầu tư bao nhiêu: a tile per person → every time he put money in; costs he paid by hand stay apart
+              'function investCards(xs)', 'Chi.psel(', 'Tổng tiền đã đầu tư', 'Đứng ra trả các khoản chi', 'class="edb" onclick="Chi.edit(', 'id="ePay"'):
         assert w in html, w
     for btn in ("Chi.lai('${k}', 'nha')", "Chi.lai('${k}', 'von')", "Chi.lai('${k}', 'rut')", 'Chi.cover(', 'Chi.pct(', 'Chi.vonDel('):
         assert btn in html, btn

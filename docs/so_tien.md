@@ -77,6 +77,16 @@
   (`detailPanel` picks the books → `detailBody`). Tap a number in a căn's column = that row + that căn (`Chi.dpc`, cell `.pk`).
   "Xem N khoản" then opens the list of that căn alone. Also on the phone (under the table when a row is chosen).
   Same evening: one written-out column per căn side by side was tried (3a56a09) and rejected ("cách này dài quá, khó nhìn") → keep the buttons.
+- **👤 One person = one name (Dec 21, owner: "vừa thêm vào của Pham Luong Thang … không hiển thị … a tí với phạm lương thắng là 1")** — money in was
+  grouped by its WORDS, so the new item sat inside "A tí đầu tư thêm hàng muối · 2 lần". Now `moi_settings.chi_people` = [{name, full, alias}]
+  (names not in the code): p18 `chi_person` / `chi_person_in` (words of a money-in item with no name) inside `chi_payer` = every way in saves
+  the one name; list API `full` → `pn()` shows "A tí (Phạm …)"; `acc` = the account it came into. Money in is titled / grouped by person
+  everywhere; nobody written = its words + amber "chưa ghi từ ai". Rows 984 + 329 were set to 'A tí' that day.
+- **💰 Ai đầu tư bao nhiêu (Dec 21, owner: "rất khó nhìn được tổng tiền A Tí bỏ ra đầu tư, cần 1 mục bấm vào để hiển thị tất cả")** — `investCards`: a
+  tile per person on top of the panel (phone: under the 3 big numbers) = Vốn đầu tư / vay + Góp vốn + Gia đình góp (`INV`, not tenants' deposits); tap
+  (`PSEL`, `Chi.psel`, also the people lines) = total + every time with receipt; costs he paid by hand listed apart, NOT added.
+  Thống kê groups: ✏️ Sửa on every line + tap 'Từ ai / Ai trả' (owner Dec 21); the edit sheet also has người + căn; an open group stays open.
+  Open: 🤝 Lãi & chia still counts vốn per person from who PAID the costs, not from the money put in (asked the owner).
 - **Dec 10 (owner: "bảng bên phải ok nhưng quá dài, giao diện rất khó nhìn")** — compact panel: one line per hạng mục
   (the book = a small 🏠/🔨 icon before the name, `.dbk`; names cut with …), ⬆️ Ra | ⬇️ Vào SIDE BY SIDE (`.dtwo`, container
   query ≥ 600 px of the panel), Ai bỏ tiền · Tiền vào từ ai · Theo tháng (T12/26, short numbers) in 3 columns, the panel
