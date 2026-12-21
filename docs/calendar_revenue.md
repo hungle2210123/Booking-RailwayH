@@ -97,6 +97,15 @@ page's JS recalculation; `stay_co_rev` = total minus confirmed arrivals). Old `g
 5 bookings counted exactly twice (Philippe 19.19M → 9.59M, Chiara Gelmi, Jorge Nava, Hong Tran, AIR8n) were corrected
 (booking_history 'fix_double_collect', backup BACKUP_BEFORE_CLEANUP/double_collected_fix_2026-10-18.json).
 
+### **🧾 Occupancy + revenue + household-business tax report (`tools/cong_suat_doanh_thu.py`, owner Dec 21)**
+Read-only script, run each quarter (double-click `tools/BAO-CAO-THUE.bat`): `bao_cao/cong-suat-doanh-thu-<year>.xlsx` + .csv (git-ignored:
+guest names). Values from `core.revenue.classify`; ONE difference from the app: guests before `CONFIRM_SINCE` (30/3/2026, no "Xác nhận đến"
+button yet) who were never marked paid are counted (48 bookings, they fill exactly the free rooms of Feb–Mar), and a cancelled booking
+with money collected = revenue without nights. Opening dates per apartment = `MO_BAN` (first guest), closed rooms = `PHONG_DONG` (by hand).
+Per apartment only from 1/6/2026, per room from 26/10/2026 (not recorded before; never guessed from listing names).
+Known hole: no booking entered 17/7–6/8/2026 → scenario B. Tax rules = the owner's (5% + 2% over 1 tỷ × 70%, threshold used up from Q1).
+Test `tests/test_cong_suat.py` (no DB).
+
 ### **🗄️ Database — Room/Apartment Structure**
 ```
 apartments:
