@@ -1586,10 +1586,20 @@ def test_deposit_vs_ticked_guests(client):
             assert c['s'] >= A.DEP_CASH_FROM and {'id', 'name', 'amount'} <= set(c)
     for k in ('dcCard(a.id)', 'dcCard(POT_APT[S.depPot], true)', 'dcTicks(POT_APT[S.depPot])', 'dcOf(aid).must.map',
               'Hộp tiền ↔ Nộp tiền', '= Phải nộp', 'dcBadge(c.dSum - c.need)', 'x.dep_sum',
-              'M.dcNav(this,1)', 'Xem lại đợt trước', 'd.list = d.items.length'):
+              'M.dcNav(this,1)', 'Xem lại đợt trước', 'M.dcClose(', "post('/api/moi/closing'", 'Nộp lần cuối',
+              'M.dcAuto()', 'Chốt sổ, bỏ qua chênh lệch', 'M.dcReopen('):
         assert k in html
     for k in ('depLinkSave', 'caCount', 'dcPick', 'Đang giữ trong ví'):
         assert k not in html
+    # 🔒 owner Dec 22 ("chốt sổ … qua hôm sau không liên quan nữa"): a round = since the last closing; its own deposits
+    for v in d['depcheck'].values():
+        assert v.get('dep_sum', 0) == sum(x['amount'] for x in v.get('pdeps', []))
+        assert len(v.get('pdeps', [])) == v.get('dep_n', 0)
+        if v.get('close'):
+            assert {'id', 's', 'at', 'diff'} <= set(v['close']) and v.get('closes')
+    # the closing route refuses a wrong place and never reopens anything but the newest closing (nothing written)
+    assert client.post('/api/moi/closing', json={'pot': 'zz'}).status_code == 400
+    assert client.post('/api/moi/closing', json={'reopen': 999999999}).status_code == 400
 
 
 @pytest.mark.db_write

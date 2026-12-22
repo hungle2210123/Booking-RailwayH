@@ -342,14 +342,42 @@ def moi_depcheck(_xdb, today, days=7):
                             'items': it, 'linked': sum(x['amount'] for x in it),
                             # window end for the cash taps: "Đã thu" pressed up to 10 min after handing in = part of it
                             's': (at + timedelta(minutes=10)).strftime('%Y-%m-%d %H:%M')})
-    # 🧮 running balance since DEP_CASH_FROM (owner Dec 20: deposited 7tr at 12:38, pressed "Đã thu" at 16:08 → a per-deposit
-    # compare said "Dư 7.000.000"; the order of the two never matters for the total): all deposits since then per apartment
+    # 🧮 running balance of the OPEN round (owner Dec 20: deposited 7tr at 12:38, pressed "Đã thu" at 16:08 → a per-deposit
+    # compare said "Dư 7.000.000"; the order of the two never matters inside a round). Owner Dec 22: a round ends at
+    # 🔒 Chốt sổ (by itself when it matches, or the owner accepts the gap) → the next one starts from 0: deposits with an id
+    # above the last closing's dep_max, cash taps after its time, ticked guests not settled in a closing.
     try:
-        for pot, tot, n in _xdb.session.execute(text("""SELECT pot, COALESCE(SUM(amount), 0), COUNT(*) FROM cash_deposits
-                                                    WHERE deposited_at >= :f GROUP BY pot"""), {'f': DEP_CASH_FROM}).fetchall():
+        cls = _xdb.session.execute(text("""SELECT id, pot, closed_at, dep_max, need, paid, auto, data FROM cash_closings
+                                           WHERE closed_at >= :f ORDER BY closed_at DESC, id DESC"""), {'f': DEP_CASH_FROM}).fetchall()
+        last = {}
+        for cid, pot, at, dm, need, paid, auto, data in cls:
             a = pot_apt.get(pot)
-            if a:
-                out.setdefault(a, {})['dep_sum'], out[a]['dep_n'] = int(tot), int(n)
+            if not a:
+                continue
+            o = out.setdefault(a, {})
+            data = data if isinstance(data, dict) else {}
+            if pot not in last:
+                last[pot] = dm
+                o['close'] = {'id': cid, 's': at.strftime('%Y-%m-%d %H:%M'), 'at': at.strftime('%H:%M %d/%m'),
+                              'today': at.date() == today, 'diff': int(paid) - int(need), 'auto': bool(auto)}
+            # ticked guests handed in with a closed round: their later "Đã thu" only records it → never counted again
+            o.setdefault('settled', []).extend(str(g.get('id')) for g in (data.get('guests') or []) if g.get('tick'))
+            lst = o.setdefault('closes', [])
+            if len(lst) < 10:
+                lst.append({'id': cid, 'at': at.strftime('%H:%M %d/%m'), 'need': int(need), 'paid': int(paid), 'auto': bool(auto),
+                            'guests': data.get('guests') or [], 'deps': data.get('deps') or []})
+        for i, pot, amt, at in _xdb.session.execute(text("""SELECT id, pot, amount, deposited_at FROM cash_deposits
+                                                    WHERE deposited_at >= :f ORDER BY id DESC"""), {'f': DEP_CASH_FROM}).fetchall():
+            a = pot_apt.get(pot)
+            if not a:
+                continue
+            o = out.setdefault(a, {})
+            o.setdefault('last', {'id': i, 'amount': int(amt), 'at': at.strftime('%H:%M %d/%m'), 'today': at.date() == today})
+            o.setdefault('dep_sum', 0), o.setdefault('dep_n', 0)
+            if i > last.get(pot, 0):
+                o['dep_sum'] += int(amt)
+                o['dep_n'] += 1
+                o.setdefault('pdeps', []).append({'id': i, 'amount': int(amt), 'at': at.strftime('%H:%M %d/%m')})
     except Exception:
         _xdb.session.rollback()
     since = (today - datetime.strptime(DEP_CASH_FROM[:10], '%Y-%m-%d').date()).days + 2
@@ -1391,6 +1419,14 @@ def _dep_ensure(_xdb):
             id SERIAL PRIMARY KEY, deposit_id INTEGER NOT NULL, booking_id VARCHAR(40) NOT NULL, amount BIGINT NOT NULL,
             created_at TIMESTAMP NOT NULL DEFAULT NOW())"""))
     _xdb.session.execute(text("CREATE INDEX IF NOT EXISTS cash_deposit_items_dep ON cash_deposit_items (deposit_id)"))
+    # 🔒 chốt sổ hộp tiền (owner Dec 22: "mỗi lần nộp tiền là gom hết tiền trong hộp … chốt sổ rồi thì qua hôm sau không
+    # liên quan nữa … dư hoặc thiếu thì có thao tác xác nhận và bỏ qua"): one row = one closed round of one apartment;
+    # dep_max = the last deposit id inside it, data = what the phone showed (guests, deposits) for 🕘 Xem lại đợt trước
+    _xdb.session.execute(text("""
+        CREATE TABLE IF NOT EXISTS cash_closings (
+            id SERIAL PRIMARY KEY, pot VARCHAR(10) NOT NULL, closed_at TIMESTAMP NOT NULL, dep_max INTEGER NOT NULL DEFAULT 0,
+            need BIGINT NOT NULL DEFAULT 0, paid BIGINT NOT NULL DEFAULT 0, auto BOOLEAN NOT NULL DEFAULT FALSE,
+            data JSONB, created_at TIMESTAMP NOT NULL DEFAULT NOW())"""))
     _xdb.session.commit()
     _DEP_READY = True
 
@@ -1579,6 +1615,51 @@ def _dep_items_add(_xdb, did, items):
                                  {'d': did, 'b': bid, 'a': amt})
             n += 1
     return n
+
+
+@app.route('/api/moi/closing', methods=['POST'])
+def moi_closing():
+    """🔒 Chốt sổ hộp tiền of one apartment (owner Dec 22). POST {pot, dep_max, need, paid, auto?, guests, deps} → the open
+    round ends now (the gap, if any, is accepted and kept in the history). auto = the phone saw "✓ Khớp" after a deposit →
+    refused when that deposit is already in a closing (two phones). POST {reopen: id} = ↩ undo the NEWEST closing only."""
+    from core.models import db as _xdb
+    _dep_ensure(_xdb)
+    d = request.get_json(silent=True) or {}
+    _xdb.session.execute(text("SELECT pg_advisory_xact_lock(74120016)"))
+    if d.get('reopen'):
+        row = _xdb.session.execute(text("SELECT id, pot FROM cash_closings WHERE id = :i"), {'i': int(d['reopen'])}).fetchone()
+        newest = row and _xdb.session.execute(text("SELECT MAX(id) FROM cash_closings WHERE pot = :p"), {'p': row[1]}).scalar()
+        if not row or newest != row[0]:
+            _xdb.session.commit()
+            return jsonify({'success': False, 'error': 'Chỉ mở lại được lần chốt mới nhất'}), 400
+        _xdb.session.execute(text("DELETE FROM cash_closings WHERE id = :i"), {'i': row[0]})
+        _xdb.session.commit()
+        return jsonify({'success': True})
+    pot = d.get('pot')
+    if pot not in DEP_APT_POT.values():
+        _xdb.session.commit()
+        return jsonify({'success': False, 'error': 'Chưa chọn căn'}), 400
+
+    def num(k):
+        try:
+            return max(int(round(float(d.get(k) or 0))), 0)
+        except (TypeError, ValueError):
+            return 0
+    real = _xdb.session.execute(text("SELECT COALESCE(MAX(id), 0) FROM cash_deposits WHERE pot = :p"), {'p': pot}).scalar()
+    dep_max = min(num('dep_max'), int(real))   # a deposit made on another phone after this one loaded → next round
+    prev = _xdb.session.execute(text("SELECT COALESCE(MAX(dep_max), 0) FROM cash_closings WHERE pot = :p"), {'p': pot}).scalar()
+    if d.get('auto') and dep_max <= int(prev):
+        _xdb.session.commit()
+        return jsonify({'success': True, 'dup': True})
+    keep = lambda l, f: [{k: x.get(k) for k in f} for x in (l if isinstance(l, list) else [])[:80] if isinstance(x, dict)]
+    data = {'guests': keep(d.get('guests'), ('id', 'name', 'room_no', 'amount', 'tick', 's')),
+            'deps': keep(d.get('deps'), ('id', 'amount', 'at'))}
+    i = _xdb.session.execute(text("""INSERT INTO cash_closings (pot, closed_at, dep_max, need, paid, auto, data)
+                                     VALUES (:p, :t, :m, :n, :pd, :a, CAST(:d AS JSONB)) RETURNING id"""),
+                             {'p': pot, 't': _vn_now().replace(microsecond=0), 'm': max(dep_max, int(prev)), 'n': num('need'),
+                              'pd': num('paid'), 'a': bool(d.get('auto')), 'd': json.dumps(data, ensure_ascii=False)}).scalar()
+    _xdb.session.commit()
+    return jsonify({'success': True, 'id': i})
 
 
 def _dep_log(_xdb, did, action, now):

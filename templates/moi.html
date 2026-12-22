@@ -140,6 +140,10 @@ div.gfree{cursor:default}.gfree .gn{color:#64748B}.gfree .g2{color:#94A3B8}
 .dcg{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:46px;padding:5px 2px;border:none;border-bottom:1px solid #EEF2F7;background:none;text-align:left;font:inherit;color:#0E1525}
 .dcg i{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;border:2px solid #94A3B8;font-style:normal;font-weight:900;color:#fff}
 .dcg.on{background:#F5F3FF}.dcg.on i{background:#7C3AED;border-color:#7C3AED}
+.dcl{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 6px;padding:9px 11px;border-radius:10px;background:#0E1525;color:#fff;font-size:14px;font-weight:800}
+.dcl small{display:block;font-size:11px;font-weight:600;color:#CBD5E1}.dcl b{font-size:19px;white-space:nowrap}
+.dch{font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:.02em;padding:4px 0 1px}
+.dcc .dcx.dcok{background:#0E1525;color:#fff;border-color:#0E1525}.dcc .dcx.dcok small{color:#CBD5E1}
 .dcv{margin-top:9px;border-top:1.5px solid #E2E8F0;padding-top:7px}.dcv[hidden]{display:none}
 .dcvn{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center}
 .dcvn button{min-height:40px;min-width:44px;padding:0 10px;border-radius:10px;border:1.5px solid #0E1525;background:#fff;color:#0E1525;font-size:13px;font-weight:800}
@@ -404,6 +408,7 @@ button.info.on{border-color:#0E1525;background:#fff}
       // owner Nov 28: Tải lại / back to the app / the 45-s refresh did not bring the guests just clicked on Booking
       // (only closing the app did) → the Nhắn khách list is reloaded with everything else
       if (S.out && M.outLoad) M.outLoad();
+      if (M.dcAuto) M.dcAuto();   // 🔒 ✓ Khớp after a deposit → the round closes by itself (owner Dec 22)
     } catch (e) { if (!quiet) $('#app').innerHTML = '<div class="empty" style="padding-top:80px">Không tải được dữ liệu — kéo xuống để tải lại.</div>'; }
   }
   window.MsgLive = { refresh: () => load(true) };
@@ -966,77 +971,88 @@ button.info.on{border-color:#0E1525;background:#fff}
   // (ticked + "Đã thu" tiền mặt − deposits), never per deposit. Shown in the apartment's Cần thu box and its Nộp tiền sheet.
   const POT_APT = { tn: 877, hm: 878, hb: 1, hbe: 2, hv: 506 }, APT_POT = { 877: 'tn', 878: 'hm', 1: 'hb', 2: 'hbe', 506: 'hv' };
   const leftAmt = (b) => b.paid ? 0 : Math.max((b.total || 0) - (b.collected || 0), 0);
+  // 🔒 Owner Dec 22 ("mỗi lần nộp tiền là gom hết tiền trong hộp … ghi rõ số tiền nộp lần cuối … chốt sổ rồi thì qua hôm sau
+  // không liên quan nữa … dư hoặc thiếu thì có thao tác xác nhận và bỏ qua"): ONE ROUND at a time. The round = everything
+  // since the last 🔒 Chốt sổ (server cash_closings): ticked guests not settled before + "Đã thu" tiền mặt after the closing −
+  // deposits after it. ✓ Khớp after a deposit → closes by itself; Dư / Thiếu → one button accepts the gap and closes.
   const dcOf = (aid) => {
-    const x = ((S.data && S.data.depcheck) || {})[aid] || {}, deps = x.deps || [], sum = (l) => l.reduce((t, o) => t + o.amount, 0);
-    // a ticked guest already saved with a deposit (not "Đã thu" yet) is handed in → not counted again
-    const inDep = new Set(deps.flatMap((d) => d.items.map((i) => i.id)));
-    const ticked = B.filter((b) => b.apt === aid && b.claimed && !b.skipped && leftAmt(b) > 0);
-    const box = ticked.filter((b) => !inDep.has(b.id))
-      .map((b) => ({ id: b.id, name: b.name, room_no: b.room_no, amount: leftAmt(b), tick: 1 })).sort((p, q) => (p.room_no || 99) - (q.room_no || 99));
-    const handed = ticked.length - box.length;
-    // 💵 guests who handed the cash straight to the owner ("✓ Đã thu" LOC LE, tiền mặt) between two deposits, per guest
-    const cashIn = (lo, hi) => { const m = {};
-      (x.cash || []).filter((c) => c.s > lo && c.s <= hi).forEach((c) => { const o = m[c.id] || (m[c.id] = { ...c, amount: 0 }); o.amount += c.amount; });
-      return Object.values(m).filter((o) => o.amount >= 1000); };
-    const pend = cashIn(deps.length ? deps[0].s : '', '9999'), bSum = sum(box), pSum = sum(pend);
-    // what had to be handed in at each deposit: saved with it, or (older ones) the cash taken since the deposit before it
-    // (+ the guests ticked now, for today's)
-    deps.forEach((d, k) => { const prev = deps[k + 1], c = cashIn(prev ? prev.s : '', d.s), cm = {};
-      c.forEach((o) => { cm[o.id] = o; });
-      if (d.items.length) { d.exp = d.linked; d.expN = d.items.length; }
-      else if (d.today || prev) { d.exp = sum(c) + (d.today ? bSum : 0); d.expN = c.length + (d.today ? box.length : 0); }
-      else { d.exp = null; d.expN = 0; }
-      // 🕘 the guests of this round (owner Dec 20: "nút để lùi về để check lại những khách của đợt trước")
-      d.list = d.items.length ? d.items.map((i) => ({ ...i, s: cm[i.id] ? cm[i.id].s : '', tick: cm[i.id] ? 0 : 1 }))
-        : d.exp == null ? null : [...c.map((o) => ({ ...o, tick: 0 })), ...(d.today ? box : [])]; });
-    // 🧮 running balance since DEP_CASH_FROM (owner Dec 20: nộp 7tr lúc 12:38, bấm "Đã thu" lúc 16:08 → "Dư 7 triệu"?): ticked
-    // (still in the box) + every "Đã thu" tiền mặt LOC LE − every deposit. The order of collecting / depositing never matters.
-    const all = cashIn('', '9999'), aSum = sum(all), tAll = ticked.map((b) => ({ amount: leftAmt(b) })), tSum = sum(tAll);
-    const need = tSum + aSum, dSum = x.dep_sum || 0;
-    return { box: ticked.map((b) => ({ id: b.id, name: b.name, room_no: b.room_no, amount: leftAmt(b), tick: 1 })), bSum: tSum, all, aSum, need, dSum, dN: x.dep_n || 0,
-      must: [...box, ...pend], mSum: need - dSum, deps, today: deps.filter((d) => d.today) };
+    const x = ((S.data && S.data.depcheck) || {})[aid] || {}, sum = (l) => l.reduce((t, o) => t + o.amount, 0);
+    const cl = x.close || null, lo = cl ? cl.s : '', st = new Set(x.settled || []);
+    const ticked = B.filter((b) => b.apt === aid && b.claimed && !b.skipped && leftAmt(b) > 0 && !st.has(b.id));
+    const box = ticked.map((b) => ({ id: b.id, name: b.name, room_no: b.room_no, amount: leftAmt(b), tick: 1 }))
+      .sort((p, q) => (p.room_no || 99) - (q.room_no || 99));
+    // 💵 "✓ Đã thu" tiền mặt LOC LE after the closing, per guest (undo = minus); a ticked guest settled before = not again
+    const m = {};
+    (x.cash || []).filter((c) => c.s > lo && !st.has(c.id)).forEach((c) => { const o = m[c.id] || (m[c.id] = { ...c, amount: 0, tick: 0 }); o.amount += c.amount; o.s = c.s; });
+    const all = Object.values(m).filter((o) => o.amount >= 1000), bSum = sum(box), aSum = sum(all), need = bSum + aSum;
+    const pdeps = x.pdeps || [], dSum = x.dep_sum || 0;
+    return { box, bSum, all, aSum, need, dSum, dN: x.dep_n || 0, pdeps, last: x.last || null, close: cl, closes: x.closes || [],
+      must: [...box, ...all], mSum: need - dSum, guests: [...box, ...all] };
   };
   const dcBadge = (diff) => { const a = Math.abs(diff);
     return a < 1000 ? ['#DCFCE7', '#166534', '✓ Khớp', 'Đã nộp đủ tiền các khách']
       : diff > 0 ? ['#FEF3C7', '#92400E', 'Nộp dư +' + fmt(a), 'Nộp nhiều hơn — có khách bỏ tiền mà chưa tích ☑ / chưa bấm "Đã thu"?']
       : ['#FEE2E2', '#991B1B', 'Chưa nộp ' + fmt(a), 'Tiền đang giữ chưa nộp — hoặc khách chưa bỏ / tích nhầm?']; };
   const dcRow = (l, v, sub) => `<div class="dcr"><span>${l}${sub ? `<small>${sub}</small>` : ''}</span><b class="num">${v}</b></div>`;
-  const dcDep = (d) => dcRow(`🏦 Nộp lúc ${d.at.slice(0, 5)} · ${d.at.slice(6)}`, fmt(d.amount));
+  const dcClosePost = (aid, c, auto) => post('/api/moi/closing', { pot: APT_POT[aid], auto, need: c.need, paid: c.dSum,
+    dep_max: c.pdeps.length ? Math.max(...c.pdeps.map((d) => d.id)) : 0, deps: c.pdeps,
+    guests: c.guests.map((o) => ({ id: o.id, name: o.name, room_no: o.room_no, amount: o.amount, tick: o.tick, s: o.s || '' })) });
+  // ✓ Khớp after a deposit = the round is done → closed by itself (once per deposit; the server refuses a second phone)
+  M.dcAuto = async () => { let n = 0;
+    for (const aid of Object.values(POT_APT)) { const c = dcOf(aid);
+      if (!c.pdeps.length || Math.abs(c.dSum - c.need) >= 1000) continue;
+      const k = aid + ':' + Math.max(...c.pdeps.map((d) => d.id)); if ((S.dcAutoDone = S.dcAutoDone || {})[k]) continue;
+      S.dcAutoDone[k] = 1; const r = await dcClosePost(aid, c, true); if (r.ok && !r.j.dup) n++; }
+    if (n) { toast('🔒 Đã tự chốt sổ — tiền nộp khớp'); load(true); } };
+  M.dcClose = async (aid) => { const c = dcOf(aid), a = aptById[aid] || {}, diff = c.dSum - c.need;
+    const gap = Math.abs(diff) < 1000 ? 'Tiền nộp khớp.' : (diff > 0 ? 'Nộp dư ' : 'Thiếu ') + fmt(Math.abs(diff)) + ' — bỏ qua chênh lệch này (vẫn ghi trong lịch sử).';
+    if (!confirm('🔒 Chốt sổ ' + (a.short || a.name || '') + ' đến bây giờ?\n\n' + gap + '\n\nĐợt mới bắt đầu từ 0: khách tích / bấm "Đã thu" / nộp tiền sau lúc này mới tính.')) return;
+    const r = await dcClosePost(aid, c, false); if (!r.ok) return toast('Chưa chốt được: ' + (r.j.error || 'lỗi'));
+    toast('🔒 Đã chốt sổ — đợt mới bắt đầu từ 0'); load(true); };
+  M.dcReopen = async (id) => { if (!confirm('↩ Mở lại lần chốt này? Đợt đó gộp lại vào đợt đang mở.')) return;
+    const r = await post('/api/moi/closing', { reopen: id }); if (!r.ok) return toast(r.j.error || 'Chưa mở lại được');
+    (S.dcIx = S.dcIx || {}); Object.keys(S.dcIx).forEach((k) => { S.dcIx[k] = 0; }); toast('Đã mở lại'); load(true); };
   const dcCard = (aid, inSheet) => {
     const c = dcOf(aid), a = aptById[aid] || {}, pot = APT_POT[aid];
-    if (!pot || (!inSheet && !c.need && !c.dSum)) return '';
+    if (!pot || (!inSheet && !c.need && !c.dSum && !(c.close && c.close.today) && !(c.last && c.last.today))) return '';
     let h = `<div class="dcc" data-aid="${aid}"><div class="dct"><span>📦 Hộp tiền ↔ Nộp tiền</span><small>${esc(a.short || a.name || '')}</small></div>`;
     const nm = (l) => l.map((o) => esc(String(o.name).split(' ')[0])).join(', ');
-    h += dcRow(`☑ Khách đã tích · ${c.box.length}`, fmt(c.bSum), c.box.length ? 'tiền trong hộp, chưa bấm "Đã thu": ' + nm(c.box) : 'chưa tích khách nào');
-    h += dcRow(`💵 Đã bấm "Đã thu" tiền mặt · ${c.all.length}`, fmt(c.aSum), c.all.length ? 'từ 18/12: ' + nm(c.all) : 'từ 18/12 — chưa có');
-    h += dcRow('= Phải nộp', fmt(c.need));
-    h += dcRow(`🏦 Đã nộp · ${c.dN} lần`, fmt(c.dSum), 'từ 18/12' + (c.today.length ? ' · hôm nay ' + c.today.map((d) => d.at.slice(0, 5) + ' ' + short(d.amount)).join(', ') : ''));
-    { const [bg, fg, t, hint] = dcBadge(c.dSum - c.need);
-      h += `<div class="dcb" style="background:${bg};color:${fg}"><span>Chênh lệch<small>${hint}</small></span><b class="num" style="text-align:right">${t}</b></div>`; }
+    // 🏦 the last deposit, big, on its own (owner: "ghi rõ ra cái số tiền mà đã nộp lần cuối cùng để đối chiếu")
+    if (c.last) h += `<div class="dcl"><span>🏦 Nộp lần cuối<small>lúc ${c.last.at.slice(0, 5)} · ${c.last.at.slice(6)}</small></span><b class="num">${fmt(c.last.amount)}</b></div>`;
+    h += `<div class="dch">${c.close ? `Đợt này · từ lúc chốt ${c.close.at.slice(0, 5)} ${c.close.at.slice(6)}` : 'Đợt này · từ 18/12 (chưa chốt lần nào)'}</div>`;
+    if (c.close && c.close.today && !c.need && !c.dSum)
+      h += `<div class="dcb" style="background:#DCFCE7;color:#166534"><span>🔒 Đã chốt sổ lúc ${c.close.at.slice(0, 5)}<small>${Math.abs(c.close.diff) < 1000 ? 'tiền nộp khớp' : 'đã bỏ qua chênh lệch ' + (c.close.diff > 0 ? '+' : '−') + fmt(Math.abs(c.close.diff))} · đợt mới chưa có gì</small></span><b>✓</b></div>`;
+    else {
+      h += dcRow(`☑ Khách đã tích · ${c.box.length}`, fmt(c.bSum), c.box.length ? 'tiền trong hộp: ' + nm(c.box) : 'chưa tích khách nào');
+      h += dcRow(`💵 Đã bấm "Đã thu" tiền mặt · ${c.all.length}`, fmt(c.aSum), c.all.length ? nm(c.all) : 'chưa có');
+      h += dcRow('= Phải nộp', fmt(c.need));
+      // each deposit of the round on its own line (owner: "đang bị gộp vào … đã nộp 2 lần thì rất khó")
+      h += c.pdeps.length ? c.pdeps.slice().reverse().map((d, k) => dcRow(`🏦 Nộp lần ${k + 1} · ${d.at.slice(0, 5)} ${d.at.slice(6)}`, fmt(d.amount))).join('')
+        + (c.pdeps.length > 1 ? dcRow(`= Đã nộp ${c.pdeps.length} lần`, fmt(c.dSum)) : '')
+        : dcRow('🏦 Đã nộp', fmt(0), 'đợt này chưa nộp');
+      const [bg, fg, t, hint] = dcBadge(c.dSum - c.need);
+      h += `<div class="dcb" style="background:${bg};color:${fg}"><span>Chênh lệch<small>${hint}</small></span><b class="num" style="text-align:right">${t}</b></div>`;
+      if (c.pdeps.length && Math.abs(c.dSum - c.need) >= 1000)
+        h += `<button class="dcx dcok" onclick="M.dcClose(${aid})">🔒 Chốt sổ, bỏ qua chênh lệch<small>xác nhận ${c.dSum > c.need ? 'dư +' : 'thiếu −'}${fmt(Math.abs(c.dSum - c.need))} — đợt mới bắt đầu từ 0</small></button>`;
+      if (c.guests.length) h += `<details><summary>Xem khách đợt này · ${c.guests.length}</summary>${c.guests.map((o) => dcG(o, aid)).join('')}</details>`;
+    }
     if (!inSheet) h += `<button class="dcx" onclick="M.depOpen('${pot}')">＋ Nộp tiền ${esc(a.short || '')}<small>${c.mSum > 0 ? 'còn ' + fmt(c.mSum) + ' chưa nộp — app tự so khi gõ' : 'gõ số tiền nộp'}</small></button>`;
-    if (c.deps.length) h += dcView(aid, c);
+    if (c.closes.length) h += dcView(aid, c);
     return h + '</div>';
   };
-  // 🕘 Xem lại đợt trước (owner Dec 20: "thêm một cái phần để bấm lại lịch sử những khách đã bấm thu của đợt trước … đang dư
-  // 1 triệu mấy thì có nút để lùi về để check lại những khách của đợt trước"): one deposit at a time, newest first —
-  // its amount, phải có, Chênh and EVERY guest that made up "phải có" (☑ ticked / 💵 "Đã thu" tiền mặt + when). ◀ ▶ step
-  // through the rounds without reloading (DOM only; the open round is kept in S.dcIx across re-renders).
+  // 🕘 Xem lại đợt trước (owner Dec 20 "nút để lùi về để check lại những khách của đợt trước"; Dec 22: one đợt = one 🔒 chốt
+  // sổ): ◀ ▶ through the closed rounds, newest first — each deposit, phải nộp, the gap accepted, EVERY guest of it.
   const dcG = (o, aid) => `<div class="dcvg"><span>${o.tick ? '☑' : '💵'} ${esc(o.room_no ? rn(aid, o.room_no) : '—')} · ${esc(o.name)}<small>${o.tick ? 'đã tích (khách báo bỏ tiền vào hộp)' : 'bấm "Đã thu" tiền mặt ' + (o.s ? o.s.slice(11, 16) + ' ' + (o.s.slice(8, 10) * 1) + '/' + (o.s.slice(5, 7) * 1) : '')}</small></span><b class="num">${fmt(o.amount)}</b></div>`;
   const dcView = (aid, c) => {
-    const n = c.deps.length, cur = Math.min((S.dcIx || {})[aid] || 0, n);
-    // deposits from before the guest lists (Dec 17): show the "Đã thu" taps (LOC LE, tiền mặt) made before it instead
-    const pl = (((S.data && S.data.paylog) || {})[aid] || []).filter((e) => e.who === 'LOC LE' && e.method !== 'Chuyển khoản');
-    const taps = (d, k) => { const lo = c.deps[k + 1] ? c.deps[k + 1].s : '', l = pl.filter((e) => e.sort > lo && e.sort <= d.s);
-      return l.length ? `<div class="dci" style="padding-top:6px"><span>🧾 Các lần bấm "Đã thu" tiền mặt trước lần nộp này</span><span></span></div>` +
-        l.map((e) => e.items.map((i) => dcG({ ...i, amount: e.undo ? -i.amount : i.amount, s: e.sort, tick: 0 }, aid)).join('')).join('') +
-        `<div class="dcvg" style="border:none"><span>Cộng</span><b class="num">${fmt(l.reduce((t, e) => t + (e.undo ? -e.total : e.total), 0))}</b></div>`
-        : '<div class="dci"><span>Lần nộp này chưa có danh sách khách (trước 18/12)</span><span></span></div>'; };
-    const panes = c.deps.map((d, k) => `<div class="dcv" data-k="${k + 1}"${cur === k + 1 ? '' : ' hidden'}>
-      <div class="dcvn"><button onclick="M.dcNav(this,1)"${k + 1 >= n ? ' disabled' : ''} aria-label="Đợt trước">◀</button><b>Đợt nộp ${d.at.slice(0, 5)} · ${d.at.slice(6)}<small>đợt ${n - k}/${n} · 7 ngày qua</small></b><button onclick="M.dcNav(this,-1)" aria-label="Đợt sau">▶</button></div>
-      ${dcDep(d)}${d.list == null ? taps(d, k)
-        : d.list.length ? d.list.map((o) => dcG(o, aid)).join('') + `<div class="dcvg" style="border:none"><span>Cộng ${d.list.length} khách</span><b class="num">${fmt(d.list.reduce((t, o) => t + o.amount, 0))}</b></div>`
-        : '<div class="dci"><span>Không có khách nào tích / bấm "Đã thu" tiền mặt trong đợt này</span><span></span></div>'}</div>`).join('');
-    return `<button class="dcx" style="min-height:40px" data-k="0"${cur ? ' hidden' : ''} onclick="M.dcNav(this,1)">🕘 Xem lại đợt trước<small>${n} lần nộp · xem từng khách của mỗi đợt</small></button>${panes}`;
+    const n = c.closes.length, cur = Math.min((S.dcIx || {})[aid] || 0, n);
+    const panes = c.closes.map((z, k) => { const diff = z.paid - z.need, [bg, fg, t] = dcBadge(diff);
+      return `<div class="dcv" data-k="${k + 1}"${cur === k + 1 ? '' : ' hidden'}>
+      <div class="dcvn"><button onclick="M.dcNav(this,1)"${k + 1 >= n ? ' disabled' : ''} aria-label="Đợt trước">◀</button><b>🔒 Chốt ${z.at.slice(0, 5)} · ${z.at.slice(6)}<small>đợt ${n - k}/${n} · ${z.auto ? 'tự chốt khi khớp' : 'chốt tay'}</small></b><button onclick="M.dcNav(this,-1)" aria-label="Đợt sau">▶</button></div>
+      ${z.guests.length ? z.guests.map((o) => dcG(o, aid)).join('') : '<div class="dci"><span>Không có khách nào trong đợt này</span><span></span></div>'}
+      ${dcRow('= Phải nộp', fmt(z.need))}${z.deps.map((d) => dcRow(`🏦 Nộp ${String(d.at || '').slice(0, 5)} ${String(d.at || '').slice(6)}`, fmt(d.amount))).join('')}
+      <div class="dcb" style="background:${bg};color:${fg}"><span>${Math.abs(diff) < 1000 ? 'Khớp' : 'Đã bỏ qua chênh lệch'}</span><b class="num">${t}</b></div>
+      ${k === 0 ? `<button class="dcx" style="min-height:40px" onclick="M.dcReopen(${z.id})">↩ Mở lại lần chốt này<small>bấm nhầm chốt? gộp lại vào đợt đang mở</small></button>` : ''}</div>`; }).join('');
+    return `<button class="dcx" style="min-height:40px" data-k="0"${cur ? ' hidden' : ''} onclick="M.dcNav(this,1)">🕘 Xem lại đợt trước<small>${n} lần chốt sổ · xem khách và tiền nộp của mỗi đợt</small></button>${panes}`;
   };
   M.dcNav = (el, step) => {
     const card = el.closest('.dcc'), all = [...card.querySelectorAll('[data-k]')];
