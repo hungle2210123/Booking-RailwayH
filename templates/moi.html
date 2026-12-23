@@ -1278,7 +1278,7 @@ button.info.on{border-color:#0E1525;background:#fff}
           <div class="g1"><span class="dot" style="background:${kind === 'out' ? '#CBD5E1' : st.c}"></span><span class="gn">${esc(b.name)}</span>${b.tb ? '<span class="tb">2PN</span>' : ''}${gx(b)}${bell(b)}</div>
           <div class="g2 num">${b.nights} đêm · <b>${short(b.per_night)}</b>/đêm${b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : ''}</div>
           <div class="g3">${esc(b.listing)}</div>
-          ${kind === 'in' ? `<div class="g4" style="color:${st.c === '#F59E0B' ? '#B45309' : st.c}">${st.line}</div>` : (b.paid ? '' : '<div class="g4" style="color:#DC2626">Chưa thu</div>')}${remLine(b)}</div>`; };
+          ${kind === 'in' ? `<div class="g4" style="color:${st.c === '#F59E0B' ? '#B45309' : st.c}">${st.line}</div>` : guestPaid(b)}${remLine(b)}</div>`; };
       // 🛏 owner Nov 29: a room EMPTY the night before has no guest leaving → it still gets a line in "Trả"
       // ("Phòng 101 · trống đêm qua") so Trả and Đến can be matched room by room; both columns sorted by room number.
       const byRoom = (p, q) => (p.room_no || 99) - (q.room_no || 99);
@@ -1799,6 +1799,11 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
   // ═════ THU TIỀN ═════
   const payItems = () => B.filter((b) => b.ciO <= 0 && b.coO >= -10 && !b.skipped && b.total > 0);
   const payStatus = (b) => (b.paid ? 'paid' : b.claimed ? 'claimed' : b.asked ? 'asked' : 'todo');
+  // 💵 owner Dec 23 (a ☑ ticked guest showed red "Chưa thu" → "nhìn rất hiểu lầm tưởng là khách chưa trả tiền … làm lại cái
+  // trạng thái là đã trả hay chưa thôi, còn việc thu là việc của tôi"): the leaving guest's line says whether the GUEST paid
+  const guestPaid = (b) => b.paid || b.claimed ? '<div class="g4" style="color:#15803D">✓ Đã trả</div>'
+    : b.collected ? `<div class="g4" style="color:#B45309">Đã trả ${short(b.collected)} · còn ${short(Math.max((b.total || 0) - b.collected, 0))}</div>`
+    : '<div class="g4" style="color:#DC2626">Chưa trả</div>';
   function viewPay() {
     const items = payItems(), unpaid = items.filter((b) => !b.paid);
     const left = (b) => Math.max(b.total - b.collected, 0);
@@ -2309,7 +2314,7 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
         <button class="info ${ed === 'dates' ? 'on' : ''}" onclick="M.edit('${b.id}','dates')"><small>Ngày ở <i>sửa</i></small><b class="num">${dm(b.ciO)} → ${dm(b.coO)}</b></button>
         <button class="info ${ed === 'pn' ? 'on' : ''}" onclick="M.edit('${b.id}','pn')"><small>Giá / đêm <i>sửa</i></small><b class="num">${short(b.per_night)} · ${b.nights} đêm</b></button>
         <button class="info ${ed === 'total' ? 'on' : ''}" onclick="M.edit('${b.id}','total')"><small>Tổng tiền <i>sửa</i></small><b class="num">${fmt(b.total)}</b></button>
-        <button class="info" onclick="${b.paid ? `M.undoPay('${b.id}')` : `M.payOpen('${b.id}')`}"><small>Thanh toán <i>${b.paid ? 'hoàn tác' : 'thu tiền'}</i></small><b style="color:${b.paid ? '#15803D' : '#DC2626'}">${b.paid ? 'Đã thu · ' + esc(b.collector) : b.collected ? 'Đã thu ' + short(b.collected) + ' · thu nốt' : 'Chưa thu'}</b></button>
+        <button class="info" onclick="${b.paid ? `M.undoPay('${b.id}')` : `M.payOpen('${b.id}')`}"><small>Thanh toán <i>${b.paid ? 'hoàn tác' : 'thu tiền'}</i></small><b style="color:${b.paid || b.claimed ? '#15803D' : '#DC2626'}">${b.paid ? 'Đã thu · ' + esc(b.collector) : b.collected ? 'Đã thu ' + short(b.collected) + ' · thu nốt' : b.claimed ? '✓ Khách đã trả · bạn chưa bấm thu' : 'Chưa trả'}</b></button>
         <button class="info ${ed === 'extend' ? 'on' : ''}" style="grid-column:1/-1;text-align:center" onclick="M.edit('${b.id}','extend')"><b>➕ Gia hạn thêm đêm</b><small>tự tính tiền theo giá đêm — hoặc tự nhập số tiền</small></button>
         ${b.nights >= 2 ? `<button class="info ${ed === 'split' ? 'on' : ''}" style="grid-column:1/-1;text-align:center" onclick="M.edit('${b.id}','split')"><b>✂ Tách phòng — đổi phòng giữa chừng</b><small>vd đêm đầu phòng 101, các đêm sau phòng 102 — lịch và doanh thu tự chia đúng</small></button>` : ''}</div>
       ${editBox}

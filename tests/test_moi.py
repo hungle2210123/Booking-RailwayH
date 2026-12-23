@@ -1692,3 +1692,11 @@ def test_staff_new_cleaner_apartments_and_name(client):
     mail = open(os.path.join(os.path.dirname(__file__), '..', 'app_parts', 'p17_mail.py'), encoding='utf-8').read()
     assert 'Nhân viên dọn phòng: hãy tìm và nhắn bot' in mail
     assert '➕ Thêm cô mới' in html and 'M.staffApt(' in html and 'M.staffRename(' in html and 'Dọn căn:' in html
+
+
+def test_ticked_leaving_guest_says_paid(client):
+    """💵 owner Dec 23 (screenshot: ticked guests under TRẢ showed red "Chưa thu" → "nhìn rất hiểu lầm tưởng là khách chưa
+    trả tiền … làm lại cái trạng thái là đã trả hay chưa thôi, còn việc thu là việc của tôi"): a ☑ guest = "✓ Đã trả"."""
+    html = client.get('/moi').get_data(as_text=True)
+    assert "const guestPaid = (b) => b.paid || b.claimed ? '<div class=\"g4\" style=\"color:#15803D\">✓ Đã trả</div>'" in html
+    assert 'Chưa trả</div>' in html and "<div class=\"g4\" style=\"color:#DC2626\">Chưa thu</div>" not in html
