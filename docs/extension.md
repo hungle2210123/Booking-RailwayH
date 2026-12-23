@@ -378,6 +378,22 @@ error / cancel and by a 15 s timer (after it a late guest picture is refused). V
 Stored pictures of Dec 6-9 guests checked by contact sheet: only 6191332834 leaked → its guest picture painted white
 there by hand (full kept). Test `test_guest_picture_is_a_second_picture_with_private_parts_hidden`.
 
+### Dec 23 (server + sheet only) — 🔒 Đóng hết phòng when the app is full + a tidier sheet (bkcal.js v7)
+- Owner: "lịch đang full hết rồi, nhưng khách vô tình hủy thì lịch vẫn mở ra … khi app full hết rồi thì tạo cho tôi một cái
+  nút … bấm được là đóng tất cả các phòng luôn, không mở phòng nào hết … phần lịch phòng khá rối … làm lại gọn hơn".
+- OWNER DECISION: one confirmed tap may now queue SEVERAL close orders (every room type × each run of consecutive nights)
+  — still never automatic / scheduled, still one tap the owner confirms.
+- Server p24: `GET /api/moi/bkcal?full=1` → `_bkcal_full`: per live property, nights today … +45 (`BKCAL_FULL_DAYS`)
+  where the app is full (placed + waiting guests ≥ rooms, the sheet's `booked` rule) and Booking as last read still sells
+  (`_bkcal_sell` = bkSell) → {d, bk, free, total, queued (a close order covers it)}. Own request (~6 queries per property;
+  the sheet asks it in the background after painting). `POST {close_all, hotel_id, days}` → `_bkcal_close_all`: room types
+  already Đóng on all nights of a run are left; each order goes through `_bkcal_check` + `_bkcal_insert` (dedupe).
+- Sheet: pills carry a red count; red card "App đã đầy — Booking vẫn còn bán" (day chips → that day, button "🔒 Đóng hết
+  phòng · n ngày", the read time when old); the day panel of a full night: "🔒 Đóng hết phòng đêm này" (also when Booking's
+  numbers are unknown), "✓ App đầy · Booking không còn bán" when 0. Tidier: one "↻ Đọc lại" (calendar + guests' prices),
+  one-line legend, the blue "giảm giá" hints gone, "Lệnh gần đây" folded (open when one failed).
+- Tests: `test_bkcal_close_all_rooms_when_app_full`, sheet check (`full` in the fake answer → card + pill count).
+
 ### Dec 19 — opening "Giá & phòng Booking" reads ALL properties (≥ 7 nights)
 - Owner: "mỗi lần mà tôi bấm vào giá booking … đọc lại tất cả các trang một lần luôn … cho từng nhiều căn, chứ không phải
   mỗi lần chỉ đọc một căn, và cần phải đọc ít nhất là 7 ngày gần nhất".

@@ -10,6 +10,7 @@ const T = '2031-03-10', D2 = '2031-03-11', D3 = '2031-03-12';
 const day = (status, to_sell, booked, price) => ({ status, to_sell, booked, price, prices: {}, read_at: '10:00 10/03' });
 const ans = {
   success: true, today: T, limits: { min: 300000, max: 8000000, days: 31 }, jobs: [],
+  full: { 1: [{ d: T, bk: 1, free: 0, total: 2, queued: false }] },   // 🔒 v7 GET ?full=1 (the same fake answer)
   props: [{ hotel_id: '1', name: 'ZZ Prop', apt: 'ZZ Apt', rooms: [{ room_id: 'r1', name: 'Room 1' }, { room_id: 'r2', name: 'Room 2' }],
     read_at: '10:00 10/03', read_iso: new Date().toISOString() }],
   days: {
@@ -45,6 +46,8 @@ w.eval(code);
   out.app = ap.map((b) => [b.querySelector('b').textContent, b.querySelector('small').textContent]);
   out.cls = ap.map((b) => (b.classList.contains('risk') ? 'risk' : b.classList.contains('gap') ? 'gap' : ''));
   out.att = (d.querySelector('.bc-att') || {}).textContent || '';
+  out.full = (d.querySelector('.bc-full') || {}).textContent || '';
+  out.dot = (d.querySelector('.bc-p .bc-dot') || {}).textContent || '';
   out.gp = [cellsOf(rows[2])[0], cellsOf(rows[3])[1]].map((b) => (b.querySelector('i') || {}).textContent || '');
   // 🛏️ v6: the app's rooms in their own 3-day block under the grid: 101 (A leaving, C arriving), 102 (B), unplaced D
   const tl = [...d.querySelectorAll('.bc-r3r.rm .bc-r3n, .bc-r3r.pd1 .bc-r3n')].map((x) => x.textContent.replace(/\s+/g, ' ').trim());

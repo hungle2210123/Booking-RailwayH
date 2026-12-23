@@ -15,6 +15,7 @@ BKCAL_MAX_DAYS, BKCAL_AHEAD_DAYS, BKCAL_JUMP = 31, 365, 0.30
 BKCAL_SNAP_KEEP, BKCAL_SNAP_MAX = 30, 900_000
 BKCAL_ALL_NIGHTS = 7                # owner Dec 19: every opening of the sheet reads ALL properties, ≥ 7 nights
 BKCAL_PUB_DAYS = 14                 # 1.82 💲 guest prices: nights read per tap (one public page each)
+BKCAL_FULL_DAYS = 45                # owner Dec 23: nights checked for "app đầy mà Booking còn bán" (🔒 Đóng hết phòng)
 # owner Dec 13: "chỉ lấy những căn hộ hiện tại thôi, những căn đã đóng thì không nên lấy" → hidden in this sheet and never
 # read / changed by the extension. A list of Booking property ids in moi_settings 'bkcal_hidden' (the sheet's
 # "Chỗ nghỉ đã đóng" shows / unhides them). booking_properties rows stay (old bookings + property lookup need them).
@@ -310,9 +311,121 @@ def _bkcal_check(_xdb, d, today):
             'to_sell': to_sell, 'price': price, 'before': before}, None, warn
 
 
+def _bkcal_sell(rooms, days, d):
+    """Rooms Booking still sells that night, all room types summed (same rule as static/js/bkcal.js bkSell): 'Phòng để
+    bán' IS what is left; a room type not read that night → None (unknown)."""
+    n = 0
+    for r in rooms:
+        x = (days.get(r['room_id']) or {}).get(d)
+        if not x:
+            return None
+        if not x.get('status'):
+            if x.get('to_sell') == 0:
+                continue
+            return None
+        if x['status'] == 'open':
+            if x.get('to_sell') is None:
+                return None
+            n += max(0, int(x['to_sell']))
+    return n
+
+
+def _bkcal_full(_xdb, props, today):
+    """🔒 Owner Dec 23 ("lịch đang full hết rồi, nhưng khách vô tình hủy thì lịch vẫn mở ra … khi app full hết rồi thì tạo
+    cho tôi một cái nút … đóng tất cả các phòng luôn"): {hotel_id: [{d, bk, free, total, queued}]} = the nights (today …
+    +BKCAL_FULL_DAYS) where the APP has no free room left (placed + waiting guests ≥ rooms, the sheet's rule) while Booking,
+    as last read, still sells n rooms. queued = a close order for that night is already waiting / being done."""
+    out = {}
+    b = today + timedelta(days=BKCAL_FULL_DAYS - 1)
+    for p in props:
+        if p.get('hidden') or not p.get('rooms'):
+            continue
+        hid = p['hotel_id']
+        try:
+            ap = _bkcal_app(_xdb, hid, today, b)
+        except Exception:
+            _xdb.session.rollback()
+            continue
+        if not ap:
+            continue
+        bk = _bkcal_days(_xdb, hid, today, b)
+        jobs = _xdb.session.execute(text("""SELECT d_from, d_to FROM bk_cal_jobs WHERE kind = 'set' AND hotel_id = :h
+            AND set_open = FALSE AND status IN ('wait', 'taken')"""), {'h': hid}).fetchall()
+        lst = []
+        for d, a in sorted(ap['days'].items()):
+            free = a['total'] - a['occ'] - len(a['pend'])
+            if free > 0:
+                continue
+            n = _bkcal_sell(p['rooms'], bk, d)
+            if n:
+                dd = datetime.strptime(d, '%Y-%m-%d').date()
+                lst.append({'d': d, 'bk': n, 'free': free, 'total': a['total'],
+                            'queued': any(x[0] <= dd <= x[1] for x in jobs)})
+        if lst:
+            out[hid] = lst
+    return out
+
+
+def _bkcal_insert(_xdb, job, now):
+    """One 'set' order (fields from _bkcal_check) → its id; the same order already waiting → that one (queued=True)."""
+    same = _xdb.session.execute(text("""SELECT id FROM bk_cal_jobs WHERE kind = 'set' AND status IN ('wait', 'taken')
+        AND hotel_id = :hotel_id AND room_id = :room_id AND d_from = :d_from AND d_to = :d_to
+        AND set_open IS NOT DISTINCT FROM :set_open AND to_sell IS NOT DISTINCT FROM :to_sell
+        AND price IS NOT DISTINCT FROM :price"""), {k: v for k, v in job.items() if k != 'before' and k != 'room_name'}).scalar()
+    if same:
+        return same, True
+    i = _xdb.session.execute(text("""INSERT INTO bk_cal_jobs (kind, hotel_id, room_id, room_name, d_from, d_to, set_open,
+            to_sell, price, before, created_at) VALUES ('set', :hotel_id, :room_id, :room_name, :d_from, :d_to, :set_open,
+            :to_sell, :price, CAST(:before AS JSONB), :now) RETURNING id"""),
+                             {**job, 'before': json.dumps(job['before']), 'now': now}).scalar()
+    return i, False
+
+
+def _bkcal_close_all(_xdb, hid, day_list, today, now):
+    """🔒 Đóng hết phòng (owner Dec 23): every room type of the property → Đóng, for the nights given (≤ BKCAL_MAX_DAYS,
+    consecutive nights = one order per room type). A room type already Đóng on all those nights (as last read) is left.
+    One confirmed tap on the phone; the PC does the orders one by one, the Zalo bot reports each."""
+    ds = sorted({datetime.strptime(str(x)[:10], '%Y-%m-%d').date() for x in (day_list or [])
+                 if re.match(r'^\d{4}-\d{2}-\d{2}', str(x))})
+    if not ds:
+        return None, 'Chưa chọn ngày'
+    if len(ds) > BKCAL_MAX_DAYS:
+        return None, f'Tối đa {BKCAL_MAX_DAYS} ngày một lần'
+    runs = []
+    for d in ds:
+        if runs and (d - runs[-1][1]).days == 1:
+            runs[-1][1] = d
+        else:
+            runs.append([d, d])
+    rooms = [r[0] for r in _xdb.session.execute(text("SELECT room_id FROM bk_cal_rooms WHERE hotel_id = :h ORDER BY pos, name"),
+                                                {'h': hid}).fetchall()]
+    if not rooms:
+        return None, 'Chưa biết loại phòng của chỗ nghỉ này — bấm "↻ Đọc lại" trước'
+    cur = _bkcal_days(_xdb, hid, ds[0], ds[-1])
+    made, left, errs = [], 0, []
+    for rid in rooms:
+        for a, b in runs:
+            sts = [(cur.get(rid) or {}).get((a + timedelta(days=k)).isoformat(), {}).get('status') for k in range((b - a).days + 1)]
+            if all(x == 'closed' for x in sts):
+                left += 1
+                continue
+            job, err, _ = _bkcal_check(_xdb, {'hotel_id': hid, 'room_id': rid, 'from': a.isoformat(), 'to': b.isoformat(),
+                                              'open': False}, today)
+            if err:
+                errs.append(err)
+                continue
+            made.append(_bkcal_insert(_xdb, job, now)[0])
+    _xdb.session.commit()
+    if not made and errs:
+        return None, errs[0]
+    return {'jobs': made, 'already': left, 'rooms': len(rooms), 'ranges': len(runs)}, None
+
+
 @app.route('/api/moi/bkcal', methods=['GET', 'POST'])
 def moi_bkcal():
-    """GET ?hotel_id=&from=&to= → {props, days (that property, as last read), jobs (latest 10)}.
+    """GET ?hotel_id=&from=&to= → {props, days (that property, as last read), jobs (latest 10)}; GET ?full=1 → {full}
+    (🔒 nights where the app is full but Booking still sells, every property — _bkcal_full).
+    POST {close_all: true, hotel_id, days: [iso]} → 🔒 every room type Đóng on those nights (_bkcal_close_all).
     POST {hotel_id, room_id, from, to, open?, to_sell?, price?, sure?} → one job for the PC (confirm on the phone first);
     POST {hotel_id, read: true} → the PC only opens the calendar and reads it (fresh "đang là" values)."""
     from core.models import db as _xdb
@@ -332,6 +445,10 @@ def moi_bkcal():
         jobs = [_bkcal_job_info(r) for r in _xdb.session.execute(text(
             f"SELECT {_BKCAL_JOB_COLS} FROM bk_cal_jobs WHERE created_at > :old AND kind <> 'dry' ORDER BY id DESC LIMIT 10"),
             {'old': _vn_now() - timedelta(days=7)}).fetchall()]
+        if request.args.get('full'):
+            # 🔒 nights where the app is full but Booking still sells, every property — its own request (the sheet asks
+            # it in the background after it painted; ~6 queries per property)
+            return jsonify({'success': True, 'full': _bkcal_full(_xdb, _bkcal_props(_xdb), today)})
         return jsonify({'success': True, 'today': today.isoformat(), 'props': _bkcal_props(_xdb),
                         'days': _bkcal_days(_xdb, hid, a, b) if hid.isdigit() else {}, 'jobs': jobs,
                         'app': _bkcal_app(_xdb, hid, a, b) if hid.isdigit() else None,
@@ -384,6 +501,17 @@ def moi_bkcal():
                 out['pub'] += 1
         _xdb.session.commit()
         return jsonify({'success': True, **out})
+    if d.get('close_all'):
+        # 🔒 owner Dec 23: "khi app full hết rồi … một cái nút … đóng tất cả các phòng luôn, không mở phòng nào hết"
+        hid = str(d.get('hotel_id') or '').strip()
+        if not hid.isdigit():
+            return jsonify({'success': False, 'error': 'Chọn chỗ nghỉ Booking'})
+        if hid in _bkcal_hidden(_xdb):
+            return jsonify({'success': False, 'error': 'Chỗ nghỉ này đã ẩn (đã đóng)'})
+        res, err = _bkcal_close_all(_xdb, hid, d.get('days'), today, now)
+        if err:
+            return jsonify({'success': False, 'error': err})
+        return jsonify({'success': True, **res})
     if d.get('read'):
         hid = str(d.get('hotel_id') or '').strip()
         if not hid.isdigit():
@@ -403,18 +531,9 @@ def moi_bkcal():
     if warn and not d.get('sure'):
         return jsonify({'success': False, 'need_sure': True, 'error': warn + ' Chắc chắn gửi giá này?'})
     # the same order tapped twice (double tap / slow network) → the job already waiting
-    same = _xdb.session.execute(text("""SELECT id FROM bk_cal_jobs WHERE kind = 'set' AND status IN ('wait', 'taken')
-        AND hotel_id = :hotel_id AND room_id = :room_id AND d_from = :d_from AND d_to = :d_to
-        AND set_open IS NOT DISTINCT FROM :set_open AND to_sell IS NOT DISTINCT FROM :to_sell
-        AND price IS NOT DISTINCT FROM :price"""), {k: v for k, v in job.items() if k != 'before' and k != 'room_name'}).scalar()
-    if same:
-        return jsonify({'success': True, 'job': same, 'queued': True})
-    i = _xdb.session.execute(text("""INSERT INTO bk_cal_jobs (kind, hotel_id, room_id, room_name, d_from, d_to, set_open,
-            to_sell, price, before, created_at) VALUES ('set', :hotel_id, :room_id, :room_name, :d_from, :d_to, :set_open,
-            :to_sell, :price, CAST(:before AS JSONB), :now) RETURNING id"""),
-                             {**job, 'before': json.dumps(job['before']), 'now': now}).scalar()
+    i, same = _bkcal_insert(_xdb, job, now)
     _xdb.session.commit()
-    return jsonify({'success': True, 'job': i})
+    return jsonify({'success': True, 'job': i, **({'queued': True} if same else {})})
 
 
 def _bkcal_queue_pub(_xdb, hid, a, b):

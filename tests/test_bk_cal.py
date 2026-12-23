@@ -307,7 +307,11 @@ def test_bkcal_sheet_counts_and_flags():
     assert o['app'] == [['2/2', '↓1 ↑1'], ['1/2', '↓1'], ['0/2', 'trống 2']]     # 1 placed + 1 unplaced on day 2
     assert o['cls'] == ['risk', '', 'gap']                          # day 1: 1 for sale, 0 free · day 3: 2 free, 0 for sale
     assert 'ZZ Khách A' in o['card'] and 'Trả phòng' in o['card'] and 'nhận trùng' in o['card']
-    assert o['att'].count('🔴') == 1 and o['att'].count('🟡') == 1
+    # 🔒 v7 (owner Dec 23): the app-full night is in the red card with ONE button (and a red count on the pill), not
+    # repeated in "Cần chú ý"; the day panel has the button for its night
+    assert o['att'].count('🔴') == 0 and o['att'].count('🟡') == 1
+    assert 'App đã đầy — Booking vẫn còn bán' in o['full'] and 'Đóng hết phòng · 1 ngày' in o['full'] and o['dot'] == '1'
+    assert 'Đóng hết phòng đêm này' in o['card']
     # v4 (owner Dec 14 "giống như cái phần lịch đặt phòng nhưng mà nhỏ thôi … phòng nào đã có khách nào"): one line per room
     assert o['lines'][0] == '101↑ ZZ Khách A trả sáng · ↓ ZZ Khách C đến 1 đêm → 11/3'
     assert o['lines'][1] == '102🛏️ ZZ Khách B đêm 2/2 · trả 11/3'
@@ -332,7 +336,7 @@ def test_bkcal_sheet_counts_and_flags():
     # v5 (owner Dec 14 "trên điện thoại tôi không thấy … rõ ràng đầy đủ hơn"): names on their own line (never cut), a legend,
     # the property button = the apartment, today's details open by themselves, the day = a table, the panel docked
     assert o['labels'][:3] == ['🏠 Trong app khách / 2 phòng · ↓ đến ↑ trả · chạm = chi tiết', 'Room 1', 'Room 2']
-    assert o['chips'] == ['ZZ Apt'] and o['dayFirst'] == 'open' and o['docked'] is True
+    assert o['chips'] == ['ZZ Apt1'] and o['dayFirst'] == 'open' and o['docked'] is True
     assert o['bt'][0] == ['Room 1−28% Late Escape + Genius · không hoàn tiền · gói 792k trả tại chỗ', '1tr', '713k990k', '1']
     assert o['bt'][1] == ['Room 2', '1tr', '—', 'Hết']
     assert 'Khách đang trả: 713k' in o['act'] and 'Tiền phòng1.000.000đ/đêm · tổng 2.000.000đ · chưa thu' in o['guest']
@@ -589,3 +593,36 @@ def test_bkcal_open_reads_all_properties(client, app_module, db, prop, monkeypat
     assert not db.session.execute(text("SELECT 1 FROM bk_cal_jobs WHERE hotel_id = '99900002'")).fetchone()
     js = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'static', 'js', 'bkcal.js'), encoding='utf-8').read()
     assert "post('/api/moi/bkcal', { all: true })" in js
+
+
+@pytest.mark.db_write
+def test_bkcal_close_all_rooms_when_app_full(client, app_module, db, prop):
+    """🔒 owner Dec 23 ("lịch đang full hết rồi, nhưng khách vô tình hủy thì lịch vẫn mở ra … khi app full hết rồi thì tạo
+    cho tôi một cái nút … đóng tất cả các phòng luôn"): one tap → every room type Đóng on the nights given, consecutive
+    nights = one order per room type, a room type already Đóng on all of them is left; tapped twice = the same orders."""
+    today = app_module._vn_now().date()
+    d = [(today + timedelta(days=i + 2)).isoformat() for i in range(5)]
+    R2 = '9990000102'
+    client.post('/api/ext/bkcal_grid', json={'hotel_id': HID, 'rooms': [
+        {'room_id': ROOM, 'name': 'ZZ Room A', 'days': [{'d': x, 'status': 'Đặt được', 'to_sell': 1, 'booked': 0,
+                                                         'prices': {'Standard Rate': 900000}} for x in d]},
+        {'room_id': R2, 'name': 'ZZ Room B', 'days': [{'d': x, 'status': 'Đã đóng' if i in (1, 2) else 'Đặt được', 'to_sell': 1,
+                                                       'booked': 0, 'prices': {'Standard Rate': 900000}} for i, x in enumerate(d)]}]})
+    r = client.post('/api/moi/bkcal', json={'hotel_id': HID, 'close_all': True, 'days': [d[4], d[1], d[2]]}).get_json()
+    assert r['success'] and len(r['jobs']) == 3 and r['already'] == 1 and r['ranges'] == 2, r
+    rows = db.session.execute(text("""SELECT room_id, d_from, d_to, set_open FROM bk_cal_jobs WHERE hotel_id = :h AND kind = 'set'
+        ORDER BY room_id, d_from"""), {'h': HID}).fetchall()
+    got = [(x[0], x[1].isoformat(), x[2].isoformat(), x[3]) for x in rows]
+    assert got == [(ROOM, d[1], d[2], False), (ROOM, d[4], d[4], False), (R2, d[4], d[4], False)]
+    again = client.post('/api/moi/bkcal', json={'hotel_id': HID, 'close_all': True, 'days': [d[1], d[2], d[4]]}).get_json()
+    assert sorted(again['jobs']) == sorted(r['jobs'])
+    assert not client.post('/api/moi/bkcal', json={'hotel_id': HID, 'close_all': True, 'days': []}).get_json()['success']
+    assert not client.post('/api/moi/bkcal', json={'hotel_id': HID, 'close_all': True,
+                                                   'days': [(today - timedelta(days=1)).isoformat()]}).get_json()['success']
+    assert isinstance(client.get('/api/moi/bkcal?full=1').get_json()['full'], dict)
+    # Booking's rooms still for sale (same rule as the sheet): unknown room → None, closed / sold out → 0
+    rooms = [{'room_id': 'a'}, {'room_id': 'b'}]
+    sell = app_module._bkcal_sell
+    assert sell(rooms, {'a': {'x': {'status': 'open', 'to_sell': 2}}, 'b': {'x': {'status': 'closed', 'to_sell': 1}}}, 'x') == 2
+    assert sell(rooms, {'a': {'x': {'status': 'open', 'to_sell': 2}}}, 'x') is None
+    assert sell(rooms, {'a': {'x': {'status': None, 'to_sell': 0}}, 'b': {'x': {'status': 'soldout', 'to_sell': 0}}}, 'x') == 0

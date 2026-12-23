@@ -27,9 +27,14 @@
  * nhìn bao quát hơn … dễ nhìn hơn, dễ nhận biết hơn, dễ quản lý hơn, chi tiết hơn"): the app's rooms leave the 14-day grid
  * for their own 3-day block under it (Hôm nay / Ngày mai / Ngày kia — the first 3 days of the page shown): a column = a
  * third of the screen, the room's number on the left, each day's ↓ arrivals ↑ check-outs and free rooms in its header,
- * bars with the whole name + nights + price a night + paid, a free night says "trống". */
+ * bars with the whole name + nights + price a night + paid, a free night says "trống".
+ * v7 (owner Dec 23: "lịch đang full hết rồi, nhưng khách vô tình hủy thì lịch vẫn mở ra … khi app full hết rồi thì tạo cho
+ * tôi một cái nút … đóng tất cả các phòng luôn … phần lịch phòng khá rối … làm lại gọn hơn"): 🔴 card "App đã đầy — Booking
+ * vẫn còn bán" (server GET ?full=1, every property, the pills carry a red count) with ONE button 🔒 Đóng hết phòng (every room
+ * type Đóng on those nights, POST close_all); the day panel has the same button for its night. Tidier: one "↻ Đọc lại"
+ * (calendar + guests' prices), a one-line legend, no "giảm giá" hints, "Lệnh gần đây" folded. */
 (() => {
-  let ov = null, D = null, S = {}, days = {}, app = null, pub = {}, timer = 0, busy = false, msg = '', err = false, manage = false, autoRead = {}, autoPub = {};
+  let ov = null, D = null, S = {}, days = {}, app = null, pub = {}, FULL = {}, timer = 0, busy = false, msg = '', err = false, manage = false, autoRead = {}, autoPub = {};
   let start = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);       // today in Hà Nội (the server's today wins)
   const N = 14;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -158,6 +163,17 @@
       .bc-r3d button.on{background:#0E1525;border-color:#0E1525;color:#fff}.bc-r3d button.on span,.bc-r3d button.on small{color:#E2E8F0}
       .bc-s3{position:absolute;top:1px;bottom:1px;border-radius:9px;background:#F8FAFC;display:flex;align-items:center;justify-content:flex-end;padding-right:7px;box-sizing:border-box;font-style:normal;font-size:11.5px;font-weight:700;color:#15803D}
       .bc-s3.we{background:#FDF8F1}.bc-s3.td{background:#EEF4FF}.bc-s3.sel{background:#DBEAFE}
+      .bc-dot{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#DC2626;color:#fff;font-size:11px;font-weight:800;text-align:center;margin-left:6px;padding:0 4px;vertical-align:1px}
+      .bc-p.on .bc-dot{background:#F87171}
+      .bc-full{margin-top:10px;border:2px solid #DC2626;border-radius:16px;padding:10px 12px;background:#FEF2F2}
+      .bc-fh{font-size:14.5px;font-weight:800;color:#991B1B}
+      .bc-fd{display:flex;gap:6px;overflow-x:auto;margin:8px 0 2px;scrollbar-width:none}.bc-fd::-webkit-scrollbar{display:none}
+      .bc-fd button{flex-shrink:0;border:1.5px solid #FCA5A5;background:#fff;border-radius:10px;font:inherit;font-size:13px;font-weight:800;color:#991B1B;padding:4px 10px;cursor:pointer;line-height:1.25}
+      .bc-fd button small{display:block;font-size:10.5px;font-weight:700;color:#B91C1C}
+      .bc-b.bc-fb{display:block;width:100%;margin-top:8px;background:#DC2626;border-color:#DC2626;color:#fff;font-size:15px;min-height:50px}
+      .bc-fs{font-size:12px;font-weight:600;color:#7F1D1D;margin-top:6px;line-height:1.4}
+      .bc-flag.g{background:#F0FDF4;color:#166534}
+      .bc-jobs summary{font-size:11px;font-weight:800;letter-spacing:1px;color:#64748B;margin:16px 0 4px;text-transform:uppercase;cursor:pointer}
       .bc-bar.b3{height:36px;border-radius:9px;padding:0 7px}.bc-bar.b3 b{font-size:12.5px}.bc-bar.b3 small{font-size:10.5px;margin-top:1px}.bc-bar.b3.hf{padding:0 4px}.bc-bar.b3.hf b{font-size:11.5px}`;
     document.head.appendChild(s);
   }
@@ -235,15 +251,29 @@
         return `<td><button type="button" class="bc-c ${k}" onclick="BkCal.day('${d}')" aria-label="Trong app ${wd(d)} ${dm(d)}"><b>${n}/${a.total}</b><small>${mv || (fr ? 'trống ' + fr : n > a.total ? 'quá ' + (n - a.total) : 'đầy')}</small></button></td>`;
       }).join('') + '</tr>';
   }
+  // 🔒 v7: nights where the app is full but Booking still sells (server _bkcal_full, every property) → ONE button
+  const fullOf = (hid) => (FULL[hid] || []);
+  const fullTodo = (hid) => fullOf(hid).filter((x) => !x.queued);
+  function fullHtml(p) {
+    const l = fullOf(p.hotel_id), todo = l.filter((x) => !x.queued), q = l.filter((x) => x.queued);
+    if (!l.length) return '';
+    const old = !p.read_iso || Date.now() - Date.parse(p.read_iso) > 3 * 36e5;
+    let h = '<div class="bc-full"><div class="bc-fh">🔴 App đã đầy — Booking vẫn còn bán</div>';
+    if (todo.length) h += `<div class="bc-fd">${todo.map((x) => `<button type="button" onclick="BkCal.go('${x.d}')">${wd(x.d)} ${dm(x.d)}<small>Booking bán ${x.bk}</small></button>`).join('')}</div>
+      <button type="button" class="bc-b bc-fb" ${busy ? 'disabled' : ''} onclick="BkCal.closeAll('${todo.map((x) => x.d).join(',')}')">🔒 Đóng hết phòng · ${todo.length} ngày</button>
+      <div class="bc-fs">Đóng mọi loại phòng của căn này trên Booking những ngày trên — không ai đặt thêm được.${old ? ` Số Booking đọc lúc ${esc(p.read_at || '?')}.` : ''}</div>`;
+    if (q.length) h += `<div class="bc-fs">⏳ Máy tính đang đóng: ${q.map((x) => wd(x.d) + ' ' + dm(x.d)).join(', ')}</div>`;
+    return h + '</div>';
+  }
   function attHtml(p) {
     if (!app) return '';
-    const ds = Object.keys(app.days).sort(), out = { risk: [], gap: [], low: [] };
-    ds.forEach((d) => { const f = flag(p, d); if (f && out[f.k]) out[f.k].push(d); });
+    const fd = new Set(fullOf(p.hotel_id).map((x) => x.d));
+    const ds = Object.keys(app.days).sort(), out = { risk: [], gap: [] };
+    ds.forEach((d) => { const f = flag(p, d); if (f && out[f.k] && !(f.k === 'risk' && fd.has(d))) out[f.k].push(d); });
     const chips = (list, c) => list.slice(0, 8).map((d) => `<button type="button" class="${c}" onclick="BkCal.go('${d}')">${wd(d)} ${dm(d)}</button>`).join('') + (list.length > 8 ? ` +${list.length - 8}` : '');
     let h = '';
     if (out.risk.length) h += `<div>🔴 Booking còn bán nhiều hơn phòng trống: ${chips(out.risk, 'r')}</div>`;
     if (out.gap.length) h += `<div>🟡 Còn trống mà Booking không bán: ${chips(out.gap, 'a')}</div>`;
-    if (out.low.length) h += `<div>🔵 Tuần này còn trống nhiều: ${chips(out.low, '')}</div>`;
     const old = !p.read_iso || Date.now() - Date.parse(p.read_iso) > 3 * 36e5;
     return h ? `<div class="bc-att"><b>Cần chú ý</b>${old ? ` <span style="color:#B45309">(số Booking đọc lúc ${esc(p.read_at || '?')} — có thể đã khác)</span>` : ''}${h}</div>` : '';
   }
@@ -254,9 +284,12 @@
     let h = `<div class="bc-act bc-dayc"><div class="bc-act-h"><div><b>🏠 ${esc(app.apt.name)} · ${wd(d)} ${dm(d)}</b>
         <small>${nb}/${a.total} phòng có khách · trống ${Math.max(a.total - nb, 0)}${a.arr.length ? ' · ↓ ' + a.arr.length + ' đến' : ''}${a.dep.length ? ' · ↑ Trả phòng: ' + a.dep.length : ''}</small></div>
         <button type="button" onclick="BkCal.clear()">Đóng</button></div>`;
-    if (fl && fl.k === 'risk') h += `<div class="bc-flag r">⚠️ Booking còn bán ${fl.bk} phòng nhưng app chỉ còn trống ${Math.max(fl.room, 0)} — dễ nhận trùng khách. Chạm ô loại phòng ngày này ở bảng trên → 🔒 Đóng.</div>`;
-    else if (fl && fl.k === 'gap') h += `<div class="bc-flag a">💡 App còn trống ${fl.room} phòng mà Booking không bán — chạm ô loại phòng ngày này ở bảng trên → 🔓 Mở bán (hoặc Phòng trống / đổi giá).</div>`;
-    else if (fl && fl.k === 'low') h += `<div class="bc-flag b">📉 Còn trống ${fl.room}/${a.total} phòng — có thể giảm giá ngày này: chạm ô loại phòng ở bảng trên → Đổi giá.</div>`;
+    const bkn = bkSell(p, d), full = nb >= a.total;
+    if (full && bkn !== 0 && d >= D.today) h += `<div class="bc-flag r">⚠️ App đã đầy${bkn ? ` mà Booking còn bán ${bkn} phòng` : ' (chưa đọc được số Booking đêm này)'} — dễ nhận trùng khách.
+        <button type="button" class="bc-b bc-fb" ${busy ? 'disabled' : ''} onclick="BkCal.closeAll('${d}')">🔒 Đóng hết phòng đêm này</button></div>`;
+    else if (full && bkn === 0) h += '<div class="bc-flag g">✓ App đầy · Booking không còn bán đêm này</div>';
+    else if (fl && fl.k === 'risk') h += `<div class="bc-flag r">⚠️ Booking còn bán ${fl.bk} phòng nhưng app chỉ còn trống ${Math.max(fl.room, 0)} — dễ nhận trùng khách. Chạm 1 loại phòng ở bảng dưới → 🔒 Đóng.</div>`;
+    else if (fl && fl.k === 'gap') h += `<div class="bc-flag a">💡 App còn trống ${fl.room} phòng mà Booking không bán — chạm 1 loại phòng ở bảng dưới → 🔓 Mở bán.</div>`;
     const nm = (g) => `<a onclick="BkCal.g('${esc(g.id)}')" style="cursor:pointer"><b>${esc(g.name)}</b></a>`;
     const line = (label, mine) => {
       const out = mine.filter((g) => g.co === d && !g.du), stay = mine.filter((g) => sleeps(g, d)), day = mine.filter((g) => g.du && g.ci === d);
@@ -407,8 +440,8 @@
     const p = prop();
     let h = `<div class="bc-top"><div><div class="bc-t">🏷️ Giá & phòng Booking</div></div>
       <button class="bc-x" type="button" onclick="BkCal.close()" aria-label="Đóng">✕</button></div>
-      <div class="bc-props">${live().map((x) => `<button type="button" class="bc-p ${x.hotel_id === S.hid ? 'on' : ''}" onclick="BkCal.hid('${esc(x.hotel_id)}')">${esc(x.apt && live().filter((y) => y.apt === x.apt).length === 1 ? x.apt : short(x.name))}</button>`).join('')}</div>
-      ${p ? `<div class="bc-pn">Booking: ${esc(p.name)}</div>` : ''}`;
+      <div class="bc-props">${live().map((x) => { const n = fullTodo(x.hotel_id).length;
+        return `<button type="button" class="bc-p ${x.hotel_id === S.hid ? 'on' : ''}" onclick="BkCal.hid('${esc(x.hotel_id)}')">${esc(x.apt && live().filter((y) => y.apt === x.apt).length === 1 ? x.apt : short(x.name))}${n ? `<b class="bc-dot" title="${n} ngày app đầy mà Booking còn bán">${n}</b>` : ''}</button>`; }).join('')}</div>`;
     const jobs = D.jobs || [];
     const run = jobs.filter((j) => (j.status === 'wait' || j.status === 'taken'));
     if (run.length) h += `<div class="bc-run">⏳ Máy tính ${run[0].status === 'taken' ? 'đang làm' : 'sắp làm'}: ${run.map((j) => j.kind === 'read' ? 'đọc lịch' : j.kind === 'pub' ? 'đọc giá khách thấy ' + esc(j.range) + (j.note ? ' (' + esc(j.note) + ')' : '') : esc(j.room + ' ' + j.range + ' — ' + j.changes)).join(' · ')}</div>`;
@@ -417,20 +450,18 @@
       const old = !p.read_iso || Date.now() - Date.parse(p.read_iso) > 6 * 36e5;
       const ds = Array.from({ length: N }, (_, i) => add(start, i)), pa = pubAt(ds), pr = pubRead(ds);
       const pold = !pr || Date.now() - Date.parse(pr) > 6 * 36e5;
-      h += `<div class="bc-sub"><span>📖 Lịch Booking: ${p.read_at ? esc(p.read_at) : 'chưa đọc'} · <a class="${old ? 'old' : ''}" onclick="BkCal.read()">↻ Đọc</a>
-        <br>💲 Giá khách trả: ${pa ? esc(pa) : 'chưa đọc'} · <a class="${pold ? 'old' : ''}" onclick="BkCal.pubRead()">↻ Đọc</a></span>
+      h += `<div class="bc-sub"><span>${esc(short(p.name))}<br>Booking đọc ${p.read_at ? esc(p.read_at) : '—'} · giá khách ${pa ? esc(pa) : '—'} · <a class="${old || pold ? 'old' : ''}" onclick="BkCal.read()">↻ Đọc lại</a></span>
         <span class="bc-nav"><button type="button" onclick="BkCal.page(-1)" aria-label="Trước" ${start <= D.today ? 'disabled' : ''}>‹</button><button type="button" onclick="BkCal.page(1)" aria-label="Sau">›</button></span></div>`;
       if (!p.rooms.length) h += '<div class="bc-empty">Máy tính đang mở trang Lịch Booking của chỗ nghỉ này để đọc các loại phòng (khoảng 1 phút). Bảng tự hiện khi xong.</div>';
       else {
         const pon = p.rooms.some((r) => ds.some((d) => pubOf(r.room_id, d)));
-        h += attHtml(p) + `<div class="bc-leg"><span>Mỗi ô:</span><span><b>giá bạn đặt</b></span>${pon ? '<span><i>giá khách trả</i></span>' : ''}<span><u>còn phòng</u></span>
-          <small>${pon ? 'Giá khách trả = trên Booking lúc này, 2 người, đã trừ Genius / khuyến mãi. ' : ''}Chạm ngày (hàng trên cùng) = chi tiết ngày đó.</small></div>` + gridHtml(p);
-        h += S.rid && S.from ? actHtml() : S.g ? guestHtml() : S.day ? dayHtml(p) : '<div class="bc-hint">Chạm 1 ngày (hàng trên cùng hoặc hàng 🏠) = chi tiết đêm đó. Ô loại phòng: chạm 1 ô = đêm đó, thêm 1 ô cùng hàng = cả các đêm ở giữa → Đóng / Mở / Đổi giá / Phòng trống.</div>';
+        h += fullHtml(p) + attHtml(p) + `<div class="bc-leg"><span>Mỗi ô: <b>giá đặt</b>${pon ? ' · <i>khách trả</i>' : ''} · <u>còn</u></span><span style="color:#64748B">chạm ngày = chi tiết</span></div>` + gridHtml(p);
+        h += S.rid && S.from ? actHtml() : S.g ? guestHtml() : S.day ? dayHtml(p) : '<div class="bc-hint">Chạm 1 ngày = chi tiết đêm đó. Chạm 1 ô loại phòng (thêm 1 ô cùng hàng = nhiều đêm) → Đóng / Mở / Giá / Phòng trống.</div>';
       }
     }
     if (msg) h += `<div class="bc-msg ${err ? 'err' : ''}">${msg}</div>`;
     const done = jobs.filter((j) => !(j.status === 'wait' || j.status === 'taken') && (j.kind === 'set' || j.status === 'fail')).slice(0, 4);
-    if (run.length || done.length) h += '<div class="bc-h">Lệnh gần đây</div>' + [...run, ...done].map(jobLine).join('');
+    if (run.length || done.length) h += `<details class="bc-jobs"${S.jobsOpen || done.some((j) => j.status === 'fail') ? ' open' : ''} ontoggle="BkCal.jobsOpen(this.open)"><summary>Lệnh gần đây (${run.length + done.length})</summary>${[...run, ...done].map(jobLine).join('')}</details>`;
     const nh = (D.props || []).filter((x) => x.hidden).length;
     h += `<a class="bc-more" onclick="BkCal.manage()">${manage ? 'Xong' : nh ? `Chỗ nghỉ đã đóng (${nh}) — xem / hiện lại` : 'Ẩn chỗ nghỉ đã đóng'}</a>`;
     if (manage) {
@@ -453,7 +484,7 @@
       D = j;
       if (start < j.today) start = j.today;
       if (withDays) {
-        days = j.days || {}; app = j.app || null; pub = j.pub || {};
+        days = j.days || {}; app = j.app || null; pub = j.pub || {}; loadFull();
         if (app && !S.seen) { S.seen = 1; if (!S.day && !S.rid && !S.g) S.day = start <= j.today ? j.today : start; }
       }
       if (!S.hid) {
@@ -489,17 +520,24 @@
       if (before !== JSON.stringify((D.jobs || []).map((x) => x.status)) && S.hid) load(true);   // a job finished → fresh numbers
     }, 6000);
   }
-  async function send(body, text) {
+  async function loadFull() {           // 🔒 v7: never blocks the sheet (≈ 6 queries per property)
+    try {
+      const j = await (await fetch('/api/moi/bkcal?full=1', { cache: 'no-store' })).json();
+      if (j && j.success && j.full) { FULL = j.full; paint(); }
+    } catch (e) {}
+  }
+  async function send(body, text, done) {
     if (!confirm(text + '\n\nMáy tính ở nhà sẽ bấm Lưu trên Booking.')) return;
     busy = true; msg = ''; paint();
     let j = await post('/api/moi/bkcal', body).catch(() => null);
     if (j && j.need_sure && confirm('⚠️ ' + j.error)) j = await post('/api/moi/bkcal', { ...body, sure: true }).catch(() => null);
     busy = false;
     if (j && j.success) {
-      msg = j.queued ? 'Lệnh này đã gửi rồi, đang chờ máy tính.' : '✅ Đã gửi — máy tính làm trong khoảng 1 phút, xong bot Zalo báo.';
+      msg = done ? done(j) : j.queued ? 'Lệnh này đã gửi rồi, đang chờ máy tính.' : '✅ Đã gửi — máy tính làm trong khoảng 1 phút, xong bot Zalo báo.';
       err = false; S.price = ''; S.sell = null;
     } else if (j && j.need_sure) { msg = ''; } else { msg = (j && j.error) || 'Chưa gửi được, bấm lại.'; err = true; }
     load(false);
+    if (body.close_all) loadFull();
   }
   window.BkCal = {
     button: (style) => `<button type="button" onclick="BkCal.open()" style="width:100%;min-height:52px;border-radius:12px;border:1px solid #D5DAE1;background:#fff;color:#0E1525;font:inherit;font-size:15px;font-weight:800;cursor:pointer;line-height:1.25;${style || ''}">🏷️ Giá & phòng Booking<br><span style="font-size:12px;font-weight:600;color:#64748B">đổi giá · mở / đóng · phòng trống</span></button>`,
@@ -589,14 +627,26 @@
         return send({ ...base, to_sell: v }, head + `🛏️ Phòng trống (để bán): ${n.sells.join('/') || '?'} → ${v}`);
       }
     },
-    async read() {
+    async read() {                               // v7: one button = the calendar + the guests' prices
       if (!S.hid) return;
       const j = await post('/api/moi/bkcal', { hotel_id: S.hid, read: true }).catch(() => null);
-      msg = j && j.success ? '📖 Máy tính sẽ mở trang Lịch Booking và đọc (khoảng 1 phút).' : (j && j.error) || 'Chưa gửi được, bấm lại.';
+      if (j && j.success) post('/api/moi/bkcal', { hotel_id: S.hid, pub: true, from: start, to: add(start, N - 1) }).catch(() => null);
+      msg = j && j.success ? '📖 Máy tính sẽ đọc lại lịch Booking + giá khách trả (1–2 phút), số tự cập nhật.' : (j && j.error) || 'Chưa gửi được, bấm lại.';
       err = !(j && j.success);
       load(false);
     },
     manage() { manage = !manage; paint(); },
+    jobsOpen(o) { S.jobsOpen = o; },
+    closeAll(csv) {                              // 🔒 v7: every room type of this property → Đóng on those nights
+      const p = prop();
+      if (!p || busy) return;
+      const ds = String(csv || '').split(',').filter(Boolean).slice(0, (D.limits && D.limits.days) || 31);
+      if (!ds.length) return;
+      return send({ hotel_id: S.hid, close_all: true, days: ds },
+        `🔒 ĐÓNG HẾT PHÒNG — ${p.apt || p.name}\n${ds.map((d) => wd(d) + ' ' + dm(d)).join(', ')}\n\nĐóng cả ${p.rooms.length} loại phòng trên Booking những đêm này — không ai đặt thêm được.`,
+        (j) => j.jobs && j.jobs.length ? `✅ Đã gửi ${j.jobs.length} lệnh đóng — máy tính làm lần lượt (mỗi lệnh ~1 phút), xong bot Zalo báo.`
+          : 'Booking đã đóng sẵn những đêm này rồi (theo lần đọc gần nhất).');
+    },
     async hide(h, yes) {
       const j = await post('/api/moi/bkcal/hide', { hotel_id: h, hide: yes }).catch(() => null);
       msg = j && j.success ? '' : 'Chưa lưu được, bấm lại.';
