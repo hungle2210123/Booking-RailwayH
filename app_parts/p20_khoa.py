@@ -14,7 +14,7 @@ import hashlib as _hl
 from urllib.parse import quote as _q
 
 HP_OPEN_PREFIX = ('/static/', '/api/ext/', '/zalo-bot', '/api/mail-hook/', '/cal/', '/don-phong/', '/chi/xem/',
-                  '/diem-danh/', '/api/dd/', '/khoa', '/api/khoa')
+                  '/diem-danh/', '/api/dd/', '/nop-bai/', '/api/nb/', '/khoa', '/api/khoa')
 HP_OPEN_EXACT = {'/health', '/dd-icon.png', '/extension.zip', '/bo-cong-cu.zip', '/dien-ten-sdt.zip',
                  '/tu-dong-dang-nhap.user.js', '/api/tools/version', '/chay-ngay', '/tin-nhanh.webmanifest',
                  '/favicon.ico', '/robots.txt'}

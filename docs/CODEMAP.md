@@ -603,6 +603,9 @@ _-------------------------------------------------------------------------------
 - app_parts/p24_bk_cal.py:821 `ext_bkcal_pub` ← `/api/ext/bkcal_pub` POST — {job, hotel_id, day, path, none, rooms: [{room_id, name, left, rates: [{plan, now, was, off, deals: [{t, n, v}
 - app_parts/p24_bk_cal.py:886 `ext_bkcal_snap` ← `/api/ext/bkcal_snap` POST — {hotel_id, kind ('grid' | 'panel' | 'fail'), url, html} — a trimmed copy of the calendar page (no scripts / st
 
+## app_parts/p25_nop_bai.py (5 lines)
+_p25_nop_bai — 📝 Nộp bài PTE (owner, Dec 23 2026: "Có thể tạo chung với trang web booking luôn … giống như cái sổ điểm danh")._
+
 ## core/__init__.py (3 lines)
 
 ## core/ai_duplicate_detector.py (255 lines)
@@ -793,6 +796,57 @@ _-------------------------------------------------------------------------------
 - core/models.py:1097 `get_db_stats` — Get database statistics
 - core/models.py:1117 `create_sample_data` — Create sample data for testing
 
+## core/nop_bai.py (449 lines)
+- core/nop_bai.py:24 `ma_moi`
+- core/nop_bai.py:28 class `Lop`
+- core/nop_bai.py:36 class `HocVien`
+- core/nop_bai.py:46 class `Bai`
+- core/nop_bai.py:66 class `Giao`
+- core/nop_bai.py:78 class `CauHinh`
+- core/nop_bai.py:87 `mo_db` — Phiên làm việc riêng trên cùng cơ sở dữ liệu; lần đầu tạo các bảng nb_* và link cô giáo.
+- core/nop_bai.py:107 `ma_co`
+- core/nop_bai.py:111 class `Loi`
+- core/nop_bai.py:117 `_loi`
+- core/nop_bai.py:122 `_truoc`
+- core/nop_bai.py:132 `_sau`
+- core/nop_bai.py:139 `_dau`
+- core/nop_bai.py:149 `nay`
+- core/nop_bai.py:153 `chuoi`
+- core/nop_bai.py:157 `so`
+- core/nop_bai.py:164 `ngay_dung`
+- core/nop_bai.py:171 `than`
+- core/nop_bai.py:178 `j_bai`
+- core/nop_bai.py:183 `j_giao`
+- core/nop_bai.py:193 `trang_chu` — Cửa của chủ web: nằm SAU mã PIN (p20 chỉ mở /nop-bai/…), đưa tới trang cô giáo.
+- core/nop_bai.py:199 `trang_hs`
+- core/nop_bai.py:204 `trang_co`
+- core/nop_bai.py:211 `hoc_vien`
+- core/nop_bai.py:220 `du_lieu_hs`
+- core/nop_bai.py:228 `hs_tai`
+- core/nop_bai.py:232 `them_bai` — Thêm các bài chưa có. Trả về (số thêm, số trùng).
+- core/nop_bai.py:253 `hs_nop`
+- core/nop_bai.py:267 `hs_xoa`
+- core/nop_bai.py:280 `dung_ma_co`
+- core/nop_bai.py:284 `can_co` — Mọi API của cô phải kèm mã trong link cô giáo (header X-Ma-Co).
+- core/nop_bai.py:296 `co_doi_link`
+- core/nop_bai.py:302 `lay`
+- core/nop_bai.py:309 `du_lieu_co`
+- core/nop_bai.py:324 `co_tai`
+- core/nop_bai.py:330 `co_lop`
+- core/nop_bai.py:344 `co_them_hv`
+- core/nop_bai.py:363 `co_sua_hv`
+- core/nop_bai.py:379 `co_giao`
+- core/nop_bai.py:395 `co_xoa_giao`
+- core/nop_bai.py:405 `co_cham`
+- core/nop_bai.py:420 `co_nhap`
+- core/nop_bai.py:442 `co_xuat`
+
+## core/nop_bai_doc.py (91 lines)
+- core/nop_bai_doc.py:11 `tach`
+- core/nop_bai_doc.py:38 `dau_vet` — Khóa nhận ra bài trùng: mã bài làm trong link, hoặc dạng + mã câu + ngày nếu không có link.
+- core/nop_bai_doc.py:44 `_ngay`
+- core/nop_bai_doc.py:51 `doc_file_cu` — File Excel cũ: mỗi tab một học viên; cột Ngày, Dạng bài, Link, Nhận xét; dòng 'Checked! dd/mm' là mốc đã chấm.
+
 ## core/occupancy.py (234 lines)
 - core/occupancy.py:34 `vn_today` — Vietnam local date (server runs UTC).
 - core/occupancy.py:39 `apartment_abbr` — '118 Hang Bac Hostel' -> '118HB', '18 Hang Be' -> '18HB', '19  Tho Nhuom' -> '19TN'.
@@ -961,13 +1015,16 @@ _-------------------------------------------------------------------------------
 - templates/moi.html: 1807 `viewPay` · 1849 `depAllView` · 1885 `depCkAll` · 1896 `depEvery` · 1913 `depCard` · 1931 `shotErr` · 1943 `stbRows` · 1961 `depLedger`
 - templates/moi.html: 1975 `depBars` · 1987 `payMsgBox` · 2006 `renderSheet` · 2345 `S_set` · 2346 `renderSheetPub` · 2347 `S_put`
 
+## templates/nop_bai.html (19 lines)
+- (no named functions)
+
 ## templates/quick.html (357 lines)
 - templates/quick.html: 158 `toast` · 163 `go` · 171 `copyNow` · 179 `sendText` · 184 `copyText` · 185 `sendImgs` · 196 `setIn` · 218 `takeOut`
 - templates/quick.html: 222 `openPicker` · 233 `closePicker` · 234 `drawPicker` · 253 `openNew` · 262 `renameIt` · 269 `openEdit` · 285 `closeEdit` · 286 `saveEdit`
 - templates/quick.html: 325 `addGroup` · 333 `renameGroup` · 340 `deleteGroup`
 
-## templates/so_diem_danh.html (105 lines)
-- templates/so_diem_danh.html: 50 `toast` · 51 `call` · 57 `copy` · 64 `render` · 74 `load`
+## templates/so_diem_danh.html (106 lines)
+- templates/so_diem_danh.html: 51 `toast` · 52 `call` · 58 `copy` · 65 `render` · 75 `load`
 
 ## templates/so_mua_do.html (359 lines)
 - templates/so_mua_do.html: 163 `api` · 165 `upPic` · 166 `load` · 175 `toast` · 176 `shown` · 178 `renderHead` · 192 `rowHtml` · 198 `renderMain`
