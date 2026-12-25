@@ -1532,6 +1532,7 @@ def test_money_tab_one_way(client):
     for k in ("rows += dueLine(a);", "'Hộp tiền'", "'Đã nộp'", "post('/api/moi/paid'", "post('/api/moi/nop'", 'Giảm ', 'shotErr = (img)',
               "M.cxRestore('", 'Ghi khoản nộp khác', 'M.depBookOpen()'):
         assert k in html, k
+    assert "!b.apt && 'Chưa xếp căn', !b.confirmed && 'Chưa xác nhận đến'" in html      # status tags on every guest who owes
     for k in ('dcCard', 'plBox', 'dueBox', 'collectAll', 'Chốt sổ', 'Đã thu cả', '#7C3AED">☑'):
         assert k not in html, k
     assert "post('/api/moi/paid'" in src and 'D.claim(' not in src and 'D.collect(' not in src

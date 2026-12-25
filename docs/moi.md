@@ -329,7 +329,7 @@ are real cancellations (Hàng Bè had 10).
     paying → box stays, the extra nights show as due (`tien_box`).
   - Tab **Tiền** (`viewPay`, `S.tien` = T): segments *Chưa trả* (`dueView`: đã đi / trả hôm nay / đang ở, chips per apartment, green
     "Đã trả" → sheet: Trả đủ / Giảm 50·100·200 → Tiền mặt | Chuyển khoản, 8 s "Hoàn tác" bar `undoBar`; folded "khách đã trả" with
-    Sửa, and "Khách báo hủy đã tới ngày ở") · *Hộp tiền* (`boxView`: a card per apartment with money, amount prefilled, gap ≤ 300k =
+    Sửa, and "Khách báo hủy đã tới ngày ở"; amber tags "Chưa xếp căn" / "Chưa xác nhận đến" on the guest + a "Chưa xếp căn" chip) · *Hộp tiền* (`boxView`: a card per apartment with money, amount prefilled, gap ≤ 300k =
     grey "giảm giá", more = amber but still allowed; "Xem N khách" → untick = để lại trong hộp; one button "Nộp N căn") · *Đã nộp*
     (`nopView`: every trip, search by the amount on the bank statement, Hoàn tác for 3 days; other books linked below).
   - Lịch: ONE line per apartment (`dueLine`: "2 chưa trả · … | Hộp … ›") → tab Tiền of that apartment; bars ₫ red / ½ / ✓ green.
