@@ -292,10 +292,6 @@ rooms Hội Vũ 101/102 stayed on it although the server list was already right.
 
 ## 💰 Money on the phone calendar (owner Nov 25)
 - Every bar shows the guest's TOTAL ("Tổng 3,82tr · CHƯA THU / đã thu / còn …"; narrow bars just "Tổng …"; 7/14-day views `Σ`).
-- Under each apartment header a "💰 Cần thu hôm nay" box (`dueBox` in viewCal): guests in that apartment today
-  (`ciO <= 0 && coO >= 0`, not skipped, total > 0) one line each — room · name · nights · Tổng tiền · Còn thu (exact đồng),
-  then "Cộng". Header = sum still to collect; tap it → Thu tiền filtered on that apartment; tap a guest → guest sheet.
-  Sticky left, so it stays visible when the 7/14-day grid scrolls sideways.
 - Nov 26 (owner): /may-tinh Lịch phòng has no apartment tiles / KPI row any more; it opens with "💰 Tiền cần thu" (guests in
   the house + guests who left ≤ 10 days ago not marked paid, ☑ "khách báo đã trả" tick = pay claim, its own sum) then the
   calendar. The Thu tiền page (tab 'pay') is gone from the computer: sidebar item = "Nộp & Chi" (/chi-tieu); old 'pay' → 'cal'.
@@ -324,19 +320,25 @@ are real cancellations (Hàng Bè had 10).
 
 - Việc hằng ngày (owner Dec 3 "lộn xộn, rối mắt"): settings-style list rows (icon · name · status dot · ›) for Tin dọn phòng / Bot Zalo / Nhân viên / Lịch iPhone / Thư Booking; 📤 Gửi lại tin dọn + 🧽 Dọn khách ở side by side; "Dọn phòng hôm nay" with x/y xong + progress bar, room rows with number/✓ circle and a small ⚡ Sớm button.
 - 🏠 Chọn căn (owner Dec 20: "lướt quá dài … nút giống nút Tìm khách nhưng chọn căn, chọn Hội Vũ là nhảy đến Hội Vũ luôn"): Lịch tab floating button above 🔍 Tìm khách → `M.aptJump` sheet (each apartment: guests in, Cần thu, + Chưa xếp căn, ⬆ Lên đầu trang) → `M.aptGo(id)` scrolls to `#capt-<id>` (`.capt` scroll-margin-top 64px = below the red new-booking banner). Test `test_calendar_jump_to_apartment`.
-- 📦 Hộp tiền ↔ Nộp tiền (owner Dec 20; after 3 tries the FINAL rule: "nộp tiền không cần gắn khách … tôi chỉ biết số tiền trong hộp tiền là bao nhiêu thôi. Còn việc tích là đã tích, khi khách báo đã bỏ tiền … làm cho mọi thứ bao quát dễ dàng nhất" — never add linking / picking guests / a wallet line / a box-count field again): ☑ ticked guests = what must be in the box; a deposit = the money taken out of it. Card `dcCard(aid, inSheet)` in each apartment's Cần thu box (under ✓ Đã thu cả) and at the top of its Nộp tiền sheet: ☑ Khách đã tích (names, total) · each deposit today "phải có X · n khách" + Chênh (< 1.000đ ✓ Khớp green, Dư amber, Thiếu red) · ＋ Nộp tiền · older deposits folded. The sheet: live chênh while typing (`M.depTyped`), the ticked guests of that moment are saved with the deposit automatically (POST /api/moi/deposits {items} → `cash_deposit_items`; deposits made before had none → today's are compared with the guests ticked now), folded "☑ Tích thêm khách" (`dcTicks`, M.claim). 💵 Cash handed straight to the owner (owner Dec 20: "khách đưa tiền mặt trực tiếp … đã thu rồi nhưng chưa nộp", no ticking needed): "✓ Đã thu" LOC LE tiền mặt (not THAO LE / transfer) after the apartment's last deposit (+10 min grace: a tap right after handing in belongs to it) = "Đưa tiền mặt tận tay" row → phải có = ticked + that cash; older deposits without a saved list: cash between the deposit before and it (+ today's ticks for today's). Cash counted from `DEP_CASH_FROM` (Dec 18; Dec 17 = bulk marking of old guests). A ticked guest already in a deposit's saved list is not counted again ("n khách đã nộp, chưa bấm Đã thu"). Check on real data Dec 20: Hàng Muối 9.050.000 vs 8.985.200 (cash 3 + ticked 3). Server p15 `moi_depcheck` → /api/moi/data `depcheck`. Test `test_deposit_vs_ticked_guests`.
-  🔒 **Chốt sổ (owner Dec 22: "mỗi lần nộp tiền là gom hết tiền trong hộp … ghi rõ số tiền nộp lần cuối … chốt sổ rồi thì qua hôm sau không liên quan nữa … dư hoặc thiếu thì có thao tác xác nhận và bỏ qua")**: the card shows ONE ROUND = since the last closing (table `cash_closings`: pot, closed_at VN, dep_max = last deposit id inside, need, paid, auto, data JSON {guests, deps}). Round = ticked guests not settled in a closing + "Đã thu" tiền mặt after closed_at − deposits with id > dep_max (backdated deposits never fall into a closed round). Top: 🏦 Nộp lần cuối (big, dark). Each deposit of the round on its own line. ✓ Khớp (< 1.000đ) after a deposit → `M.dcAuto` closes by itself on load (server refuses a second one for the same dep_max); Dư / Thiếu → button "🔒 Chốt sổ, bỏ qua chênh lệch" (confirm) → the gap is accepted, kept in history. 🕘 Xem lại đợt trước = closed rounds (◀ ▶, guests, deposits, gap); the newest has ↩ Mở lại. Route POST /api/moi/closing {pot, dep_max, need, paid, auto, guests, deps} / {reopen: id} (newest only). Ticked guests of a closed round: their later "Đã thu" is not counted again (`settled`).
-  🧮 Dec 20 later — ONE running balance, no per-deposit Chênh (owner: nộp 7tr 12:38 then "Đã thu" 16:08 → "Dư 7 triệu"?;
-  Hàng Muối: undid Kaila's "Đã thu" and ticked her → counted twice → "Thiếu" while deposit 9tr > 6tr): card = ☑ ticked
-  (still in the box) + 💵 every "Đã thu" tiền mặt LOC LE since 18/12 (undo = minus) = Phải nộp; 🏦 all deposits since 18/12
-  (`dep_sum`/`dep_n` from moi_depcheck); Chênh = deposits − phải nộp (Nộp dư amber / Chưa nộp red / ✓ Khớp). The order
-  of collecting / depositing never matters. Nộp tiền sheet compares the typed amount with "còn … chưa nộp" (`c.mSum`).
-  Real check: TN chưa nộp 500.400 · HM nộp dư 64.800 · HV dư 15.200 · HBè chưa nộp 170.678 · HB nộp dư 1.326.080.
-  🕘 Xem lại đợt trước (owner Dec 20: "nút để lùi về để check lại những khách của đợt trước"): replaces the folded "Các lần
-  nộp trước" — button in the card → one deposit (đợt) at a time, ◀ older / ▶ newer (`dcView`, `M.dcNav`, DOM only, open
-  round kept in `S.dcIx`): deposit, phải có, Chênh and every guest of that round (`d.list`: saved items ☑ / 💵 with the
-  "Đã thu" time; older rounds: cash taps between the deposit before and it). Deposits before the lists (Dec 17): the LOC LE
-  tiền mặt "Đã thu" taps of the 7-day paylog up to that deposit (+10 min) are listed instead.
+- 💰 **Tiền — ONE way (owner Dec 25: "mỗi lần kiểm tra số tiền phải lướt dài … rất là rối … làm lại cả phần thu tiền, nộp tiền,
+  check khách đã trả hay chưa"; mock-up `docs/mockups/tien-phong.html` approved first)** — replaces Cần thu box, Hộp tiền ↔ Nộp
+  tiền card, Lịch sử đã thu, "✓ Đã thu cả", ☑ purple tick, 🔒 Chốt sổ (table `cash_closings` stays, unused). Server `p26_tien.py`.
+  - States: **Chưa trả → 📦 Trong hộp → 🏦 Đã nộp**; a transfer (Thảo Lê) is done at once. /api/moi/data per guest: `due` (not paid),
+    `box` (cash lying in the box = `payment_marks.claimed_at` + `claim_amount`; NULL amount = an old tick = everything left),
+    `claimed` = box > 0 and due == 0; `box_old` = box money of guests who left before the list's window. Staying longer after
+    paying → box stays, the extra nights show as due (`tien_box`).
+  - Tab **Tiền** (`viewPay`, `S.tien` = T): segments *Chưa trả* (`dueView`: đã đi / trả hôm nay / đang ở, chips per apartment, green
+    "Đã trả" → sheet: Trả đủ / Giảm 50·100·200 → Tiền mặt | Chuyển khoản, 8 s "Hoàn tác" bar `undoBar`; folded "khách đã trả" with
+    Sửa, and "Khách báo hủy đã tới ngày ở") · *Hộp tiền* (`boxView`: a card per apartment with money, amount prefilled, gap ≤ 300k =
+    grey "giảm giá", more = amber but still allowed; "Xem N khách" → untick = để lại trong hộp; one button "Nộp N căn") · *Đã nộp*
+    (`nopView`: every trip, search by the amount on the bank statement, Hoàn tác for 3 days; other books linked below).
+  - Lịch: ONE line per apartment (`dueLine`: "2 chưa trả · … | Hộp … ›") → tab Tiền of that apartment; bars ₫ red / ½ / ✓ green.
+  - POST /api/moi/paid {booking_id, amount, how: cash|bank, disc} / {undo, last?}: disc lowers `room_amount` and keeps it in
+    `payment_marks.disc` (undo restores it; the extension's `_ext_diff` never writes Booking's price back over it). `last` = undo only
+    the payment just made. POST /api/moi/nop {key, lines: [{pot, amount, guests}]} = one trip (`cash_deposits.batch` = key, tapped
+    twice = once) → its guests become collected (LOC LE); {undo: key}. Deleting such a deposit in Sổ nộp tiền also puts them back.
+  - /may-tinh: same "Khách trả tiền" window (Tiền mặt / Chuyển khoản); depositing is on the phone.
+  Tests: `test_money_tab_one_way`, `test_money_paid_box_bank_undo`, `test_money_deposit_trip`.
 - 📒 Sổ nộp tiền sheet (owner Dec 3 "chán, lỗi thời → quy mô, bao quát"): ‹ month › header, dark `.dp-hero` (total, ▲▼% vs last month, split bar + legend), `.dp-list` pot rows (tap = filter `S.depF`, ＋ = `M.depOpen`), 4 KPIs (`.dp-stats`), `depLedger` (day strips), `depBars` 6-month stacked bars (tap = that month). Thu tiền tab `depCard` matches. /chi-tieu Nộp tab got 'Tổng quan' KPIs + 'Biểu đồ 6 tháng' (`.nbars`, tap = Chi.load(month)).
 - 📒 "Tất cả tháng" (owner Dec 3 "hiển thị tất cả các tháng, nhìn bao quát nhất"): `/api/moi/deposits` returns `all` = every month since the first deposit (newest first, per pot amount + `n_<pot>` count). Phone sheet toggle Theo tháng | Tất cả tháng (`S.depAll`, `depAllView`: grand total, per pot, KPIs — lowest month only among FINISHED months —, all-month bars, table with ▲▼% + Tổng cộng; tap = `M.depGo(month)`). /chi-tieu: same toggle (`NALL`, `nopAllView`, `Chi.nopGo`); the 'Cả dự án' chip opens it.
 - 📒 "Tất cả các lần nộp" (owner Dec 3 "thấy được các lần nộp riêng lẻ của từng căn"): API `all_rows` = every deposit (newest first, ≤3000). All-months view lists them by month (month strip = count + sum), chips Cả 2 sổ / per pot + tapping a pot row filters (phone `S.depAF`/`depEvery`, computer `NAF`/`nopEvery`). Computer table uses short amounts under 600px, ± column hidden on phones.

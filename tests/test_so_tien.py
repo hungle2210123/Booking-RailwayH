@@ -104,7 +104,7 @@ def test_page_script_and_links(client):
     r = client.get('/so-tien?u=tn')
     assert r.status_code == 302 and r.headers['Location'].endswith('/chi-tieu?pl=tn#lai')
     assert client.get('/so-tien').headers['Location'].endswith('/chi-tieu#lai')
-    assert '/chi-tieu?pl=' in client.get('/moi').get_data(as_text=True)         # the 3 rows open Nộp & Chi on that book
+    assert "'/chi-tieu#lai'" in client.get('/moi').get_data(as_text=True)     # tab Tiền › Đã nộp › Lãi & chia (Dec 25)
     assert '/so-tien' not in client.get('/may-tinh').get_data(as_text=True)
     html = client.get('/chi-tieu').get_data(as_text=True)
     assert 'href="/so-tien' not in html

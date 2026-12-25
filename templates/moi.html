@@ -53,6 +53,25 @@ body.wide #app{max-width:1180px}
 .gh i{width:6px;height:18px;border-radius:3px;display:inline-block}
 .gh span{font-weight:600;color:#64748B}
 .empty{padding:20px 16px;text-align:center;font-size:14px;font-weight:700;color:#475569}
+/* 💰 Tiền (owner Dec 25) */
+body:has(#maBar) .hero:has(.tseg){padding-top:calc(60px + env(safe-area-inset-top))}
+.tseg{background:#28324A;margin-bottom:14px}.tseg button{color:#D5DCE9;min-height:44px;font-size:14px}
+.tchips{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px 0}.tchips button{min-height:44px;padding:0 11px;border-radius:12px;background:#fff;border:1px solid #E2E5EB;font-size:13px;font-weight:700}.tchips .on{background:#0E1525;color:#fff;border-color:#0E1525}
+.th{display:flex;justify-content:space-between;margin:18px 16px 6px;font-size:14px;font-weight:800}.tbox{background:#fff;margin:0 12px;border-radius:16px;overflow:hidden}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid #EEF0F4;font-size:15px}.trow:first-child{border-top:0}
+.tn{min-width:0;border:0;background:none;padding:0;text-align:left;display:block}.tn b{display:block;font-size:15px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tn small{display:flex;align-items:center;gap:6px;font-size:13px;color:#526077;font-weight:500}.tn small span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tgo{min-height:44px;padding:0 13px;border:0;border-radius:12px;background:#15803D;color:#fff;font-size:14px;font-weight:800}.tun{min-height:44px;border:0;background:none;padding:0 4px;font-size:13px;font-weight:700;color:#526077;text-decoration:underline}
+.tmore{display:block;min-height:48px;margin:8px 16px 0;border:0;background:none;padding:0;font-size:14px;font-weight:800}.tcx{margin:14px 16px 0;font-size:13px;font-weight:700;color:#526077}.tcx summary{min-height:44px;display:flex;align-items:center;cursor:pointer}.tcx .tbox{margin:0;color:#0E1525}
+.tap{background:#fff;margin:8px 12px 0;border-radius:16px;overflow:hidden}.off{opacity:.55}.taph{display:grid;grid-template-columns:44px minmax(0,1fr) 140px;gap:4px;align-items:center;padding:8px 12px 6px 4px}.taph input{width:100%;height:46px;border:1.5px solid #C5CCD9;border-radius:12px;text-align:right;padding:0 10px;font:inherit;font-size:17px!important;font-weight:800;background:#fff;color:#0E1525}
+.tck{width:44px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center}.tck span{width:26px;height:26px;border-radius:8px;border:2px solid #9AA5B8;display:grid;place-items:center;color:#fff;font-weight:800}.tck.on span{background:#0E1525;border-color:#0E1525}
+.tgap{font-size:13px;padding:0 12px 9px 52px;color:#526077;font-weight:500}.tgap.w{color:#92400E;font-weight:700}.tgl{border-top:1px solid #EEF0F4;background:#FAFBFC}.tgl>button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px;align-items:center;width:100%;min-height:50px;border:0;background:none;padding:0 14px 0 4px;text-align:left;font-size:15px}
+.tfoot{position:sticky;bottom:0;padding:12px;background:#F4F5F8;z-index:2}.tfoot button{width:100%;min-height:54px;border:0;border-radius:14px;background:#0E1525;color:#fff;font-size:16px;font-weight:800}.tfoot button:disabled{background:#A9B2C2}
+.tfind{width:100%;height:50px;border:1.5px solid #C5CCD9;border-radius:14px;padding:0 14px;font:inherit;font-size:16px;background:#fff}.tdep{background:#fff;margin:8px 12px 0;border-radius:16px;padding:12px;font-size:15px}.tdep small{font-size:13px;color:#526077;font-weight:500}.tdep .tt{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.tdep .tt>b{font-size:19px}.tdep .tl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:9px;padding-top:9px;border-top:1px solid #EEF0F4}.tdep .tl small{display:block}mark{background:#FDE68A;color:inherit;border-radius:5px;padding:0 3px}
+.tlink{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:50px;padding:0 14px;border:0;border-top:1px solid #EEF0F4;background:#fff;color:#0E1525;text-decoration:none;font-size:14px;font-weight:700;text-align:left}.tlink:first-child{border-top:0}
+.tline{display:flex;justify-content:space-between;align-items:center;gap:8px;width:calc(100% - 16px);min-height:44px;margin:4px 8px 6px;padding:0 11px;border:0;border-radius:11px;background:#fff;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.pamt{width:100%;height:62px;margin:14px 0 8px;border:1.5px solid #C5CCD9;border-radius:14px;text-align:center;font:inherit;font-size:30px!important;font-weight:800;color:#0E1525;background:#fff}.pq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.pq button{min-height:44px;border:0;border-radius:12px;background:#EEF0F4;font-size:14px;font-weight:700}.pq .on{background:#0E1525;color:#fff}
+.p2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 10px}.p2 button{min-height:66px;border:0;border-radius:14px;background:#15803D;color:#fff;font-size:16px;font-weight:800}.p2 button+button{background:#1D4ED8}.p2 small{display:block;font-size:13px;font-weight:500}
+#undoB{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));width:min(420px,94vw);display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0E1525;color:#fff;border-radius:14px;padding:8px 8px 8px 14px;font-size:14px;font-weight:600;z-index:99985;box-shadow:0 0 0 1.5px #fff5}#undoB[hidden]{display:none}#undoB button{min-height:44px;flex:none;border:0;border-radius:10px;background:#fff;color:#0E1525;padding:0 14px;font-weight:800}
 /* day page */
 .strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:14px}
 .dayb{border:none;border-radius:14px;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;background:rgba(255,255,255,.06);color:#fff}
@@ -357,7 +376,7 @@ button.info.on{border-color:#0E1525;background:#fff}
   const S = { data: null, tab: LS.get('tab', 'day'), day: 0, seg: 'pair', calN: wide() ? 14 : 3, calStart: 0,
               calView: LS.get('calView', 'room'), pick: null,
               mtab: 'arr', mrange: 1, mf: 'todo', mapt: null, pf: 'all', papt: null, showPaid: false,
-              sel: null, move: false, collect: null, cmethod: 'cash', aptSheet: false };
+              sel: null, move: false, collect: null, aptSheet: false };
   let B = [], byId = {}, APT = [], aptById = {}, TODAY = '';
   // 🏷 Short room type of a booking, for placing guests (owner, Nov 23: "không thấy được loại phòng … phải bấm vào mới check").
   // Booking listing names carry the owner's own short name in brackets: "Studio Tiêu Chuẩn (Sofa Hàng Bạc)" → "Sofa".
@@ -408,13 +427,12 @@ button.info.on{border-color:#0E1525;background:#fff}
       // owner Nov 28: Tải lại / back to the app / the 45-s refresh did not bring the guests just clicked on Booking
       // (only closing the app did) → the Nhắn khách list is reloaded with everything else
       if (S.out && M.outLoad) M.outLoad();
-      if (M.dcAuto) M.dcAuto();   // 🔒 ✓ Khớp after a deposit → the round closes by itself (owner Dec 22)
     } catch (e) { if (!quiet) $('#app').innerHTML = '<div class="empty" style="padding-top:80px">Không tải được dữ liệu — kéo xuống để tải lại.</div>'; }
   }
   window.MsgLive = { refresh: () => load(true) };
   M_staffBadge();
   fetch('/api/moi/feed').then((r) => r.json()).then((j) => { if (j.success) { S.feed = j.webcal; S.cleanUrl = j.clean; if (S.tab === 'day') render(); } }).catch(() => {});            // journey.js calls this after its send sheet closes
-  setInterval(() => { if (!document.hidden && !$('.ov') && !$('.jr-ov') && !S.pick) load(true); }, 45000);
+  setInterval(() => { if (!document.hidden && !$('.ov') && !$('.jr-ov') && !S.pick && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) load(true); }, 45000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(true); });
 
   // ── shared rules ──
@@ -487,7 +505,7 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.set = (k, v) => { S[k] = v; if (k === 'calView') LS.set(k, v); render(); };
   M.day = (d) => { S.day = Math.max(0, Math.min(20, d)); render(); };
   M.open = (id) => { S.sel = id; S.move = false; S.pick = null; S.edit = null; renderSheet(); };
-  M.close = () => { if (S.staffOn || S.cleanSetup) setTimeout(M_staffBadge, 300); S.pm = null; S.depPot = null; S.depBook = false; S.calSheet = false; S.staffOn = false; S.cleanSetup = null; S.sel = null; S.collect = null; S.collectAll = null; S.aptSheet = false; S.etaFor = null; S.adding = false; renderSheet(); renderFloat(); };
+  M.close = () => { if (S.staffOn || S.cleanSetup) setTimeout(M_staffBadge, 300); S.pm = null; S.depPot = null; S.depBook = false; S.calSheet = false; S.staffOn = false; S.cleanSetup = null; S.sel = null; S.collect = null; S.aptSheet = false; S.etaFor = null; S.adding = false; renderSheet(); renderFloat(); };
   M.add = () => { S.sel = null; S.adding = true; renderSheet(); setTimeout(() => { const i = $('#fName'); if (i) i.focus(); }, 50); };
   // ➕ Khách mới (owner Nov 29): only name + dates + price needed; apartment and room are tapped (rooms already taken on
   // those nights in red); "Loại phòng" is optional (empty = "Khách trực tiếp · <căn>").
@@ -739,8 +757,6 @@ button.info.on{border-color:#0E1525;background:#fff}
     toast('Đã khôi phục ' + (c ? c.name : '') + ' — vào Cần thu'); await load(true);
     if (byId[id]) M.open(id);
   };
-  M.cxTog = (aid, on) => { S.cxOpen = on ? aid : S.cxOpen === aid ? 0 : S.cxOpen; };
-  M.plTog = (aid, on) => { S.plOpen = on ? aid : S.plOpen === aid ? 0 : S.plOpen; };
   M.cxClose = () => { const el = $('.cxl'); if (el) el.remove(); };
   M.cxRestore = async (id) => {
     const r = await post('/api/set_checkin_status', { booking_id: id, status: '' });
@@ -935,11 +951,7 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.depLoad = async (month) => { S.depBusy = true;
     let j = {}; try { j = await (await fetch('/api/moi/deposits' + (month ? '?month=' + month : ''), { cache: 'no-store' })).json(); } catch (e) {}
     S.depBusy = false; if (j.success) S.dep = j; else if (!S.dep) S.dep = { err: true };
-    if (S.tab === 'pay') render(); if (S.depPot || S.depBook) renderSheet(); M.stbLoad(); };
-  // 📒 the 3 thu chi books (owner Dec 6: "1 Thọ Nhuộm, 2 Hàng Muối, 3 căn chung … gộp sổ chia tiền vào") — /so-tien, p22
-  M.stbLoad = async () => { if (S.stbBusy) return; S.stbBusy = true;
-    try { const j = await (await fetch('/api/sotien?brief=1', { cache: 'no-store' })).json(); if (j.success) S.stb = j; } catch (e) {}
-    S.stbBusy = false; if (S.tab === 'pay') render(); };
+    if (S.tab === 'pay') render(); if (S.depPot || S.depBook) renderSheet(); };
   M.depOpen = async (pot) => { S.sel = null; S.depBook = false; S.depPot = pot; S.depAmtV = '';
     if (!S.dep || !S.dep.pots) await M.depLoad(); else renderSheet();
     setTimeout(() => { const i = $('#depAmt'); if (i) { M.depTyped(); i.focus(); } }, 60); };
@@ -950,166 +962,78 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.depAF = (k) => { S.depAF = S.depAF === k ? '' : k; const s = $('.sh'), y = s ? s.scrollTop : 0; renderSheet(); const n = $('.sh'); if (n) n.scrollTop = y; };
   M.depChip = (v) => { const i = $('#depAmt'); if (i) i.value = v; M.depTyped(); };
   // live: the money typed vs 📦 the ticked guests' total (= what must be in the box)
-  M.depTyped = () => { const i = $('#depAmt'), n = $('#depNote2'), aid = POT_APT[S.depPot]; if (!i) return;
-    S.depAmtV = i.value; const v = money(i.value), c = aid ? dcOf(aid) : null; let t = v > 0 ? '= ' + fmt(v) : '';
-    if (v > 0 && c && c.mSum > 0) { const [, fg, bt] = dcBadge(v - c.mSum); t += ` · so với ${fmt(c.mSum)} còn phải nộp: <span style="color:${fg}">${bt}</span>`; }
-    if (n) n.innerHTML = t; };
+  M.depTyped = () => { const i = $('#depAmt'), n = $('#depNote2'); if (!i) return;
+    S.depAmtV = i.value; const v = money(i.value); if (n) n.textContent = v > 0 ? '= ' + fmt(v) : ''; };
   M.depSave = async () => { const pot = S.depPot, amt = money(($('#depAmt') || {}).value);
     if (!(amt > 0)) { toast('Gõ số tiền nộp (vd 10tr, 5000000)'); return; }
     const day = ($('#depDay') || {}).value || '', note = ($('#depNote') || {}).value || '';
-    // the ticked guests at this moment are saved with the deposit (what had to be in the box) — nothing to pick
-    const aid = POT_APT[pot], items = aid ? dcOf(aid).must.map((o) => ({ booking_id: o.id, amount: o.amount })) : [];
-    const r = await post('/api/moi/deposits', { pot, amount: amt, day, note, items });
+    const r = await post('/api/moi/deposits', { pot, amount: amt, day, note });
     if (!r.ok) { toast('Chưa lưu được: ' + (r.j.error || 'lỗi')); return; }
     const p = ((S.dep && S.dep.pots) || []).find((x) => x.key === pot);
     S.depPot = null; renderSheet(); toast('📒 Đã ghi nộp ' + fmt(amt) + ' vào ' + (p ? p.name : ''));
     await M.depLoad(day && S.dep && S.dep.month && day.slice(0, 7) !== S.dep.month ? day.slice(0, 7) : S.dep && S.dep.month); load(true); };
-  // 🏦 Hộp tiền ↔ nộp tiền (owner Dec 20, final: "nộp tiền không cần gắn khách … tôi chỉ biết số tiền trong hộp tiền là bao
-  // nhiêu thôi. Còn việc tích là đã tích, khi khách báo đã bỏ tiền … làm cho mọi thứ bao quát dễ dàng nhất"): ☑ ticked
-  // guests = 📦 what must be in the box; a deposit = the money taken out of the box. Each deposit saves the ticked guests of
-  // that moment (cash_deposit_items, automatic; listed in 🕘 Xem lại đợt trước). Chênh = ONE running balance since 18/12
-  // (ticked + "Đã thu" tiền mặt − deposits), never per deposit. Shown in the apartment's Cần thu box and its Nộp tiền sheet.
+  // ═════ 💰 TIỀN (owner Dec 25: "mỗi lần kiểm tra số tiền phải lướt dài … rất là rối" → mock-up approved) — p26_tien.py ═════
+  // ONE way: Chưa trả → 📦 Trong hộp → 🏦 Đã nộp (a transfer = done at once). b.due = not paid yet, b.box = cash in the box.
   const POT_APT = { tn: 877, hm: 878, hb: 1, hbe: 2, hv: 506 }, APT_POT = { 877: 'tn', 878: 'hm', 1: 'hb', 2: 'hbe', 506: 'hv' };
-  const leftAmt = (b) => b.paid ? 0 : Math.max((b.total || 0) - (b.collected || 0), 0);
-  // 🔒 Owner Dec 22 ("mỗi lần nộp tiền là gom hết tiền trong hộp … ghi rõ số tiền nộp lần cuối … chốt sổ rồi thì qua hôm sau
-  // không liên quan nữa … dư hoặc thiếu thì có thao tác xác nhận và bỏ qua"): ONE ROUND at a time. The round = everything
-  // since the last 🔒 Chốt sổ (server cash_closings): ticked guests not settled before + "Đã thu" tiền mặt after the closing −
-  // deposits after it. ✓ Khớp after a deposit → closes by itself; Dư / Thiếu → one button accepts the gap and closes.
-  const dcOf = (aid) => {
-    const x = ((S.data && S.data.depcheck) || {})[aid] || {}, sum = (l) => l.reduce((t, o) => t + o.amount, 0);
-    const cl = x.close || null, lo = cl ? cl.s : '', st = new Set(x.settled || []);
-    const ticked = B.filter((b) => b.apt === aid && b.claimed && !b.skipped && leftAmt(b) > 0 && !st.has(b.id));
-    const box = ticked.map((b) => ({ id: b.id, name: b.name, room_no: b.room_no, amount: leftAmt(b), tick: 1 }))
-      .sort((p, q) => (p.room_no || 99) - (q.room_no || 99));
-    // 💵 "✓ Đã thu" tiền mặt LOC LE after the closing, per guest (undo = minus); a ticked guest settled before = not again
-    const m = {};
-    (x.cash || []).filter((c) => c.s > lo && !st.has(c.id)).forEach((c) => { const o = m[c.id] || (m[c.id] = { ...c, amount: 0, tick: 0 }); o.amount += c.amount; o.s = c.s; });
-    const all = Object.values(m).filter((o) => o.amount >= 1000), bSum = sum(box), aSum = sum(all), need = bSum + aSum;
-    const pdeps = x.pdeps || [], dSum = x.dep_sum || 0;
-    return { box, bSum, all, aSum, need, dSum, dN: x.dep_n || 0, pdeps, last: x.last || null, close: cl, closes: x.closes || [],
-      must: [...box, ...all], mSum: need - dSum, guests: [...box, ...all] };
-  };
-  const dcBadge = (diff) => { const a = Math.abs(diff);
-    return a < 1000 ? ['#DCFCE7', '#166534', '✓ Khớp', 'Đã nộp đủ tiền các khách']
-      : diff > 0 ? ['#FEF3C7', '#92400E', 'Nộp dư +' + fmt(a), 'Nộp nhiều hơn — có khách bỏ tiền mà chưa tích ☑ / chưa bấm "Đã thu"?']
-      : ['#FEE2E2', '#991B1B', 'Chưa nộp ' + fmt(a), 'Tiền đang giữ chưa nộp — hoặc khách chưa bỏ / tích nhầm?']; };
-  const dcRow = (l, v, sub) => `<div class="dcr"><span>${l}${sub ? `<small>${sub}</small>` : ''}</span><b class="num">${v}</b></div>`;
-  const dcClosePost = (aid, c, auto) => post('/api/moi/closing', { pot: APT_POT[aid], auto, need: c.need, paid: c.dSum,
-    dep_max: c.pdeps.length ? Math.max(...c.pdeps.map((d) => d.id)) : 0, deps: c.pdeps,
-    guests: c.guests.map((o) => ({ id: o.id, name: o.name, room_no: o.room_no, amount: o.amount, tick: o.tick, s: o.s || '' })) });
-  // ✓ Khớp after a deposit = the round is done → closed by itself (once per deposit; the server refuses a second phone)
-  M.dcAuto = async () => { let n = 0;
-    for (const aid of Object.values(POT_APT)) { const c = dcOf(aid);
-      if (!c.pdeps.length || Math.abs(c.dSum - c.need) >= 1000) continue;
-      const k = aid + ':' + Math.max(...c.pdeps.map((d) => d.id)); if ((S.dcAutoDone = S.dcAutoDone || {})[k]) continue;
-      S.dcAutoDone[k] = 1; const r = await dcClosePost(aid, c, true); if (r.ok && !r.j.dup) n++; }
-    if (n) { toast('🔒 Đã tự chốt sổ — tiền nộp khớp'); load(true); } };
-  M.dcClose = async (aid) => { const c = dcOf(aid), a = aptById[aid] || {}, diff = c.dSum - c.need;
-    const gap = Math.abs(diff) < 1000 ? 'Tiền nộp khớp.' : (diff > 0 ? 'Nộp dư ' : 'Thiếu ') + fmt(Math.abs(diff)) + ' — bỏ qua chênh lệch này (vẫn ghi trong lịch sử).';
-    if (!confirm('🔒 Chốt sổ ' + (a.short || a.name || '') + ' đến bây giờ?\n\n' + gap + '\n\nĐợt mới bắt đầu từ 0: khách tích / bấm "Đã thu" / nộp tiền sau lúc này mới tính.')) return;
-    const r = await dcClosePost(aid, c, false); if (!r.ok) return toast('Chưa chốt được: ' + (r.j.error || 'lỗi'));
-    toast('🔒 Đã chốt sổ — đợt mới bắt đầu từ 0'); load(true); };
-  M.dcReopen = async (id) => { if (!confirm('↩ Mở lại lần chốt này? Đợt đó gộp lại vào đợt đang mở.')) return;
-    const r = await post('/api/moi/closing', { reopen: id }); if (!r.ok) return toast(r.j.error || 'Chưa mở lại được');
-    (S.dcIx = S.dcIx || {}); Object.keys(S.dcIx).forEach((k) => { S.dcIx[k] = 0; }); toast('Đã mở lại'); load(true); };
-  const dcCard = (aid, inSheet) => {
-    const c = dcOf(aid), a = aptById[aid] || {}, pot = APT_POT[aid];
-    if (!pot || (!inSheet && !c.need && !c.dSum && !(c.close && c.close.today) && !(c.last && c.last.today))) return '';
-    let h = `<div class="dcc" data-aid="${aid}"><div class="dct"><span>📦 Hộp tiền ↔ Nộp tiền</span><small>${esc(a.short || a.name || '')}</small></div>`;
-    const nm = (l) => l.map((o) => esc(String(o.name).split(' ')[0])).join(', ');
-    // 🏦 the last deposit, big, on its own (owner: "ghi rõ ra cái số tiền mà đã nộp lần cuối cùng để đối chiếu")
-    if (c.last) h += `<div class="dcl"><span>🏦 Nộp lần cuối<small>lúc ${c.last.at.slice(0, 5)} · ${c.last.at.slice(6)}</small></span><b class="num">${fmt(c.last.amount)}</b></div>`;
-    h += `<div class="dch">${c.close ? `Đợt này · từ lúc chốt ${c.close.at.slice(0, 5)} ${c.close.at.slice(6)}` : 'Đợt này · từ 18/12 (chưa chốt lần nào)'}</div>`;
-    if (c.close && c.close.today && !c.need && !c.dSum)
-      h += `<div class="dcb" style="background:#DCFCE7;color:#166534"><span>🔒 Đã chốt sổ lúc ${c.close.at.slice(0, 5)}<small>${Math.abs(c.close.diff) < 1000 ? 'tiền nộp khớp' : 'đã bỏ qua chênh lệch ' + (c.close.diff > 0 ? '+' : '−') + fmt(Math.abs(c.close.diff))} · đợt mới chưa có gì</small></span><b>✓</b></div>`;
-    else {
-      h += dcRow(`☑ Khách đã tích · ${c.box.length}`, fmt(c.bSum), c.box.length ? 'tiền trong hộp: ' + nm(c.box) : 'chưa tích khách nào');
-      h += dcRow(`💵 Đã bấm "Đã thu" tiền mặt · ${c.all.length}`, fmt(c.aSum), c.all.length ? nm(c.all) : 'chưa có');
-      h += dcRow('= Phải nộp', fmt(c.need));
-      // each deposit of the round on its own line (owner: "đang bị gộp vào … đã nộp 2 lần thì rất khó")
-      h += c.pdeps.length ? c.pdeps.slice().reverse().map((d, k) => dcRow(`🏦 Nộp lần ${k + 1} · ${d.at.slice(0, 5)} ${d.at.slice(6)}`, fmt(d.amount))).join('')
-        + (c.pdeps.length > 1 ? dcRow(`= Đã nộp ${c.pdeps.length} lần`, fmt(c.dSum)) : '')
-        : dcRow('🏦 Đã nộp', fmt(0), 'đợt này chưa nộp');
-      const [bg, fg, t, hint] = dcBadge(c.dSum - c.need);
-      h += `<div class="dcb" style="background:${bg};color:${fg}"><span>Chênh lệch<small>${hint}</small></span><b class="num" style="text-align:right">${t}</b></div>`;
-      if (c.pdeps.length && Math.abs(c.dSum - c.need) >= 1000)
-        h += `<button class="dcx dcok" onclick="M.dcClose(${aid})">🔒 Chốt sổ, bỏ qua chênh lệch<small>xác nhận ${c.dSum > c.need ? 'dư +' : 'thiếu −'}${fmt(Math.abs(c.dSum - c.need))} — đợt mới bắt đầu từ 0</small></button>`;
-      if (c.guests.length) h += `<details><summary>Xem khách đợt này · ${c.guests.length}</summary>${c.guests.map((o) => dcG(o, aid)).join('')}</details>`;
-    }
-    if (!inSheet) h += `<button class="dcx" onclick="M.depOpen('${pot}')">＋ Nộp tiền ${esc(a.short || '')}<small>${c.mSum > 0 ? 'còn ' + fmt(c.mSum) + ' chưa nộp — app tự so khi gõ' : 'gõ số tiền nộp'}</small></button>`;
-    if (c.closes.length) h += dcView(aid, c);
-    return h + '</div>';
-  };
-  // 🕘 Xem lại đợt trước (owner Dec 20 "nút để lùi về để check lại những khách của đợt trước"; Dec 22: one đợt = one 🔒 chốt
-  // sổ): ◀ ▶ through the closed rounds, newest first — each deposit, phải nộp, the gap accepted, EVERY guest of it.
-  const dcG = (o, aid) => `<div class="dcvg"><span>${o.tick ? '☑' : '💵'} ${esc(o.room_no ? rn(aid, o.room_no) : '—')} · ${esc(o.name)}<small>${o.tick ? 'đã tích (khách báo bỏ tiền vào hộp)' : 'bấm "Đã thu" tiền mặt ' + (o.s ? o.s.slice(11, 16) + ' ' + (o.s.slice(8, 10) * 1) + '/' + (o.s.slice(5, 7) * 1) : '')}</small></span><b class="num">${fmt(o.amount)}</b></div>`;
-  const dcView = (aid, c) => {
-    const n = c.closes.length, cur = Math.min((S.dcIx || {})[aid] || 0, n);
-    const panes = c.closes.map((z, k) => { const diff = z.paid - z.need, [bg, fg, t] = dcBadge(diff);
-      return `<div class="dcv" data-k="${k + 1}"${cur === k + 1 ? '' : ' hidden'}>
-      <div class="dcvn"><button onclick="M.dcNav(this,1)"${k + 1 >= n ? ' disabled' : ''} aria-label="Đợt trước">◀</button><b>🔒 Chốt ${z.at.slice(0, 5)} · ${z.at.slice(6)}<small>đợt ${n - k}/${n} · ${z.auto ? 'tự chốt khi khớp' : 'chốt tay'}</small></b><button onclick="M.dcNav(this,-1)" aria-label="Đợt sau">▶</button></div>
-      ${z.guests.length ? z.guests.map((o) => dcG(o, aid)).join('') : '<div class="dci"><span>Không có khách nào trong đợt này</span><span></span></div>'}
-      ${dcRow('= Phải nộp', fmt(z.need))}${z.deps.map((d) => dcRow(`🏦 Nộp ${String(d.at || '').slice(0, 5)} ${String(d.at || '').slice(6)}`, fmt(d.amount))).join('')}
-      <div class="dcb" style="background:${bg};color:${fg}"><span>${Math.abs(diff) < 1000 ? 'Khớp' : 'Đã bỏ qua chênh lệch'}</span><b class="num">${t}</b></div>
-      ${k === 0 ? `<button class="dcx" style="min-height:40px" onclick="M.dcReopen(${z.id})">↩ Mở lại lần chốt này<small>bấm nhầm chốt? gộp lại vào đợt đang mở</small></button>` : ''}</div>`; }).join('');
-    return `<button class="dcx" style="min-height:40px" data-k="0"${cur ? ' hidden' : ''} onclick="M.dcNav(this,1)">🕘 Xem lại đợt trước<small>${n} lần chốt sổ · xem khách và tiền nộp của mỗi đợt</small></button>${panes}`;
-  };
-  M.dcNav = (el, step) => {
-    const card = el.closest('.dcc'), all = [...card.querySelectorAll('[data-k]')];
-    const now = all.find((x) => !x.hidden), k = Math.max(0, Math.min(all.length - 1, +now.dataset.k + step));
-    all.forEach((x) => { x.hidden = +x.dataset.k !== k; });
-    const aid = +card.dataset.aid; (S.dcIx = S.dcIx || {})[aid] = k;
-    if (k && card.querySelector('[data-k="' + k + '"]')) card.querySelector('[data-k="' + k + '"]').scrollIntoView({ block: 'nearest' });
-  };
-  // the sheet, folded under the save button: tick / untick a guest right there
-  const dcTicks = (aid) => {
-    const g = B.filter((b) => b.apt === aid && !b.skipped && b.ciO <= 0 && b.coO >= -10 && leftAmt(b) > 0)
-      .sort((p, q) => ((q.claimed ? 1 : 0) - (p.claimed ? 1 : 0)) || (p.room_no || 99) - (q.room_no || 99));
-    return g.length ? `<details class="dcc" style="margin-top:12px"${S.depTk ? ' open' : ''} ontoggle="S.depTk=this.open"><summary>☑ Tích thêm khách đã bỏ tiền · ${g.filter((b) => b.claimed).length}/${g.length}</summary>` +
-      g.map((b) => `<button class="dcg${b.claimed ? ' on' : ''}" onclick="M.claim('${b.id}')"><i>${b.claimed ? '✓' : ''}</i><span>${esc(b.name)}<small>${esc(b.room_no ? rn(aid, b.room_no) : '—')} · ${b.coO < 0 ? 'đã trả phòng ' + dm(b.coO) : b.coO === 0 ? 'trả hôm nay' : b.ciO === 0 ? 'đến hôm nay' : 'đang ở'}</small></span><b class="num">${fmt(leftAmt(b))}</b></button>`).join('') + '</details>' : '';
-  };
+  const boxOf = (aid) => [...B, ...((S.data && S.data.box_old) || [])].filter((b) => b.apt === aid && !b.skipped && b.box > 0)
+    .sort((p, q) => (p.room_no || 99) - (q.room_no || 99));
+  const TN = { 877: 'Thọ Nhuộm', 878: 'Hàng Muối', 1: 'Hàng Bạc', 2: 'Hàng Bè', 506: 'Hội Vũ' }, tName = (a) => TN[a.id] || a.name;     // same names as the bank book
+  const T = S.tien = { seg: 'due', q: '', open: null, skip: {}, keep: {}, typed: {} };   // keep = guest left in the box
+  const tSum = (l, k) => l.reduce((t, x) => t + x[k], 0), dots = (n) => n ? Math.round(n).toLocaleString('vi-VN') : '', digits = (v) => +String(v).replace(/\D/g, '') || 0;
+  const boxPick = (aid) => boxOf(aid).filter((b) => !T.keep[b.id]), boxVal = (aid) => aid in T.typed ? T.typed[aid] : tSum(boxPick(aid), 'box');
+  const boxSel = () => APT.filter((a) => APT_POT[a.id] && boxOf(a.id).length && !T.skip[a.id] && boxVal(a.id) > 0);
+  // the owner often gives a discount → up to 300.000đ is only a small grey note, never red
+  const boxGap = (aid) => { const n = boxPick(aid).length, d = boxVal(aid) - tSum(boxPick(aid), 'box'), a = Math.abs(d);
+    return a < 1000 ? ['', 0] : a <= 300000 ? [`${n} khách · lệch ${dots(a)} (giảm giá)`, 0] : [`${d < 0 ? 'Thiếu' : 'Dư'} ${dots(a)} so với ${n} khách · vẫn nộp được`, 1]; };
+  M.tSeg = (k) => { T.seg = k; if (k === 'nop') M.nopLoad(); render(); const e = $('#app'); if (e) e.scrollTop = 0; };
+  M.tGo = (aid) => { S.papt = aid; T.seg = 'due'; M.tab('pay'); };
+  M.tOpen = (aid) => { T.open = T.open === aid ? null : aid; render(); };
+  M.tSkip = (aid) => { T.skip[aid] = !T.skip[aid]; render(); };
+  M.tKeep = (id, aid) => { T.keep[id] = !T.keep[id]; delete T.typed[aid]; render(); };
+  M.tType = (el, aid) => { const n = digits(el.value); el.value = dots(n); T.typed[aid] = n; const [t, w] = boxGap(aid), g = $('#tg-' + aid);
+    if (g) { g.textContent = t; g.className = 'tgap' + (w ? ' w' : ''); } M.tBtn(); };
+  M.tBtn = () => { const e = $('#tNop'); if (!e) return; const l = boxSel(); e.disabled = !l.length || !!T.busy;
+    e.textContent = T.busy ? 'Đang lưu…' : l.length ? `Nộp ${l.length} căn · ${fmt(l.reduce((t, a) => t + boxVal(a.id), 0))}` : 'Chưa chọn căn nào'; };
+  M.nopLoad = async () => { try { const j = await (await fetch('/api/moi/nop', { cache: 'no-store' })).json(); if (j.success) T.trips = j.trips; } catch (e) {}
+    if (S.tab === 'pay' && T.seg === 'nop') { const e = $('#tTrips'); if (e) { e.innerHTML = tripList(); const h = $('#tHead'); if (h) h.innerHTML = tHead(); } else render(); } };
+  M.nopSave = async () => { const l = boxSel(); if (!l.length || T.busy) return;
+    const total = l.reduce((t, a) => t + boxVal(a.id), 0);
+    if (!confirm(`Nộp ${fmt(total)}?\n\n` + l.map((a) => `${tName(a)}: ${fmt(boxVal(a.id))}`).join('\n'))) return;
+    T.busy = true; M.tBtn(); T.key = T.key || Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const r = await post('/api/moi/nop', { key: T.key, lines: l.map((a) => ({ pot: APT_POT[a.id], amount: boxVal(a.id), guests: boxPick(a.id).map((b) => b.id) })) });
+    T.busy = false; M.tBtn();
+    if (!r.ok) return toast('Chưa lưu được: ' + (r.j.error || 'mất mạng, bấm lại'));      // same key → never saved twice
+    const key = T.key; T.key = null; T.typed = {}; T.keep = {}; T.skip = {}; T.open = null; T.q = ''; T.seg = 'nop'; S.dep = null;
+    await load(true); await M.nopLoad(); undoBar('Đã nộp ' + fmt(total), () => M.nopUndo(key, true)); };
+  M.nopUndo = async (key, sure) => { if (!sure && !confirm('Hoàn tác lần nộp này? Tiền của khách về lại hộp.')) return;
+    const r = await post('/api/moi/nop', { undo: key }); if (!r.ok) return toast(r.j.error || 'Chưa hoàn tác được');
+    S.dep = null; toast('Đã hoàn tác, tiền về lại hộp'); await load(true); await M.nopLoad(); };
+  M.tFind = (el) => { const n = digits(el.value); T.q = el.value = dots(n); $('#tTrips').innerHTML = tripList(); };
+  // the "Hoàn tác" bar after a tap (8 s)
+  function undoBar(t, fn) { let e = $('#undoB'); if (!e) { e = document.createElement('div'); e.id = 'undoB'; e.setAttribute('role', 'status'); document.body.appendChild(e); }
+    e.innerHTML = `<span>${esc(t)}</span><button>Hoàn tác</button>`; e.hidden = false; clearTimeout(e._t); e._t = setTimeout(() => { e.hidden = true; }, 8000);
+    e.querySelector('button').onclick = () => { e.hidden = true; fn(); }; }
+  // 💵 "Đã trả": how much (discount buttons) → Tiền mặt / Chuyển khoản = saved
+  M.payOpen = (id) => { const b = byId[id]; if (!b) return; if (!(b.due > 0)) return toast('Khách này đã trả đủ rồi'); S.sel = null; S.collect = id; S.pAmt = Math.round(b.due); S.pOwe = false; renderSheet(); };
+  M.pDisc = (d) => { const b = byId[S.collect]; S.pAmt = Math.round(b.due) - d; S.pOwe = false; renderSheet(); };
+  M.pType = (el) => { const n = digits(el.value); el.value = dots(n); S.pAmt = n; const r = Math.round(byId[S.collect].due) - n, x = $('#pRest'); if (x) x.innerHTML = pRest(r); };
+  M.pOwe = (v) => { S.pOwe = v; $('#pRest').innerHTML = pRest(Math.round(byId[S.collect].due) - S.pAmt); };
+  const pRest = (r) => r > 1000 ? `<div style="font-size:13px;font-weight:700;margin:12px 0 6px">Còn ${fmt(r)} thì sao?</div><div class="seg"><button class="${S.pOwe ? '' : 'on'}" onclick="M.pOwe(false)">Giảm cho khách</button><button class="${S.pOwe ? 'on' : ''}" onclick="M.pOwe(true)">Khách còn thiếu</button></div>`
+    : r < -1000 ? '<div style="font-size:13px;font-weight:700;margin-top:10px;color:#B91C1C">Nhiều hơn số khách còn thiếu</div>' : '';
+  M.paid = async (how) => { const id = S.collect, b = byId[id], amt = S.pAmt; if (!b || S.pBusy) return; if (!(amt > 0)) return toast('Gõ số tiền khách trả');
+    S.pBusy = true; const r = await post('/api/moi/paid', { booking_id: id, amount: amt, how, disc: !S.pOwe }); S.pBusy = false;
+    if (!r.ok) return toast(r.j.error || 'Chưa lưu được, bấm lại');
+    if (b.apt) delete T.typed[b.apt];
+    S.collect = null; renderSheet(); await load(true);
+    undoBar(`${b.name}: ${fmt(amt)} ${how === 'cash' ? 'vào hộp ' + ((aptById[b.apt] || {}).short || '') : 'chuyển khoản'}`, () => M.undoPay(id, r.j.last)); };
+  M.undoPay = async (id, last) => { const b = byId[id]; if (!last && !confirm('Đưa ' + b.name + ' về lại "Chưa trả"?')) return;
+    const r = await post('/api/moi/paid', { booking_id: id, undo: true, last: last || null });
+    if (!r.ok) return toast(r.j.error || 'Không hoàn tác được'); if (b && b.apt) delete T.typed[b.apt]; toast('Đã đưa về Chưa trả'); await load(true); };
+
   M.depDel = async (id, amt) => { if (!confirm('Xóa lần nộp ' + fmt(amt) + '?')) return;
     const r = await post('/api/moi/deposits', { delete: id }); toast(r.ok ? 'Đã xóa' : 'Chưa xóa được'); await M.depLoad(S.dep && S.dep.month); };
   M.depMonth = (step) => { const m = (S.dep && S.dep.month) || ''; if (!m) return;
     const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + step, 1); M.depLoad(d.getFullYear() + '-' + pad(d.getMonth() + 1)); };
-  M.payOpen = (id) => { S.sel = null; S.collect = id; S.cmethod = 'cash'; renderSheet(); };
-  // ✓ Thu cả (owner Dec 14): the ☑ guests of one apartment → one sheet (untick to leave one out) → one tap on who = saved
-  const leftOf = (b) => b.paid ? 0 : Math.max((b.total || 0) - (b.collected || 0), 0);
-  M.allOpen = (apt, ids) => { S.sel = null; S.collect = null; S.cmethod = 'cash'; S.depPot = null;
-    S.collectAll = { apt, ids: String(ids).split(',').filter((i) => byId[i]), off: [] }; renderSheet(); };
-  M.allTog = (id) => { const o = S.collectAll.off, i = o.indexOf(id); i < 0 ? o.push(id) : o.splice(i, 1); renderSheet(); };
-  M.collectAll = async (who) => { const ca = S.collectAll; if (!ca || ca.busy) return;
-    const items = ca.ids.filter((i) => !ca.off.includes(i) && byId[i] && leftOf(byId[i]) > 0).map((i) => ({ booking_id: i, amount: leftOf(byId[i]) }));
-    if (!items.length) return toast('Chưa chọn khách nào');
-    ca.busy = true; renderSheet();
-    const r = await post('/api/pay/collect_many', { items, collector: who, method: S.cmethod === 'bank' ? 'transfer' : 'cash' });
-    ca.busy = false;
-    if (!r.ok) { renderSheet(); return toast('Lỗi: ' + (r.j.error || 'không lưu được')); }
-    S.collectAll = null; renderSheet();
-    const sk = (r.j.skipped || []).map((x) => (x.name || x.booking_id) + ' (' + x.why + ')');
-    toast(who + ' đã thu ' + r.j.n + ' khách · ' + fmt(r.j.total) + (sk.length ? ' — bỏ qua: ' + sk.join(', ') : ''));
-    await load(true); };
-  M.collect = async (id, who, amount) => {
-    const b = byId[id]; const amt = amount || Math.max(b.total - b.collected, 0);
-    if (!amt) return toast('Không còn tiền phải thu');
-    let r = await post('/api/pay/collect', { booking_id: id, amount: amt, collector: who, method: S.cmethod === 'bank' ? 'transfer' : 'cash' });
-    if (r.status === 409 && r.j.duplicate && confirm(r.j.error + '\n\nVẫn ghi?')) r = await post('/api/pay/collect', { booking_id: id, amount: amt, collector: who, method: S.cmethod === 'bank' ? 'transfer' : 'cash', force: true });
-    if (!r.ok) return toast('Lỗi: ' + (r.j.error || 'không lưu được'));
-    S.collect = null; renderSheet(); toast(who + ' đã thu ' + fmt(amt) + ' của ' + b.name); await load(true);
-  };
-  M.partial = (id, who) => { const v = prompt('Số tiền ' + who + ' đã thu (đ):', ''); if (!v) return;
-    const n = Number(String(v).replace(/[^\d]/g, '')); if (!n) return toast('Số tiền chưa đúng'); M.collect(id, who, n); };
-  M.undoPay = async (id) => { const b = byId[id]; if (!confirm('Hoàn tác: bỏ ' + fmt(b.collected) + ' đã thu của ' + b.name + '?')) return;
-    const r = await post('/api/pay/collect', { booking_id: id, amount: b.collected, collector: b.collector || 'LOC LE', undo: true });
-    if (!r.ok) return toast('Lỗi: ' + (r.j.error || 'không hoàn tác được')); toast('Đã hoàn tác'); await load(true); };
-  M.claim = async (id) => { const b = byId[id]; if (!b) return;   // ☑ khách báo đã trả (owner Nov 26)
-    const r = await post('/api/pay/mark', { booking_id: id, action: b.claimed ? 'unclaim' : 'claim' });
-    if (!r.ok) return toast('Lỗi: không lưu được'); toast(b.claimed ? 'Đã bỏ dấu' : '☑ ' + b.name + ' báo đã trả'); await load(true); };
-  M.payCycle = async (id) => { const b = byId[id], s = payStatus(b);
-    const r = s === 'todo' ? await post('/api/journey/sent', { booking_id: id, step: 'payment', sent: true })
-            : s === 'asked' ? await post('/api/pay/mark', { booking_id: id, action: 'claim' })
-            : await post('/api/pay/mark', { booking_id: id, action: 'unclaim' });
-    if (!r.ok) return toast('Lỗi: không lưu được'); await load(true); };
   M.pickG = (id) => { S.pick = S.pick === id ? null : id; render(); };
   M.auto = async () => {
     const { ws, we } = calWin(); const todo = B.filter((b) => b.apt && !b.room_no && b.coO > Math.max(ws, 0) && b.ciO < we).sort((p, q) => p.ciO - q.ciO);
@@ -1143,27 +1067,27 @@ button.info.on{border-color:#0E1525;background:#fff}
   window.addEventListener('pageshow', () => setTimeout(kbReset, 200));
   function renderNav() {
     const todoMsg = B.filter((b) => b.ciO === 0 && !b.unreach && stOf(b).k === 'todo').length;
-    const unpaid = payItems().filter((b) => payStatus(b) !== 'paid').length;
+    const unpaid = payItems().filter((b) => b.due > 0).length;
     const nb = (t, label, ic, badge) => `<button class="navb ${S.tab === t ? 'on' : ''}" onclick="M.tab('${t}')">${svg(ic, 24)}${label}${badge ? `<span class="badge">${badge}</span>` : ''}</button>`;
     const due = REM().filter((r) => byId[r.booking_id] && overdue(r)).length;
     $('#nav').innerHTML = `<div>${nb('day', 'Chi tiết ngày', 'day', due)}${nb('cal', 'Lịch', 'cal')}
       <div style="flex:1;display:flex;justify-content:center"><button class="plus" onclick="M.add()" aria-label="Thêm đặt phòng"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button></div>
-      ${nb('msg', 'Nhắn khách', 'msg', todoMsg)}${nb('pay', 'Thu tiền', 'pay', unpaid)}</div>`;
+      ${nb('msg', 'Nhắn khách', 'msg', todoMsg)}${nb('pay', 'Tiền', 'pay', unpaid)}</div>`;
   }
   M.aptJump = () => { const due = (a) => B.filter((b) => b.apt === a.id && !b.skipped && b.total > 0 && ((b.ciO <= 0 && b.coO >= 0) || (b.coO < 0 && b.coO >= -10)))
-      .reduce((t, b) => t + leftAmt(b), 0);
+      .reduce((t, b) => t + b.due, 0);
     const inH = (a) => B.filter((b) => b.apt === a.id && b.ciO <= 0 && b.coO > 0).length;
     const loose = !!document.getElementById('capt-none');
     $('#sheet').innerHTML = `<div class="ov" onclick="if(event.target===this)M.close()"><div class="sh"><div class="handle"></div>
       <div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:18px">🏠 Nhảy tới căn</b><button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>
-      ${APT.map((a) => { const d = due(a); return `<button class="ajl" onclick="M.aptGo('${a.id}')"><span class="dot" style="background:${a.color}"></span><span><b>${esc(a.name)}</b><small>${inH(a)} khách đang ở · ${a.rooms} phòng</small></span><span class="num" style="color:${d ? '#B91C1C' : '#15803D'}">${d ? 'Cần thu<br>' + fmt(d) : '✓ đã thu đủ'}</span></button>`; }).join('')}
+      ${APT.map((a) => { const d = due(a); return `<button class="ajl" onclick="M.aptGo('${a.id}')"><span class="dot" style="background:${a.color}"></span><span><b>${esc(a.name)}</b><small>${inH(a)} khách đang ở · ${a.rooms} phòng</small></span><span class="num" style="color:${d ? '#B91C1C' : '#15803D'}">${d ? 'Chưa trả<br>' + fmt(d) : '✓ đã trả hết'}</span></button>`; }).join('')}
       ${loose ? `<button class="ajl" onclick="M.aptGo('none')"><span class="dot" style="background:#F59E0B"></span><span><b>Chưa xếp căn</b><small>khách chưa có căn</small></span><span></span></button>` : ''}
       <button class="ajl" style="grid-template-columns:1fr;text-align:center;font-weight:800" onclick="M.aptGo('top')">⬆ Lên đầu trang</button><div style="height:10px"></div></div></div>`; };
   M.aptGo = (id) => { M.close(); setTimeout(() => { const e = id === 'top' ? $('#app') : document.getElementById('capt-' + id);
     if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); };
   function renderFloat() {
     let h = '';
-    if (!S.pick) h += `<button class="fab" style="bottom:calc(${S.tab === 'msg' ? 224 : 92}px + env(safe-area-inset-bottom));background:#fff;color:#0E1525;border:1px solid #E2E5EB" onclick="M.findOpen()" aria-label="Tìm khách">🔍<small>Tìm khách</small></button>`;
+    if (!S.pick && S.tab !== 'pay') h += `<button class="fab" style="bottom:calc(${S.tab === 'msg' ? 224 : 92}px + env(safe-area-inset-bottom));background:#fff;color:#0E1525;border:1px solid #E2E5EB" onclick="M.findOpen()" aria-label="Tìm khách">🔍<small>Tìm khách</small></button>`;
     // 🏠 Chọn căn (owner Dec 20: "lướt quá dài … bấm nút giống nút Tìm khách nhưng chọn căn, chọn Hội Vũ là nhảy đến Hội Vũ luôn")
     if (S.tab === 'cal' && !S.pick) h += `<button class="fab" style="bottom:calc(158px + env(safe-area-inset-bottom));background:#0E1525;color:#fff" onclick="M.aptJump()" aria-label="Chọn căn">${svg('home', 20, 2.2)}<small>Chọn căn</small></button>`;
     if (S.tab === 'msg') {
@@ -1195,7 +1119,7 @@ button.info.on{border-color:#0E1525;background:#fff}
     const tonight = B.filter((b) => counts(b, d)), free = cap - tonight.length;
     const ins = B.filter((b) => b.ciO === d), outs = B.filter((b) => b.coO === d);
     const wait = d <= 0 ? ins.filter((b) => !b.confirmed).length : 0;
-    const due = B.filter((b) => inHouse(b, d) && !b.paid).reduce((t, b) => t + Math.max(b.total - b.collected, 0), 0);
+    const due = B.filter((b) => inHouse(b, d)).reduce((t, b) => t + b.due, 0);
     const C = 2 * Math.PI * 44, ringCol = free <= 0 ? '#F87171' : free <= 3 ? '#FBBF24' : '#34D399';
     const tbOut = outs.filter((b) => b.tb).length;
     let h = `<div class="hero"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -1209,7 +1133,7 @@ button.info.on{border-color:#0E1525;background:#fff}
         <div class="kg"><div class="kb"><small>Khách đến</small><b class="num">${ins.length}</b>${wait ? `<em style="color:#FBBF24">${wait} chờ</em>` : ''}</div>
           <div class="kb"><small>Trả phòng</small><b class="num">${outs.length}</b>${tbOut ? `<em style="color:#C4B5FD">${tbOut} 2PN</em>` : ''}</div>
           <div class="kb" style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 12px">
-            <div><small>Chưa thu (khách đêm này)</small><b class="num" style="font-size:17px">${fmt(due)}</b></div>
+            <div><small>Chưa trả (khách đêm này)</small><b class="num" style="font-size:17px">${fmt(due)}</b></div>
             <button onclick="M.tab('pay')" style="border:none;background:#fff;color:#0E1525;border-radius:11px;padding:0 16px;min-height:44px;font-size:13px;font-weight:800">Thu</button></div></div></div></div>
       <div class="wrap pull">`;
     if (d === 0 || d === 1) h += '<div class="card" style="padding:12px">' + Mai.html() + '</div>';
@@ -1271,7 +1195,7 @@ button.info.on{border-color:#0E1525;background:#fff}
     if (S.seg === 'stay') {
       h += '<div class="card" style="padding:4px 16px 6px">' + (stays.sort((p, q) => p.coO - q.coO).map((b) => { const a = aptById[b.apt], left = b.coO - d;
         return `<div class="g" role="button" tabindex="0" onclick="M.open('${b.id}')" style="padding:12px 0"><div class="g1"><span class="dot" style="background:${a ? a.color : '#94A3B8'}"></span><span class="gn">${esc(b.name)}</span>${b.tb ? '<span class="tb">2PN</span>' : ''}${gx(b)}<span style="font-size:11px;font-weight:800;color:${left === 1 ? '#B45309' : '#64748B'}">${left === 1 ? 'Trả mai' : 'Còn ' + left + ' đêm'}</span>${bell(b)}</div>
-          <div class="g2 num">${a ? esc(a.short) + (b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : '') : 'chưa xếp'} · ${b.nights} đêm · <b>${short(b.per_night)}</b>/đêm${b.paid ? ' · <span style="color:#15803D;font-weight:800">đã thu</span>' : ''}</div>${remLine(b)}</div>`; }).join('') || '<div class="empty">Không có khách ở lại đêm này.</div>') + '</div>';
+          <div class="g2 num">${a ? esc(a.short) + (b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : '') : 'chưa xếp'} · ${b.nights} đêm · <b>${short(b.per_night)}</b>/đêm${b.paid || b.claimed ? ' · <span style="color:#15803D;font-weight:800">đã trả</span>' : ''}</div>${remLine(b)}</div>`; }).join('') || '<div class="empty">Không có khách ở lại đêm này.</div>') + '</div>';
     } else {
       const row = (b, kind) => { const st = stOf(b);
         return `<div class="g" role="button" tabindex="0" onclick="M.open('${b.id}')" style="${kind === 'in' && st.k === 'unreach' ? 'opacity:.5;filter:grayscale(.7)' : ''}">
@@ -1356,12 +1280,12 @@ button.info.on{border-color:#0E1525;background:#fff}
       const pn = b.per_night ? short(b.per_night) + (N === 3 && !slim ? '/đêm' : '') : '';   // giá mỗi đêm on EVERY bar (owner, Nov 8)
       // 💰 tổng tiền of the guest (owner Nov 25) + what is still to collect
       const rest = Math.max((b.total || 0) - (b.collected || 0), 0);
-      const tot = b.total ? `<small class="num tot">Tổng <span style="font-weight:800">${short(b.total)}</span>${slim ? '' : b.paid ? ' · đã thu' : b.claimed ? ' · <span style="font-weight:800">báo đã trả</span>' : b.collected ? ' · còn ' + short(rest) : (b.ciO < 0 || b.confirmed) ? ' · <span style="font-weight:800">CHƯA THU</span>' : ''}</small>` : '';
+      const tot = b.total ? `<small class="num tot">Tổng <span style="font-weight:800">${short(b.total)}</span>${slim ? '' : b.paid || b.claimed ? ' · đã trả' : b.collected || b.box ? ' · còn ' + short(b.due) : (b.ciO < 0 || b.confirmed) ? ' · <span style="font-weight:800">CHƯA TRẢ</span>' : ''}</small>` : '';
       // 💰 payment mark in the corner (owner, Nov 7: "không biết check out hôm nay đã thu tiền hay chưa"):
       // ✓ green = paid · ½ amber = part paid · ₫ red = not paid and already arrived (future guests: no mark yet)
       // ☑ purple = the guest SAYS they paid (ticked in "Cần thu", owner Nov 29: "hiển thị ở phần dưới luôn"), not yet ✓ Đã thu
-      const pay = b.paid ? ['✓', '#16A34A'] : b.claimed ? ['☑', '#7C3AED'] : b.collected ? ['½', '#F59E0B'] : (b.ciO < 0 || (b.ciO === 0 && b.confirmed)) ? ['₫', '#DC2626'] : null;
-      const payMark = pay ? `<i class="paym" style="background:${pay[1]}${tiny ? ';top:auto;bottom:3px' : ''}" aria-label="${b.paid ? 'Đã thu' : b.claimed ? 'Khách báo đã trả' : b.collected ? 'Thu một phần' : 'Chưa thu'}">${pay[0]}</i>` : '';
+      const pay = b.paid || b.claimed ? ['✓', '#16A34A'] : b.collected || b.box ? ['½', '#F59E0B'] : (b.ciO < 0 || (b.ciO === 0 && b.confirmed)) ? ['₫', '#DC2626'] : null;
+      const payMark = pay ? `<i class="paym" style="background:${pay[1]}${tiny ? ';top:auto;bottom:3px' : ''}" aria-label="${b.paid || b.claimed ? 'Đã trả' : b.collected || b.box ? 'Trả một phần' : 'Chưa trả'}">${pay[0]}</i>` : '';
       // ✕ on a guest without a room number (owner, Nov 17: extra guests → one tap = Báo hủy, undo in the toast)
       const xBtn = dashedAmber && !b.confirmed ? `<i class="qx${pay ? ' low' : ''}" role="button" aria-label="Hủy ${esc(b.name)}" onclick="event.stopPropagation();M.quickCancel('${b.id}')">✕</i>` : '';
       return `<button class="bar${tiny ? ' tiny' : ''}" onclick="${act}" style="grid-row:${(b._ln || 0) + 1};grid-column:${h0 + 2} / span ${w};${sty}${S.pick === b.id ? ';box-shadow:0 0 0 3px #F59E0B' : ''}" aria-label="${esc(b.name)}">${payMark}${xBtn}
@@ -1384,57 +1308,15 @@ button.info.on{border-color:#0E1525;background:#fff}
       const d0 = Math.max(pk.ciO, ws, 0), h0 = 2 * (d0 - ws) + (d0 === pk.ciO ? 1 : 0);
       return `<button class="drop" onclick="M.room('${pk.id}',${aid},${no})" style="grid-column:${h0 + 2} / span ${H1(pk) - h0};background:#DCFCE7;border:2px dashed #16A34A;color:#166534">Xếp vào đây</button>`;
     };
-    // 🧾 Lịch sử đã thu (owner Dec 17: "mỗi lần bấm thu xong cần hiển thị lịch sử … tổng thu những khách đã tích là bao
-    // nhiêu, để check lại thực tế"): every "✓ Đã thu" / "✓ Thu cả" tap of this apartment (last 7 days, newest first) —
-    // the newest in full (time, who, each guest + amount, total), older ones folded; today's total per collector on top
-    const plBox = (a) => {
-      const pl = (S.data.paylog || {})[a.id] || [];
-      if (!pl.length) return '';
-      const td = {}; pl.filter((e) => e.today).forEach((e) => { td[e.who] = (td[e.who] || 0) + (e.undo ? -e.total : e.total); });
-      const tdTxt = Object.keys(td).map((w) => esc(w) + ' ' + fmt(td[w])).join(' · ');
-      const one = (e) => `<div class="ple${e.undo ? ' undo' : ''}"><div class="plh"><span>${e.at} · ${esc(e.who)}${e.undo ? ' · ↩ hoàn tác' : (e.method ? ' · ' + e.method : '') + (e.all ? ' · ✓ thu cả ' + e.items.length + ' khách' : '')}</span><b class="num">${e.undo ? '−' : ''}${fmt(e.total)}</b></div>` +
-        e.items.map((i) => `<div class="pli"><span>${esc(i.room_no ? rn(a.id, i.room_no) : '—')}</span><span>${esc(i.name)}</span><span class="num">${e.undo ? '−' : ''}${fmt(i.amount)}</span></div>`).join('') + '</div>';
-      const old = pl.slice(1);
-      return `<div class="dpl"><div class="plt"><span>🧾 Lịch sử đã thu</span>${tdTxt ? `<small class="num">Hôm nay: ${tdTxt}</small>` : ''}</div>${one(pl[0])}` +
-        (old.length ? `<details${S.plOpen === a.id ? ' open' : ''} ontoggle="M.plTog(${a.id}, this.open)"><summary>Các lần thu trước · ${old.length}</summary>${old.map(one).join('')}</details>` : '') + '</div>';
-    };
-    // 💰 money of the guests in the apartment TODAY (arrive today … leave today), exact to the đồng
-    const dueBox = (a) => {
-      const rest = (b) => b.paid ? 0 : Math.max(b.total - (b.collected || 0), 0);
-      // + guests who already left (10 days) not marked paid (owner Nov 26: "không phải ngày nào tôi cũng đi gom tiền")
-      const g = [...B.filter((b) => b.apt === a.id && b.ciO <= 0 && b.coO >= 0 && !b.skipped && b.total > 0)
-        .sort((p, q) => (p.room_no || 99) - (q.room_no || 99) || p.ciO - q.ciO),
-        ...B.filter((b) => b.apt === a.id && b.coO < 0 && b.coO >= -10 && !b.skipped && b.total > 0 && rest(b) > 0).sort((p, q) => p.coO - q.coO)];
-      // ↩ "Báo hủy" guests who already arrived here (owner Dec 1: a 1-night Hội Vũ guest marked Báo hủy vanished — could
-      // not be tapped to ask for the money). Matched by placement, or by the apartment's name in the Booking listing.
-      const key = foldS(a.name).replace(/^[\d\s]+/, '').trim();
-      const cx = (S.data.cancelled || []).filter((c) => c.ci <= S.data.today && offOf(c.co) >= -10 &&
-        (c.apt === a.id || (!c.apt && key.length > 3 && foldS(c.listing).includes(key))));
-      const dcw = () => { const k = dcCard(a.id); return k ? `<div style="background:#F5F3FF;padding:4px 11px 10px">${k}</div>` : ''; };
-      if (!g.length && !cx.length) { const p0 = ((S.data.paylog || {})[a.id] || [])[0], k = dcw();   // all collected → today's history stays
-        return (p0 && p0.today) || k ? `<div class="due" style="border-color:#BBF7D0">${k}${p0 && p0.today ? plBox(a) : ''}</div>` : ''; }
-      const cxRows = cx.length ? `<details class="dcx"${S.cxOpen === a.id ? " open" : ""} ontoggle="M.cxTog(${a.id}, this.open)"><summary>↩ Khách báo hủy đã tới ngày ở · ${cx.length}<small>Khách ở thật mà bị báo hủy? Mở ra, bấm ↩ Khôi phục để thu tiền / nhắn tin</small></summary>` +
-        cx.map((c) => `<div class="dl" style="background:#FFFBF5;cursor:default"><span class="dn" style="color:#9A3412">Báo hủy</span><span class="dg">${esc(c.name)}<small>${c.nights} đêm · ${c.ci.slice(8, 10) * 1}/${c.ci.slice(5, 7) * 1} → ${c.co.slice(8, 10) * 1}/${c.co.slice(5, 7) * 1}</small></span><span class="dt num" style="text-decoration:line-through;color:#94A3B8">${fmt(c.total)}</span><span class="dr"><button class="dpay" style="background:#fff;color:#0E1525;border:1.5px solid #0E1525" onclick="M.dueRestore('${c.id}',${a.id})">↩ Khôi phục</button></span></div>`).join('') + '</details>' : '';
-      if (!g.length) return `<div class="due" style="border-color:#FED7AA">${cxRows}${dcw()}${plBox(a)}</div>`;
-      const due = g.reduce((t, b) => t + rest(b), 0), sum = g.reduce((t, b) => t + b.total, 0), nDue = g.filter((b) => rest(b) > 0).length;
-      const line = (b) => { const r = rest(b);
-        return `<button class="dl" onclick="M.open('${b.id}')"${b.claimed && r ? ' style="background:#F5F3FF"' : ''}><span class="dn">${r ? `<i class="ck${b.claimed ? ' on' : ''}" role="checkbox" aria-checked="${!!b.claimed}" aria-label="Khách báo đã trả" onclick="event.stopPropagation();M.claim('${b.id}')">${b.claimed ? '✓' : ''}</i>` : ''}${esc(b.room_no ? rn(a.id, b.room_no) : '—')}</span><span class="dg">${esc(b.name)}<small>${b.nights} đêm · ${b.coO < 0 ? '<b style="color:#B91C1C">đã trả phòng ' + dm(b.coO) + '</b>' : b.coO === 0 ? 'trả hôm nay' : b.ciO === 0 ? 'đến hôm nay' : 'trả ' + dm(b.coO)}</small></span><span class="dt num">${fmt(b.total)}</span><span class="dr num" style="color:${r ? '#B91C1C' : '#15803D'}">${r ? fmt(r) : '✓ đã thu'}${r && b.collected ? '<small>đã thu ' + short(b.collected) + '</small>' : ''}${r ? `<i class="dpay" role="button" aria-label="Đã thu ${esc(b.name)}" onclick="event.stopPropagation();M.payOpen('${b.id}')">✓ Đã thu</i>` : ''}</span></button>`; };
-      return `<div class="due" style="border-color:${due ? '#FECACA' : '#BBF7D0'}">
-        <button class="dh" onclick="M.set('papt',${a.id});M.tab('pay')" style="background:${due ? '#FEF2F2' : '#F0FDF4'}"><span>💰 ${due ? 'Cần thu · ' + nDue + '/' + g.length + ' khách' : 'Đã thu đủ ' + g.length + ' khách đang ở'}</span><b class="num" style="color:${due ? '#B91C1C' : '#15803D'}">${fmt(due)}</b></button>
-        <div class="dl dhd"><span class="dn">Phòng</span><span class="dg">Khách</span><span class="dt">Tổng tiền</span><span class="dr">Còn thu</span></div>
-        ${g.map(line).join('')}${cxRows}
-        ${(() => { const c = g.filter((b) => b.claimed && rest(b) > 0); return c.length ? `<div class="dl" style="background:#F5F3FF;color:#5B21B6;font-weight:800;cursor:default"><span class="dn"></span><span class="dg">☑ Khách báo đã trả · ${c.length}</span><span class="dt"></span><span class="dr num">${fmt(c.reduce((t, b) => t + rest(b), 0))}</span></div>` +
-          // ✓ Thu cả (owner Dec 14): every ticked guest of this apartment collected in one go — the sheet lists them first
-          `<div style="background:#F5F3FF;padding:2px 11px 10px"><button class="dall" onclick="M.allOpen(${a.id},'${c.map((b) => b.id).join(',')}')">✓ Đã thu cả ${c.length} khách đã tích<small class="num">${fmt(c.reduce((t, b) => t + rest(b), 0))} · chọn người thu</small></button></div>` : ''; })()}
-        ${(() => { const k = dcCard(a.id); return k ? `<div style="background:#F5F3FF;padding:0 11px 10px">${k}</div>` : ''; })()}
-        <div class="dl dsum"><span class="dn"></span><span class="dg">Cộng</span><span class="dt num">${fmt(sum)}</span><span class="dr num" style="color:${due ? '#B91C1C' : '#15803D'}">${fmt(due)}</span></div>${plBox(a)}</div>`;
-    };
+    // 💰 ONE line per apartment (owner Dec 25: the calendar was 13 screens long, 9 of them money) → tap = tab Tiền of that apartment
+    const dueLine = (a) => { const l = payItems().filter((b) => b.apt === a.id && b.due > 0), bx = tSum(boxOf(a.id), 'box');
+      return `<button class="tline" onclick="M.tGo(${a.id})"><span style="color:${l.length ? '#B91C1C' : '#15803D'}">${l.length ? l.length + ' chưa trả · ' + fmt(tSum(l, 'due')) : '✓ Khách đã trả hết'}</span><span>Hộp ${fmt(bx)} ›</span></button>`; };
     let rows = '';
     APT.forEach((a) => {
       rows += `<div class="cg capt" id="capt-${a.id}" style="grid-template-columns:${cols}"><div class="cst"><span class="dot" style="width:10px;height:10px;background:${a.color}"></span>${esc(a.short)}</div>` +
         days.map((dd) => { const f = a.rooms - B.filter((b) => b.apt === a.id && counts(b, dd)).length;
           return `<div class="fr num" style="grid-column:${dcol(dd)};${freeStyle(f)}">${f > 0 ? 'Trống ' + f : f === 0 ? 'Kín phòng' : 'Thừa ' + -f}</div>`; }).join('') + '</div>';
-      rows += dueBox(a);
+      rows += dueLine(a);
       const list = B.filter((b) => b.apt === a.id && b.coO >= ws && b.ciO < we && b.coO > b.ciO && (!b.du || b.ciO >= ws));
       if (room) {
         for (let no = 1; no <= a.rooms; no++) {
@@ -1479,7 +1361,7 @@ button.info.on{border-color:#0E1525;background:#fff}
       <div class="card cal hcal"><div style="width:${width};padding:8px 8px 10px 0">
         <div class="cg" style="grid-template-columns:${cols};padding-bottom:6px;border-bottom:1px solid #EEF0F4"><div class="cst"></div>${head}</div>${rows}</div></div>
       <div class="legend"><span><i style="width:18px;height:11px;border-radius:3px;background:#1976D2;display:inline-block"></i>Có khách</span><span><i style="width:18px;height:11px;border-radius:3px;border:1.5px dashed #1976D2;display:inline-block"></i>Chưa xác nhận</span><span><i style="width:18px;height:11px;border-radius:3px;border:1.5px dashed #CBD5E1;display:inline-block"></i>Trống</span><span><i style="width:18px;height:11px;border-radius:3px;background:#FEF3C7;border:1.5px dashed #F59E0B;display:inline-block"></i>Chưa có số phòng</span><span><i style="width:18px;height:11px;border-radius:3px;background:#FEE2E2;border:1.5px dashed #DC2626;display:inline-block"></i>📵 Không liên lạc được</span><span><i style="width:18px;height:11px;border-radius:3px;background:#F1F5F9;border:1.5px dotted #64748B;display:inline-block"></i>📋 Mới lấy từ danh sách (chưa SĐT)</span></div>
-      <div class="legend" style="padding-top:0"><span><i class="paym" style="position:static;background:#16A34A">✓</i>Đã thu</span><span><i class="paym" style="position:static;background:#7C3AED">☑</i>Khách báo đã trả (chưa bấm Đã thu)</span><span><i class="paym" style="position:static;background:#F59E0B">½</i>Thu một phần</span><span><i class="paym" style="position:static;background:#DC2626">₫</i>Chưa thu (khách đã đến)</span><span><i style="width:16px;height:12px;border-radius:3px;background:#FFFBEB;border:1.5px solid #94A3B8"></i>☀ Ở trong ngày (không tính đêm)</span></div>`;
+      <div class="legend" style="padding-top:0"><span><i class="paym" style="position:static;background:#16A34A">✓</i>Đã trả</span><span><i class="paym" style="position:static;background:#F59E0B">½</i>Trả một phần</span><span><i class="paym" style="position:static;background:#DC2626">₫</i>Chưa trả (khách đã đến)</span><span><i style="width:16px;height:12px;border-radius:3px;background:#FFFBEB;border:1.5px solid #94A3B8"></i>☀ Ở trong ngày (không tính đêm)</span></div>`;
   }
   M.cal = (dir) => { S.calStart = Math.max(-10, Math.min(45 - S.calN, S.calStart + dir * (S.calN === 3 ? 1 : S.calN === 14 ? 7 : 3))); render(); };
 
@@ -1798,53 +1680,77 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
 
   // ═════ THU TIỀN ═════
   const payItems = () => B.filter((b) => b.ciO <= 0 && b.coO >= -10 && !b.skipped && b.total > 0);
-  const payStatus = (b) => (b.paid ? 'paid' : b.claimed ? 'claimed' : b.asked ? 'asked' : 'todo');
   // 💵 owner Dec 23 (a ☑ ticked guest showed red "Chưa thu" → "nhìn rất hiểu lầm tưởng là khách chưa trả tiền … làm lại cái
   // trạng thái là đã trả hay chưa thôi, còn việc thu là việc của tôi"): the leaving guest's line says whether the GUEST paid
   const guestPaid = (b) => b.paid || b.claimed ? '<div class="g4" style="color:#15803D">✓ Đã trả</div>'
-    : b.collected ? `<div class="g4" style="color:#B45309">Đã trả ${short(b.collected)} · còn ${short(Math.max((b.total || 0) - b.collected, 0))}</div>`
+    : b.collected || b.box ? `<div class="g4" style="color:#B45309">Đã trả ${short((b.collected || 0) + b.box)} · còn ${short(b.due)}</div>`
     : '<div class="g4" style="color:#DC2626">Chưa trả</div>';
+  const tHead = () => { const u = payItems().filter((b) => b.due > 0), mon = TODAY.slice(0, 7), tr = (T.trips || []).filter((t) => t.day.slice(0, 7) === mon);
+    const [l, v] = T.seg === 'due' ? [u.length + ' khách chưa trả', tSum(u, 'due')] : T.seg === 'box' ? ['Tiền mặt trong hộp', APT.reduce((t, a) => t + tSum(boxOf(a.id), 'box'), 0)]
+      : ['Đã nộp tháng ' + +mon.slice(5) + ' · ' + tr.length + ' lần', tSum(tr, 'total')];
+    return `<div style="font-size:13px;font-weight:600;color:#B6C0D2">${l}</div><div class="num" style="font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1.15">${fmt(v)}</div>`; };
   function viewPay() {
-    const items = payItems(), unpaid = items.filter((b) => !b.paid);
-    const left = (b) => Math.max(b.total - b.collected, 0);
-    const ST = { todo: ['CHƯA NHẮN', '#DC2626', '#fff'], asked: ['ĐÃ NHẮN', '#E0E7FF', '#3730A3'], claimed: ['BÁO ĐÃ TRẢ', '#EDE9FE', '#5B21B6'] };
-    const pass = (b) => (S.pf === 'all' || payStatus(b) === S.pf) && (!S.papt || String(b.apt) === String(S.papt));
-    const dl = (b) => b.coO < 0 ? ['Đã trả phòng ' + -b.coO + ' ngày', '#991B1B'] : b.coO === 0 ? ['Trả HÔM NAY', '#DC2626'] : b.coO === 1 ? ['Trả ngày mai', '#B45309'] : ['Còn ' + b.coO + ' ngày', '#475569'];
-    const row = (b) => { const s = payStatus(b), [t, c] = dl(b);
-      return `<div class="card prow"><div style="display:flex;align-items:flex-start;gap:10px">
-        <button class="pst" onclick="M.payCycle('${b.id}')" style="background:${ST[s][1]};color:${ST[s][2]}">${ST[s][0]}</button>
-        <button onclick="M.open('${b.id}')" style="flex:1;min-width:0;border:none;background:none;text-align:left;padding:0"><div style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(b.name)}</div>
-          <div class="num" style="font-size:12px;color:#475569;font-weight:600">Nhận ${dm(b.ciO)} → Trả ${dm(b.coO)} · ${b.nights} đêm${b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : ''}</div>
-          <div style="font-size:12px;font-weight:800;color:${c};margin-top:2px">${t}</div>${b.collected ? `<div class="num" style="font-size:11px;color:#475569">Đã thu ${fmt(b.collected)} / ${fmt(b.total)}</div>` : ''}${b.note ? `<div style="font-size:11px;color:#92400E">Ghi chú: ${esc(b.note)}</div>` : ''}</button>
-        <div class="num" style="font-size:16px;font-weight:800;text-align:right">${fmt(left(b))}</div></div>
-        <div style="display:grid;grid-template-columns:${s === 'todo' ? 'repeat(2,minmax(0,1fr))' : '1fr'};gap:8px;margin-top:10px">
-          ${s === 'todo' ? `<button onclick="M.send('${b.id}','payment')" style="min-height:46px;border-radius:12px;border:1px solid #E2E5EB;background:#fff;font-size:13px;font-weight:800">Nhắn thanh toán</button>` : ''}
-          <button onclick="M.payOpen('${b.id}')" style="min-height:46px;border-radius:12px;border:none;background:#0E1525;color:#fff;font-size:13px;font-weight:800">Đã thu…</button></div></div>`; };
-    let groups = '';
-    APT.forEach((a) => { const list = unpaid.filter((b) => b.apt === a.id && pass(b)).sort((p, q) => p.ciO - q.ciO); if (!list.length) return;
-      groups += `<div class="gh"><i style="background:${a.color}"></i>${esc(a.name)}<b class="num" style="margin-left:auto">${fmt(list.reduce((t, b) => t + left(b), 0))}</b></div>` + list.map(row).join('<div style="height:8px"></div>'); });
-    const nn = unpaid.filter((b) => !b.apt && pass(b));
-    if (nn.length && !S.papt) groups += `<div class="gh"><i style="background:#F59E0B"></i>Chưa xếp căn<b class="num" style="margin-left:auto">${fmt(nn.reduce((t, b) => t + left(b), 0))}</b></div>` + nn.map(row).join('<div style="height:8px"></div>');
-    const urgent = unpaid.filter((b) => (b.coO === 0 || b.coO === 1) && payStatus(b) === 'todo');
-    const paidL = items.filter((b) => b.paid).sort((p, q) => q.coO - p.coO);
-    const ov = APT.map((a) => { const list = unpaid.filter((b) => b.apt === a.id), todo = list.filter((b) => payStatus(b) === 'todo').length, on = String(S.papt) === String(a.id);
-      return `<button onclick="M.set('papt',${on ? 'null' : a.id})" style="text-align:left;border-radius:14px;padding:9px 11px;color:#fff;${on ? 'border:2px solid #fff;background:rgba(255,255,255,.16)' : 'border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06)'}">
-        <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800"><span class="dot" style="background:${a.color}"></span>${esc(a.short)}</div><div class="num" style="font-size:16px;font-weight:800;margin-top:2px">${fmt(list.reduce((t, b) => t + left(b), 0))}</div>
-        <div style="font-size:10px;font-weight:600;color:#A7B0C0">${list.length} khách${todo ? ' · ' + todo + ' chưa nhắn' : ''}</div></button>`; }).join('');
-    const pf = [['all', 'Tất cả'], ['todo', 'Chưa nhắn'], ['asked', 'Đã nhắn, chờ trả'], ['claimed', 'Báo đã trả']].map(([k, l]) =>
-      `<button class="pill ${S.pf === k ? 'on' : ''}" onclick="M.set('pf','${k}')">${l} ${unpaid.filter((b) => k === 'all' || payStatus(b) === k).length}</button>`).join('');
-    return `<div class="hero" style="padding-bottom:18px"><div class="kick">CÒN PHẢI THU · ${unpaid.length} KHÁCH</div><div class="num" style="font-size:34px;font-weight:800;letter-spacing:-1px;margin-top:4px">${fmt(unpaid.reduce((t, b) => t + left(b), 0))}</div>
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px">${ov}</div></div>
-      <div class="wrap">${depCard()}<a href="/chi-tieu" class="card" style="display:flex;align-items:center;gap:8px;margin-top:12px;padding:12px;text-decoration:none;color:#0E1525"><span style="flex:1;font-size:15px;font-weight:800">💸 Chi tiêu · biên lai chuyển khoản</span><span style="font-size:13px;font-weight:800;color:#64748B">Xem ›</span></a><a href="/so-diem-danh" class="card" style="display:flex;align-items:center;gap:8px;margin-top:12px;padding:12px;text-decoration:none;color:#0E1525"><span style="flex:1;font-size:15px;font-weight:800">📚 Sổ điểm danh · link các lớp</span><span style="font-size:13px;font-weight:800;color:#64748B">Xem ›</span></a><a href="/nop-bai" class="card" style="display:flex;align-items:center;gap:8px;margin-top:12px;padding:12px;text-decoration:none;color:#0E1525"><span style="flex:1;font-size:15px;font-weight:800">📝 Nộp bài PTE · học viên nộp, cô chấm</span><span style="font-size:13px;font-weight:800;color:#64748B">Xem ›</span></a><a href="/so-mua-do" class="card" style="display:flex;align-items:center;gap:8px;margin-top:12px;padding:12px;text-decoration:none;color:#0E1525"><span style="flex:1;font-size:15px;font-weight:800">🛒 Sổ mua đồ homestay</span><span style="font-size:13px;font-weight:800;color:#64748B">Xem ›</span></a><div class="row" style="margin-top:12px">${pf}</div>
-        ${urgent.length ? `<div style="margin-top:10px;background:#FEF2F2;border:1.5px solid #FCA5A5;color:#991B1B;border-radius:14px;padding:10px 12px;font-size:13px;font-weight:800">${urgent.length} khách trả phòng hôm nay / ngày mai CHƯA được nhắn thanh toán</div>` : ''}
-        ${groups || '<div class="card empty" style="margin-top:12px">Không còn khách nào phải thu trong mục này.</div>'}
-        ${paidL.length ? `<button onclick="M.set('showPaid',${!S.showPaid})" style="width:100%;margin-top:14px;min-height:46px;border-radius:12px;border:1px solid #E2E5EB;background:#fff;font-size:13px;font-weight:800;color:#15803D">${S.showPaid ? 'Ẩn' : 'Xem'} khách đã thu (${paidL.length})</button>` : ''}
-        ${S.showPaid ? paidL.map((b) => { const a = aptById[b.apt]; return `<div style="display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:10px 14px;margin-top:8px"><span class="dot" style="background:${a ? a.color : '#94A3B8'}"></span>
-          <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700">${esc(b.name)}</div><div style="font-size:11px;color:#15803D;font-weight:800">${esc(b.collector || 'Đã thu')} · ${fmt(b.collected)}</div></div>
-          <button onclick="M.undoPay('${b.id}')" style="min-height:36px;border-radius:10px;border:1px solid #E2E5EB;background:#fff;font-size:11px;font-weight:800;color:#475569;padding:0 10px">Hoàn tác</button></div>`; }).join('') : ''}
-        <div style="height:20px"></div></div>`;
+    const u = payItems().filter((b) => b.due > 0);
+    return `<div class="hero" style="padding-bottom:18px"><div class="seg tseg">${[['due', 'Chưa trả ' + u.length], ['box', 'Hộp tiền'], ['nop', 'Đã nộp']].map(([k, l]) => `<button class="${T.seg === k ? 'on' : ''}" onclick="M.tSeg('${k}')">${l}</button>`).join('')}</div><div id="tHead">${tHead()}</div></div>
+      ${T.seg === 'box' ? boxView() : T.seg === 'nop' ? nopView() : dueView(u)}<div style="height:20px"></div>`;
+  }
+  // 1 · who has not paid: gone → leaving today → staying. Tap the name = guest card (nhắn / gọi), tap Đã trả = amount
+  function dueView(u) {
+    const ap = S.papt ? +S.papt : null, l = u.filter((b) => !ap || b.apt === ap), wh = (b) => (aptById[b.apt] ? esc(tName(aptById[b.apt])) + (b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : '') : 'Chưa xếp căn');
+    const row = (b) => `<div class="trow"><button class="tn" onclick="M.open('${b.id}')"><b>${esc(b.name)}</b><small><i class="dot" style="background:${(aptById[b.apt] || {}).color || '#F59E0B'}"></i><span>${wh(b)}${b.coO < 0 ? ' · đi ' + dm(b.coO) : b.coO > 0 && b.asked ? ' · đã nhắn' : ''}</span></small>${b.collected || b.box ? `<small class="num">đã trả ${short((b.collected || 0) + b.box)} / ${short(b.total)}</small>` : ''}</button><b class="num">${fmt(b.due)}</b><button class="tgo" onclick="M.payOpen('${b.id}')">Đã trả</button></div>`;
+    const grp = [['Đã đi mà chưa trả', (b) => b.coO < 0, 1], ['Trả phòng hôm nay', (b) => b.coO === 0, 1], ['Đang ở', (b) => b.coO > 0]].map(([t, k, r]) => { const m = l.filter(k).sort((p, q) => p.coO - q.coO); return m.length
+      ? `<div class="th"><span${r ? ' style="color:#B91C1C"' : ''}>${t} · ${m.length}</span><span class="num">${fmt(tSum(m, 'due'))}</span></div><div class="tbox">${m.map(row).join('')}</div>` : ''; }).join('');
+    const pd = B.filter((b) => b.ciO <= 0 && b.coO >= -10 && !b.skipped && (!ap || b.apt === ap) && b.total > 0 && !(b.due > 0)).sort((p, q) => (q.box > 0) - (p.box > 0) || q.coO - p.coO);
+    // ↩ "Báo hủy" guests who really stayed (owner Dec 1) — moved here from the calendar
+    const cx = (S.data.cancelled || []).filter((c) => c.ci <= S.data.today && offOf(c.co) >= -10 && true)
+      .map((c) => { if (c.apt) return c; const a = APT.find((x) => { const k = foldS(x.name).replace(/^[\d\s]+/, '').trim(); return k.length > 3 && foldS(c.listing).includes(k); }); return { ...c, apt: a ? a.id : null }; })
+      .filter((c) => !ap || c.apt === ap);
+    return `<div class="tchips"><button class="${ap ? '' : 'on'}" onclick="M.set('papt',null)">Tất cả ${u.length}</button>${APT.map((a) => `<button class="${ap === a.id ? 'on' : ''}" onclick="M.set('papt',${a.id})"><i class="dot" style="background:${a.color}"></i> ${esc(tName(a))} ${u.filter((b) => b.apt === a.id).length}</button>`).join('')}</div>
+      ${grp || '<div class="empty">✓ Tất cả khách đã trả tiền</div>'}
+      ${pd.length ? `<button class="tmore" style="color:#15803D" onclick="M.set('showPaid',${!S.showPaid})">${S.showPaid ? 'Ẩn' : 'Xem'} khách đã trả · ${pd.length}</button>` : ''}
+      ${S.showPaid && pd.length ? `<div class="tbox">${pd.map((b) => `<div class="trow"><button class="tn" onclick="M.open('${b.id}')"><b>${esc(b.name)}</b><small><i class="dot" style="background:${(aptById[b.apt] || {}).color || '#F59E0B'}"></i><span>${wh(b)} · ${b.box ? 'trong hộp' : b.collector === 'THAO LE' ? 'chuyển khoản' : 'đã nộp'}</span></small></button><b class="num">${fmt(b.box || b.collected)}</b><button class="tun" onclick="M.undoPay('${b.id}')">Sửa</button></div>`).join('')}</div>` : ''}
+      ${cx.length ? `<details class="tcx"><summary>Khách báo hủy đã tới ngày ở · ${cx.length}</summary><div class="tbox">${cx.map((c) => `<div class="trow"><span class="tn"><b>${esc(c.name)}</b><small>${c.nights} đêm · ${dm(offOf(c.ci))} → ${dm(offOf(c.co))}</small></span><b class="num">${fmt(c.total)}</b><button class="tun" onclick="${c.apt ? `M.dueRestore('${c.id}',${c.apt})` : `M.cxRestore('${c.id}')`}">Khôi phục</button></div>`).join('')}</div></details>` : ''}`;
+  }
+  // 2 · the boxes: the amount is filled in, change it to what was counted; one tap = one trip to the bank for all chosen
+  function boxView() {
+    const l = APT.filter((a) => APT_POT[a.id] && boxOf(a.id).length);
+    setTimeout(M.tBtn, 0);
+    return (l.length ? l.map((a) => { const on = !T.skip[a.id], o = T.open === a.id, g = boxOf(a.id), [t, w] = boxGap(a.id);
+      return `<div class="tap${on ? '' : ' off'}"><div class="taph"><button class="tck${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" aria-label="Nộp ${esc(tName(a))}" onclick="M.tSkip(${a.id})"><span>${on ? '✓' : ''}</span></button>
+        <button class="tn" onclick="M.tOpen(${a.id})"><b><i class="dot" style="background:${a.color}"></i> ${esc(tName(a))}</b><small>${o ? 'Ẩn' : 'Xem'} ${g.length} khách</small></button>
+        <input class="num" inputmode="numeric" value="${dots(boxVal(a.id))}" oninput="M.tType(this,${a.id})" aria-label="Tiền đếm được ${esc(tName(a))}"></div><div id="tg-${a.id}" class="tgap${w ? ' w' : ''}">${t}</div>
+        ${o ? `<div class="tgl">${g.map((b) => { const k = T.keep[b.id]; return `<button class="${k ? 'off' : ''}" onclick="M.tKeep('${b.id}',${a.id})"><span class="tck${k ? '' : ' on'}"><span>${k ? '' : '✓'}</span></span><span class="tn"><b>${esc(b.name)}</b><small>${k ? 'để lại trong hộp' : b.room_no ? esc(rn(a.id, b.room_no)) : ''}</small></span><b class="num">${fmt(b.box)}</b></button>`; }).join('')}</div>` : ''}</div>`; }).join('')
+      + '<div class="tfoot"><button id="tNop" onclick="M.nopSave()"></button></div>' : '<div class="empty">Hộp của tất cả các căn đang trống.</div>')
+      + `<details class="tcx"><summary>Ghi khoản nộp khác (không phải tiền trong hộp)</summary><div class="tchips" style="padding:4px 0 0">${APT.filter((a) => APT_POT[a.id]).map((a) => `<button onclick="M.depOpen('${APT_POT[a.id]}')">${esc(tName(a))}</button>`).join('')}</div></details>`;
+  }
+  // 3 · every trip to the bank; type the amount of the bank statement → which apartment
+  const tripList = () => { const q = digits(T.q), hit = (n) => q > 999 && Math.round(n) === q, hl = (n) => hit(n) ? `<mark>${fmt(n)}</mark>` : fmt(n);
+    if (!T.trips) return '<div class="empty">Đang tải…</div>';
+    const l = T.trips.filter((t) => q < 1000 || hit(t.total) || t.lines.some((x) => hit(x.amount) || x.guests.some((g) => hit(g.amount))));
+    const max = q ? 60 : T.all ? 500 : 15, d = (t) => { const o = offOf(t.day); return o === 0 ? 'Hôm nay' : o === -1 ? 'Hôm qua' : WD[dateOf(o).w] + ' ' + dm(o); };
+    return (l.slice(0, max).map((t) => `<div class="tdep"><div class="tt"><span><b>${d(t)}</b> <small>${t.at}</small></span><b class="num">${hl(t.total)}</b></div>${t.lines.map((x) => `<div class="tl"><span><b><i class="dot" style="background:${(aptById[POT_APT[x.pot]] || {}).color || '#94A3B8'}"></i> ${esc(x.name)}</b>${x.guests.length || x.note ? `<small>${esc(x.guests.map((g) => g.name).join(', ') || x.note)}</small>` : ''}</span><b class="num">${t.lines.length > 1 ? hl(x.amount) : ''}</b></div>`).join('')}${t.key && offOf(t.day) >= -3 ? `<button class="tun" onclick="M.nopUndo('${t.key}')">Hoàn tác lần nộp này</button>` : ''}</div>`).join('')
+      || '<div class="empty">Không có lần nộp nào đúng số này.</div>') + (l.length > max ? `<button class="tmore" onclick="M.tAll()">Xem thêm ${l.length - max} lần nộp cũ</button>` : ''); };
+  M.tAll = () => { T.all = true; $('#tTrips').innerHTML = tripList(); };
+  function nopView() {
+    if (!T.trips) setTimeout(M.nopLoad, 0);
+    const link = (h, t) => `<a class="tlink" href="${h}">${t}<span>›</span></a>`;
+    return `<div style="padding:12px 12px 0"><input class="num tfind" inputmode="numeric" value="${T.q}" placeholder="Gõ số tiền trên ngân hàng để tìm căn" aria-label="Tìm theo số tiền" oninput="M.tFind(this)"></div><div id="tTrips">${tripList()}</div>
+      <div class="th"><span>Sổ khác</span></div><div class="tbox"><button class="tlink" onclick="M.depBookOpen();M.depLoad()">Sổ nộp tiền theo tháng, sửa khoản nộp<span>›</span></button>${link('/chi-tieu', 'Chi tiêu · biên lai chuyển khoản')}${link('/chi-tieu#lai', 'Lãi & chia tiền')}${link('/so-mua-do', 'Sổ mua đồ homestay')}${link('/so-diem-danh', 'Sổ điểm danh · link các lớp')}${link('/nop-bai', 'Nộp bài PTE')}</div>`;
   }
 
+  // 📸 the Booking picture of a guest (owner Dec 7): drawn only when it exists (b.shot = when it was saved), its time in
+  // the address; a failed load tries 3 more times (2 s, 6 s, 15 s) and then SAYS so (never an empty hidden box)
+  window.shotErr = (img) => { const n = +(img.dataset.n || 0);
+    if (n < 3) { img.dataset.n = n + 1; setTimeout(() => { img.src = img.src.replace(/&r=\d+$/, '') + '&r=' + Date.now(); }, [2000, 6000, 15000][n]); return; }
+    img.replaceWith(Object.assign(document.createElement('div'), { textContent: 'Ảnh chưa tải được · bấm Tải lại', style: 'font-size:11px;color:#B45309;font-weight:700;padding:6px;width:72px;flex-shrink:0' })); };
+  const shotImg = (b, v, cls, style) => b.shot
+    ? `<img${cls ? ` class="${cls}"` : ''} src="/api/booking_screenshot/${encodeURIComponent(b.id)}?v=${v}&s=${b.shot}" alt="Ảnh đặt phòng" loading="lazy"${style ? ` style="${style}"` : ''} onerror="shotErr(this)" onclick="window.Journey && Journey.zoom && Journey.zoom(this.src)">`
+    : `<div style="width:64px;flex-shrink:0;font-size:11px;color:#64748B;font-weight:700;line-height:1.3;text-align:center">Chưa có ảnh đặt phòng</div>`;
+  // Dec 17: one pot / book per apartment (same colours as p23 ST_COLORS); 'chung' = the old shared book, closed (DEP_OLD)
+  const DPC = { tn: '#2563EB', hm: '#0D9488', hb: '#D97706', hbe: '#DB2777', hv: '#7C3AED', chung: '#94A3B8' }, dpc = (k) => DPC[k] || '#64748B';
+  const DEP_OLD = new Set(['chung']);
+  // the pots of one month on ONE wrapping line (6 pots never fit as columns on a 375 px phone)
+  const potLine = (d, m) => { const L = d.pots.filter((p) => m[p.key]); return L.length ? `<small style="display:flex;flex-wrap:wrap;gap:2px 9px;font-size:11.5px;font-weight:700;color:#64748B;margin-top:2px">${L.map((p) => `<span style="white-space:nowrap"><i class="dp-dot" style="background:${dpc(p.key)};margin-right:3px"></i>${esc(p.name.replace(' (cũ)', ' cũ'))} ${short(m[p.key])}</span>`).join('')}</small>` : ''; };
   // 📒 "Tất cả tháng" (owner Dec 3): every month since the first deposit — grand total, per pot, KPIs, all bars, a table.
   function depAllView(d, seg) {
     const A = d.all || [], tt = (m) => d.pots.reduce((t, p) => t + (m[p.key] || 0), 0);
@@ -1910,49 +1816,6 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
     }
     return h + '</div>';
   }
-  function depCard() {
-    const d = S.dep; if (!d && !S.depBusy) setTimeout(() => M.depLoad(), 0);
-    if (!d || d.err) return `<div class="card" style="margin-top:12px;padding:12px;font-size:13px;font-weight:700;color:#64748B">📒 Sổ nộp tiền — ${d && d.err ? 'chưa tải được, bấm Tải lại' : 'đang tải…'}</div>`;
-    const tot = d.pots.reduce((t, p) => t + p.total, 0), pm = (d.months || [])[1] || {};
-    const pT = d.pots.reduce((t, p) => t + (pm[p.key] || 0), 0), dl = dpPct(tot, pT);
-    return `<div class="card" style="margin-top:12px;padding:14px">
-      <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div class="kick">SỔ NỘP TIỀN · ${monLbl(d.month).toUpperCase()}</div>
-        <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><b class="num" style="font-size:24px;letter-spacing:-.02em">${fmt(tot)}</b>${dl !== null ? `<span class="num" style="font-size:12px;font-weight:700;color:#64748B">${dl < 0 ? '▼' : '▲'} ${Math.abs(dl)}% so với T${+(pm.month || '00-00').slice(5, 7)}</span>` : ''}</div></div>
-        <button onclick="M.depBookOpen()" style="min-height:40px;padding:0 12px;border-radius:12px;border:1px solid #E2E5EB;background:#fff;font-size:13px;font-weight:800">Xem sổ ›</button></div>
-      <div class="dp-split" style="margin-top:10px">${d.pots.map((p) => `<i style="flex:${p.total || 0.001};background:${dpc(p.key)}"></i>`).join('')}</div>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">${d.pots.filter((p) => !DEP_OLD.has(p.key) || p.total).map((p) => `<button onclick="${DEP_OLD.has(p.key) ? 'M.depBookOpen()' : `M.depOpen('${p.key}')`}" style="text-align:left;min-height:76px;border-radius:14px;border:1px solid #E7E9EE;background:#fff;color:#0E1525;padding:10px 12px">
-        <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#475569"><i class="dp-dot" style="background:${dpc(p.key)}"></i>${esc(p.name)}</div>
-        <div class="num" style="font-size:17px;font-weight:800;margin-top:3px">${fmt(p.total)}</div>
-        <div style="font-size:12px;font-weight:800;color:#0E1525;margin-top:2px">${DEP_OLD.has(p.key) ? 'Sổ cũ · đã khóa' : '＋ Nộp tiền'}</div></button>`).join('')}</div>
-      ${stbRows()}</div>`;
-  }
-  // 📸 the Booking picture of a guest (owner Dec 7): drawn only when it exists (b.shot = when it was saved), its time in
-  // the address; a failed load tries 3 more times (2 s, 6 s, 15 s) and then SAYS so (never an empty hidden box)
-  window.shotErr = (img) => { const n = +(img.dataset.n || 0);
-    if (n < 3) { img.dataset.n = n + 1; setTimeout(() => { img.src = img.src.replace(/&r=\d+$/, '') + '&r=' + Date.now(); }, [2000, 6000, 15000][n]); return; }
-    img.replaceWith(Object.assign(document.createElement('div'), { textContent: 'Ảnh chưa tải được · bấm Tải lại', style: 'font-size:11px;color:#B45309;font-weight:700;padding:6px;width:72px;flex-shrink:0' })); };
-  const shotImg = (b, v, cls, style) => b.shot
-    ? `<img${cls ? ` class="${cls}"` : ''} src="/api/booking_screenshot/${encodeURIComponent(b.id)}?v=${v}&s=${b.shot}" alt="Ảnh đặt phòng" loading="lazy"${style ? ` style="${style}"` : ''} onerror="shotErr(this)" onclick="window.Journey && Journey.zoom && Journey.zoom(this.src)">`
-    : `<div style="width:64px;flex-shrink:0;font-size:11px;color:#64748B;font-weight:700;line-height:1.3;text-align:center">Chưa có ảnh đặt phòng</div>`;
-  // Dec 17: one pot / book per apartment (same colours as p23 ST_COLORS); 'chung' = the old shared book, closed (DEP_OLD)
-  const DPC = { tn: '#2563EB', hm: '#0D9488', hb: '#D97706', hbe: '#DB2777', hv: '#7C3AED', chung: '#94A3B8' }, dpc = (k) => DPC[k] || '#64748B';
-  const DEP_OLD = new Set(['chung']);
-  // the pots of one month on ONE wrapping line (6 pots never fit as columns on a 375 px phone)
-  const potLine = (d, m) => { const L = d.pots.filter((p) => m[p.key]); return L.length ? `<small style="display:flex;flex-wrap:wrap;gap:2px 9px;font-size:11.5px;font-weight:700;color:#64748B;margin-top:2px">${L.map((p) => `<span style="white-space:nowrap"><i class="dp-dot" style="background:${dpc(p.key)};margin-right:3px"></i>${esc(p.name.replace(' (cũ)', ' cũ'))} ${short(m[p.key])}</span>`).join('')}</small>` : ''; };
-  // 📒 Sổ thu chi 3 nơi: one row per place = this month's lãi + rent state; tap = that place's book (thu chi + tiền nhà + chia tiền)
-  function stbRows() {
-    const b = S.stb, ms = (m) => 'T' + +m.slice(5, 7) + '/' + m.slice(2, 4);
-    const head = `<div style="display:flex;align-items:baseline;gap:8px;margin-top:14px"><b style="flex:1;font-size:15px">📒 Sổ thu chi từng nơi</b><a href="/chi-tieu?pl=all#lai" style="font-size:12.5px;font-weight:800;color:#64748B;text-decoration:none">Tất cả sổ ›</a></div>`;
-    if (!b) return head + '<div style="padding:10px 0;font-size:13px;color:#94A3B8;font-weight:700">Đang tải…</div>';
-    return head + b.units.map((u, i) => { const x = b.data[u.key] || {}, R = x.rent || {};
-      const st = !x.has_rent ? ['#94A3B8', 'Chưa ghi tiền nhà'] : !R.this_month ? ['#B91C1C', 'Chưa trả tiền nhà ' + ms(x.month)] : !R.next_month ? ['#B45309', 'Sắp đến hạn tiền nhà'] : ['#15803D', 'Tiền nhà đến hết ' + ms(R.paid_until)];
-      return `<a href="/chi-tieu?pl=${u.key}#lai" style="display:flex;align-items:center;gap:10px;margin-top:8px;padding:11px 12px;border-radius:14px;border:1px solid #E7E9EE;background:#fff;color:#0E1525;text-decoration:none">
-        <span style="width:24px;height:24px;border-radius:8px;background:${dpc(u.key)};color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:0 0 24px">${i + 1}</span>
-        <span style="flex:1;min-width:0"><b style="display:block;font-size:14.5px">${esc(u.name)}</b><small style="display:block;font-size:12px;font-weight:700;color:${st[0]}">🏠 ${st[1]}</small></span>
-        <span style="text-align:right"><small style="display:block;font-size:11px;font-weight:700;color:#64748B">Lãi ${ms(x.month)}</small><b class="num" style="font-size:15px;color:${x.lai < 0 ? '#B91C1C' : '#0E1525'}">${fmt(x.lai || 0)}</b></span>
-        <span style="color:#94A3B8;font-weight:800">›</span></a>`; }).join('')
-      + ((b.unplaced || []).length ? `<a href="/chi-tieu?pl=x" style="display:block;margin-top:8px;font-size:12.5px;font-weight:800;color:#B45309;text-decoration:none">⚠️ ${b.unplaced.length} khoản Chi tiêu chưa rõ sổ nào — xem ›</a>` : '');
-  }
   const dpDay = (k) => { const [y, m, dd] = k.split('-').map(Number); return WDF[new Date(y, m - 1, dd).getDay()] + ', ' + dd + '/' + m; };
   const dpPct = (a, b) => b ? Math.round((a - b) * 100 / b) : null;
   // the day-grouped ledger: time · pot dot · pot (+ note) · amount · ✕
@@ -1985,7 +1848,7 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
   // SENT (WhatsApp opens with the text) or just COPIED (guest without a normal number → paste in Zalo / Booking / WeChat);
   // 🖼 = the payment pictures (QR, instructions) through the iPhone share sheet.
   function payMsgBox(b) {
-    if (b.paid) return '';
+    if (!(b.due > 0)) return '';
     if (!S.pm || S.pm.id !== b.id) { setTimeout(() => M.payMsgLoad(b.id), 0); }
     const pm = S.pm && S.pm.id === b.id ? S.pm : { loading: true };
     const bt = `flex:1;min-width:0;min-height:44px;border-radius:10px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;font-weight:800;font-size:13px;line-height:1.15;border:none;`;
@@ -2192,14 +2055,12 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
       const p = S.dep.pots.find((x) => x.key === S.depPot) || {};
       el.innerHTML = `<div class="ov" onclick="if(event.target===this)M.close()"><div class="sh"><div class="handle"></div>
         <div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><div class="kick" style="color:#64748B">NỘP TIỀN</div><div style="font-size:20px;font-weight:800">${esc(p.name || '')}</div><div style="font-size:11.5px;color:#64748B;font-weight:700">${esc(p.sub || '')}</div></div><button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>
-        ${POT_APT[S.depPot] ? dcCard(POT_APT[S.depPot], true) : ''}
         <label class="fld"><span>Số tiền nộp — vd 10tr, 5,5tr, 800k</span><input id="depAmt" inputmode="decimal" autocomplete="off" oninput="M.depTyped()" value="${esc(S.depAmtV || '')}" style="font-size:22px;font-weight:800"></label>
         <div id="depNote2" class="num" style="font-size:13px;font-weight:800;color:#15803D;min-height:18px;margin:4px 2px 0"></div>
         <div style="display:flex;gap:6px;margin-top:6px">${['1tr', '2tr', '5tr', '10tr', '20tr'].map((v) => `<button type="button" class="tchip" style="flex:1;min-height:40px" onclick="M.depChip('${v}')">${v}</button>`).join('')}</div>
         <div class="fld2"><label class="fld"><span>Ngày nộp</span><input id="depDay" type="date" value="${S.dep.today}" max="${S.dep.today}"></label>
           <label class="fld"><span>Ghi chú (không bắt buộc)</span><input id="depNote" maxlength="200" placeholder="vd tiền 3 khách"></label></div>
         <button onclick="M.depSave()" style="width:100%;margin-top:12px;min-height:54px;border-radius:14px;border:none;background:#15803D;color:#fff;font-size:16px;font-weight:800">Ghi vào sổ</button>
-        ${POT_APT[S.depPot] ? dcTicks(POT_APT[S.depPot]) : ''}
         <div class="lbl">Đã nộp ${monLbl(S.dep.month).toLowerCase()} · ${fmt(p.total || 0)}</div>
         ${depLedger(S.dep.rows.filter((r) => r.pot === S.depPot), false)}<div style="height:10px"></div></div></div>`;
       setTimeout(() => M.depTyped(), 0);
@@ -2249,29 +2110,15 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
       if (S.depCkv && $('#ckH')) CkHist.mount($('#ckH'), '/api/moi/deposits?' + S.depCkv + '=1');
       return;
     }
-    if (S.collectAll) {
-      const ca = S.collectAll, a = aptById[ca.apt] || {}, list = ca.ids.map((i) => byId[i]).filter(Boolean);
-      const on = list.filter((b) => !ca.off.includes(b.id) && leftOf(b) > 0), sum = on.reduce((t, b) => t + leftOf(b), 0);
-      el.innerHTML = `<div class="ov" onclick="if(event.target===this)M.close()"><div class="sh"><div class="handle"></div>
-        <div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><div class="kick" style="color:#64748B">THU CẢ · ${esc(a.short || a.name || '')}</div><div style="font-size:20px;font-weight:800">${on.length} khách báo đã trả</div></div><button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>
-        <div class="num" style="font-size:30px;font-weight:800;margin-top:10px">${fmt(sum)}</div>
-        <div style="margin-top:10px;border:1px solid #E2E5EB;border-radius:14px;overflow:hidden">${list.map((b) => { const x = ca.off.includes(b.id) || !leftOf(b);
-          return `<button onclick="M.allTog('${b.id}')" style="display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;border:none;border-top:1px solid #F1F5F9;background:${x ? '#fff' : '#F5F3FF'};text-align:left;color:${x ? '#94A3B8' : '#0E1525'}"><i class="ck${x ? '' : ' on'}" style="font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;flex:none;${x ? 'border:2px solid #CBD5E1' : 'background:#6D28D9;color:#fff'}">${x ? '' : '✓'}</i><span style="flex:1;min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis${x ? ';text-decoration:line-through' : ''}">${esc(b.room_no ? rn(b.apt, b.room_no) + ' · ' : '')}${esc(b.name)}</b><small style="font-size:11px;font-weight:600;color:#64748B">${b.nights} đêm · trả ${dm(b.coO)}${b.collected ? ' · đã thu ' + short(b.collected) : ''}</small></span><b class="num" style="font-size:14px">${fmt(leftOf(b))}</b></button>`; }).join('')}</div>
-        <div style="font-size:11px;color:#64748B;font-weight:600;margin-top:6px">Chạm vào khách để bỏ ra / thêm vào</div>
-        <div class="seg" style="margin-top:12px"><button class="${S.cmethod === 'cash' ? 'on' : ''}" onclick="S_set('cmethod','cash')">Tiền mặt</button><button class="${S.cmethod === 'bank' ? 'on' : ''}" onclick="S_set('cmethod','bank')">Chuyển khoản</button></div>
-        <div class="lbl">Ai đã thu? — chạm là lưu cả ${on.length} khách</div>
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${S.data.collectors.map((p) => `<button onclick="M.collectAll('${p}')"${on.length && !ca.busy ? '' : ' disabled'} style="min-height:72px;border-radius:16px;border:none;background:${on.length ? '#0E1525' : '#CBD5E1'};color:#fff"><div style="font-size:18px;font-weight:800">${ca.busy ? 'Đang lưu…' : p}</div><div class="num" style="font-size:11px;font-weight:600;color:#A7B0C0">thu ${fmt(sum)}</div></button>`).join('')}</div></div></div>`;
-      return;
-    }
     if (S.collect && byId[S.collect]) {
-      const b = byId[S.collect], left = Math.max(b.total - b.collected, 0);
+      const b = byId[S.collect], due = Math.round(b.due);
       el.innerHTML = `<div class="ov" onclick="if(event.target===this)M.close()"><div class="sh"><div class="handle"></div>
-        <div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><div class="kick" style="color:#64748B">THU TIỀN</div><div style="font-size:20px;font-weight:800">${esc(b.name)}</div></div><button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>
-        <div class="num" style="font-size:30px;font-weight:800;margin-top:10px">${fmt(left)}</div><div class="num" style="font-size:12px;color:#475569;font-weight:600">Nhận ${dm(b.ciO)} → Trả ${dm(b.coO)} · ${b.nights} đêm${b.collected ? ' · đã thu ' + fmt(b.collected) : ''}</div>
-        <div class="seg" style="margin-top:14px"><button class="${S.cmethod === 'cash' ? 'on' : ''}" onclick="S_set('cmethod','cash')">Tiền mặt</button><button class="${S.cmethod === 'bank' ? 'on' : ''}" onclick="S_set('cmethod','bank')">Chuyển khoản</button></div>
-        <div class="lbl">Ai đã thu? — chạm là lưu</div>
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${S.data.collectors.map((p) => `<button onclick="M.collect('${b.id}','${p}')" style="min-height:72px;border-radius:16px;border:none;background:#0E1525;color:#fff"><div style="font-size:18px;font-weight:800">${p}</div><div class="num" style="font-size:11px;font-weight:600;color:#A7B0C0">thu ${fmt(left)}</div></button>`).join('')}</div>
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px">${S.data.collectors.map((p) => `<button onclick="M.partial('${b.id}','${p}')" style="min-height:44px;border-radius:12px;border:1px solid #E2E5EB;background:#fff;font-size:12px;font-weight:700">${p} thu số khác…</button>`).join('')}</div></div></div>`;
+        <div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><div style="font-size:20px;font-weight:800">${esc(b.name)} đã trả bao nhiêu?</div>
+          <div class="num" style="font-size:13px;color:#475569;font-weight:600">${aptById[b.apt] ? esc(aptById[b.apt].name) + (b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : '') : 'Chưa xếp căn'} · ${dm(b.ciO)} → ${dm(b.coO)} · còn thiếu ${fmt(due)}</div></div><button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>
+        <input class="num pamt" inputmode="numeric" value="${dots(S.pAmt)}" oninput="M.pType(this)" aria-label="Số tiền khách trả">
+        <div class="pq">${[0, 50000, 100000, 200000].map((d) => `<button class="${S.pAmt === due - d ? 'on' : ''}" onclick="M.pDisc(${d})"${due - d > 0 ? '' : ' disabled'}>${d ? 'Giảm ' + d / 1000 : 'Trả đủ'}</button>`).join('')}</div>
+        <div id="pRest">${S.pAmt === due || [50000, 100000, 200000].includes(due - S.pAmt) ? '' : pRest(due - S.pAmt)}</div>
+        <div class="p2"><button onclick="M.paid('cash')">Tiền mặt<small>đã bỏ vào hộp</small></button><button onclick="M.paid('bank')">Chuyển khoản<small>vào TK Thảo Lê</small></button></div></div></div>`;
       return;
     }
     if (!S.sel || !byId[S.sel]) { el.innerHTML = ''; return; }
@@ -2314,7 +2161,7 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
         <button class="info ${ed === 'dates' ? 'on' : ''}" onclick="M.edit('${b.id}','dates')"><small>Ngày ở <i>sửa</i></small><b class="num">${dm(b.ciO)} → ${dm(b.coO)}</b></button>
         <button class="info ${ed === 'pn' ? 'on' : ''}" onclick="M.edit('${b.id}','pn')"><small>Giá / đêm <i>sửa</i></small><b class="num">${short(b.per_night)} · ${b.nights} đêm</b></button>
         <button class="info ${ed === 'total' ? 'on' : ''}" onclick="M.edit('${b.id}','total')"><small>Tổng tiền <i>sửa</i></small><b class="num">${fmt(b.total)}</b></button>
-        <button class="info" onclick="${b.paid ? `M.undoPay('${b.id}')` : `M.payOpen('${b.id}')`}"><small>Thanh toán <i>${b.paid ? 'hoàn tác' : 'thu tiền'}</i></small><b style="color:${b.paid || b.claimed ? '#15803D' : '#DC2626'}">${b.paid ? 'Đã thu · ' + esc(b.collector) : b.collected ? 'Đã thu ' + short(b.collected) + ' · thu nốt' : b.claimed ? '✓ Khách đã trả · bạn chưa bấm thu' : 'Chưa trả'}</b></button>
+        <button class="info" onclick="${b.due > 0 ? `M.payOpen('${b.id}')` : `M.undoPay('${b.id}')`}"><small>Thanh toán <i>${b.due > 0 ? 'bấm khi khách trả' : 'sửa'}</i></small><b style="color:${b.paid || b.claimed ? '#15803D' : '#DC2626'}">${b.due > 0 ? (b.collected || b.box ? 'Đã trả ' + short(b.collected + b.box) + ' · còn ' + short(b.due) : 'Chưa trả') : b.box ? '✓ Đã trả · trong hộp' : b.collector === 'THAO LE' ? '✓ Chuyển khoản' : '✓ Đã trả · đã nộp'}</b></button>
         <button class="info ${ed === 'extend' ? 'on' : ''}" style="grid-column:1/-1;text-align:center" onclick="M.edit('${b.id}','extend')"><b>➕ Gia hạn thêm đêm</b><small>tự tính tiền theo giá đêm — hoặc tự nhập số tiền</small></button>
         ${b.nights >= 2 ? `<button class="info ${ed === 'split' ? 'on' : ''}" style="grid-column:1/-1;text-align:center" onclick="M.edit('${b.id}','split')"><b>✂ Tách phòng — đổi phòng giữa chừng</b><small>vd đêm đầu phòng 101, các đêm sau phòng 102 — lịch và doanh thu tự chia đúng</small></button>` : ''}</div>
       ${editBox}

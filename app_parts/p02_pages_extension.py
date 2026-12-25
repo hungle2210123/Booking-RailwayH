@@ -210,6 +210,12 @@ def _ext_auth_error():
     return None
 
 
+def _ext_disc(_xdb, booking_id):
+    """The discount the owner gave when the guest paid (p26) — Booking's price must not bring it back as money owed."""
+    _ensure_pay_table()
+    return float(_xdb.session.execute(text("SELECT disc FROM payment_marks WHERE booking_id = :b"), {'b': booking_id}).scalar() or 0)
+
+
 def _ext_existing(booking_id):
     from core.models import db as _xdb
     row = _xdb.session.execute(text("""
@@ -232,6 +238,7 @@ def _ext_existing(booking_id):
         # the owner split this stay over two rooms (/api/moi/split → "<id>-p2"): Booking's whole-stay dates / price
         # must not undo the split
         'split': bool(_xdb.session.execute(text("SELECT 1 FROM bookings WHERE booking_id = :b"), {'b': row[0] + '-p2'}).fetchone()),
+        'disc': _ext_disc(_xdb, row[0]),
     }
 
 
@@ -333,7 +340,8 @@ def _ext_diff(existing, f):
         updates['checkin_date'] = f['checkin_date']; changes.append(f"nhận phòng {existing['checkin_date']} → {f['checkin_date']}")
     if f['checkout_date'] and f['checkout_date'].isoformat() != existing['checkout_date']:
         updates['checkout_date'] = f['checkout_date']; changes.append(f"trả phòng {existing['checkout_date']} → {f['checkout_date']}")
-    if f['room_amount'] and abs(f['room_amount'] - existing['room_amount']) >= 1:
+    if f['room_amount'] and abs(f['room_amount'] - existing['room_amount']) >= 1 \
+            and not (existing.get('disc') and abs(f['room_amount'] - existing['room_amount'] - existing['disc']) < 1000):
         updates['room_amount'] = f['room_amount']; changes.append(f"giá {existing['room_amount']:,.0f} → {f['room_amount']:,.0f}")
     # Commission (owner Nov 28: Booking's list now hides it — "N/A · Net Rate" — only the reservation page shows it):
     # every read that HAS a commission updates the stored one (was: stored only when the booking was created, so guests
@@ -376,7 +384,7 @@ def _ensure_property_column():
 
 
 def _prop_bad(name):
-    """Owner Dec 11 (Nguyễn Thị Kim Dung 6373767596, 2 rooms, 'Hỏi WhatsApp qua Booking' → "Chưa biết chỗ nghỉ Booking"):
+    """Owner Dec 11 (a guest with 2 rooms, 'Hỏi WhatsApp qua Booking' → "Chưa biết chỗ nghỉ Booking"):
     a rate-plan line ("Non-refundable Rate-Family Room-01, Country Rate: International(20%), Genius …") was read as the
     listing name and OVERWROTE the name of property 17144562 → every Thọ Nhuộm guest lost its property. Never a name."""
     from core.booking_page_parser import _is_rate_line

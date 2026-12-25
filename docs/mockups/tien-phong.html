@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Tiền phòng – bản xem thử</title>
+<meta name="claude:search" content="Bản xem thử giao diện quản lý tiền phòng homestay trên điện thoại: khách chưa trả, tiền trong hộp từng căn, các lần nộp ngân hàng và lịch phòng gọn. Dữ liệu mẫu, bấm thử được.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#0E1525;--mut:#526077;--line:#E4E7ED;--red:#C81E1E;--green:#15803D;--amb:#92400E}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#E3E6EC;color:var(--ink);font:500 15px/1.4 'Be Vietnam Pro',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#app{max-width:430px;min-height:100vh;margin:auto;background:#F4F5F8;padding-bottom:180px}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;text-align:left;padding:0;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid #2F62D6;outline-offset:2px}
+b{font-weight:800}small{font-size:13px;color:var(--mut);font-weight:500}
+.demo{background:#FEF3C7;color:#78350F;font-size:13px;font-weight:600;padding:7px 16px}
+.demo button{text-decoration:underline;font-weight:800;padding:4px}
+header{background:var(--ink);color:#fff;padding:16px 16px 18px}
+header small{color:#B6C0D2}header .big{font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1.15}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#28324A;border-radius:14px;padding:4px;margin-bottom:14px}
+.seg button{min-height:44px;border-radius:11px;text-align:center;font-weight:700;font-size:14px;color:#D5DCE9}
+.seg .on{background:#fff;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px 0}
+.chips button{min-height:44px;padding:0 12px;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:700}
+.chips .on{background:var(--ink);color:#fff;border-color:var(--ink)}
+h2{font-size:14px;margin:18px 16px 6px;display:flex;justify-content:space-between;font-weight:800}
+.box{background:#fff;margin:0 12px;border-radius:16px;overflow:hidden}
+.r{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid #EEF0F4}
+.r:first-child{border-top:0}.r b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r small{display:flex;align-items:center;gap:6px}
+i.d{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
+.go{min-height:44px;padding:0 13px;border-radius:12px;background:var(--green);color:#fff;font-weight:800;font-size:14px;text-align:center}
+.un{min-height:44px;padding:0 10px;font-size:13px;font-weight:700;color:var(--mut);text-decoration:underline}
+.ap{background:#fff;margin:8px 12px 0;border-radius:16px;overflow:hidden}
+.aph{display:grid;grid-template-columns:44px minmax(0,1fr) 142px;align-items:center;gap:4px;padding:8px 12px 8px 4px}
+.ck{width:44px;height:44px;display:grid;place-items:center}.ck span{width:26px;height:26px;border-radius:8px;border:2px solid #9AA5B8;display:grid;place-items:center;color:#fff;font-weight:800}
+.on .ck span,.ck.on span{background:var(--ink);border-color:var(--ink)}
+.aph input{width:100%;height:46px;border:1.5px solid #C5CCD9;border-radius:12px;text-align:right;padding:0 10px;font-weight:800;font-size:17px;background:#fff}
+.gap{font-size:13px;padding:0 12px 9px 52px;color:var(--mut)}.gap.w{color:var(--amb);font-weight:700}
+.gl{border-top:1px solid #EEF0F4;background:#FAFBFC}
+.gl button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;width:100%;align-items:center;gap:4px;min-height:48px;padding:0 14px 0 4px}
+.off{opacity:.55}
+.foot{position:fixed;bottom:62px;left:0;right:0;max-width:430px;margin:auto;padding:10px 12px;background:#F4F5F8;border-top:1px solid var(--line)}
+.main{width:100%;min-height:54px;border-radius:14px;background:var(--ink);color:#fff;font-weight:800;font-size:16px;text-align:center}
+.main:disabled{background:#A9B2C2}
+nav{position:fixed;bottom:0;left:0;right:0;max-width:430px;margin:auto;display:grid;grid-template-columns:1fr 1fr;background:#fff;border-top:1px solid var(--line);height:62px}
+nav button{text-align:center;font-weight:700;color:var(--mut)}nav .on{color:var(--ink);font-weight:800;box-shadow:inset 0 3px var(--ink)}
+.find{padding:12px 12px 0}.find input{width:100%;height:50px;border-radius:14px;border:1.5px solid #C5CCD9;background:#fff;padding:0 14px;font-size:16px}
+.dep{background:#fff;margin:8px 12px 0;border-radius:16px;padding:12px}
+.dep .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.dep .t b{font-size:19px}
+.dep .l{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding-top:9px;margin-top:9px;border-top:1px solid #EEF0F4}
+mark{background:#FDE68A;color:inherit;border-radius:5px;padding:0 3px}
+.empty{padding:26px 16px;text-align:center;color:var(--mut);font-weight:600}
+#sh{position:fixed;inset:0;background:#0E1525A6;display:flex;align-items:flex-end;justify-content:center;z-index:5}#sh[hidden]{display:none}
+#sh>div{background:#fff;border-radius:22px 22px 0 0;width:100%;max-width:430px;padding:18px 16px 22px}
+#sh .amt{width:100%;height:62px;font-size:30px;font-weight:800;text-align:center;border:1.5px solid #C5CCD9;border-radius:14px;margin:12px 0 8px}
+.q{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.q button{min-height:44px;border-radius:12px;background:#EEF0F4;text-align:center;font-weight:700;font-size:14px}.q .on{background:var(--ink);color:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.two button{min-height:66px;border-radius:14px;text-align:center;font-weight:800;color:#fff;background:var(--green)}.two button+button{background:#1D4ED8}
+.two small{display:block;color:#fff;font-size:13px}.x{width:100%;min-height:46px;text-align:center;font-weight:700;color:var(--mut);margin-top:6px}
+#to{position:fixed;left:50%;transform:translateX(-50%);top:14px;width:min(400px,94vw);background:var(--ink);color:#fff;border-radius:14px;padding:8px 8px 8px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:9;font-weight:600}#to[hidden]{display:none}
+#to button{white-space:nowrap;flex:none;min-height:44px;padding:0 14px;border-radius:10px;background:#fff;color:var(--ink);font-weight:800}
+.cal{background:#fff;margin:10px 12px 0;border-radius:16px;overflow:hidden}
+.ch{display:flex;align-items:center;gap:8px;padding:10px 12px 4px;font-weight:800}
+.cm{display:flex;justify-content:space-between;align-items:center;gap:8px;width:calc(100% - 16px);margin:0 8px 6px;min-height:44px;padding:0 10px;border-radius:11px;background:#F4F5F8;font-size:13px;font-weight:700}
+.g{display:grid;grid-template-columns:42px repeat(6,1fr);gap:3px;padding:2px 8px;min-height:46px;align-items:stretch}.g>span{font-size:13px;font-weight:700;align-self:center}
+.bar{border-radius:9px;color:#fff;padding:3px 7px;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:4px;overflow:hidden}.bar{padding-right:4px;gap:2px}.bar em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar i{flex:none;font-style:normal;width:21px;height:21px;border-radius:50%;background:#fff;color:var(--green);display:grid;place-items:center;font-weight:800;font-size:13px}.bar i.n{background:var(--red);color:#fff;box-shadow:0 0 0 1.5px #fff}
+.dh{display:grid;grid-template-columns:42px repeat(3,1fr);padding:10px 20px 0;font-size:13px;font-weight:700;text-align:center;color:var(--mut)}
+</style></head><body><div id="app"></div><div id="sh" hidden></div><div id="to" role="status" hidden></div>
+<script>{
+const A={hb:['Hàng Bạc','#2F62D6'],hbe:['Hàng Bè','#1F7A50'],hv:['Hội Vũ','#0B7F7A'],tn:['Thọ Nhuộm','#C2561F'],hm:['Hàng Muối','#7C3AED']};
+const g=(id,a,r,n,ci,co,t,st)=>({id,a,r,n,ci,co,t,got:st==='un'?0:t,st});
+const seed=()=>({tab:'tien',seg:'thu',f:'',q:'',open:'',skip:{},typed:{},no:{},G:[
+ g(1,'hbe','102','Lucas',-3,-1,1310000,'un'),g(2,'hb','201','Emma',-2,0,1128000,'un'),g(3,'tn','302','Minh Anh',-1,0,684000,'un'),
+ g(4,'hv','401','Noah',-2,1,2944000,'un'),g(5,'hm','104','Chloe',0,2,2482000,'un'),g(6,'hb','202','Hugo',0,1,650000,'un'),
+ g(7,'hbe','101','Sofia',-4,0,3689000,'box'),g(8,'hbe','102','Daniel',-1,2,4009000,'box'),g(9,'hm','102','Omar',-3,2,3956000,'box'),
+ g(10,'hm','103','Grace',-3,-1,1466000,'box'),g(11,'hv','402','Arun',-2,0,1183000,'box'),g(12,'tn','301','Linh',-1,2,4958000,'box'),
+ g(13,'tn','303','Park',-4,1,5755000,'done'),g(14,'hb','101','Bảo Hưng',-1,1,4500000,'bank')],
+ D:[{id:2,day:'Hôm kia 23/12',at:'13:34',L:[{a:'tn',m:5600000,g:[['Park',5755000]]}]},{id:1,day:'Thứ Hai 21/12',at:'20:16',L:[{a:'hb',m:4850000,g:[['Olivia',2250000],['Nick',2600000]]},{a:'hv',m:2700000,g:[['Andreas',2720000]]}]}]});
+let S=seed(),undo=null;const $=i=>document.getElementById(i),f=n=>Math.round(n).toLocaleString('vi-VN'),num=s=>+String(s).replace(/\D/g,'')||0,
+ esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),sum=(l,k)=>l.reduce((t,x)=>t+(k?x[k]:x),0),dot=a=>`<i class="d" style="background:${A[a][1]}"></i>`;
+const snap=()=>JSON.stringify(S);let tm;
+function toast(t,old){undo=old;const e=$('to');e.innerHTML=`<span>${esc(t)}</span>${old?'<button data-c="undo">Hoàn tác</button>':''}`;e.hidden=false;clearTimeout(tm);tm=setTimeout(()=>e.hidden=true,6000)}
+const inBox=a=>S.G.filter(x=>x.a===a&&x.st==='box'),pick=a=>inBox(a).filter(x=>!S.no[x.id]),exp=a=>sum(pick(a),'got'),val=a=>a in S.typed?S.typed[a]:exp(a),sel=()=>Object.keys(A).filter(a=>inBox(a).length&&!S.skip[a]&&val(a)>0);
+const when=x=>x.co<0?'Đã trả phòng hôm qua':x.co===0?'Trả phòng hôm nay':x.ci===0?'Đến hôm nay':'Đang ở, còn '+x.co+' đêm';
+function thu(){const u=S.G.filter(x=>x.st==='un'),l=u.filter(x=>!S.f||x.a===S.f),row=x=>`<div class="r"><div><b>${x.n}</b><small>${dot(x.a)}${A[x.a][0]} ${x.r}</small></div><b>${f(x.t)}</b><button class="go" data-c="pay" data-v="${x.id}">Đã trả</button></div>`;
+ const G=[['Đã đi mà chưa trả',x=>x.co<0,1],['Trả phòng hôm nay',x=>x.co===0,1],['Đang ở',x=>x.co>0]],pd=S.G.filter(x=>(x.st==='box'||x.st==='bank')&&(!S.f||x.a===S.f));
+ return `<div class="chips"><button class="${S.f?'':'on'}" data-c="f" data-v="">Tất cả ${u.length}</button>${Object.keys(A).map(a=>`<button class="${S.f===a?'on':''}" data-c="f" data-v="${a}">${dot(a)} ${A[a][0]} ${u.filter(x=>x.a===a).length}</button>`).join('')}</div>`
+ +(l.length?G.map(([t,k,r])=>{const m=l.filter(k);return m.length?`<h2><span${r?' style="color:var(--red)"':''}>${t} · ${m.length}</span><span>${f(sum(m,'t'))}</span></h2><div class="box">${m.map(row).join('')}</div>`:''}).join(''):'<div class="empty">Tất cả khách đã trả tiền</div>')
+ +(pd.length?`<h2><button data-c="pd" style="min-height:44px;color:var(--green);font-weight:800">${S.pd?'Ẩn':'Xem'} khách đã trả · ${pd.length}</button></h2>`+(S.pd?`<div class="box">${pd.map(x=>`<div class="r"><div><b>${x.n}</b><small>${dot(x.a)}${A[x.a][0]} ${x.r} · ${x.st==='box'?'tiền mặt trong hộp':'chuyển khoản'}${x.got<x.t?' · giảm '+f(x.t-x.got):''}</small></div><b>${f(x.got)}</b><button class="un" data-c="back" data-v="${x.id}">Sửa</button></div>`).join('')}</div>`:''):'')}
+function gap(a){const d=val(a)-exp(a),n=pick(a).length;return Math.abs(d)<1000?[`${n} khách, đúng tiền`,0]:Math.abs(d)<=300000?[`${n} khách, lệch ${f(Math.abs(d))} (giảm giá)`,0]:[`${d<0?'Thiếu':'Dư'} ${f(Math.abs(d))} so với ${n} khách. Vẫn nộp được.`,1]}
+function hop(){const l=Object.keys(A).filter(a=>inBox(a).length);return (l.length?l.map(a=>{const [t,w]=gap(a),on=!S.skip[a],o=S.open===a;return `<div class="ap${on?'':' off'}"><div class="aph"><button class="ck${on?' on':''}" data-c="skip" data-v="${a}" aria-label="Chọn ${A[a][0]}"><span>${on?'✓':''}</span></button><button data-c="open" data-v="${a}" style="min-height:46px"><b>${dot(a)} ${A[a][0]}</b><br><small>${o?'Ẩn khách':'Xem '+inBox(a).length+' khách'}</small></button><input id="m-${a}" data-a="${a}" inputmode="numeric" value="${f(val(a))}" aria-label="Tiền đếm được ${A[a][0]}"></div><div class="gap${w?' w':''}" id="g-${a}">${t}</div>${o?`<div class="gl">${inBox(a).map(x=>`<button data-c="no" data-v="${x.id}" class="${S.no[x.id]?'off':''}"><span class="ck${S.no[x.id]?'':' on'}"><span>${S.no[x.id]?'':'✓'}</span></span><span><b>${x.n}</b> <small>${S.no[x.id]?'để lại trong hộp':x.r}</small></span><b>${f(x.got)}</b></button>`).join('')}</div>`:''}</div>`}).join(''):'<div class="empty">Hộp của tất cả các căn đang trống.</div>')
+ +`<div class="foot"><button class="main" data-c="nop" id="nop"></button></div>`}
+function nopBtn(){const e=$('nop');if(!e)return;const l=sel();e.disabled=!l.length;e.textContent=l.length?`Nộp ${l.length} căn · ${f(sum(l.map(val)))}`:'Chưa chọn căn nào'}
+function list(){const q=num(S.q),hit=n=>q>999&&n===q,l=S.D.filter(d=>q<1000||hit(sum(d.L,'m'))||d.L.some(x=>hit(x.m)||x.g.some(y=>hit(y[1])))),hl=n=>hit(n)?`<mark>${f(n)}</mark>`:f(n);return l.length?l.map(d=>`<div class="dep"><div class="t"><span><b style="font-size:15px">${d.day}</b> <small>${d.at}</small></span><b>${hl(sum(d.L,'m'))}</b></div>${d.L.map(x=>`<div class="l"><span><b>${dot(x.a)} ${A[x.a][0]}</b><br><small>${x.g.map(y=>y[0]).join(', ')}</small></span><b>${hl(x.m)}</b></div>`).join('')}</div>`).join(''):'<div class="empty">Không có lần nộp nào đúng số này.</div>'}
+const nop=()=>`<div class="find"><input id="q" inputmode="numeric" value="${esc(S.q)}" placeholder="Gõ số tiền trên ngân hàng để tìm căn" aria-label="Tìm theo số tiền"></div><div id="list">${list()}</div>`;
+function tien(){const u=S.G.filter(x=>x.st==='un'),b=S.G.filter(x=>x.st==='box'),H={thu:[u.length+' khách chưa trả',sum(u,'t')],hop:['Tiền mặt trong hộp',sum(b,'got')],nop:['Đã nộp tháng 12 (mẫu)',sum(S.D.map(d=>sum(d.L,'m')))]}[S.seg];
+ return `<header><div class="seg">${[['thu','Chưa trả '+u.length],['hop','Hộp tiền'],['nop','Đã nộp']].map(([k,t])=>`<button class="${S.seg===k?'on':''}" data-c="seg" data-v="${k}">${t}</button>`).join('')}</div><small>${H[0]}</small><div class="big">${f(H[1])}</div></header>`+{thu,hop,nop}[S.seg]()}
+function lich(){return `<header><small>25/12 đến 27/12</small><div class="big" style="font-size:28px">Lịch phòng</div></header><div class="dh"><span></span><span>T6 25</span><span>T7 26</span><span>CN 27</span></div>`+Object.keys(A).map(a=>{const l=S.G.filter(x=>x.a===a),u=l.filter(x=>x.st==='un'),bx=sum(inBox(a),'got'),R=[...new Set(l.filter(x=>x.co>=0).map(x=>x.r))].sort();return `<div class="cal"><div class="ch">${dot(a)}${A[a][0]}</div><button class="cm" data-c="jump" data-v="${a}"><span style="color:${u.length?'var(--red)':'var(--green)'}">${u.length?u.length+' chưa trả · '+f(sum(u,'t')):'Đã trả hết'}</span><span>Hộp ${f(bx)} ›</span></button>${R.map(r=>`<div class="g"><span>${r}</span>${l.filter(x=>x.r===r&&x.co>=0).map(x=>{const s=x.ci<0?0:x.ci*2+1,e=Math.min(x.co*2+1,6);return `<button class="bar" data-c="${x.st==='un'?'pay':'jump'}" data-v="${x.st==='un'?x.id:a}" style="grid-row:1;grid-column:${s+2}/${e+2};background:${A[a][1]}"><em>${x.n}</em><i class="${x.st==='un'?'n':''}">${x.st==='un'?'₫':'✓'}</i></button>`}).join('')}</div>`).join('')}<div style="height:6px"></div></div>`}).join('')}
+function draw(){$('app').innerHTML=`<div class="demo">Bản xem thử, khách và số tiền là mẫu. <button data-c="reset">Làm lại từ đầu</button></div>`+(S.tab==='tien'?tien():lich())+`<nav><button class="${S.tab==='lich'?'on':''}" data-c="tab" data-v="lich">Lịch</button><button class="${S.tab==='tien'?'on':''}" data-c="tab" data-v="tien">Tiền</button></nav>`;nopBtn()}
+let P=null;function sheet(){const e=$('sh');if(!P){e.hidden=true;return}const x=S.G.find(y=>y.id===P.id);e.hidden=false;e.innerHTML=`<div role="dialog" aria-label="Khách trả tiền"><b style="font-size:19px">${x.n} đã trả bao nhiêu?</b><br><small>${A[x.a][0]} ${x.r} · ${when(x)} · tiền phòng ${f(x.t)}</small><input class="amt" id="amt" inputmode="numeric" value="${f(P.m)}" aria-label="Số tiền khách trả"><div class="q">${[0,50000,100000,200000].map(d=>`<button data-c="disc" data-v="${d}" class="${P.m===x.t-d?'on':''}">${d?'Giảm '+d/1000:'Trả đủ'}</button>`).join('')}</div><div class="two"><button data-c="cash">Tiền mặt<small>đã bỏ vào hộp</small></button><button data-c="bank">Chuyển khoản<small>không vào hộp</small></button></div><button class="x" data-c="close">Đóng</button></div>`}
+const C={tab:v=>S.tab=v,seg:v=>S.seg=v,f:v=>S.f=v,pd:()=>S.pd=!S.pd,reset:()=>{S=seed()},open:v=>S.open=S.open===v?'':v,skip:v=>S.skip[v]=!S.skip[v],no:v=>{S.no[v]=!S.no[v];delete S.typed[S.G.find(x=>x.id==v).a]},
+ jump:v=>{S.tab='tien';S.seg='thu';S.f=v;S.pd=true},pay:v=>{const x=S.G.find(y=>y.id==v);P={id:x.id,m:x.t}},disc:v=>{P.m=S.G.find(y=>y.id===P.id).t-v},close:()=>P=null,
+ cash:()=>paid('box'),bank:()=>paid('bank'),back:v=>{const o=snap(),x=S.G.find(y=>y.id==v);x.st='un';x.got=0;delete S.typed[x.a];toast(x.n+' về lại chưa trả',o)},
+ undo:()=>{if(undo)S=JSON.parse(undo);undo=null;$('to').hidden=true},
+ nop:()=>{const o=snap(),l=sel(),n=new Date(),t=sum(l.map(val));S.D.unshift({id:Date.now(),day:'Hôm nay',at:String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'),L:l.map(a=>({a,m:val(a),g:pick(a).map(x=>[x.n,x.got])}))});l.forEach(a=>{pick(a).forEach(x=>x.st='done');delete S.typed[a]});S.no={};S.seg='nop';S.q='';toast('Đã nộp '+f(t),o)}};
+function paid(st){if(!P.m)return;const o=snap(),x=S.G.find(y=>y.id===P.id);x.got=P.m;x.st=st;delete S.typed[x.a];P=null;toast(`${x.n}: ${f(x.got)} ${st==='box'?'vào hộp '+A[x.a][0]:'chuyển khoản'}`,o)}
+document.addEventListener('click',e=>{if(e.target.id==='sh'){P=null;sheet();return}const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c,y=scrollY;C[c](b.dataset.v);draw();sheet();scrollTo(0,['tab','seg','jump','nop','reset'].includes(c)?0:y)});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){S.q=t.value=num(t.value)?f(num(t.value)):'';$('list').innerHTML=list();return}const n=num(t.value);t.value=n?f(n):'';if(t.id==='amt'){P.m=n;document.querySelectorAll('.q button').forEach(b=>b.classList.toggle('on',S.G.find(y=>y.id===P.id).t-b.dataset.v===n));return}
+ const a=t.dataset.a;if(a){S.typed[a]=n;const [x,w]=gap(a);$('g-'+a).textContent=x;$('g-'+a).className='gap'+(w?' w':'');nopBtn()}});
+const h=window.claude?.hot;h?.snapshot?.(()=>S);const start=d=>{if(d&&d.G)S=d;draw()};h?.ready?h.ready(start):start(h?.data);
+}</script></body></html>

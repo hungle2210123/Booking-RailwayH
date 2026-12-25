@@ -1305,13 +1305,6 @@ def test_add_direct_guest_without_room_type(client, throwaway):
     assert "'Khách trực tiếp'" in src and 'M.addRooms = () =>' in src
 
 
-def test_calendar_bar_shows_guest_says_paid():
-    """Owner Nov 29: a guest ticked "Khách báo đã trả" in the Cần thu box must also show on the calendar bars below
-    (purple ☑ instead of the red ₫), so rooms and payments are checked in one place."""
-    src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
-    assert "b.claimed ? ['☑', '#7C3AED']" in src and 'Khách báo đã trả (chưa bấm Đã thu)' in src
-
-
 @pytest.mark.db_write
 def test_cancelled_guest_who_arrived_shows_in_due_box(client, throwaway):
     """Owner Dec 1: a 1-night Hội Vũ guest (Tessa Wolters) marked Báo hủy vanished from the calendar and "Cần thu", so the
@@ -1329,7 +1322,7 @@ def test_cancelled_guest_who_arrived_shows_in_due_box(client, throwaway):
     cx = [c for c in client.get('/api/moi/data').get_json()['cancelled'] if c['id'] == bid]
     assert cx and cx[0]['apt'] is None and 'Hội Vũ' in cx[0]['listing']
     src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
-    assert 'M.dueRestore = async (id, aid)' in src and 'class="dcx"' in src and 'foldS(c.listing).includes(key)' in src
+    assert 'M.dueRestore = async (id, aid)' in src and 'Khách báo hủy đã tới ngày ở' in src and 'foldS(c.listing).includes(k)' in src
 
 
 @pytest.mark.db_write
@@ -1431,7 +1424,7 @@ def test_transfer_history_view(client):
     """Owner Dec 3: a view with ONLY the transfers (whole history), phone + computer, same totals as the month table."""
     ck = client.get('/api/moi/deposits?ck=1').get_json()['ck_rows']
     tm = client.get('/api/moi/deposits').get_json()['transfer_months']
-    assert ck and sum(r['amount'] for r in ck) == sum(m['tn'] + m['chung'] for m in tm.values())
+    assert ck and sum(r['amount'] for r in ck) == sum(v for m in tm.values() for k, v in m.items() if k != 'n' and not k.startswith('n_'))   # one pot per apartment since Dec 17
     assert [r['day'] for r in ck] == sorted((r['day'] for r in ck), reverse=True)
     for page in ('/moi', '/chi-tieu'):
         h = client.get(page).get_data(as_text=True)
@@ -1468,34 +1461,6 @@ def test_booking_picture_time_in_the_address(client, db, app_module):
     for page in ('/moi', '/may-tinh'):
         html = client.get(page).get_data(as_text=True)
         assert "onerror=\"this.style.visibility='hidden'\"" not in html and 'shotErr' in html and '&s=${b.shot}' in html
-
-
-@pytest.mark.db_write
-def test_collect_all_ticked_guests_of_an_apartment(client, db, booking):
-    """Owner Dec 14: one button per apartment "✓ Đã thu cả N khách đã tích" collects every ☑ guest in one go —
-    each guest's remaining amount, one collector + method; a guest already paid (or whose amount changed) is skipped."""
-    b1 = booking(guest_name='Zed One', room_amount=1_200_000)
-    b2 = booking(guest_name='Zed Two', room_amount=800_000)
-    b3 = booking(guest_name='Zed Three', room_amount=500_000)
-    assert client.post('/api/pay/collect', json={'booking_id': b2, 'amount': 300_000, 'collector': 'LOC LE'}).status_code == 200
-    assert client.post('/api/pay/collect', json={'booking_id': b3, 'amount': 500_000, 'collector': 'LOC LE'}).status_code == 200
-    assert client.post('/api/pay/collect_many', json={'items': [{'booking_id': b1, 'amount': 1}]}).status_code == 400
-    r = client.post('/api/pay/collect_many', json={'collector': 'THAO LE', 'method': 'transfer', 'items': [
-        {'booking_id': b1, 'amount': 1_200_000}, {'booking_id': b2, 'amount': 500_000},
-        {'booking_id': b3, 'amount': 500_000}, {'booking_id': b1, 'amount': 1_200_000}]})
-    j = r.get_json()
-    assert r.status_code == 200 and j['n'] == 2 and j['total'] == 1_700_000, j
-    assert [s['booking_id'] for s in j['skipped']] == [b3] and j['skipped'][0]['why'] == 'đã thu đủ'
-    got = dict(db.session.execute(text("SELECT booking_id, collected_amount FROM bookings WHERE booking_id = ANY(:b)"),
-                                  {'b': [b1, b2, b3]}).fetchall())
-    assert float(got[b1]) == 1_200_000 and float(got[b2]) == 800_000 and float(got[b3]) == 500_000, got
-    assert db.session.execute(text("SELECT collector FROM bookings WHERE booking_id = :b"), {'b': b1}).scalar() == 'THAO LE'
-    log = db.session.execute(text("SELECT log FROM payment_marks WHERE booking_id = :b"), {'b': b1}).scalar()
-    assert 'THAO LE · Chuyển khoản · thu cả' in log
-    again = client.post('/api/pay/collect_many', json={'collector': 'LOC LE', 'items': [{'booking_id': b1, 'amount': 1_200_000}]}).get_json()
-    assert again['n'] == 0 and again['skipped'][0]['why'] == 'đã thu đủ'          # a second tap never counts twice
-    src = (pathlib.Path(__file__).resolve().parents[1] / 'templates' / 'moi.html').read_text(encoding='utf-8')
-    assert 'M.allOpen(' in src and '/api/pay/collect_many' in src
 
 
 
@@ -1539,25 +1504,6 @@ def test_new_property_mail_gets_its_listing(db, app_module):
     assert A._mail_property(db, 'nothing known here') == ('', '')
 
 
-def test_paylog_history_of_collections(client):
-    """🧾 Lịch sử đã thu (owner Dec 17: after "✓ Thu cả" see what was collected, to check the cash): log lines parse
-    (also the old broken '1.020.000.0đđ' written while p16's _vnd shadowed p03's), /api/moi/data carries 'paylog'."""
-    import app as A
-    assert A._vnd(1020000.0) == '1.020.000' and A._staff_vnd(-50000, True) == '−50.000đ'
-    m = A._PL_LINE.match('21:26 17/12 · 💰 1.020.000.0đđ · LOC LE · Tiền mặt · thu cả')
-    assert m and A.moi_pl_amount(m.group(5)) == 1020000 and m.group(6) == 'LOC LE' and 'thu cả' in m.group(7)
-    m = A._PL_LINE.match('13:04 10/12 · ↩️ Hoàn tác 3.634.853đ · LOC LE')
-    assert m and m.group(4) != '💰' and A.moi_pl_amount(m.group(5)) == 3634853
-    assert A.moi_pl_amount('1.000.000') == 1000000 and A.moi_pl_amount('516.800') == 516800
-    d = client.get('/api/moi/data').get_json()
-    assert isinstance(d['paylog'], dict)
-    for evs in d['paylog'].values():
-        for e in evs:
-            assert e['total'] == sum(i['amount'] for i in e['items']) and e['who'] and e['at']
-    html = client.get('/moi').get_data(as_text=True)
-    assert 'Lịch sử đã thu' in html and 'plBox(a)' in html
-
-
 def test_calendar_jump_to_apartment(client):
     """🏠 owner Dec 20: "lướt quá dài … nút giống nút Tìm khách nhưng chọn căn, chọn Hội Vũ là nhảy đến Hội Vũ luôn" —
     a floating "Chọn căn" button on the calendar opens the apartments (with what is left to collect) and scrolls there."""
@@ -1566,40 +1512,86 @@ def test_calendar_jump_to_apartment(client):
     assert '.capt{scroll-margin-top:64px' in html          # lands under the red "đặt phòng mới" banner, not behind it
 
 
-def test_deposit_vs_ticked_guests(client):
-    """📦 owner Dec 20 (final: "nộp tiền không cần gắn khách … chỉ biết số tiền trong hộp … việc tích là đã tích … bao quát dễ
-    dàng nhất"): ☑ ticked guests = what must be in the box; each deposit saves the ticked guests of that moment and the
-    phone shows deposit vs that total. No linking, no picking, no box-count field."""
-    d = client.get('/api/moi/data').get_json()
-    assert isinstance(d['depcheck'], dict) and 'deplinked' not in d
-    for v in d['depcheck'].values():
-        for x in v.get('deps', []):
-            assert x['linked'] == sum(i['amount'] for i in x['items']) and {'amount', 'at', 'today'} <= set(x)
-    html = client.get('/moi').get_data(as_text=True)
-    # 💵 owner Dec 20: a guest who handed the cash straight to the owner ("✓ Đã thu" LOC LE, tiền mặt) counts as "phải có"
-    # for the next deposit by itself — no ticking needed; only LOC LE cash, from DEP_CASH_FROM
+def test_money_tab_one_way(client):
+    """💰 owner Dec 25 ("mỗi lần kiểm tra số tiền phải lướt dài … rất là rối"): one tab Tiền = Chưa trả / Hộp tiền / Đã nộp, ONE
+    money line per apartment in the calendar; "Đã thu cả", "Chốt sổ" and the purple tick are gone."""
     import app as A
-    for v in d['depcheck'].values():
-        # running balance (owner Dec 20: nộp 12:38, bấm Đã thu 16:08 → was "Dư 7 triệu"): deposits since DEP_CASH_FROM
-        assert isinstance(v.get('dep_sum', 0), int) and v.get('dep_n', 0) >= (1 if v.get('dep_sum') else 0)
-        for c in v.get('cash', []):
-            assert c['s'] >= A.DEP_CASH_FROM and {'id', 'name', 'amount'} <= set(c)
-    for k in ('dcCard(a.id)', 'dcCard(POT_APT[S.depPot], true)', 'dcTicks(POT_APT[S.depPot])', 'dcOf(aid).must.map',
-              'Hộp tiền ↔ Nộp tiền', '= Phải nộp', 'dcBadge(c.dSum - c.need)', 'x.dep_sum',
-              'M.dcNav(this,1)', 'Xem lại đợt trước', 'M.dcClose(', "post('/api/moi/closing'", 'Nộp lần cuối',
-              'M.dcAuto()', 'Chốt sổ, bỏ qua chênh lệch', 'M.dcReopen('):
-        assert k in html
-    for k in ('depLinkSave', 'caCount', 'dcPick', 'Đang giữ trong ví'):
-        assert k not in html
-    # 🔒 owner Dec 22 ("chốt sổ … qua hôm sau không liên quan nữa"): a round = since the last closing; its own deposits
-    for v in d['depcheck'].values():
-        assert v.get('dep_sum', 0) == sum(x['amount'] for x in v.get('pdeps', []))
-        assert len(v.get('pdeps', [])) == v.get('dep_n', 0)
-        if v.get('close'):
-            assert {'id', 's', 'at', 'diff'} <= set(v['close']) and v.get('closes')
-    # the closing route refuses a wrong place and never reopens anything but the newest closing (nothing written)
-    assert client.post('/api/moi/closing', json={'pot': 'zz'}).status_code == 400
-    assert client.post('/api/moi/closing', json={'reopen': 999999999}).status_code == 400
+    assert A.tien_box(1_000_000, 0, None, None) == (0, 1_000_000)
+    assert A.tien_box(1_000_000, 0, True, None) == (1_000_000, 0)            # an old tick = everything
+    assert A.tien_box(1_500_000, 0, True, 1_000_000) == (1_000_000, 500_000)  # stayed longer after paying → owes the rest
+    assert A.tien_box(1_000_000, 1_000_000, True, 1_000_000) == (0, 0)
+    d = client.get('/api/moi/data').get_json()
+    assert 'paylog' not in d and 'depcheck' not in d and isinstance(d['box_old'], list)
+    for b in d['bookings']:
+        left = max(b['total'] - b['collected'], 0)
+        assert b['box'] >= 0 and b['due'] >= 0 and abs(b['box'] + b['due'] - left) <= 1001, b['id']
+    t = client.get('/api/moi/nop').get_json()['trips']
+    for x in t:
+        assert x['total'] == sum(l['amount'] for l in x['lines']) and x['day'] and x['at']
+    html, src = client.get('/moi').get_data(as_text=True), client.get('/may-tinh').get_data(as_text=True)
+    for k in ("rows += dueLine(a);", "'Hộp tiền'", "'Đã nộp'", "post('/api/moi/paid'", "post('/api/moi/nop'", 'Giảm ', 'shotErr = (img)',
+              "M.cxRestore('", 'Ghi khoản nộp khác', 'M.depBookOpen()'):
+        assert k in html, k
+    for k in ('dcCard', 'plBox', 'dueBox', 'collectAll', 'Chốt sổ', 'Đã thu cả', '#7C3AED">☑'):
+        assert k not in html, k
+    assert "post('/api/moi/paid'" in src and 'D.claim(' not in src and 'D.collect(' not in src
+
+
+@pytest.mark.db_write
+def test_money_paid_box_bank_undo(client, db, booking):
+    """Tiền mặt → box; discount lowers the price; transfer = done; undo gives everything back; a second tap is refused."""
+    P = lambda **k: client.post('/api/moi/paid', json=k)
+    row = lambda b: db.session.execute(text("""SELECT b.room_amount, b.collected_amount, COALESCE(b.collector, ''), p.claimed_at IS NOT NULL,
+        p.claim_amount, p.disc FROM bookings b LEFT JOIN payment_marks p ON p.booking_id = b.booking_id WHERE b.booking_id = :b"""), {'b': b}).fetchone()
+    b1 = booking(room_amount=1_000_000)
+    assert P(booking_id=b1, amount=1_000_000, how='cash').status_code == 400          # not placed → which box?
+    db.session.execute(text("UPDATE bookings SET actual_apartment = '1' WHERE booking_id = :b"), {'b': b1}); db.session.commit()
+    j = P(booking_id=b1, amount=900_000, how='cash', disc=True).get_json()
+    r = row(b1)
+    assert j['success'] and [float(r[0]), float(r[1] or 0), r[3], float(r[4]), float(r[5])] == [900_000, 0, True, 900_000, 100_000]
+    assert P(booking_id=b1, amount=900_000, how='cash').status_code == 409
+    from app import _ext_existing, _ext_diff, _ext_fields                              # Booking's price never undoes the discount
+    up, _ = _ext_diff(_ext_existing(b1), _ext_fields({'booking_id': b1, 'room_amount': 1_000_000}))
+    assert 'room_amount' not in up
+    assert P(booking_id=b1, undo=True, last=j['last']).status_code == 200
+    r = row(b1)
+    assert float(r[0]) == 1_000_000 and not r[3] and not r[5]
+    assert P(booking_id=b1, amount=400_000, how='cash').status_code == 200             # paid a part, still owes 600k
+    j = P(booking_id=b1, amount=600_000, how='bank').get_json()
+    r = row(b1)
+    assert float(r[1]) == 600_000 and r[2] == 'THAO LE' and r[3] and float(r[4]) == 400_000
+    assert P(booking_id=b1, undo=True, last=j['last']).status_code == 200              # only the transfer goes away
+    r = row(b1)
+    assert float(r[1] or 0) == 0 and r[3] and float(r[4]) == 400_000
+    assert P(booking_id=b1, amount=700_000, how='bank').status_code == 400             # more than what is owed
+
+
+@pytest.mark.db_write
+def test_money_deposit_trip(client, db, booking):
+    """One tap deposits several boxes = one trip; the guests become collected; tapped twice = once; undo puts all back."""
+    ids = [booking(room_amount=1_000_000), booking(room_amount=700_000), booking(room_amount=500_000)]
+    for b, a in zip(ids, ('1', '1', '506')):
+        db.session.execute(text("UPDATE bookings SET actual_apartment = :a WHERE booking_id = :b"), {'a': a, 'b': b}); db.session.commit()
+        assert client.post('/api/moi/paid', json={'booking_id': b, 'amount': 10_000_000, 'how': 'cash'}).status_code == 400
+        amt = {ids[0]: 1_000_000, ids[1]: 700_000, ids[2]: 500_000}[b]
+        assert client.post('/api/moi/paid', json={'booking_id': b, 'amount': amt, 'how': 'cash'}).status_code == 200
+    key = 'zztest' + ids[0]
+    assert client.post('/api/moi/nop', json={'key': key, 'lines': [{'pot': 'zz', 'amount': 5, 'guests': []}]}).status_code == 400
+    body = {'key': key, 'lines': [{'pot': 'hb', 'amount': 950_000, 'guests': [ids[0], ids[2]]}, {'pot': 'hv', 'amount': 500_000, 'guests': [ids[2]]}]}
+    got = lambda: [float(x or 0) for x in db.session.execute(text("SELECT collected_amount FROM bookings WHERE booking_id = ANY(:b) ORDER BY booking_id"), {'b': ids}).scalars()]
+    want = lambda *v: [x for _, x in sorted(zip(ids, v))]
+    try:
+        j = client.post('/api/moi/nop', json=body).get_json()
+        assert j['success'] and j['guests'] == 2 and j['total'] == 1_450_000, j        # a guest of another apartment is left alone
+        assert client.post('/api/moi/nop', json=body).get_json().get('dup')
+        assert got() == want(1_000_000, 0, 500_000)                                    # ids[1] was left in the box
+        t = [x for x in client.get('/api/moi/nop').get_json()['trips'] if x['key'] == key]
+        assert len(t) == 1 and t[0]['total'] == 1_450_000 and sorted(len(l['guests']) for l in t[0]['lines']) == [1, 1]
+    finally:
+        assert client.post('/api/moi/nop', json={'undo': key}).status_code == 200
+    assert got() == [0, 0, 0]
+    n = db.session.execute(text("SELECT COUNT(*) FROM payment_marks WHERE booking_id = ANY(:b) AND claimed_at IS NOT NULL"), {'b': ids}).scalar()
+    assert n == 3 and not db.session.execute(text("SELECT 1 FROM cash_deposits WHERE batch = :k"), {'k': key}).fetchone()
 
 
 @pytest.mark.db_write
