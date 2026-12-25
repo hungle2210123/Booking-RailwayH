@@ -1066,6 +1066,7 @@ def _zbot_send_clean(_xdb, day=None, only=None, prefix=''):
     out = []
     live = {k: c for k, c in chats.items() if c.get('on') and k not in off}
     girls = [k for k, c in live.items() if clean_side(c)]          # p16: cleaners with a side
+    beds = extra_beds(_xdb, day)           # 🛏 p16: groups of 5+ arriving that day (read once: told = what was sent)
     for cid, c in chats.items():
         if (only and cid != only) or (not only and (not c.get('on') or cid in off)):
             continue
@@ -1080,10 +1081,14 @@ def _zbot_send_clean(_xdb, day=None, only=None, prefix=''):
     if not only and girls:      # the owner: ONE short message, a line per cleaner with room names (owner, Nov 12)
         note = (prefix + f'📋 Dọn phòng {MOI_WEEKDAY[day.weekday()]} {day.day}/{day.month} — bot đã gửi các cô:\n'
                 + clean_status(_xdb, day, every=True))
+        if beds:
+            note += '\n\n' + extra_bed_lines(beds, names=True)
         for o in live:
             if o not in girls:
                 _zbot_call('sendMessage', {'chat_id': o, 'text': note[:1990]})
     if day == (datetime.utcnow() + timedelta(hours=7)).date() and any(ok for _n, ok, _e in out):
+        if not only:
+            extra_told_save(_xdb, day, beds)    # before clean_sent: extra_changes starts working once that is today
         clean_sent_save(_xdb, day)      # p16: what the cleaners were told → later changes (gia hạn, hủy) are sent to them
     _zbot_put(_xdb, 'zbot_last', {'at': (datetime.utcnow() + timedelta(hours=7)).strftime('%d/%m %H:%M'),
                                   'sent': [{'name': n, 'ok': ok, 'err': e} for n, ok, e in out]})
@@ -1121,6 +1126,7 @@ def zbot_tick():
             chats = _zbot_get(_xdb, 'zbot_chats', {}) or {}
             if not any(c.get('on') for c in chats.values()):
                 return False
+            extra_changes(_xdb, now)    # 🛏 p16: a big group learned / placed after 8:00 (nothing before today's 8:00 message)
             if now.hour >= 12:      # p16: 12:30 "dọn tới đâu rồi" · 13:00 + 13:30 reminders of the rooms not marked cleaned
                 return clean_ask(_xdb, now)
             day = now.date().isoformat()

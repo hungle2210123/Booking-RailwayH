@@ -380,6 +380,11 @@ are real cancellations (Hàng Bè had 10).
   apartments (+ uncovered ones, same rule as clean_view); the owner's copy lists all with guest names (also "Chưa xếp căn").
 - Learned AFTER today's 8:00 message (clean_sent day = today) → `_clean_send` tells that apartment's cleaner at once; no
   apartment yet → only the owner ("xếp căn để bot báo cô dọn").
+- Dec 25 (owner: a family of 5 in Hàng Bè, "bot không tự gửi tin nhắn báo nhân viên setup thêm một nệm") — 3 holes closed:
+  (1) `guest_total()` adds adults + children ("2 adults, 3 children (11, 14…)" was read as 2); (2) a group placed / moved to
+  another room / learned after 8:00 → `extra_changes` tells the cleaner (after every saved change, every parsed page, each
+  minute of `zbot_tick` 8–10h + 12–14h; `extra_told` = what was told: id|căn|phòng|số khách); (3) the later part of a split
+  stay (<id>-p2) uses the count of the stay → the new room gets its mattress. The owner's 8:00 note lists the groups too.
 - /moi: `guests` in /api/moi/data, badge `gx(b)` "👥 5 khách · +1 nệm" on the guest cards / sheet.
 
 ### Dec 18 — 📞 Phone in the guest sheet header (sticky)

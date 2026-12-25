@@ -216,7 +216,7 @@ _p12_sync_crawl_duplicates — sync services, crawl admin bookings, bulk save, d
 - app_parts/p13_misc_railway.py:1087 `extract_meter_data_with_openrouter` — Extract electricity meter data using various free models via OpenRouter API
 - app_parts/p13_misc_railway.py:1198 `extract_meter_data_with_multi_api` — Extract electricity meter data using multiple APIs with automatic fallback
 
-## app_parts/p15_moi.py (1679 lines)
+## app_parts/p15_moi.py (1685 lines)
 _p15_moi — /moi: the new phone-first app (owner, Oct 26), built from the approved mockup. Runs NEXT TO the old pages_
 - app_parts/p15_moi.py:12 `_moi_ensure` — bookings.room_no (room 1..N inside the placed apartment) — added once per process.
 - app_parts/p15_moi.py:62 `_moi_apartments` — Active apartments with short name, colour (index among ALL apartments, like the calendar) and room count.
@@ -254,28 +254,28 @@ _p15_moi — /moi: the new phone-first app (owner, Oct 26), built from the appro
 - app_parts/p15_moi.py:1037 `moi_dayuse` ← `/api/moi/dayuse` POST — ☀ Ở trong ngày {booking_id, on}: the guest used the room only during the day of arrival (owner, Nov 7: 104 Hội
 - app_parts/p15_moi.py:1052 `_zbot_secret`
 - app_parts/p15_moi.py:1061 `_zbot_send_clean` — Send the cleaning message of `day` to every chat that is on (or only `only`). Returns [(name, ok, error)].
-- app_parts/p15_moi.py:1093 `zbot_tick` — One check (called every minute by zbot_loop): between 8:00 and 10:00 Vietnam time, the first worker that claim
-- app_parts/p15_moi.py:1143 `zbot_loop`
-- app_parts/p15_moi.py:1158 `zbot_hook` ← `/zalo-bot/hook` POST — Zalo calls this when someone messages the bot: remember the chat (new people are switched on) and answer.
-- app_parts/p15_moi.py:1202 `moi_zbot` ← `/api/moi/zbot` GET,POST — Setup sheet in /moi: status · connect (setWebhook) · switch a person on/off · rename · send a test now.
-- app_parts/p15_moi.py:1266 `_moi_room_label` — The owner's name for room `no` of this apartment, else "Phòng N".
-- app_parts/p15_moi.py:1272 `moi_room_name` ← `/api/moi/room_name` POST — Rename room N of an apartment ({apartment_id, room_no, name}); an empty name goes back to "Phòng N".
-- app_parts/p15_moi.py:1306 `_pay_remind_id` — Id of the reminder template — made the first time (the owner edits it in Mẫu Câu afterwards).
-- app_parts/p15_moi.py:1318 `_pay_left`
-- app_parts/p15_moi.py:1324 `_pay_tien`
-- app_parts/p15_moi.py:1328 `pay_remind_step` — ⏰ Nhắc thanh toán as a step of the send sheet (p03 journey_guest) — shown for guests already marked arrived.
-- app_parts/p15_moi.py:1343 `moi_pay_msg` ← `/api/moi/pay_msg/<booking_id>` GET,POST — GET → {wa, ask, remind} filled in for this guest. POST {kind} → remember that the message was opened (journey 
-- app_parts/p15_moi.py:1390 `dep_pot_of` — The pot of a guest's money: its apartment's own pot; before DEP_SPLIT_DAY Hàng Bạc / Hàng Bè / Hội Vũ (or no
-- app_parts/p15_moi.py:1402 `_dep_ensure`
-- app_parts/p15_moi.py:1435 `moi_deposits` ← `/api/moi/deposits` GET,POST — GET ?month=YYYY-MM → that month's rows + total per pot + the last 6 months' totals.
-- app_parts/p15_moi.py:1561 `_dep_book` — 📒 Every entry of the book, newest first = cash deposits + 💳 guests who paid into Thảo Lê's account (collector
-- app_parts/p15_moi.py:1589 `_dep_ck_rows` — 💳 Guests paid into Thảo Lê's account (collector THAO LE), check-in from `since`, newest first.
-- app_parts/p15_moi.py:1605 `_dep_items_add` — 📦 [{booking_id, amount}] = the ticked guests at the deposit → cash_deposit_items rows (≤ 60, amount > 0).
-- app_parts/p15_moi.py:1621 `moi_closing` ← `/api/moi/closing` POST — 🔒 Chốt sổ hộp tiền of one apartment (owner Dec 22). POST {pot, dep_max, need, paid, auto?, guests, deps} → the
-- app_parts/p15_moi.py:1665 `_dep_log` — Copy the row as it is NOW into cash_deposit_log before it is changed / deleted (same transaction).
-- app_parts/p15_moi.py:1672 `_dep_log_list`
+- app_parts/p15_moi.py:1098 `zbot_tick` — One check (called every minute by zbot_loop): between 8:00 and 10:00 Vietnam time, the first worker that claim
+- app_parts/p15_moi.py:1149 `zbot_loop`
+- app_parts/p15_moi.py:1164 `zbot_hook` ← `/zalo-bot/hook` POST — Zalo calls this when someone messages the bot: remember the chat (new people are switched on) and answer.
+- app_parts/p15_moi.py:1208 `moi_zbot` ← `/api/moi/zbot` GET,POST — Setup sheet in /moi: status · connect (setWebhook) · switch a person on/off · rename · send a test now.
+- app_parts/p15_moi.py:1272 `_moi_room_label` — The owner's name for room `no` of this apartment, else "Phòng N".
+- app_parts/p15_moi.py:1278 `moi_room_name` ← `/api/moi/room_name` POST — Rename room N of an apartment ({apartment_id, room_no, name}); an empty name goes back to "Phòng N".
+- app_parts/p15_moi.py:1312 `_pay_remind_id` — Id of the reminder template — made the first time (the owner edits it in Mẫu Câu afterwards).
+- app_parts/p15_moi.py:1324 `_pay_left`
+- app_parts/p15_moi.py:1330 `_pay_tien`
+- app_parts/p15_moi.py:1334 `pay_remind_step` — ⏰ Nhắc thanh toán as a step of the send sheet (p03 journey_guest) — shown for guests already marked arrived.
+- app_parts/p15_moi.py:1349 `moi_pay_msg` ← `/api/moi/pay_msg/<booking_id>` GET,POST — GET → {wa, ask, remind} filled in for this guest. POST {kind} → remember that the message was opened (journey 
+- app_parts/p15_moi.py:1396 `dep_pot_of` — The pot of a guest's money: its apartment's own pot; before DEP_SPLIT_DAY Hàng Bạc / Hàng Bè / Hội Vũ (or no
+- app_parts/p15_moi.py:1408 `_dep_ensure`
+- app_parts/p15_moi.py:1441 `moi_deposits` ← `/api/moi/deposits` GET,POST — GET ?month=YYYY-MM → that month's rows + total per pot + the last 6 months' totals.
+- app_parts/p15_moi.py:1567 `_dep_book` — 📒 Every entry of the book, newest first = cash deposits + 💳 guests who paid into Thảo Lê's account (collector
+- app_parts/p15_moi.py:1595 `_dep_ck_rows` — 💳 Guests paid into Thảo Lê's account (collector THAO LE), check-in from `since`, newest first.
+- app_parts/p15_moi.py:1611 `_dep_items_add` — 📦 [{booking_id, amount}] = the ticked guests at the deposit → cash_deposit_items rows (≤ 60, amount > 0).
+- app_parts/p15_moi.py:1627 `moi_closing` ← `/api/moi/closing` POST — 🔒 Chốt sổ hộp tiền of one apartment (owner Dec 22). POST {pot, dep_max, need, paid, auto?, guests, deps} → the
+- app_parts/p15_moi.py:1671 `_dep_log` — Copy the row as it is NOW into cash_deposit_log before it is changed / deleted (same transaction).
+- app_parts/p15_moi.py:1678 `_dep_log_list`
 
-## app_parts/p16_staff.py (1217 lines)
+## app_parts/p16_staff.py (1258 lines)
 _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bot (p15_moi zbot_*) in plain words._
 - app_parts/p16_staff.py:18 `_staff_ensure`
 - app_parts/p16_staff.py:34 `zbot_log` — Keep one message of a CLEANER's chat ('out' = bot → her, 'in' = she → bot). Never raises; test chats (zz-…) ar
@@ -322,25 +322,28 @@ _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bo
 - app_parts/p16_staff.py:596 `_guestn_ready`
 - app_parts/p16_staff.py:605 `guestn_save` — Store the guest count of a reservation. Returns the count stored before (None = none).
 - app_parts/p16_staff.py:616 `guestn_of` — {booking_id: guests} — a room of a split reservation (<id>-2) has no count of its own (the total is for all ro
-- app_parts/p16_staff.py:630 `extra_bed_text`
-- app_parts/p16_staff.py:637 `extra_beds` — Arrivals of `day` with ≥ EXTRA_BED_FROM guests (one room only): [{id, apt, no, label, n, name}].
-- app_parts/p16_staff.py:664 `extra_bed_lines`
-- app_parts/p16_staff.py:671 `_clean_covered`
-- app_parts/p16_staff.py:676 `extra_beds_for` — The 🛏 rows a cleaner must prepare: her apartments + those nobody working today has (same rule as clean_view).
-- app_parts/p16_staff.py:686 `guestn_note` — Called with every parsed reservation page. Stores the count; a guest of ≥ EXTRA_BED_FROM arriving TODAY learne
-- app_parts/p16_staff.py:724 `clean_mark` — Mark / unmark one room of today as cleaned (the owner, in the app). Returns the fresh board.
-- app_parts/p16_staff.py:737 `_clean_send` — make(chat) → text or '' for every cleaner that is on and not off that day; then the other chats (the owner) ge
-- app_parts/p16_staff.py:761 `clean_prio` — ⚡ The owner picks a room to clean first (a guest comes early) → saved; the cleaner who has that room (and the
-- app_parts/p16_staff.py:786 `clean_stay` — 🧽 owner Dec 2 ("thêm một nút để yêu cầu dọn phòng cho những khách đang ở"): the owner asks to clean the room o
-- app_parts/p16_staff.py:832 `staff_clean_reply` — '1' / '1 3' / 'xong một' / 'xong hết' / 'bỏ 2' from a cleaner → mark HER rooms of today. None = the message is
-- app_parts/p16_staff.py:897 `clean_ask` — 12:30 "dọn tới đâu rồi", 13:00 and 13:30 reminders → each cleaner gets HER open rooms, the owner gets all of t
-- app_parts/p16_staff.py:933 `clean_sent_save`
-- app_parts/p16_staff.py:939 `_clean_gone_why` — Why a room left today's list: the guest of that room now stays past today → 'khách ở thêm đến 16/11'.
-- app_parts/p16_staff.py:949 `clean_changes` — Tell the cleaners about rooms removed from / added to today's list since the 8:00 message. True = something se
-- app_parts/p16_staff.py:1015 `_clean_after_booking_change`
-- app_parts/p16_staff.py:1026 `staff_handle_text` — A message to the bot from a cleaner or the owner. Returns the reply text ('' = none).
-- app_parts/p16_staff.py:1114 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
-- app_parts/p16_staff.py:1206 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
+- app_parts/p16_staff.py:633 `extra_bed_text`
+- app_parts/p16_staff.py:640 `extra_beds` — Arrivals of `day` with ≥ EXTRA_BED_FROM guests (one room only): [{id, apt, no, label, n, name}]. A stay that m
+- app_parts/p16_staff.py:671 `extra_bed_lines`
+- app_parts/p16_staff.py:678 `_clean_covered`
+- app_parts/p16_staff.py:683 `extra_beds_for` — The 🛏 rows a cleaner must prepare: her apartments + those nobody working today has (same rule as clean_view).
+- app_parts/p16_staff.py:693 `guestn_note` — Called with every parsed reservation page. Stores the count, then tells the cleaner if a big group arrives tod
+- app_parts/p16_staff.py:706 `_extra_key`
+- app_parts/p16_staff.py:710 `extra_changes` — 🛏 Big groups of today the cleaners were NOT told about yet → told at once. Owner Dec 25 (a family, 2 adults + 
+- app_parts/p16_staff.py:757 `clean_mark` — Mark / unmark one room of today as cleaned (the owner, in the app). Returns the fresh board.
+- app_parts/p16_staff.py:770 `_clean_send` — make(chat) → text or '' for every cleaner that is on and not off that day; then the other chats (the owner) ge
+- app_parts/p16_staff.py:794 `clean_prio` — ⚡ The owner picks a room to clean first (a guest comes early) → saved; the cleaner who has that room (and the
+- app_parts/p16_staff.py:819 `clean_stay` — 🧽 owner Dec 2 ("thêm một nút để yêu cầu dọn phòng cho những khách đang ở"): the owner asks to clean the room o
+- app_parts/p16_staff.py:865 `staff_clean_reply` — '1' / '1 3' / 'xong một' / 'xong hết' / 'bỏ 2' from a cleaner → mark HER rooms of today. None = the message is
+- app_parts/p16_staff.py:930 `clean_ask` — 12:30 "dọn tới đâu rồi", 13:00 and 13:30 reminders → each cleaner gets HER open rooms, the owner gets all of t
+- app_parts/p16_staff.py:966 `clean_sent_save`
+- app_parts/p16_staff.py:972 `extra_told_save` — The big groups that were in the 8:00 message (extra_changes only tells what is new after it).
+- app_parts/p16_staff.py:979 `_clean_gone_why` — Why a room left today's list: the guest of that room now stays past today → 'khách ở thêm đến 16/11'.
+- app_parts/p16_staff.py:989 `clean_changes` — Tell the cleaners about rooms removed from / added to today's list since the 8:00 message. True = something se
+- app_parts/p16_staff.py:1055 `_clean_after_booking_change`
+- app_parts/p16_staff.py:1067 `staff_handle_text` — A message to the bot from a cleaner or the owner. Returns the reply text ('' = none).
+- app_parts/p16_staff.py:1155 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
+- app_parts/p16_staff.py:1247 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
 
 ## app_parts/p17_mail.py (1432 lines)
 _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận được mail thì hệ thống tự cập nhật trên app là đang có_
@@ -615,7 +618,7 @@ _p25_nop_bai — 📝 Nộp bài PTE (owner, Dec 23 2026: "Có thể tạo chung
 - core/auto_sync_service.py:23 class `SyncStatus` — Status of database synchronization
 - core/auto_sync_service.py:32 class `AutoSyncService` — Automatic bidirectional database synchronization service
 
-## core/booking_page_parser.py (733 lines)
+## core/booking_page_parser.py (746 lines)
 - core/booking_page_parser.py:21 `_fold`
 - core/booking_page_parser.py:56 `page_status` — 'cancelled' / 'no_show' / 'ok' from the top of a reservation page: a short line that IS the status
 - core/booking_page_parser.py:78 `parse_date` — 'Fri, 3 Oct 2026' · 'Oct 3, 2026' · '2026-10-03' · '03/10/2026' · 'T6, 3 thg 10, 2026'
@@ -624,25 +627,26 @@ _p25_nop_bai — 📝 Nộp bài PTE (owner, Dec 23 2026: "Có thể tạo chung
 - core/booking_page_parser.py:126 `clean_phone`
 - core/booking_page_parser.py:137 `_from_pairs` — Most specific label first ('total price' before 'total'), exact matches only, so a
 - core/booking_page_parser.py:148 `_from_lines` — Value on the same line after the label ('Phone: +84…') or on the next line.
-- core/booking_page_parser.py:173 `_room_block` — The detail page has no "room type" label: the room box shows its title, then the price, then the dates
-- core/booking_page_parser.py:193 `_room_title_line` — Last resort when the room box is laid out differently (Nov 23: the English page gave only "photo"): the room
-- core/booking_page_parser.py:214 `_is_rate_line`
-- core/booking_page_parser.py:221 `room_blocks` — Every room box on the detail page, in page order: title ("1 Studio … (Phòng Thường Hội Vũ) Hủy bởi khách"),
-- core/booking_page_parser.py:254 `_value`
-- core/booking_page_parser.py:258 `hotel_id_of`
-- core/booking_page_parser.py:264 `_property_ok`
-- core/booking_page_parser.py:272 `property_from_page` — Listing name in the extranet's top bar: "Studio Hanoi Old Quarter - Steps to Everything  16496275"
-- core/booking_page_parser.py:292 `strip_name_badges`
-- core/booking_page_parser.py:304 `parse_reservation_page`
-- core/booking_page_parser.py:399 `_column_index` — header texts → {field: column index}.
-- core/booking_page_parser.py:424 `_infer_columns` — No usable headers: recognise columns from their content.
-- core/booking_page_parser.py:467 `is_reservation_list`
-- core/booking_page_parser.py:479 `looks_like_room` — A room / unit name ("Studio Có Sân Hiên (101 - 103 TN)", "2 PN Hàng Bè") — not one of Booking's
-- core/booking_page_parser.py:497 `split_rooms` — '101 - 103 TN' → ('101 - 103 TN', 1); two lines or '2 x Phòng Đôi' → several rooms.
-- core/booking_page_parser.py:509 `parse_reservation_list` — rows: [[{'text': cell innerText, 'link': first link text}, ...], ...]
-- core/booking_page_parser.py:565 `parse_pulse_texts` — Several screenshots of one booking (booking screen, call dialog with the phone, booking number…): each is read
-- core/booking_page_parser.py:590 `_pulse_stay` — (check-in, check-out) from the folded text after "Nhận phòng". Dec 2026 app: two columns, the check-out wraps 
-- core/booking_page_parser.py:627 `parse_pulse_text`
+- core/booking_page_parser.py:172 `guest_total` — '2 adults, 3 children (11, 14 and 16 years old)' → 5 (owner Dec 25: only the first number was read → a family 
+- core/booking_page_parser.py:187 `_room_block` — The detail page has no "room type" label: the room box shows its title, then the price, then the dates
+- core/booking_page_parser.py:207 `_room_title_line` — Last resort when the room box is laid out differently (Nov 23: the English page gave only "photo"): the room
+- core/booking_page_parser.py:228 `_is_rate_line`
+- core/booking_page_parser.py:235 `room_blocks` — Every room box on the detail page, in page order: title ("1 Studio … (Phòng Thường Hội Vũ) Hủy bởi khách"),
+- core/booking_page_parser.py:268 `_value`
+- core/booking_page_parser.py:272 `hotel_id_of`
+- core/booking_page_parser.py:278 `_property_ok`
+- core/booking_page_parser.py:286 `property_from_page` — Listing name in the extranet's top bar: "Studio Hanoi Old Quarter - Steps to Everything  16496275"
+- core/booking_page_parser.py:306 `strip_name_badges`
+- core/booking_page_parser.py:318 `parse_reservation_page`
+- core/booking_page_parser.py:412 `_column_index` — header texts → {field: column index}.
+- core/booking_page_parser.py:437 `_infer_columns` — No usable headers: recognise columns from their content.
+- core/booking_page_parser.py:480 `is_reservation_list`
+- core/booking_page_parser.py:492 `looks_like_room` — A room / unit name ("Studio Có Sân Hiên (101 - 103 TN)", "2 PN Hàng Bè") — not one of Booking's
+- core/booking_page_parser.py:510 `split_rooms` — '101 - 103 TN' → ('101 - 103 TN', 1); two lines or '2 x Phòng Đôi' → several rooms.
+- core/booking_page_parser.py:522 `parse_reservation_list` — rows: [[{'text': cell innerText, 'link': first link text}, ...], ...]
+- core/booking_page_parser.py:578 `parse_pulse_texts` — Several screenshots of one booking (booking screen, call dialog with the phone, booking number…): each is read
+- core/booking_page_parser.py:603 `_pulse_stay` — (check-in, check-out) from the folded text after "Nhận phòng". Dec 2026 app: two columns, the check-out wraps 
+- core/booking_page_parser.py:640 `parse_pulse_text`
 
 ## core/cache_config.py (60 lines)
 - core/cache_config.py:13 `init_cache` — Initialize Flask-Caching with app

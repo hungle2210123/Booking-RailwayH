@@ -614,14 +614,17 @@ def guestn_save(_xdb, bid, n):
 
 
 def guestn_of(_xdb, bids):
-    """{booking_id: guests} — a room of a split reservation (<id>-2) has no count of its own (the total is for all rooms)."""
+    """{booking_id: guests} — a room of a split reservation (<id>-2) has no count of its own (the total is for all rooms);
+    a later part of a stay moved to another room (<id>-p2) is the same people → the count of the stay."""
     bids = [b for b in bids if b]
     if not bids:
         return {}
     try:
         _guestn_ready(_xdb)
-        return {r[0]: r[1] for r in _xdb.session.execute(text(
-            "SELECT booking_id, n FROM booking_guest_n WHERE booking_id = ANY(:b)"), {'b': bids}).fetchall()}
+        base = {b: _re.sub(r'-p\d+$', '', str(b)) for b in bids}
+        got = {r[0]: r[1] for r in _xdb.session.execute(text(
+            "SELECT booking_id, n FROM booking_guest_n WHERE booking_id = ANY(:b)"), {'b': list(set(base.values()))}).fetchall()}
+        return {b: got[x] for b, x in base.items() if x in got}
     except Exception:
         _xdb.session.rollback()
         return {}
@@ -635,15 +638,19 @@ def extra_bed_text(n):
 
 
 def extra_beds(_xdb, day):
-    """Arrivals of `day` with ≥ EXTRA_BED_FROM guests (one room only): [{id, apt, no, label, n, name}]."""
+    """Arrivals of `day` with ≥ EXTRA_BED_FROM guests (one room only): [{id, apt, no, label, n, name}]. A stay that moves to
+    another room that day (<id>-p2) counts too: the new room needs the mattress."""
     try:
         _guestn_ready(_xdb)
         rows = _xdb.session.execute(text("""
             SELECT b.booking_id, b.actual_apartment, b.room_no, g.n, b.guest_name FROM bookings b
-            JOIN booking_guest_n g ON g.booking_id = b.booking_id
+            JOIN booking_guest_n g ON g.booking_id = regexp_replace(b.booking_id, '-p[0-9]+$', '')
             WHERE b.checkin_date = :d AND g.n >= :k AND COALESCE(b.booking_status, '') NOT IN ('cancelled', 'deleted')
               AND COALESCE(b.checkin_status, '') NOT IN ('cancelling', 'no_show')
-              AND NOT EXISTS (SELECT 1 FROM bookings s WHERE s.booking_id = b.booking_id || '-2')
+              AND NOT EXISTS (SELECT 1 FROM bookings s WHERE s.booking_id = g.booking_id || '-2')
+              AND NOT EXISTS (SELECT 1 FROM bookings s WHERE b.booking_id <> g.booking_id AND s.checkout_date = b.checkin_date
+                AND (s.booking_id = g.booking_id OR s.booking_id LIKE g.booking_id || '-p%')
+                AND s.actual_apartment = b.actual_apartment AND s.room_no = b.room_no)
             ORDER BY b.actual_apartment, b.room_no"""), {'d': day, 'k': EXTRA_BED_FROM}).fetchall()
     except Exception:
         _xdb.session.rollback()
@@ -684,41 +691,67 @@ def extra_beds_for(_xdb, day, chat, rows=None):
 
 
 def guestn_note(_xdb, bid, n):
-    """Called with every parsed reservation page. Stores the count; a guest of ≥ EXTRA_BED_FROM arriving TODAY learned
-    after today's 8:00 message → the cleaner of that apartment is told at once (the owner gets one line)."""
+    """Called with every parsed reservation page. Stores the count, then tells the cleaner if a big group arrives today."""
     try:
         n = int(n)
     except (TypeError, ValueError):
         return
     if not (1 <= n <= 30) or not bid:
         return
-    old = guestn_save(_xdb, bid, n)
-    if n < EXTRA_BED_FROM or (old or 0) >= EXTRA_BED_FROM:
-        return
-    now = _vn_now()
-    raw = _xdb.session.execute(text("SELECT value FROM moi_settings WHERE key = 'clean_sent'")).scalar()
-    try:
-        sent = json.loads(raw) if raw else None
-    except ValueError:
-        sent = None
-    if not sent or sent.get('day') != now.date().isoformat():
-        return                          # the 8:00 message is still to come and will carry it
-    x = next((r for r in extra_beds(_xdb, now.date()) if r['id'] == bid), None)
-    if not x:
-        return                          # not arriving today (or cancelled / several rooms)
-    line = f"🛏 Khách mới đông người: {x['label']} — {extra_bed_text(x['n'])}."
-    if x['apt'] is None:                # no apartment yet → only the owner, to place the guest
-        for cid, c in _staff_chats(_xdb).items():
-            if c.get('on') and not clean_side(c):
-                _zbot_call('sendMessage', {'chat_id': cid, 'text': line + f" ({x['name']}) — xếp căn để bot báo cô dọn."})
-        return
-    rows = [x]
+    guestn_save(_xdb, bid, n)
+    if n >= EXTRA_BED_FROM:
+        extra_changes(_xdb, _vn_now())
+
+
+def _extra_key(x):
+    return f"{x['id']}|{x['apt'] or '-'}|{x['no'] or '-'}|{x['n']}"
+
+
+def extra_changes(_xdb, now):
+    """🛏 Big groups of today the cleaners were NOT told about yet → told at once. Owner Dec 25 (a family, 2 adults + 3
+    children): the apartment was chosen at 8:05, after the 8:00 message, and nothing was sent any more. Runs after every
+    saved change (_clean_after_booking_change), every parsed page and every minute of zbot_tick. 'extra_told' = {day,
+    keys: id|apartment|room|guests}: another room or another count = told again. Compare-and-swap → never sent twice."""
+    day = now.date()
+    vals = dict(_xdb.session.execute(text("SELECT key, value FROM moi_settings WHERE key IN ('clean_sent', 'extra_told')")).fetchall())
+
+    def load(k):
+        try:
+            v = json.loads(vals.get(k) or 'null')
+        except ValueError:
+            v = None
+        return v if isinstance(v, dict) and v.get('day') == day.isoformat() else None
+    if not load('clean_sent'):
+        return False                    # the 8:00 message is still to come and will carry them
+    old = set((load('extra_told') or {}).get('keys') or [])
+    rows = [x for x in extra_beds(_xdb, day) if _extra_key(x) not in old]
+    if not rows:
+        return False
+    nxt = json.dumps({'day': day.isoformat(), 'keys': sorted(old | {_extra_key(x) for x in rows})}, ensure_ascii=False)
+    if 'extra_told' in vals:
+        won = _xdb.session.execute(text("UPDATE moi_settings SET value = :n WHERE key = 'extra_told' AND value = :o RETURNING key"),
+                                   {'n': nxt, 'o': vals['extra_told']}).fetchone()
+    else:
+        won = _xdb.session.execute(text("INSERT INTO moi_settings (key, value) VALUES ('extra_told', :n) ON CONFLICT (key) DO NOTHING RETURNING key"),
+                                   {'n': nxt}).fetchone()
+    _xdb.session.commit()
+    if not won:
+        return False                    # another worker is telling them
+    line = lambda x: f"🛏 KHÁCH ĐÔNG hôm nay: {x['label']} — {extra_bed_text(x['n'])}."
+    placed = [x for x in rows if x['apt'] is not None]
+    for x in rows:
+        if x['apt'] is None:            # no apartment yet → only the owner, to place the guest
+            for cid, c in _staff_chats(_xdb).items():
+                if c.get('on') and not clean_side(c):
+                    _zbot_call('sendMessage', {'chat_id': cid, 'text': line(x) + f" ({x['name']}) — xếp căn để bot báo cô dọn."})
+    if not placed:
+        return True
 
     def make(c):
-        if clean_side(c):
-            return line if extra_beds_for(_xdb, now.date(), c, rows) else ''
-        return line + f" ({x['name']})"
-    _clean_send(_xdb, now.date(), make, lambda: f"🛏 Đã báo cô dọn: {x['label']} — khách {x['n']} người, kê thêm nệm + đồ.")
+        return '\n'.join(line(x) + ('' if clean_side(c) else f" ({x['name']})") for x in extra_beds_for(_xdb, day, c, placed))
+    _clean_send(_xdb, day, make, lambda: '\n'.join(
+        f"🛏 Đã báo cô dọn: {x['label']} — {x['name']}, {x['n']} người, kê thêm nệm + đồ." for x in placed))
+    return True
 
 
 def clean_mark(_xdb, key, on, by=''):
@@ -936,6 +969,13 @@ def clean_sent_save(_xdb, day, keys=None):
     _zbot_put(_xdb, 'clean_sent', {'day': day.isoformat(), 'keys': sorted(keys)})
 
 
+def extra_told_save(_xdb, day, rows):
+    """The big groups that were in the 8:00 message (extra_changes only tells what is new after it)."""
+    cur = _zbot_get(_xdb, 'extra_told') or {}
+    keys = set(cur.get('keys') or []) if cur.get('day') == day.isoformat() else set()      # the list sent again the same day
+    _zbot_put(_xdb, 'extra_told', {'day': day.isoformat(), 'keys': sorted(keys | {_extra_key(x) for x in rows})})
+
+
 def _clean_gone_why(_xdb, day, apt, no):
     """Why a room left today's list: the guest of that room now stays past today → 'khách ở thêm đến 16/11'."""
     r = _xdb.session.execute(text("""
@@ -1017,6 +1057,7 @@ def _clean_after_booking_change(resp):
         from core.models import db as _xdb
         try:
             clean_changes(_xdb, _vn_now())
+            extra_changes(_xdb, _vn_now())      # 🛏 a big group placed / moved after 8:00
         except Exception as e:
             _xdb.session.rollback()
             print(f'⚠️ clean changes: {e}')

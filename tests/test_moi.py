@@ -1631,6 +1631,67 @@ def test_extra_bed_for_five_guests(client, db, booking):
         db.session.commit()
 
 
+def test_guest_total_counts_children():
+    """Owner Dec 25: "2 adults, 3 children (11, 14 and 16 years old)" was stored as 2 guests."""
+    from core.booking_page_parser import guest_total as g, parse_reservation_page
+    assert g('2 adults, 3 children (11, 14 and 16 years old)') == 5
+    assert g('2 người lớn, 3 trẻ em (11, 14 và 16 tuổi)') == 5
+    assert g('5 adults') == 5 and g('1 adult, 1 child (3 years old)') == 2 and g('4 khách') == 4 and g('') is None
+    page = {'text': 'Reservation details\nCheck-in\nThu 10 Jan 2030\nCheck-out\nSat 12 Jan 2030\nTotal guests:\n'
+                    '2 adults, 3 children (11, 14 and 16 years old)\nTotal rooms\n1\nTotal price\nVND 1,000,000\n'
+                    'Guest name:\nTest Guest\nBooking number:\n9990001234',
+            'url': 'https://admin.booking.com/hotel/hoteladmin/extranet_ng/manage/booking.html?res_id=9990001234&hotel_id=16332093'}
+    assert parse_reservation_page(page)['guests'] == 5
+
+
+@pytest.mark.db_write
+def test_extra_bed_told_after_eight(db, booking, app_module, monkeypatch):
+    """Owner Dec 25: the guest was placed at 8:05 and moved to another room the next day → the cleaner was never told. A far
+    day is used and every send is replaced; the real 'clean_sent' / 'extra_told' rows are restored."""
+    from datetime import datetime
+    A = app_module
+    now = datetime(2030, 1, 10, 9, 0)
+    bid = booking(checkin_date='2030-01-10', checkout_date='2030-01-12', listing='2 PN Hàng Bè')
+    girl, sent = {'role': 'staff', 'name': 'ZZ', 'apts': [2]}, []
+    monkeypatch.setattr(A, '_staff_people', lambda _x: {'c1': girl})
+    monkeypatch.setattr(A, '_staff_chats', lambda _x: {'own': {'on': True, 'name': 'owner'}})
+    monkeypatch.setattr(A, 'staff_off_on', lambda *_: set())
+    monkeypatch.setattr(A, '_zbot_call', lambda m, b=None, **k: sent.append(('owner', b['text'])) or {'ok': True})
+    monkeypatch.setattr(A, '_clean_send', lambda _x, _d, make, note=None: sent.append(('girl', make(girl))) or 1)
+    keys = ('clean_sent', 'extra_told')
+    old = {k: db.session.execute(text("SELECT value FROM moi_settings WHERE key = :k"), {'k': k}).scalar() for k in keys}
+    q = lambda s, **p: (db.session.execute(text(s), {'b': bid, **p}), db.session.commit())
+    try:
+        A.guestn_save(db, bid, 5)
+        assert A.extra_changes(db, now) is False and not sent                       # today's 8:00 message is still to come
+        A.clean_sent_save(db, now.date(), [])
+        A.extra_told_save(db, now.date(), [])
+        q("UPDATE bookings SET actual_apartment = NULL, room_no = NULL WHERE booking_id = :b")
+        assert A.extra_changes(db, now) and sent[-1][0] == 'owner' and 'xếp căn' in sent[-1][1]
+        q("UPDATE bookings SET actual_apartment = '2', room_no = 1 WHERE booking_id = :b")
+        assert A.extra_changes(db, now) and sent[-1][0] == 'girl' and '101' in sent[-1][1] and 'kê thêm 1 nệm' in sent[-1][1]
+        n = len(sent)
+        assert A.extra_changes(db, now) is False and len(sent) == n                 # told once only
+        q("UPDATE bookings SET checkout_date = '2030-01-11' WHERE booking_id = :b")  # moves to 102 on the 11th
+        q("""INSERT INTO bookings (booking_id, guest_id, checkin_date, checkout_date, room_amount, booking_status, checkin_status, actual_apartment, room_no)
+             SELECT booking_id || '-p2', guest_id, '2030-01-11', '2030-01-12', 1, booking_status, 'confirmed', '2', 2 FROM bookings WHERE booking_id = :b""")
+        assert A.guestn_of(db, [bid + '-p2']) == {bid + '-p2': 5}
+        nxt = datetime(2030, 1, 11, 9, 0)
+        A.clean_sent_save(db, nxt.date(), [])
+        assert A.extra_changes(db, nxt) and '102' in sent[-1][1]
+        q("UPDATE bookings SET room_no = 1 WHERE booking_id = :b || '-p2'")          # same room → the mattress is there already
+        assert not [x for x in A.extra_beds(db, nxt.date()) if x['id'].startswith(bid)]
+    finally:
+        db.session.rollback()
+        q("DELETE FROM bookings WHERE booking_id = :b || '-p2'")
+        q("DELETE FROM booking_guest_n WHERE booking_id = :b")
+        for k, v in old.items():
+            if v is None:
+                q("DELETE FROM moi_settings WHERE key = :k", k=k)
+            else:
+                q("UPDATE moi_settings SET value = :v WHERE key = :k", k=k, v=v)
+
+
 def test_ask_whatsapp_in_send_sheet():
     """Owner Dec 18: WhatsApp 'Không gửi được' → the 📩 Hỏi WhatsApp qua Booking button right there (no leaving the sheet)."""
     import pathlib, subprocess

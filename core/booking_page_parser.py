@@ -166,6 +166,20 @@ def _from_lines(lines, field):
     return None
 
 
+_PEOPLE = r'(\d+)\s*(?:adults?|child(?:ren)?|kids?|infants?|bab(?:y|ies)|nguoi lon|tre em|tre nho|em be)\b'
+
+
+def guest_total(v):
+    """'2 adults, 3 children (11, 14 and 16 years old)' → 5 (owner Dec 25: only the first number was read → a family of 5
+    was stored as 2 and the cleaner was never told). The ages in brackets are not people."""
+    f = re.sub(r'\([^)]*\)?', ' ', _fold(v or ''))
+    n = sum(int(x) for x in re.findall(_PEOPLE, f))
+    if n:
+        return n
+    g = re.search(r'\d+', f)
+    return int(g.group(0)) if g else None
+
+
 _VND_LINE = re.compile(r'^(vnd|₫|đ)?\s?[\d.,]{4,}\s?(vnd|₫|đ)?$', re.I)
 _ALL_LABELS = [v for vs in LABELS.values() for v in vs]
 
@@ -350,8 +364,7 @@ def parse_reservation_page(page):
     out['email'] = email
 
     out['nationality'] = (_value(page, lines, 'country') or '')[:60] or None
-    g = re.search(r'\d+', _value(page, lines, 'guests') or '')
-    out['guests'] = int(g.group(0)) if g else None
+    out['guests'] = guest_total(_value(page, lines, 'guests'))
     room = _value(page, lines, 'room')
     out['listing'] = (room if looks_like_room(room) else None) or _room_block(lines) or _room_title_line(lines)
     # Several rooms in one reservation → each is saved as its own booking on the web (<id>, <id>-2, …)
@@ -714,8 +727,8 @@ def parse_pulse_text(text):
                 out['room_amount'] = v
                 break
 
-    g = re.search(r'(\d+)\s*nguoi lon', ' '.join(folded))
-    out['guests'] = int(g.group(1)) if g else None
+    g = re.search(r'\d+\s*nguoi lon(?:\W+(?:va\s+)?\d+\s*(?:tre em|tre nho|em be))*', ' '.join(folded))
+    out['guests'] = guest_total(g.group(0)) if g else None
     for l in lines:
         # "+84 90 4288459", "+91 79-04749633" (any country; spaces, dashes, dots, brackets inside)
         p = clean_phone(l) if re.search(r'\+\s?\d[\d\s().-]{7,}', l) else None
