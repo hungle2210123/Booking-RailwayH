@@ -381,3 +381,18 @@ def test_reveal_signout_never_clicked_twice():
     assert 'revealSignedOut(bid)) return false' in fn and fn.index('sessionStorage.setItem(revealKey') < fn.index('el.click()')
     assert 'if (thrownOut) { logoutLoop(); return; }' in js
     assert "shot-image') {" in js and '.then(ok => reply(' in js        # success only after the picture is saved
+
+
+def test_clean_cookie_button():
+    """Owner Dec 26: 'một nút clear toàn bộ cookie all time' — popup + sign-in page, two taps, guest reopened once."""
+    import os
+    rd = lambda n: open(os.path.join(os.path.dirname(__file__), '..', 'chrome_extension', n), encoding='utf-8').read()
+    bg = rd('background.js')
+    fn = bg.split('async function cleanNow()')[1].split('\n}')[0]
+    assert "'hpBlockUntil'" in fn and 'await clearWeb()' in fn and fn.index('tabs.remove') < fn.index('clearWeb()')
+    assert 'since: 0' in bg.split('async function clearWeb()')[1].split('\n}')[0]
+    back = bg.split('hpCleanBack: b')[1].split('});')[0]
+    assert back.index("remove('hpCleanBack')") < back.index('tabs.update')
+    assert 'id="clean"' in rd('options.html')
+    for n in ('options.js', 'verify.js'):
+        assert "type: 'clean-now'" in rd(n) and '> 6000' in rd(n)

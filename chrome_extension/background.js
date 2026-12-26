@@ -307,7 +307,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.85.1';
+const BG_VER = '1.86';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -553,6 +553,48 @@ async function logoutLoop(tab) {
   chrome.alarms.create('hp-cookie-reset', { when: Date.now() + 30000 });   // let the tab send its Zalo report first
   return { reset: true };
 }
+async function clearWeb() {
+  let keep = [];
+  try { keep = [new URL((await settings()).server).origin]; } catch (e) {}
+  await chrome.browsingData.remove({ since: 0, originTypes: { unprotectedWeb: true }, ...(keep.length ? { excludeOrigins: keep } : {}) }, {
+    cookies: true, localStorage: true, cacheStorage: true, indexedDB: true, cache: true, serviceWorkers: true,
+    fileSystems: true, webSQL: true });
+}
+// 🧹 1.86 (owner Dec 26: "mỗi khi bị lỗi thì có một nút clear toàn bộ cookie all time"): the owner's own button (popup +
+// Booking's sign-in page). Same full clear as the automatic one, any number of times a day. Booking's tabs are closed
+// first (an open page could write its bad session back; its sessionStorage is not cleared by Chrome) → one new tab →
+// the sign-in script signs in → the guest who was open last is opened again, once (onUpdated below).
+async function cleanNow() {
+  const st = await chrome.storage.local.get(['hpLastGuest', 'hpCal']);
+  if (st.hpCal && Date.now() - st.hpCal.at < 5 * 60000) return { ok: false, error: 'máy đang sửa giá / phòng trên Booking — chờ vài phút rồi bấm lại' };
+  const old = await chrome.tabs.query({ url: ['https://admin.booking.com/*', 'https://account.booking.com/*', 'https://auth.booking.com/*'] });
+  const tab = await openTab('about:blank', true);
+  await chrome.storage.local.set({ hpRunBusy: Date.now() });               // no automatic opening for 3 minutes
+  await chrome.storage.local.remove(['hpFetch', 'hpResetJob', 'hpMonth', 'hpChat', 'hpAutoRunUntil', 'hpWaitLogin', 'hpBlockUntil', 'hpLoginTry', 'hpCleanBack']);
+  for (const n of ['hp-cookie-reset', 'hp-signout']) await chrome.alarms.clear(n);
+  for (const t of old) { try { await chrome.tabs.remove(t.id); } catch (e) {} }
+  let error = '';
+  try { await clearWeb(); } catch (e) { error = String(e?.message || e); }
+  if (!error) {
+    const g = st.hpLastGuest, back = g && Date.now() - g.at < 2 * 3600000 ? g.url : '';
+    await chrome.storage.local.set({ hpCookieReset: today(), ...(back ? { hpCleanBack: { tabId: tab.id, url: back, at: Date.now() } } : {}) });
+  }
+  await chrome.tabs.update(tab.id, { url: GROUP_URL });
+  return error ? { ok: false, error } : { ok: true };
+}
+chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+  if (info.status !== 'complete' || !/^https:\/\/admin\.booking\.com\//i.test(tab.url || '') || isSignIn(tab.url)) return;
+  const { hpCleanBack: b } = await chrome.storage.local.get('hpCleanBack');
+  if (!b || b.tabId !== tabId) return;
+  await new Promise(r => setTimeout(r, 2500));                             // signed out → this page moves on to the sign-in page
+  try { tab = await chrome.tabs.get(tabId); } catch (e) { return; }
+  if (isSignIn(tab.url) || !(await chrome.storage.local.get('hpCleanBack')).hpCleanBack) return;
+  await chrome.storage.local.remove('hpCleanBack');                         // one time only — never a loop
+  if (Date.now() - b.at > 20 * 60000) return;
+  const u = new URL(b.url), ses = new URL(tab.url).searchParams.get('ses');
+  if (ses) u.searchParams.set('ses', ses);
+  chrome.tabs.update(tabId, { url: u.href });
+});
 async function cookieReset() {
   const { hpResetJob } = await chrome.storage.local.get('hpResetJob');
   await chrome.storage.local.remove(['hpResetJob', 'hpFetch']);
@@ -564,11 +606,7 @@ async function cookieReset() {
     // Only web pages (unprotectedWeb): extensions keep their own storage (Tampermonkey's saved account, this extension).
     // 1.69 (owner Dec 6: the web is PIN-locked since Dec 5, "mỗi lần vào đều phải nhập pin à bất tiện"): the hotel web's
     // own data (its 'hp_key' device cookie) is kept — clearing it asked this PC for the PIN again after every reset.
-    let keep = [];
-    try { keep = [new URL((await settings()).server).origin]; } catch (e) {}
-    await chrome.browsingData.remove({ since: 0, originTypes: { unprotectedWeb: true }, ...(keep.length ? { excludeOrigins: keep } : {}) }, {
-      cookies: true, localStorage: true, cacheStorage: true, indexedDB: true, cache: true, serviceWorkers: true,
-      fileSystems: true, webSQL: true });
+    await clearWeb();
   } catch (e) {}
   if (hpResetJob.fetch) return;                       // new guests: the 1-minute check opens them again
   stayAwake();
@@ -682,6 +720,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }).then(() => setTimeout(() => chrome.tabs.remove(sender.tab.id).catch(() => {}), 3000));
     return false;
   }
+  if (msg?.type === 'clean-now') { cleanNow().then(sendResponse, e => sendResponse({ ok: false, error: String(e?.message || e) })); return true; }
   if (msg?.type === 'logout-loop') { logoutLoop(sender.tab).then(sendResponse); return true; }
   if (msg?.type === 'hotels') {                       // the properties of this profile's Booking account
     chrome.storage.local.get('hpHotels').then(({ hpHotels }) => {

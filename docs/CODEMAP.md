@@ -946,20 +946,20 @@ _💰 Tiền (owner Dec 25 2026: "mỗi lần kiểm tra số tiền phải lư�
 ## chrome_extension/content.js
 - chrome_extension/content.js: 122 `allDocs` · 133 `cellsOf` · 140 `fromTable` · 156 `fromBookingNumbers` · 185 `captureList` · 194 `diagnostics` · 219 `capture` · 262 `show`
 - chrome_extension/content.js: 313 `save` · 348 `showList` · 406 `showProblem` · 489 `phonesIn` · 497 `phoneNear` · 505 `guestPhone` · 513 `toast` · 530 `checkPhone`
-- chrome_extension/content.js: 562 `autoShot` · 584 `domAutoShot` · 594 `shotNote` · 605 `shotAfterReveal` · 632 `phoneWatch` · 650 `findRevealEl` · 659 `revealMissNote` · 678 `revealSignedOut`
-- chrome_extension/content.js: 683 `autoRevealTry` · 711 `chatBox` · 717 `putInChat` · 791 `chatThread` · 801 `pageBookingNumber` · 808 `aiAsk` · 819 `drawAi` · 854 `stopMic`
-- chrome_extension/content.js: 855 `toggleMic` · 909 `prepareShot` · 948 `shotMeasure` · 1000 `shotHide` · 1015 `shotUnhide` · 1025 `shotSafe` · 1039 `finishShot` · 1122 `cancelShot`
-- chrome_extension/content.js: 1131 `restoreFloating` · 1182 `guestLinks` · 1216 `groupTable` · 1229 `groupProps` · 1268 `numUnder` · 1290 `arrivalsToday` · 1326 `startGroup` · 1340 `stopGroup`
-- chrome_extension/content.js: 1351 `showGroupDone` · 1362 `groupStep` · 1395 `refreshRunBtn` · 1458 `pickPage` · 1465 `pickBid` · 1478 `pickSend` · 1510 `commLinks` · 1522 `commRefresh`
-- chrome_extension/content.js: 1582 `nextPageBtn` · 1594 `readAllPages` · 1643 `monthJob` · 1682 `finishMonth` · 1687 `startRun` · 1711 `finishRun` · 1726 `showRunDone` · 1736 `withSes`
-- chrome_extension/content.js: 1743 `logoutLoop` · 1762 `fetchJob` · 1792 `chatBoxStrict` · 1799 `chatOpenSection` · 1805 `chatSendBtn` · 1816 `chatJob` · 1866 `learnHotels` · 1879 `runStep`
-- chrome_extension/content.js: 1981 `autoMorning` · 2055 `startTab`
+- chrome_extension/content.js: 562 `autoShot` · 584 `domAutoShot` · 594 `shotNote` · 605 `shotAfterReveal` · 632 `phoneWatch` · 650 `findRevealEl` · 659 `revealMissNote` · 684 `revealSignedOut`
+- chrome_extension/content.js: 689 `autoRevealTry` · 717 `chatBox` · 723 `putInChat` · 797 `chatThread` · 807 `pageBookingNumber` · 814 `aiAsk` · 825 `drawAi` · 860 `stopMic`
+- chrome_extension/content.js: 861 `toggleMic` · 915 `prepareShot` · 954 `shotMeasure` · 1006 `shotHide` · 1021 `shotUnhide` · 1031 `shotSafe` · 1045 `finishShot` · 1128 `cancelShot`
+- chrome_extension/content.js: 1137 `restoreFloating` · 1188 `guestLinks` · 1222 `groupTable` · 1235 `groupProps` · 1274 `numUnder` · 1296 `arrivalsToday` · 1332 `startGroup` · 1346 `stopGroup`
+- chrome_extension/content.js: 1357 `showGroupDone` · 1368 `groupStep` · 1401 `refreshRunBtn` · 1464 `pickPage` · 1471 `pickBid` · 1484 `pickSend` · 1516 `commLinks` · 1528 `commRefresh`
+- chrome_extension/content.js: 1588 `nextPageBtn` · 1600 `readAllPages` · 1649 `monthJob` · 1688 `finishMonth` · 1693 `startRun` · 1717 `finishRun` · 1732 `showRunDone` · 1742 `withSes`
+- chrome_extension/content.js: 1749 `logoutLoop` · 1768 `fetchJob` · 1798 `chatBoxStrict` · 1805 `chatOpenSection` · 1811 `chatSendBtn` · 1822 `chatJob` · 1872 `learnHotels` · 1885 `runStep`
+- chrome_extension/content.js: 1987 `autoMorning` · 2061 `startTab`
 
 ## chrome_extension/background.js
 - chrome_extension/background.js: 6 `settings` · 30 `shoot` · 89 `cdpShot` · 115 `calDbg` · 188 `morningTime` · 193 `scheduleMorning` · 202 `stayAwake` · 211 `openTab`
 - chrome_extension/background.js: 218 `morningRun` · 235 `checkSignedOut` · 246 `signedOutAlert` · 287 `selfUpdate` · 303 `ensureAlarm` · 322 `apiCall` · 335 `loginRetry` · 350 `pendingCheck`
 - chrome_extension/background.js: 402 `chatCheck` · 431 `calCheck` · 436 `calCheck2` · 468 `pubUrl` · 476 `calTick` · 487 `monthRange` · 493 `maiCheck` · 511 `maiListed`
-- chrome_extension/background.js: 518 `monthCheck` · 541 `logoutLoop` · 556 `cookieReset`
+- chrome_extension/background.js: 518 `monthCheck` · 541 `logoutLoop` · 556 `clearWeb` · 567 `cleanNow` · 598 `cookieReset`
 
 ## chrome_extension/bkcal.js
 - chrome_extension/bkcal.js: 42 `boxes` · 59 `columns` · 86 `roomHeads` · 107 `bar` · 116 `readGeo` · 168 `readTest` · 226 `readGrid` · 236 `waitGrid`

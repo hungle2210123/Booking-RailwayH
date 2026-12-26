@@ -90,7 +90,7 @@ def test_extension_reset_keeps_the_pin_key():
     import pathlib, re, json
     root = pathlib.Path(__file__).resolve().parents[1] / 'chrome_extension'
     js = (root / 'background.js').read_text(encoding='utf-8')
-    body = js[js.index('async function cookieReset()'):js.index("chrome.alarms.onAlarm.addListener")]
+    body = js[js.index('async function clearWeb()'):js.index("chrome.alarms.onAlarm.addListener")]
     assert 'excludeOrigins: keep' in body and 'new URL((await settings()).server).origin' in body
     ver = json.loads((root / 'manifest.json').read_text(encoding='utf-8'))['version']
     assert re.search(r"const BG_VER = '" + re.escape(ver) + "'", js)

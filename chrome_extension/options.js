@@ -46,6 +46,21 @@ $('runAll').addEventListener('click', () => {
   setTimeout(() => window.close(), 150);
 });
 
+// 🧹 1.86 full clear by hand: two taps (the other websites of this profile are signed out too)
+let cleanArmed = 0;
+$('clean').addEventListener('click', async () => {
+  const b = $('clean');
+  if (Date.now() - cleanArmed > 6000) {
+    cleanArmed = Date.now(); b.textContent = '⚠️ Bấm lần nữa để xóa';
+    setTimeout(() => { if (cleanArmed && !b.disabled) b.textContent = '🧹 Booking bị lỗi → Xóa sạch cookie'; }, 6000);
+    return;
+  }
+  b.disabled = true; b.textContent = '🧹 Đang xóa…';
+  const r = await chrome.runtime.sendMessage({ type: 'clean-now' }).catch(e => ({ ok: false, error: String(e?.message || e) }));
+  b.disabled = false; cleanArmed = 0; b.textContent = r?.ok ? '✅ Đã xóa sạch' : '🧹 Booking bị lỗi → Xóa sạch cookie';
+  if (!r?.ok) say('❌ Chưa xóa được: ' + (r?.error || 'lỗi không rõ'));
+});
+
 $('shoot').addEventListener('click', () => {
   chrome.runtime.sendMessage({ type: 'shoot' });
   setTimeout(() => window.close(), 150);     // the result shows on the Booking page itself

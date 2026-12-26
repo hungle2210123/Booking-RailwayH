@@ -56,6 +56,27 @@
     i.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
+  // 🧹 1.86: the same full-clear button as in the popup, on Booking's sign-in pages (= where a bad session throws the owner)
+  if (/^(account|auth|admin)\.booking\.com$/i.test(location.hostname)) {
+    const b = document.createElement('button'), T = '🧹 Bị đăng xuất hoài? Xóa sạch cookie';
+    let armed = 0;
+    b.type = 'button'; b.id = 'hp-clean'; b.textContent = T;
+    b.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:2147483647;background:#b91c1c;color:#fff;border:0;cursor:pointer;' +
+      'font:700 14px system-ui,sans-serif;padding:12px 16px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.3)';
+    b.onclick = async e => {
+      if (!e.isTrusted) return;                   // only a real click of the owner
+      if (Date.now() - armed > 6000) {
+        armed = Date.now(); b.textContent = '⚠️ Các web khác cũng bị đăng xuất — bấm lần nữa để xóa';
+        setTimeout(() => { if (!b.disabled) b.textContent = T; }, 6000);
+        return;
+      }
+      b.disabled = true; b.textContent = '🧹 Đang xóa…';
+      const r = await chrome.runtime.sendMessage({ type: 'clean-now' }).catch(() => null);   // this tab closes meanwhile
+      if (r && !r.ok) { b.disabled = false; armed = 0; b.textContent = '❌ Chưa xóa được: ' + r.error; }
+    };
+    document.documentElement.appendChild(b);
+  }
+
   let label = null;
   function say(t, color) {
     if (!label) {

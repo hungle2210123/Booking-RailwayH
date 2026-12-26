@@ -674,6 +674,12 @@
   // điện thoại" → the page is gone before the number and the picture; the run opened the guest again, clicked again …
   // = 6 sign-ins for one guest ("đăng nhập quá nhiều lần"). Clicked and thrown out once → never clicked again for that
   // guest in this run: picture first, then logoutLoop (full clear once a day / 6 h pause of this profile).
+  // 1.86: the guest opened last → "🧹 Xóa sạch cookie" (background cleanNow) opens it again after the sign-in
+  setTimeout(() => {
+    if (!chrome.runtime?.id || !resId()) return;
+    const u = new URL(location.href); u.searchParams.delete('ses'); u.hash = '';
+    chrome.storage.local.set({ hpLastGuest: { url: u.href, at: Date.now() } }).catch(() => {});
+  }, 300);
   const revealKey = bid => 'hp_reveal_' + bid;
   function revealSignedOut(bid) {
     const q = runGet(), it = q && q.items[q.i];

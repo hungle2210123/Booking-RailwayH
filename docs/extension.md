@@ -220,6 +220,13 @@ thoại" signs out, the page is gone before number + picture. Per try 2 clicks =
 lần"; a one-guest run never reached the 3 bounces of `logoutLoop`. Now `revealSignedOut`: thrown out once after the click →
 the guest is opened once more WITHOUT the click (picture), then `logoutLoop` at once (full clear once a day, else 6 h pause).
 
+### 1.86 (Dec 26 2026) — 🧹 button: full clear by hand
+Owner: "mỗi khi bị lỗi thì có một nút clear toàn bộ cookie all time". Popup (options.html `#clean`) + Booking's sign-in pages
+(verify.js `#hp-clean`), two taps → 'clean-now' → background `cleanNow`: closes this profile's Booking tabs, `clearWeb()`
+(all time, every website of the profile; the hotel web's PIN cookie and extension storage are kept), lifts the 6 h pause,
+opens the overview → Tampermonkey signs in → the guest opened last (`hpLastGuest`, < 2 h) is opened again ONCE
+(`hpCleanBack`). Counts as the day's automatic clear (the next loop pauses 6 h). Refused while a 🏷️ price job runs.
+
 ### 1.49 (Nov 22 2026) — REAL pictures without the screen (permission "debugger")
 Owner: "tôi vẫn tin vào hình ảnh hơn" (wants real pixels, not the 1.48 drawing). background `shoot`: (1) tab in front of
 the focused window → captureVisibleTab ('screen'); (2) else `cdpShot` = chrome.debugger attach → `Page.captureScreenshot`
