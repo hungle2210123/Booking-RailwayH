@@ -680,7 +680,7 @@ def ext_pending():
                 continue
             lines.append(f"Chưa lấy được {bb} ({str(b.get('why') or '')[:50]})" + (' — đã thử 3 lần, mở Booking xem giúp' if tries else ''))
         note = str(d.get('note') or '').strip()[:220]
-        if 'đăng xuất' in note:
+        if 'đăng xuất' in note and 'đã tự xóa TOÀN BỘ' not in note:   # Dec 26: just cleaned → that profile tries again
             # Nov 24: Booking logs out on every reservation page (its own block) → no new-guest opening for 6 h
             _zbot_put(_xdb, 'ext_pause_until', (now + timedelta(hours=6)).strftime('%Y-%m-%d %H:%M'))
         if note and not note.startswith('✅'):

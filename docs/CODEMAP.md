@@ -25,7 +25,7 @@ _p01_health_cancellations — health, cancellations centre, OK status, auto-sync
 - app_parts/p01_health_cancellations.py:112 `_t_header`
 - app_parts/p01_health_cancellations.py:127 `healthcheck` ← `/health` — Railway healthcheck endpoint - returns 200 OK without database access
 
-## app_parts/p02_pages_extension.py (1013 lines)
+## app_parts/p02_pages_extension.py (1035 lines)
 - app_parts/p02_pages_extension.py:6 `index` ← `/` — Opening the app: computer → /may-tinh, phone → /moi. The old pages were removed (owner, Nov 11: "xóa toàn bộ
 - app_parts/p02_pages_extension.py:20 `extension_zip` ← `/extension.zip` — The Chrome extension as a zip, built from chrome_extension/ at request time (owner, Oct 30: download it from t
 - app_parts/p02_pages_extension.py:50 `_tool_files` — [(full path, path inside HotelPro/)] of every file of the bundle, sorted (same order → same version).
@@ -43,34 +43,35 @@ _p01_health_cancellations — health, cancellations centre, OK status, auto-sync
 - app_parts/p02_pages_extension.py:246 `ext_ping` ← `/api/ext/ping`
 - app_parts/p02_pages_extension.py:254 `ext_login_needed` ← `/api/ext/login_needed` POST — The 7:00 run found Booking's sign-in page (owner, 17/11/2026) → the Zalo bot tells the owner(s) to sign in on
 - app_parts/p02_pages_extension.py:273 `ext_reveal_miss` ← `/api/ext/reveal_miss` POST — Ext 1.62 (owner Dec 1: no guest number on an English Booking page): the extension saw the "Show phone number"
-- app_parts/p02_pages_extension.py:293 `_ext_listing_text` — Room name as sent — '' when it is a picture label ("photo"), so it never overwrites the real name.
-- app_parts/p02_pages_extension.py:300 `_ext_fields` — Normalise fields coming from the extension.
-- app_parts/p02_pages_extension.py:332 `_ext_diff` — Booking-fact changes (column → value) + readable list. Never touches what the app manages.
-- app_parts/p02_pages_extension.py:368 `_ensure_property_column`
-- app_parts/p02_pages_extension.py:386 `_prop_bad` — Owner Dec 11 (a guest with 2 rooms, 'Hỏi WhatsApp qua Booking' → "Chưa biết chỗ nghỉ Booking"):
-- app_parts/p02_pages_extension.py:395 `_prop_eq` — SQL: listing name p (booking_properties.name) is the one written x — same, or one is the start of the other
-- app_parts/p02_pages_extension.py:402 `_property_for` — Learn / recall the listing name of a Booking property id.
-- app_parts/p02_pages_extension.py:418 `_auto_place_by_property` — 🏠 Owner Dec 15 (new apartment Hàng Muối = Booking 17866134: "làm sao để cho nó tự lấy tự động"): a Booking
-- app_parts/p02_pages_extension.py:446 `_set_property`
-- app_parts/p02_pages_extension.py:474 `_provisional_id`
-- app_parts/p02_pages_extension.py:479 `_provisional_match` — The one provisional booking for the same stay (dates, and price ±1,000đ or same guest name), else None.
-- app_parts/p02_pages_extension.py:499 `_rename_booking` — Give a booking its real number everywhere it is referenced (one transaction).
-- app_parts/p02_pages_extension.py:527 `_room_ids` — Booking ids for the rooms of one reservation: the 1st room keeps the number, the others get -2, -3 …
-- app_parts/p02_pages_extension.py:532 `_ext_save_rooms` — A reservation of several rooms (owner, Oct 21): every room is its own booking on the web — <id> for room 1,
-- app_parts/p02_pages_extension.py:579 `_ext_save_one` — Create or update one booking (+ its Booking listing name). Returns (result dict, http status).
-- app_parts/p02_pages_extension.py:606 `_ext_save_one_core` — Create or update one booking. Returns (result dict, http status).
-- app_parts/p02_pages_extension.py:692 `_ext_known_listings`
-- app_parts/p02_pages_extension.py:698 `_ext_listings`
-- app_parts/p02_pages_extension.py:708 `ext_booking_parse` ← `/api/ext/booking/parse` POST — Turn a captured page into fields + what is already in the system.
-- app_parts/p02_pages_extension.py:765 `ext_booking_save` ← `/api/ext/booking/save` POST — Save one booking checked by the user in the extension panel.
-- app_parts/p02_pages_extension.py:788 `ext_booking_save_many` ← `/api/ext/booking/save_many` POST — Save the rows ticked on the reservation list page — each one independently.
-- app_parts/p02_pages_extension.py:810 `booking_from_photo_parse` ← `/api/booking_from_photo/parse` POST — /messages "📷 Thêm từ ảnh": text OCR'd on the phone from Booking app screenshots → fields to check.
-- app_parts/p02_pages_extension.py:859 `_name_starts` — Every word OCR'd from the app ("Maheshwaran S") starts a word of the web name ("Maheshwaran Subramanian in").
-- app_parts/p02_pages_extension.py:868 `_name_shares` — False only when both names are readable and no word of one starts like a word of the other (3 letters).
-- app_parts/p02_pages_extension.py:876 `_photo_booking_by_name` — The one not-yet-finished booking whose guest has this name (any case / accents / word order), else None.
-- app_parts/p02_pages_extension.py:895 `booking_from_photo_save` ← `/api/booking_from_photo/save` POST — Save the checked fields — same rules as the Chrome extension (only Booking facts; collected money,
-- app_parts/p02_pages_extension.py:918 `ext_booking_phone` ← `/api/ext/booking/phone` POST — A reservation page now shows the guest phone (the owner clicked Booking's own
-- app_parts/p02_pages_extension.py:1000 `_typed_phone` — A number the owner typed / pasted ("0905 123 456", "+33 6 12 34 56 78", "0033…") → '+<digits>' or ''.
+- app_parts/p02_pages_extension.py:294 `ext_shot_note` ← `/api/ext/shot_note` POST — Ext 1.85 (owner Dec 26): why a guest opened by the PC has no number / no picture (digits + e-mails masked by t
+- app_parts/p02_pages_extension.py:315 `_ext_listing_text` — Room name as sent — '' when it is a picture label ("photo"), so it never overwrites the real name.
+- app_parts/p02_pages_extension.py:322 `_ext_fields` — Normalise fields coming from the extension.
+- app_parts/p02_pages_extension.py:354 `_ext_diff` — Booking-fact changes (column → value) + readable list. Never touches what the app manages.
+- app_parts/p02_pages_extension.py:390 `_ensure_property_column`
+- app_parts/p02_pages_extension.py:408 `_prop_bad` — Owner Dec 11 (a guest with 2 rooms, 'Hỏi WhatsApp qua Booking' → "Chưa biết chỗ nghỉ Booking"):
+- app_parts/p02_pages_extension.py:417 `_prop_eq` — SQL: listing name p (booking_properties.name) is the one written x — same, or one is the start of the other
+- app_parts/p02_pages_extension.py:424 `_property_for` — Learn / recall the listing name of a Booking property id.
+- app_parts/p02_pages_extension.py:440 `_auto_place_by_property` — 🏠 Owner Dec 15 (new apartment Hàng Muối = Booking 17866134: "làm sao để cho nó tự lấy tự động"): a Booking
+- app_parts/p02_pages_extension.py:468 `_set_property`
+- app_parts/p02_pages_extension.py:496 `_provisional_id`
+- app_parts/p02_pages_extension.py:501 `_provisional_match` — The one provisional booking for the same stay (dates, and price ±1,000đ or same guest name), else None.
+- app_parts/p02_pages_extension.py:521 `_rename_booking` — Give a booking its real number everywhere it is referenced (one transaction).
+- app_parts/p02_pages_extension.py:549 `_room_ids` — Booking ids for the rooms of one reservation: the 1st room keeps the number, the others get -2, -3 …
+- app_parts/p02_pages_extension.py:554 `_ext_save_rooms` — A reservation of several rooms (owner, Oct 21): every room is its own booking on the web — <id> for room 1,
+- app_parts/p02_pages_extension.py:601 `_ext_save_one` — Create or update one booking (+ its Booking listing name). Returns (result dict, http status).
+- app_parts/p02_pages_extension.py:628 `_ext_save_one_core` — Create or update one booking. Returns (result dict, http status).
+- app_parts/p02_pages_extension.py:714 `_ext_known_listings`
+- app_parts/p02_pages_extension.py:720 `_ext_listings`
+- app_parts/p02_pages_extension.py:730 `ext_booking_parse` ← `/api/ext/booking/parse` POST — Turn a captured page into fields + what is already in the system.
+- app_parts/p02_pages_extension.py:787 `ext_booking_save` ← `/api/ext/booking/save` POST — Save one booking checked by the user in the extension panel.
+- app_parts/p02_pages_extension.py:810 `ext_booking_save_many` ← `/api/ext/booking/save_many` POST — Save the rows ticked on the reservation list page — each one independently.
+- app_parts/p02_pages_extension.py:832 `booking_from_photo_parse` ← `/api/booking_from_photo/parse` POST — /messages "📷 Thêm từ ảnh": text OCR'd on the phone from Booking app screenshots → fields to check.
+- app_parts/p02_pages_extension.py:881 `_name_starts` — Every word OCR'd from the app ("Maheshwaran S") starts a word of the web name ("Maheshwaran Subramanian in").
+- app_parts/p02_pages_extension.py:890 `_name_shares` — False only when both names are readable and no word of one starts like a word of the other (3 letters).
+- app_parts/p02_pages_extension.py:898 `_photo_booking_by_name` — The one not-yet-finished booking whose guest has this name (any case / accents / word order), else None.
+- app_parts/p02_pages_extension.py:917 `booking_from_photo_save` ← `/api/booking_from_photo/save` POST — Save the checked fields — same rules as the Chrome extension (only Booking facts; collected money,
+- app_parts/p02_pages_extension.py:940 `ext_booking_phone` ← `/api/ext/booking/phone` POST — A reservation page now shows the guest phone (the owner clicked Booking's own
+- app_parts/p02_pages_extension.py:1022 `_typed_phone` — A number the owner typed / pasted ("0905 123 456", "+33 6 12 34 56 78", "0033…") → '+<digits>' or ''.
 
 ## app_parts/p03_messages_journey.py (1396 lines)
 _p03_messages_journey — phone from chat screenshots, /api/messages/phone, auto messages, AI reply, Booking screenshots, journey, Thu tiền (pay), /tin-nhanh, /messages_
@@ -945,19 +946,20 @@ _💰 Tiền (owner Dec 25 2026: "mỗi lần kiểm tra số tiền phải lư�
 ## chrome_extension/content.js
 - chrome_extension/content.js: 122 `allDocs` · 133 `cellsOf` · 140 `fromTable` · 156 `fromBookingNumbers` · 185 `captureList` · 194 `diagnostics` · 219 `capture` · 262 `show`
 - chrome_extension/content.js: 313 `save` · 348 `showList` · 406 `showProblem` · 489 `phonesIn` · 497 `phoneNear` · 505 `guestPhone` · 513 `toast` · 530 `checkPhone`
-- chrome_extension/content.js: 562 `autoShot` · 584 `domAutoShot` · 591 `shotAfterReveal` · 618 `phoneWatch` · 636 `findRevealEl` · 645 `revealMissNote` · 659 `autoRevealTry` · 686 `chatBox`
-- chrome_extension/content.js: 692 `putInChat` · 766 `chatThread` · 776 `pageBookingNumber` · 783 `aiAsk` · 794 `drawAi` · 829 `stopMic` · 830 `toggleMic` · 884 `prepareShot`
-- chrome_extension/content.js: 923 `shotMeasure` · 975 `shotHide` · 990 `shotUnhide` · 1000 `shotSafe` · 1013 `finishShot` · 1095 `cancelShot` · 1104 `restoreFloating` · 1152 `guestLinks`
-- chrome_extension/content.js: 1186 `groupTable` · 1199 `groupProps` · 1238 `numUnder` · 1260 `arrivalsToday` · 1296 `startGroup` · 1310 `stopGroup` · 1321 `showGroupDone` · 1332 `groupStep`
-- chrome_extension/content.js: 1365 `refreshRunBtn` · 1428 `pickPage` · 1435 `pickBid` · 1448 `pickSend` · 1480 `commLinks` · 1492 `commRefresh` · 1552 `nextPageBtn` · 1564 `readAllPages`
-- chrome_extension/content.js: 1613 `monthJob` · 1652 `finishMonth` · 1657 `startRun` · 1681 `finishRun` · 1696 `showRunDone` · 1706 `withSes` · 1713 `logoutLoop` · 1732 `fetchJob`
-- chrome_extension/content.js: 1762 `chatBoxStrict` · 1769 `chatOpenSection` · 1775 `chatSendBtn` · 1786 `chatJob` · 1836 `learnHotels` · 1849 `runStep` · 1941 `autoMorning` · 2015 `startTab`
+- chrome_extension/content.js: 562 `autoShot` · 584 `domAutoShot` · 594 `shotNote` · 605 `shotAfterReveal` · 632 `phoneWatch` · 650 `findRevealEl` · 659 `revealMissNote` · 678 `revealSignedOut`
+- chrome_extension/content.js: 683 `autoRevealTry` · 711 `chatBox` · 717 `putInChat` · 791 `chatThread` · 801 `pageBookingNumber` · 808 `aiAsk` · 819 `drawAi` · 854 `stopMic`
+- chrome_extension/content.js: 855 `toggleMic` · 909 `prepareShot` · 948 `shotMeasure` · 1000 `shotHide` · 1015 `shotUnhide` · 1025 `shotSafe` · 1039 `finishShot` · 1122 `cancelShot`
+- chrome_extension/content.js: 1131 `restoreFloating` · 1182 `guestLinks` · 1216 `groupTable` · 1229 `groupProps` · 1268 `numUnder` · 1290 `arrivalsToday` · 1326 `startGroup` · 1340 `stopGroup`
+- chrome_extension/content.js: 1351 `showGroupDone` · 1362 `groupStep` · 1395 `refreshRunBtn` · 1458 `pickPage` · 1465 `pickBid` · 1478 `pickSend` · 1510 `commLinks` · 1522 `commRefresh`
+- chrome_extension/content.js: 1582 `nextPageBtn` · 1594 `readAllPages` · 1643 `monthJob` · 1682 `finishMonth` · 1687 `startRun` · 1711 `finishRun` · 1726 `showRunDone` · 1736 `withSes`
+- chrome_extension/content.js: 1743 `logoutLoop` · 1762 `fetchJob` · 1792 `chatBoxStrict` · 1799 `chatOpenSection` · 1805 `chatSendBtn` · 1816 `chatJob` · 1866 `learnHotels` · 1879 `runStep`
+- chrome_extension/content.js: 1981 `autoMorning` · 2055 `startTab`
 
 ## chrome_extension/background.js
-- chrome_extension/background.js: 6 `settings` · 30 `shoot` · 88 `cdpShot` · 114 `calDbg` · 187 `morningTime` · 192 `scheduleMorning` · 201 `stayAwake` · 210 `openTab`
-- chrome_extension/background.js: 217 `morningRun` · 234 `checkSignedOut` · 245 `signedOutAlert` · 286 `selfUpdate` · 302 `ensureAlarm` · 321 `apiCall` · 334 `loginRetry` · 349 `pendingCheck`
-- chrome_extension/background.js: 401 `chatCheck` · 430 `calCheck` · 435 `calCheck2` · 467 `pubUrl` · 475 `calTick` · 486 `monthRange` · 492 `maiCheck` · 510 `maiListed`
-- chrome_extension/background.js: 517 `monthCheck` · 540 `logoutLoop` · 555 `cookieReset`
+- chrome_extension/background.js: 6 `settings` · 30 `shoot` · 89 `cdpShot` · 115 `calDbg` · 188 `morningTime` · 193 `scheduleMorning` · 202 `stayAwake` · 211 `openTab`
+- chrome_extension/background.js: 218 `morningRun` · 235 `checkSignedOut` · 246 `signedOutAlert` · 287 `selfUpdate` · 303 `ensureAlarm` · 322 `apiCall` · 335 `loginRetry` · 350 `pendingCheck`
+- chrome_extension/background.js: 402 `chatCheck` · 431 `calCheck` · 436 `calCheck2` · 468 `pubUrl` · 476 `calTick` · 487 `monthRange` · 493 `maiCheck` · 511 `maiListed`
+- chrome_extension/background.js: 518 `monthCheck` · 541 `logoutLoop` · 556 `cookieReset`
 
 ## chrome_extension/bkcal.js
 - chrome_extension/bkcal.js: 42 `boxes` · 59 `columns` · 86 `roomHeads` · 107 `bar` · 116 `readGeo` · 168 `readTest` · 226 `readGrid` · 236 `waitGrid`

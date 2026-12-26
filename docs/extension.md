@@ -210,6 +210,16 @@ Not limited to the viewport (a long box is never cut). `shotAfterReveal` no long
 picture after the wait (number did not show / capture failed) → `autoShot('run')` before the next guest (≤ 10 s).
 Visual check page: `tests/mock_domshot.html` via launch.json "shot-mock" (port 8769) → run `hpDomShot` on `#card`.
 
+### 1.85 (Dec 26 2026) — a failed picture is no longer silent
+Owner: "khi hiển thị số điện thoại phải tự chụp hình luôn chứ" (a same-day guest opened 3 times: saved, no number, no
+picture). `shoot` said success before `finishShot` had saved → a failure at the last step was never retried. Now the
+'shot-image' message answers after the save; failure → `domAutoShot`; run step tries twice; still no number / picture →
+`shotNote` → `/api/ext/shot_note` → moi_settings `ext_shot_notes` (reason, button seen / clicked, masked text).
+**Real cause (owner, same day): "bấm số điện thoại là bị lock out ra"** — a bad session: the CLICK on "Hiển thị số điện
+thoại" signs out, the page is gone before number + picture. Per try 2 clicks = 2 sign-ins, 3 tries = 6 → "đăng nhập quá nhiều
+lần"; a one-guest run never reached the 3 bounces of `logoutLoop`. Now `revealSignedOut`: thrown out once after the click →
+the guest is opened once more WITHOUT the click (picture), then `logoutLoop` at once (full clear once a day, else 6 h pause).
+
 ### 1.49 (Nov 22 2026) — REAL pictures without the screen (permission "debugger")
 Owner: "tôi vẫn tin vào hình ảnh hơn" (wants real pixels, not the 1.48 drawing). background `shoot`: (1) tab in front of
 the focused window → captureVisibleTab ('screen'); (2) else `cdpShot` = chrome.debugger attach → `Page.captureScreenshot`

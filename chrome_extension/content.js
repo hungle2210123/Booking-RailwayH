@@ -586,7 +586,21 @@
     let prep;
     try { prep = prepareShot(true); } catch (e) { cancelShot(); return { success: false, error: e.message }; }
     if (!prep?.ok) return { success: false, error: prep?.error };
-    return (await finishShot(null)) ? { success: true, dom: true } : { success: false, error: 'Không vẽ được khung đặt phòng' };
+    return (await finishShot(null)) ? { success: true, dom: true } : { success: false, error: 'Không vẽ được khung đặt phòng: ' + lastShotError };
+  }
+  // 1.85 (owner Dec 26 "khi hiển thị số điện thoại phải tự chụp hình luôn chứ": a guest opened 3 times, no number, no
+  // picture, no reason kept anywhere): a guest left without number / picture → the reason + what the page looked like,
+  // every digit shown as 9 and e-mails masked (/api/ext/shot_note, last 20)
+  function shotNote(bid, error) {
+    const hideAll = s => String(s || '').replace(/[^\s@<>"]+@[^\s@<>"]+/g, '[email]').replace(/\d/g, '9');
+    const mail = [...document.querySelectorAll('a, span, div, p')].find(el => el.children.length === 0 && /@guest\.booking\.com/i.test(rawText(el)));
+    let box = mail; for (let i = 0; box?.parentElement && i < 4; i++) box = box.parentElement;
+    api('/api/ext/shot_note', { booking_id: bid, error: String(error || '').slice(0, 200), ver: chrome.runtime.getManifest().version,
+      lang: document.documentElement.lang || '', phone: phoneSaved.bid === bid, shot: shotSavedFor === bid,
+      clicked: revealClicked.has(bid), button: !!findRevealEl(), partner: isPartnerBooking(), mail: !!mail,
+      tel: document.querySelectorAll('a[href^="tel:"]').length, near: hideAll(box?.innerText).slice(0, 500),
+      dialog: hideAll([...document.querySelectorAll('[role="dialog"]')].filter(d => d.getClientRects().length).map(d => d.innerText).join(' | ')).slice(0, 300),
+    }).catch(() => {});
   }
   function shotAfterReveal() {
     const bid = resId();
@@ -656,9 +670,19 @@
   let revealTimer = null;
   let autoRevealOn = false;
   // true = a click is scheduled (▶ Mở từng khách then waits for the number to be saved)
+  // 1.85 (owner Dec 26 "bấm số điện thoại là bị lock out ra"): a bad Booking session signs out at the CLICK on "Hiển thị số
+  // điện thoại" → the page is gone before the number and the picture; the run opened the guest again, clicked again …
+  // = 6 sign-ins for one guest ("đăng nhập quá nhiều lần"). Clicked and thrown out once → never clicked again for that
+  // guest in this run: picture first, then logoutLoop (full clear once a day / 6 h pause of this profile).
+  const revealKey = bid => 'hp_reveal_' + bid;
+  function revealSignedOut(bid) {
+    const q = runGet(), it = q && q.items[q.i];
+    if (!it || it.bid !== bid || !it.bounce) return false;
+    try { return Date.now() - (+sessionStorage.getItem(revealKey(bid)) || 0) < 30 * 60000; } catch (e) { return false; }
+  }
   function autoRevealTry() {
     const bid = resId();
-    if (!autoRevealOn || !bid || revealClicked.has(bid)) return false;
+    if (!autoRevealOn || !bid || revealClicked.has(bid) || revealSignedOut(bid)) return false;
     if (revealTimer) return true;
     if (isPartnerBooking()) return false;
     const el = findRevealEl();
@@ -667,6 +691,7 @@
       revealTimer = null;
       if (resId() !== bid || revealClicked.has(bid) || isPartnerBooking() || !el.isConnected) return;
       revealClicked.add(bid);
+      try { sessionStorage.setItem(revealKey(bid), String(Date.now())); } catch (e) {}
       el.click();
     }, 1000 + Math.random() * 1000);
     return true;
@@ -1010,6 +1035,7 @@
     });
   }
 
+  let lastShotError = '';
   async function finishShot(dataUrl, method, guestUrl) {
     const p = pendingShot;
     pendingShot = null;
@@ -1088,6 +1114,7 @@
     } catch (e) {
       host.style.visibility = '';
       if (p) { shotUnhide(p); restoreFloating(p.floating); window.scrollTo({ top: p.backTo, behavior: 'instant' }); }
+      lastShotError = e.message || 'lỗi không rõ';
       toast('❌ Chụp ảnh: ' + esc(e.message), 'warn');
       return false;
     }
@@ -1115,7 +1142,10 @@
     } else if (msg?.type === 'shot-guest') {
       try { reply(shotHide()); } catch (e) { reply({ ok: false, error: e.message }); }
     } else if (msg?.type === 'shot-image') {
-      finishShot(msg.dataUrl, msg.method, msg.guestUrl);
+      // 1.85: answer only when the picture is really SAVED (was: "success" at once → a failure at this last step was
+      // silent and never tried again)
+      finishShot(msg.dataUrl, msg.method, msg.guestUrl).then(ok => reply({ ok: !!ok, error: ok ? '' : lastShotError }));
+      return true;
     } else if (msg?.type === 'shot-error') {
       cancelShot();
       toast((msg.auto ? '📸 Không tự chụp được ảnh: ' : '📸 ') + esc(msg.error), 'warn');
@@ -1906,9 +1936,9 @@
         // picture not possible (tab not in front…) → 4 s after the number; at most 12 s in all
         if (scheduled) {
           const bid = resId(), t0 = Date.now();
-          while (Date.now() - t0 < 12000 && runGet()) {
+          while (Date.now() - t0 < 16000 && runGet()) {
             if (shotSavedFor === bid) break;
-            if (phoneSaved.bid === bid && Date.now() - phoneSaved.at > 4000) break;
+            if (phoneSaved.bid === bid && Date.now() - phoneSaved.at > 9000) break;   // 1.85: 4 → 9 s, waits for the SAVED picture
             await wait(300);
           }
         }
@@ -1921,16 +1951,26 @@
         }
         // 1.48: no picture yet (the number did not show, or the capture failed) → draw it from the page now
         if (runGet() && resId() === p.booking_id && shotSavedFor !== p.booking_id) {
-          const r2 = await Promise.race([autoShot('run'), wait(10000)]);
+          let r2 = await Promise.race([autoShot('run'), wait(20000)]);
+          if (!r2?.success && shotSavedFor !== p.booking_id && runGet()) {      // 1.85: once more
+            await wait(1500);
+            r2 = (await Promise.race([autoShot('run'), wait(20000)])) || r2;
+          }
           if (r2?.success) shotSavedFor = p.booking_id;
+          if (shotSavedFor !== p.booking_id || phoneSaved.bid !== p.booking_id) {
+            shotNote(p.booking_id, shotSavedFor === p.booking_id ? 'không thấy số' : (r2 ? r2.error || r2.reason : 'quá 20 giây'));
+            await wait(800);
+          }
         }
       } else why = r?.error || 'không thấy mã đặt phòng';
     } catch (e) { why = e.message; }
     const q2 = runGet();
     if (!q2) return;
+    const thrownOut = revealSignedOut(it.bid);         // 1.85 (before q.i moves on)
     q2.log.push({ bid: it.bid, ok, why });
     q2.i += 1;
     runSet(q2);
+    if (thrownOut) { logoutLoop(); return; }
     await humanPause();
     if (!runGet()) return;
     if (q2.i >= q2.items.length) finishRun('✅ Xong.');

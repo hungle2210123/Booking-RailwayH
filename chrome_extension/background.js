@@ -74,7 +74,8 @@ async function shoot(tab, auto = false) {
       }
     }
     if (!dataUrl) throw new Error('Chrome không vẽ được tab này');
-    await tell({ type: 'shot-image', dataUrl, guestUrl, auto, method });
+    const saved = await tell({ type: 'shot-image', dataUrl, guestUrl, auto, method });
+    if (saved && !saved.ok) return { success: false, error: saved.error || 'Ảnh chưa lưu được' };   // 1.85: → drawn from the page
     return { success: true, method };
   } catch (e) {
     await tell({ type: 'shot-error', error: 'Không chụp được: ' + e.message, auto });
@@ -306,7 +307,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.84.1';
+const BG_VER = '1.85.1';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

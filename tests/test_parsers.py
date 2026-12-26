@@ -371,3 +371,13 @@ def test_verify_code_page_is_not_taken_for_the_pick_page():
                        'inputs': [{'maxLength': 6, 'inputMode': 'numeric'}],
                        'text': 'Further verification required\nEnter the verification code we sent to XXXXXXXX7322'})
     assert out.get('clicks') == [] and out.get('sent', [])[:1] == ['ask'], out
+
+
+def test_reveal_signout_never_clicked_twice():
+    """Owner Dec 26: 'bấm số điện thoại là bị lock out ra' → thrown out after the click = no 2nd click, picture, full clear."""
+    js = open(os.path.join(ROOT, 'chrome_extension', 'content.js'), encoding='utf-8').read() if 'ROOT' in globals() \
+        else open('chrome_extension/content.js', encoding='utf-8').read()
+    fn = js.split('function autoRevealTry()')[1].split('function ')[0]
+    assert 'revealSignedOut(bid)) return false' in fn and fn.index('sessionStorage.setItem(revealKey') < fn.index('el.click()')
+    assert 'if (thrownOut) { logoutLoop(); return; }' in js
+    assert "shot-image') {" in js and '.then(ok => reply(' in js        # success only after the picture is saved

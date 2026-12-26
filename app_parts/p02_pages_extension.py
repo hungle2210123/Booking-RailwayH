@@ -290,6 +290,28 @@ def ext_reveal_miss():
     return jsonify({'success': True})
 
 
+@app.route('/api/ext/shot_note', methods=['POST'])
+def ext_shot_note():
+    """Ext 1.85 (owner Dec 26): why a guest opened by the PC has no number / no picture (digits + e-mails masked by the
+    extension) → moi_settings `ext_shot_notes`, last 20."""
+    err = _ext_auth_error()
+    if err:
+        return err
+    from core.models import db as _xdb
+    d = request.get_json(silent=True) or {}
+    note = {'at': (datetime.utcnow() + timedelta(hours=7)).strftime('%Y-%m-%d %H:%M')}
+    for k in ('booking_id', 'error', 'ver', 'lang', 'near', 'dialog', 'phone', 'shot', 'clicked', 'button', 'partner', 'mail', 'tel'):
+        v = d.get(k)
+        note[k] = v if isinstance(v, (bool, int)) else str(v or '')[:500]
+    try:
+        old = _zbot_get(_xdb, 'ext_shot_notes') or []
+        _zbot_put(_xdb, 'ext_shot_notes', ([note] + [o for o in old if isinstance(o, dict)])[:20])
+    except Exception as e:
+        _xdb.session.rollback()
+        return jsonify({'success': False, 'error': str(e)})
+    return jsonify({'success': True})
+
+
 def _ext_listing_text(v):
     """Room name as sent — '' when it is a picture label ("photo"), so it never overwrites the real name."""
     from core.booking_page_parser import looks_like_room
