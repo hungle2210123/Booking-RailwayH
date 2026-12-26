@@ -1755,7 +1755,7 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
     img.replaceWith(Object.assign(document.createElement('div'), { textContent: 'Ảnh chưa tải được · bấm Tải lại', style: 'font-size:11px;color:#B45309;font-weight:700;padding:6px;width:72px;flex-shrink:0' })); };
   const shotImg = (b, v, cls, style) => b.shot
     ? `<img${cls ? ` class="${cls}"` : ''} src="/api/booking_screenshot/${encodeURIComponent(b.id)}?v=${v}&s=${b.shot}" alt="Ảnh đặt phòng" loading="lazy"${style ? ` style="${style}"` : ''} onerror="shotErr(this)" onclick="window.Journey && Journey.zoom && Journey.zoom(this.src)">`
-    : `<div style="width:64px;flex-shrink:0;font-size:11px;color:#64748B;font-weight:700;line-height:1.3;text-align:center">Chưa có ảnh đặt phòng</div>`;
+    : `<div style="width:64px;flex-shrink:0;font-size:11px;color:#64748B;font-weight:700;line-height:1.3;text-align:center">Chưa có ảnh đặt phòng<button type="button" style="margin-top:4px;width:100%;min-height:40px;border-radius:8px;border:1px solid #CBD5E1;background:#fff;color:#0E1525;font:inherit" onclick="event.stopPropagation();Journey.reshot('${esc(b.id)}',this)">Lấy ảnh</button></div>`;
   // Dec 17: one pot / book per apartment (same colours as p23 ST_COLORS); 'chung' = the old shared book, closed (DEP_OLD)
   const DPC = { tn: '#2563EB', hm: '#0D9488', hb: '#D97706', hbe: '#DB2777', hv: '#7C3AED', chung: '#94A3B8' }, dpc = (k) => DPC[k] || '#64748B';
   const DEP_OLD = new Set(['chung']);

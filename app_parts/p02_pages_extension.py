@@ -306,6 +306,10 @@ def ext_shot_note():
     try:
         old = _zbot_get(_xdb, 'ext_shot_notes') or []
         _zbot_put(_xdb, 'ext_shot_notes', ([note] + [o for o in old if isinstance(o, dict)])[:20])
+        # 1.88 (owner Dec 26 "khi lỗi cũng phải có cách fix được"): every try on the page failed → on the "Lấy lại" list by
+        # itself, once per guest in 12 h (never a loop of Booking pages opening)
+        if d.get('again') is True:
+            redo_queue(_xdb, str(d.get('booking_id') or ''), 'Lấy lại (ảnh lỗi)', once_hours=12)
     except Exception as e:
         _xdb.session.rollback()
         return jsonify({'success': False, 'error': str(e)})
@@ -410,8 +414,9 @@ def _prop_bad(name):
     a rate-plan line ("Non-refundable Rate-Family Room-01, Country Rate: International(20%), Genius …") was read as the
     listing name and OVERWROTE the name of property 17144562 → every Thọ Nhuộm guest lost its property. Never a name."""
     from core.booking_page_parser import _is_rate_line
+    from core.booking_page_parser import is_date_line
     n = str(name or '').strip()
-    return not n or _is_rate_line(n)
+    return not n or _is_rate_line(n) or is_date_line(n)
 
 
 def _prop_eq(p, x):

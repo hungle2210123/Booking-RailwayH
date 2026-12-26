@@ -120,7 +120,7 @@ def moi_shot_times(_xdb, bids):
         ids = sorted({str(b) for b in bids} | {re.sub(r'-p\d+$', '', str(b)) for b in bids})
         return {r[0]: int(r[1]) for r in _xdb.session.execute(text("""SELECT booking_id,
             EXTRACT(EPOCH FROM COALESCE(updated_at, created_at))::bigint FROM booking_screenshots
-            WHERE booking_id = ANY(:ids)"""), {'ids': ids})}
+            WHERE booking_id = ANY(:ids) AND COALESCE(method, '') <> 'bad'"""), {'ids': ids})}
     except Exception as e:
         _xdb.session.rollback()
         print(f'⚠️ moi_shot_times: {e}')

@@ -549,6 +549,23 @@ def _ensure_shot_table():
         print(f"[booking_screenshots] table check failed: {e}")
 
 
+def shot_wrong(full, guest):
+    """Why this Booking picture cannot be a reservation box (None = fine). Owner Dec 26 (the guest picture was a
+    750×150 strip of the chat): a real box is never flat or tiny, and the owner's + guest's pictures are the same box."""
+    from PIL import Image
+    import io
+    try:
+        a, b = Image.open(io.BytesIO(full)).size, Image.open(io.BytesIO(guest)).size
+    except Exception:
+        return 'ảnh không đọc được'
+    for w, h in (a, b):
+        if w < 300 or h < 300 or h / w < 0.55:
+            return f'ảnh quá nhỏ hoặc quá dẹt ({w}×{h})'
+    if abs(a[1] / a[0] - b[1] / b[0]) > 0.08:
+        return 'ảnh đầy đủ và ảnh gửi khách không cùng một khung'
+    return None
+
+
 def _decode_data_url(data_url, max_bytes=6 * 1024 * 1024):
     m = re.match(r'^data:(image/(?:jpeg|png));base64,(.+)$', str(data_url or ''), re.S)
     if not m:
@@ -573,11 +590,14 @@ def booking_from_photo_shot():
         if not full or not guest:
             return jsonify({'success': False, 'error': 'Ảnh không hợp lệ'}), 400
         _ensure_shot_table()
-        if _xdb.session.execute(text("SELECT 1 FROM booking_screenshots WHERE booking_id = :b"), {'b': bid}).fetchone():
+        if _xdb.session.execute(text("SELECT 1 FROM booking_screenshots WHERE booking_id = :b AND COALESCE(method, '') <> 'bad'"), {'b': bid}).fetchone():
             return jsonify({'success': True, 'kept': True})      # already has a picture (PC capture or earlier)
         _xdb.session.execute(text("""
             INSERT INTO booking_screenshots (booking_id, full_img, guest_img, mime, created_at, updated_at)
-            VALUES (:b, :f, :g, :m, NOW(), NOW())"""), {'b': bid, 'f': full, 'g': guest, 'm': mime})
+            VALUES (:b, :f, :g, :m, NOW(), NOW())
+            ON CONFLICT (booking_id) DO UPDATE SET full_img = EXCLUDED.full_img, guest_img = EXCLUDED.guest_img,
+              mime = EXCLUDED.mime, updated_at = NOW(), method = NULL WHERE booking_screenshots.method = 'bad'"""),
+            {'b': bid, 'f': full, 'g': guest, 'm': mime})
         _xdb.session.commit()
         return jsonify({'success': True, 'saved': True})
     except Exception as e:
@@ -601,6 +621,9 @@ def ext_booking_screenshot():
         mime2, guest = _decode_data_url(body.get('guest'))
         if not full or not guest:
             return jsonify({'success': False, 'error': 'Ảnh không hợp lệ'}), 400
+        wrong = shot_wrong(full, guest)
+        if wrong:                            # Dec 26: never stored → the extension takes it again
+            return jsonify({'success': False, 'wrong': True, 'error': 'Ảnh chụp sai chỗ: ' + wrong})
         _ensure_shot_table()
         method = str(body.get('method') or '')[:12] or None
         # owner Nov 22 "tôi vẫn tin vào hình ảnh hơn": a picture DRAWN from the page never replaces a real one
@@ -610,7 +633,7 @@ def ext_booking_screenshot():
             ON CONFLICT (booking_id) DO UPDATE
               SET full_img = EXCLUDED.full_img, guest_img = EXCLUDED.guest_img, mime = EXCLUDED.mime, updated_at = NOW(),
                   method = EXCLUDED.method
-              WHERE EXCLUDED.method IS DISTINCT FROM 'dom' OR booking_screenshots.method = 'dom'
+              WHERE EXCLUDED.method IS DISTINCT FROM 'dom' OR booking_screenshots.method IN ('dom', 'bad')
         """), {'b': bid, 'f': full, 'g': guest, 'm': mime, 'me': method})
         _xdb.session.commit()
         on_web = _ext_existing(bid) is not None
@@ -628,10 +651,11 @@ def booking_screenshot(booking_id):
     from core.models import db as _xdb
     _ensure_shot_table()
     col = 'full_img' if request.args.get('v') == 'full' else 'guest_img'
-    row = _xdb.session.execute(text(f"SELECT {col}, mime FROM booking_screenshots WHERE booking_id = :b"),
-                               {'b': booking_id}).fetchone()
+    # method 'bad' (Dec 26) = a picture found wrong: kept in the table, never shown, taken again
+    pic = f"SELECT {col}, mime FROM booking_screenshots WHERE booking_id = :b AND COALESCE(method, '') <> 'bad'"
+    row = _xdb.session.execute(text(pic), {'b': booking_id}).fetchone()
     if not row and re.search(r'-p\d+$', booking_id):      # a split part shows its stay's picture
-        row = _xdb.session.execute(text(f"SELECT {col}, mime FROM booking_screenshots WHERE booking_id = :b"),
+        row = _xdb.session.execute(text(pic),
                                    {'b': re.sub(r'-p\d+$', '', booking_id)}).fetchone()
     if not row:
         return jsonify({'success': False, 'error': 'Chưa có ảnh chụp'}), 404
@@ -658,7 +682,7 @@ def booking_card_data(booking_id):
         ci, co = row[2], row[3]
         total, collected = float(row[5] or 0), float(row[6] or 0)
         _ensure_shot_table()
-        shot = _xdb.session.execute(text("SELECT updated_at FROM booking_screenshots WHERE booking_id = :b"),
+        shot = _xdb.session.execute(text("SELECT updated_at FROM booking_screenshots WHERE booking_id = :b AND COALESCE(method, '') <> 'bad'"),
                                     {'b': booking_id}).scalar()
         return jsonify({
             'shot': shot.isoformat() if shot else None,     # a Booking.com screenshot exists → show that
@@ -876,7 +900,7 @@ def journey_guest(booking_id):
         texts = _journey_texts(_xdb, list(tids.values()))
         imgs = J.images_of(_xdb.session, list(tids.values()))
         _ensure_shot_table()
-        has_shot = bool(_xdb.session.execute(text("SELECT 1 FROM booking_screenshots WHERE booking_id = :b"),
+        has_shot = bool(_xdb.session.execute(text("SELECT 1 FROM booking_screenshots WHERE booking_id = :b AND COALESCE(method, '') <> 'bad'"),
                                              {'b': booking_id}).fetchone())
         today = (datetime.utcnow() + timedelta(hours=7)).date()
         steps = []

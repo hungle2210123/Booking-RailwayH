@@ -522,7 +522,13 @@
   // (same local number for everyone, only the country code changes) → never saved as the guest's.
   const PARTNER_WORDS = ['cong ty hop tac voi booking.com', 'partner company of booking.com',
                          'company that partners with booking.com', 'through a booking.com partner'];
-  const isPartnerBooking = () => { const t = fold(document.body.innerText || ''); return PARTNER_WORDS.some(w => t.includes(w)); };
+  // 1.88: the ENGLISH page now says "made via a company partnering with Booking.com" — some of these guests DO show their
+  // own number → a partner booking only when the number shown is the partner's (same tail for everyone)
+  const PARTNER_TAIL = '035640799';
+  const isPartnerBooking = () => {
+    const t = fold(document.body.innerText || '');
+    return PARTNER_WORDS.some(w => t.includes(w)) || (t.includes('company partnering with booking.com') && digitsOf(guestPhone()).endsWith(PARTNER_TAIL));
+  };
 
   const phoneDone = new Set();
   let phoneSaved = { bid: '', at: 0 }, shotSavedFor = '';   // ▶ Mở từng khách moves on as soon as both are done
@@ -571,11 +577,28 @@
     // (domshot.js); the screen capture failing for any reason (not 'busy') → the same.
     // 1.49: background.js now takes a REAL picture of a tab not on the screen too (Chrome draws it: DevTools protocol);
     // the drawing from the page is only the last resort
-    return chrome.runtime.sendMessage({ type: 'auto-shot' }).catch(() => null).then(r => {
+    // 1.88: a picture that is not exactly the reservation box is never saved (finishShot) → taken again, 3 times, then
+    // drawn from the page (2 times)
+    const real = async () => {
+      let r = null;
+      for (let n = 0; n < 3 && resId() === bid; n++) {
+        if (n) await wait(700 * n);
+        r = await chrome.runtime.sendMessage({ type: 'auto-shot' }).catch(() => null);
+        if (r?.success || r?.error === 'busy' || r?.reason === 'off') return r;
+      }
+      return r;
+    };
+    return real().then(async r => {
       if (r?.success || r?.error === 'busy') return r;
-      return domAutoShot();
+      const why = r?.error;
+      for (let n = 0; n < 2 && resId() === bid; n++) {
+        if (n) await wait(1200);
+        r = await domAutoShot();
+        if (r?.success) return r;
+      }
+      return why ? { ...r, error: `${why} · ${r?.error || ''}` } : r;
     }).then(r => {
-      if (r?.success) return r;
+      if (r?.success) { shotSavedFor = bid; return r; }
       autoShotDone.delete(key);                      // allow another try
       if (r?.error === 'busy') setTimeout(() => autoShot(kind), 2500);   // another capture was running
       return r;
@@ -591,11 +614,11 @@
   // 1.85 (owner Dec 26 "khi hiển thị số điện thoại phải tự chụp hình luôn chứ": a guest opened 3 times, no number, no
   // picture, no reason kept anywhere): a guest left without number / picture → the reason + what the page looked like,
   // every digit shown as 9 and e-mails masked (/api/ext/shot_note, last 20)
-  function shotNote(bid, error) {
+  function shotNote(bid, error, again) {
     const hideAll = s => String(s || '').replace(/[^\s@<>"]+@[^\s@<>"]+/g, '[email]').replace(/\d/g, '9');
     const mail = [...document.querySelectorAll('a, span, div, p')].find(el => el.children.length === 0 && /@guest\.booking\.com/i.test(rawText(el)));
     let box = mail; for (let i = 0; box?.parentElement && i < 4; i++) box = box.parentElement;
-    api('/api/ext/shot_note', { booking_id: bid, error: String(error || '').slice(0, 200), ver: chrome.runtime.getManifest().version,
+    api('/api/ext/shot_note', { booking_id: bid, again: !!again, error: String(error || '').slice(0, 200), ver: chrome.runtime.getManifest().version,
       lang: document.documentElement.lang || '', phone: phoneSaved.bid === bid, shot: shotSavedFor === bid,
       clicked: revealClicked.has(bid), button: !!findRevealEl(), partner: isPartnerBooking(), mail: !!mail,
       tel: document.querySelectorAll('a[href^="tel:"]').length, near: hideAll(box?.innerText).slice(0, 500),
@@ -610,8 +633,11 @@
       // 1.48: a tab not on the screen is drawn from the page (domshot.js) — only a different booking stops it
       if (resId() !== bid) return;
       const r = await autoShot('phone');
-      if (r?.success) shotSavedFor = bid;
-      if (r && !r.success && r.reason !== 'off' && /khung/i.test(r.error || '') && ++tries < 2) setTimeout(go, 3000);
+      if (r?.success || shotSavedFor === bid) return;
+      // 1.88: any failure (the owner was scrolling, the page was still moving…) → again after 5 s, 12 s, 30 s; still
+      // nothing → the server puts the guest on the "Lấy lại" list by itself (shot_note `again`)
+      if (++tries <= 3) setTimeout(go, [5000, 12000, 30000][tries - 1]);
+      else if (!runGet()) shotNote(bid, (r && (r.error || r.reason)) || 'không chụp được', true);
     };
     setTimeout(go, 1000);                            // the number has just appeared: let the page settle
   }
@@ -912,6 +938,31 @@
     .filter(el => el.children.length === 0 && !host.contains(el) && el.getClientRects().length);
   const ft = el => fold(rawText(el));
 
+  // 1.88 (owner Dec 26: the guest picture was a strip of the CHAT, 150 px high): the 2 pictures were
+  // both cut with the position measured before the 2nd one; the owner scrolled in between → both cut at the wrong
+  // place, and nothing looked at the result. Now: `spot` = where the box is; it must be the same before and after each
+  // picture, else nothing is saved and the pictures are taken again.
+  const spotOf = card => { const r = R(card); return [r.left, r.top, r.width, r.height, window.innerWidth, window.innerHeight]; };
+  const MOVED = 'Trang bị cuộn lúc đang chụp';
+  function shotStill(p) {
+    if (!p || !p.card.isConnected || resId() !== p.bid || p.unhid) return false;
+    const now = spotOf(p.card);
+    return now.every((v, i) => Math.abs(v - p.spot[i]) <= 1.5);
+  }
+  // Something lying over the box (Booking's grey help bubble, a menu): positioned, with its own background + words
+  function overBox(card, area) {
+    const over = r => r.width > 0 && r.right > area.left && r.left < area.right && r.bottom > area.top && r.top < area.bottom;
+    return [...document.querySelectorAll('body *')].filter(el => {
+      if (host.contains(el) || el.contains(card) || !el.getClientRects().length) return false;
+      const cs = getComputedStyle(el);
+      if (cs.position !== 'absolute' && cs.position !== 'fixed') return false;
+      if (!over(R(el)) || cs.visibility === 'hidden') return false;
+      if (/tooltip|popover/i.test(el.getAttribute('role') + ' ' + (el.getAttribute('class') || ''))) return true;
+      const t = (el.textContent || '').trim();
+      return t.length > 25 && !/vnd\s?[\d.,]{5,}/i.test(t);      // a badge / an icon has no sentence; never the room box
+    });
+  }
+
   function prepareShot(auto) {
     if (pendingShot) return { ok: false, error: 'busy' };
     const bid = resId();
@@ -933,17 +984,15 @@
     // Put it near the top of the screen (instantly, so positions are final)
     const backTo = window.scrollY;
     window.scrollTo({ top: Math.max(0, R(card).top + window.scrollY - 70), behavior: 'instant' });
+    if (R(card).top < 0 || R(card).top > window.innerHeight - 200) card.scrollIntoView({ block: 'start', behavior: 'instant' });
     const m = shotMeasure(card);
     // Floating tooltips / popovers over the box (e.g. the mouse now rests on "Thanh toán của khách" after
     // the scroll) must not be in the picture: hide them for the capture only.
-    const overlaps = r => r.right > m.area.left && r.left < m.area.right && r.bottom > m.area.top && r.top < m.area.bottom;
-    const floating = [...document.querySelectorAll('[role="tooltip"], [class*="tooltip" i], [class*="popover" i]')]
-      .filter(el => !host.contains(el) && !el.contains(card) && el.getClientRects().length &&
-                    ['absolute', 'fixed'].includes(getComputedStyle(el).position) && overlaps(R(el)));
+    const floating = overBox(card, m.area);
     floating.forEach(el => { el.dataset.hpVis = el.style.visibility; el.style.visibility = 'hidden'; });
     host.style.visibility = 'hidden';            // our own buttons must not appear in the picture
     panel.classList.remove('open');
-    const p = pendingShot = { bid, card, ...m, hidden: null, floating, auto: !!auto, backTo,
+    const p = pendingShot = { bid, card, idLeaf, spot: spotOf(card), ...m, hidden: null, floating, auto: !!auto, backTo,
                               vw: window.innerWidth, vh: window.innerHeight, cut: m.area.bottom > window.innerHeight };
     // never leave things hidden (a late guest picture is refused: finishShot checks p.unhid)
     setTimeout(() => { if (pendingShot === p) { host.style.visibility = ''; restoreFloating(floating); } shotUnhide(p); }, 15000);
@@ -970,10 +1019,11 @@
     if (head && R(head).top - 4 > area.top) area = box({ ...area, top: R(head).top - 4 });   // not the link line above the title
     // What the guest must not see: commission, IATA, internal notes, Booking's notices, partner box
     // masks = white boxes (2nd layer) · hide = the page elements hidden for the guest picture
-    const masks = [], hide = new Set();
+    const masks = [], hide = new Set(), memo = new WeakMap();
     leaves.forEach(el => {
       const t = ft(el), r = R(el);
       if (r.bottom < area.top || r.top > area.bottom) return;
+      if (window.hpClipSeen && !window.hpClipSeen(el, memo)) return;      // 1.88: scrolled away inside the chat box
       if (isMaskLabel(t)) {
         const val = leaves.find(v => v !== el && R(v).top >= r.bottom - 3 && R(v).top - r.bottom < 40 &&
                                      R(v).left < r.right && R(v).right > r.left);
@@ -993,9 +1043,9 @@
         while (row.parentElement && fold(row.parentElement.innerText || '') === own) row = row.parentElement;
         masks.push(grow(box(R(row)), 4));
         hide.add(row);
-      } else if (t === 'doi tac booking.com' || t === 'booking.com partner') {
+      } else if (t === 'doi tac booking.com' || t === 'booking.com partner' || t === 'booking partnership') {
         let blk = el;
-        while (blk.parentElement && !/(cong ty hop tac|partner company|partners with)/.test(fold(blk.innerText || ''))) blk = blk.parentElement;
+        while (blk.parentElement && !/(cong ty hop tac|partner company|partners with|partnering with)/.test(fold(blk.innerText || ''))) blk = blk.parentElement;
         if (R(blk).height < 260) { masks.push(grow(box(R(blk)), 3)); hide.add(blk); }
       }
     });
@@ -1007,6 +1057,7 @@
     if (!p) return { ok: false, error: 'Hết thời gian — chụp lại nhé' };
     if (p.unhid) return { ok: false, error: 'Chụp quá lâu — chụp lại nhé' };
     if (!p.card.isConnected) return { ok: false, error: 'Trang Booking vừa thay đổi — chụp lại nhé' };
+    if (!shotStill(p)) return { ok: false, error: MOVED };       // 1.88: the 1st picture is not where we measured
     shotUnhide(p);
     p.unhid = false;
     Object.assign(p, shotMeasure(p.card), { vw: window.innerWidth, vh: window.innerHeight });
@@ -1041,12 +1092,45 @@
     });
   }
 
+  // 1.88: is this picture REALLY the reservation box? The page is drawn a 2nd time by domshot.js (positions of every word)
+  // and both are compared in small squares: a square with words in one must have words in the other. A picture of another
+  // place / an old screen / with something over it does not match. Returns 0…1 (a right picture ≈ 0.8–1, a wrong one < 0.4).
+  function shotMatch(canvas, drawn) {
+    const W = 160, H = Math.max(20, Math.round(W * drawn.height / drawn.width));
+    const ink = src => {
+      const c = document.createElement('canvas'); c.width = W * 4; c.height = H * 4;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(src, 0, 0, c.width, c.height);
+      const d = x.getImageData(0, 0, c.width, c.height).data, g = new Uint8Array(W * H);
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+        let lo = 255, hi = 0;
+        for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) {
+          const k = ((j * 4 + b) * c.width + i * 4 + a) * 4, v = (d[k] * 3 + d[k + 1] * 6 + d[k + 2]) / 10;
+          if (v < lo) lo = v; if (v > hi) hi = v;
+        }
+        g[j * W + i] = hi - lo > 45 ? 1 : 0;
+      }
+      return g;
+    };
+    const A = ink(canvas), B = ink(drawn);
+    const near = (g, i, j) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < W && y < H && g[y * W + x]) return true; } return false; };
+    let nA = 0, okA = 0, nB = 0, okB = 0;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      if (A[j * W + i]) { nA++; if (near(B, i, j)) okA++; }
+      if (B[j * W + i]) { nB++; if (near(A, i, j)) okB++; }
+    }
+    return nA < 60 || nB < 60 ? 0 : Math.min(okA / nA, okB / nB);
+  }
+  const SHOT_MIN = 0.62;
+
   let lastShotError = '';
   async function finishShot(dataUrl, method, guestUrl) {
     const p = pendingShot;
     pendingShot = null;
     try {
       if (!p) throw new Error('Hết thời gian — chụp lại nhé');
+      if (!shotStill(p)) throw new Error(MOVED);
       const load = url => new Promise((res, rej) => {     // (img.decode() can stall in a background tab)
         const i = new Image();
         i.onload = () => res(i);
@@ -1063,25 +1147,41 @@
         const c = document.createElement('canvas');
         c.width = Math.round((a.right - a.left) * s);
         c.height = Math.round((a.bottom - a.top) * s);
+        // (a negative height silently becomes 150 px — the strip of chat of Dec 26)
+        if (!(a.right - a.left > 250 && a.bottom - a.top > 250)) throw new Error('Khung đặt phòng không nằm trên màn hình');
         const x = c.getContext('2d');
         x.drawImage(img, (a.left - ox) * s, (a.top - oy) * s, c.width, c.height, 0, 0, c.width, c.height);
         if (masked) {
           x.fillStyle = '#ffffff';
           p.masks.forEach(m => x.fillRect((m.left - a.left) * s, (m.top - a.top) * s, m.width * s, m.height * s));
         }
-        return c.toDataURL('image/jpeg', 0.9);
+        return c;
       };
+      // the booking number itself must be inside the picture
+      const whole = pic => { const r = R(p.idLeaf); return r.width > 0 && r.top >= pic.a.top && r.bottom + 14 <= pic.a.bottom && r.left >= pic.a.left && r.right <= pic.a.right; };
+      const check = async (canvas, pic) => {
+        if (!whole(pic)) throw new Error('Ảnh thiếu mã đặt phòng');
+        if (!dataUrl || !window.hpDomShot) return;
+        const a = pic.a, d = await window.hpDomShot({ ...a, width: a.right - a.left, height: a.bottom - a.top }, host, 1);
+        const m = shotMatch(canvas, d);
+        if (m < SHOT_MIN) throw new Error(`Ảnh không khớp trang (${Math.round(m * 100)}%)`);
+      };
+      let full, guest;
       let fullPic, guestPic = null;
       if (dataUrl) {
         fullPic = screenPic(await load(dataUrl));
         // the guest picture: the 2nd screen picture (private parts hidden on the page) — only if it really differs
         // from the 1st one (Chrome drew the hidden page) and nothing private came back
         if (guestUrl && guestUrl !== dataUrl && shotSafe(p)) guestPic = screenPic(await load(guestUrl));
+        if (guestPic) { guest = make(guestPic, true); await check(guest, guestPic); }   // private parts still hidden here
+        shotUnhide(p); p.unhid = false;
+        full = make(fullPic, false); await check(full, fullPic);
       } else {
         // 1.48: no screen picture → draw the box from the page (positions are those of prepareShot: draw BEFORE
         // the page scrolls back). Not limited to the screen: a long box is never cut.
         fullPic = drawnPic(await window.hpDomShot(p.area, host));
         p.cut = false;
+        full = make(fullPic, false); await check(full, fullPic);
       }
       if (!guestPic) {
         // no safe 2nd picture → draw the guest one from the page with the private parts hidden (drawing skips hidden parts)
@@ -1090,15 +1190,19 @@
         const g = drawnPic(await window.hpDomShot(p.area, host));
         if (!shotSafe(p)) throw new Error('Trang Booking vừa thay đổi — chụp lại nhé');
         guestPic = g;
+        guest = make(guestPic, true); await check(guest, { ...guestPic, a: p.area });
         if (dataUrl) p.cut = false;
       }
+      if (overBox(p.card, p.area).length) throw new Error('Có khung che lên đặt phòng');   // came after we measured → next try hides it
+      if (!shotStill(p)) throw new Error(MOVED);          // nothing moved from the 1st measure to the last drawing
       shotUnhide(p);
       restoreFloating(p.floating);
       window.scrollTo({ top: p.backTo, behavior: 'instant' });     // picture taken — page back where you were
-      const full = make(fullPic, false), guest = make(guestPic, true);
+      full = full.toDataURL('image/jpeg', 0.9); guest = guest.toDataURL('image/jpeg', 0.9);
       host.style.visibility = '';
       if (!p.auto) toast('📸 Đang lưu ảnh lên web…');
       const r = await api('/api/ext/booking/screenshot', { booking_id: p.bid, full, guest, method: dataUrl ? (method || 'screen') : 'dom' });
+      if (r?.success && !dataUrl && p.auto && lastShotError) shotNote(p.bid, 'vẽ lại vì: ' + lastShotError);   // why no real picture
       if (!r?.success) throw new Error(r?.error || 'Lỗi không rõ');
       try { sessionStorage.setItem(shotStampKey(p.bid), String(Date.now())); } catch (e) {}
       if (p.auto) {
@@ -1121,7 +1225,7 @@
       host.style.visibility = '';
       if (p) { shotUnhide(p); restoreFloating(p.floating); window.scrollTo({ top: p.backTo, behavior: 'instant' }); }
       lastShotError = e.message || 'lỗi không rõ';
-      toast('❌ Chụp ảnh: ' + esc(e.message), 'warn');
+      if (!p?.auto) toast('❌ Chụp ảnh: ' + esc(e.message) + ' — bấm chụp lại', 'warn');   // auto: tried again by itself
       return false;
     }
   }
@@ -1154,7 +1258,7 @@
       return true;
     } else if (msg?.type === 'shot-error') {
       cancelShot();
-      toast((msg.auto ? '📸 Không tự chụp được ảnh: ' : '📸 ') + esc(msg.error), 'warn');
+      if (!msg.auto) toast('📸 ' + esc(msg.error), 'warn');                 // 1.88: auto → taken again by itself
     }
     return false;
   });
@@ -1957,14 +2061,14 @@
         }
         // 1.48: no picture yet (the number did not show, or the capture failed) → draw it from the page now
         if (runGet() && resId() === p.booking_id && shotSavedFor !== p.booking_id) {
-          let r2 = await Promise.race([autoShot('run'), wait(20000)]);
+          let r2 = await Promise.race([autoShot('run'), wait(35000)]);
           if (!r2?.success && shotSavedFor !== p.booking_id && runGet()) {      // 1.85: once more
             await wait(1500);
-            r2 = (await Promise.race([autoShot('run'), wait(20000)])) || r2;
+            r2 = (await Promise.race([autoShot('run'), wait(35000)])) || r2;
           }
           if (r2?.success) shotSavedFor = p.booking_id;
           if (shotSavedFor !== p.booking_id || phoneSaved.bid !== p.booking_id) {
-            shotNote(p.booking_id, shotSavedFor === p.booking_id ? 'không thấy số' : (r2 ? r2.error || r2.reason : 'quá 20 giây'));
+            shotNote(p.booking_id, shotSavedFor === p.booking_id ? 'không thấy số' : (r2 ? r2.error || r2.reason : 'quá 35 giây'));
             await wait(800);
           }
         }

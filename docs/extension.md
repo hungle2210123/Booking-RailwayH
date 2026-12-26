@@ -227,6 +227,21 @@ Owner: "mỗi khi bị lỗi thì có một nút clear toàn bộ cookie all tim
 opens the overview → Tampermonkey signs in → the guest opened last (`hpLastGuest`, < 2 h) is opened again ONCE
 (`hpCleanBack`). Counts as the day's automatic clear (the next loop pauses 6 h). Refused while a 🏷️ price job runs.
 
+### 1.88 (Dec 26 2026) — a wrong picture is never saved, always taken again
+Owner (the guest picture was a 750×150 strip of the chat; "chắc chắn 100% … khi lỗi cũng phải có cách fix").
+Cause: owner's + guest's pictures were BOTH cut with the position measured before the 2nd one; the page scrolled in between
+(negative canvas height = 150 px). 145 pictures of 9 days looked at: 10 wrong → `booking_screenshots.method = 'bad'` (kept,
+never shown, replaced by any new one).
+- content.js: `spot` of the box must be the same before / after each picture (`shotStill`); booking number inside the picture;
+  `shotMatch` compares the picture with the page drawn by domshot.js (≥ 0.62); `overBox` hides / refuses help bubbles;
+  3 tries → drawn from the page (domshot.js now respects scroll boxes: the chat was drawn over the box) → again after 5/12/30 s
+  → `shot_note {again}` → server `redo_queue` (once in 12 h).
+- Server `shot_wrong`: too small / flat / two different boxes → `{wrong}`, not stored. A fetch report without picture = tried again.
+- Phone: picture → "Ảnh sai? Chụp lại từ Booking"; no picture → "Lấy ảnh" (`Journey.reshot` → `/api/moi/redo`, follows `pic_at`).
+- English partner text "via a company partnering with Booking.com" = partner only when the number shown is the partner's.
+- Also: "14 - 15 Tháng 12" (search-box dates) had become the NAME of property 17144562 → `is_date_line`.
+Check: `python tests/shot_place_check.py` (real picture code, throwaway Chromium). Not tried on the real Booking page by hand.
+
 ### 1.87 (Dec 26 2026) — 🧹 from the phone
 Owner: "bấm trên app". Card Lấy khách (/moi Hôm nay + /may-tinh) → `static/js/clean.js` sheet, one row per Chrome profile (named by its
 apartments), two taps → `POST /api/moi/clean` → `cleanTick` (every 30 s, also signed out / paused) → `cleanNow(id)` → report done → in

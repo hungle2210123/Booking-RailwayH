@@ -698,6 +698,37 @@
     });
   }
 
+  // 📸 owner Dec 26 ("khi lỗi cũng phải có cách fix được"): a wrong / missing Booking picture → the computer opens that
+  // reservation again and takes it anew (/api/moi/redo, the same list as "Lấy lại"); the button follows the request.
+  const shotOf = url => { const m = /\/api\/booking_screenshot\/([^?]+)/.exec(url || ''); return m ? decodeURIComponent(m[1]) : ''; };
+  async function reshot(bid, btn) {
+    const id = String(bid).replace(/-p?\d+$/, ''), say = t => { btn.textContent = t; };
+    btn.disabled = true; say('Đang gửi yêu cầu…');
+    let r = null;
+    try { r = await (await fetch('/api/moi/redo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bids: [id] }) })).json(); } catch (e) {}
+    if (!r?.queued?.length) { btn.disabled = false; say(r?.need_hotel?.length ? 'Chưa biết chỗ nghỉ Booking của khách này' : 'Chưa gửi được · bấm lại'); return; }
+    say('Máy tính đang mở lại Booking… (1–3 phút)');
+    const t0 = Date.now(), was = r.items?.[0]?.pic_at || 0;         // the picture before → done = a NEWER one is saved
+    const look = async () => {
+      if (!btn.isConnected) return;
+      let j = null, it = null;
+      try { j = await (await fetch('/api/moi/redo?bids=' + id, { cache: 'no-store' })).json(); it = j.items?.[0]; } catch (e) {}
+      if (it?.pic_at > was) {
+        say('✅ Đã có ảnh mới');
+        document.querySelectorAll('img[src*="/api/booking_screenshot/' + id + '"], img[data-url*="/api/booking_screenshot/' + id + '"]').forEach(i => {
+          const u = (i.getAttribute('src') || i.dataset.url).replace(/&s=\d+/, '') + '&s=' + it.pic_at;
+          i.src = u; if (i.dataset.url) i.dataset.url = u;
+        });
+        return;
+      }
+      if (j?.paused) { btn.disabled = false; say('Booking đang đăng xuất · bấm "Xóa sạch cookie" trước rồi thử lại'); return; }
+      if (it?.st === 'fail') { btn.disabled = false; say('Thử 3 lần chưa được · bấm thử lại'); return; }
+      if (Date.now() - t0 > 6 * 60000) { btn.disabled = false; say('Chưa xong · máy tính có bật Chrome không? Bấm thử lại'); return; }
+      setTimeout(look, 8000);
+    };
+    setTimeout(look, 15000);
+  }
+
   // url = the picture sent to guests; fullUrl = the owner's full one (fullFirst: open on it — the guest card)
   function zoom(url, fullUrl, fullFirst) {
     css();
@@ -707,7 +738,9 @@
     z.innerHTML = `<img src="${esc(first)}" alt=""><div><a href="${esc(url)}" download>⬇️ Tải ảnh</a>
       <button type="button" class="c">📋 Sao chép ảnh</button>
       ${fullUrl ? `<button type="button" class="f">${first === fullUrl ? 'Xem bản gửi khách' : 'Xem bản đầy đủ'}</button>` : ''}
-      <button type="button" class="x">Đóng</button></div>`;
+      <button type="button" class="x">Đóng</button></div>
+      ${shotOf(url) ? '<div><button type="button" class="again">Ảnh sai? Chụp lại từ Booking</button></div>' : ''}`;
+    if (z.querySelector('.again')) z.querySelector('.again').onclick = e => reshot(shotOf(url), e.currentTarget);
     z.addEventListener('click', e => { if (e.target === z) z.remove(); });
     z.querySelector('.x').onclick = () => z.remove();
     const f = z.querySelector('.f');
@@ -783,5 +816,5 @@
     if (st.quick) renderQuick(); else editor(st.ov.querySelector('.jr-body'), c.template, c.text, c.images, null);
   }
 
-  window.Journey = { open, close, zoom, quick };
+  window.Journey = { open, close, zoom, quick, reshot };
 })();

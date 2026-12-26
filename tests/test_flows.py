@@ -276,7 +276,7 @@ def test_pending_new_guests(client, db, app_module, throwaway, monkeypatch):
                                                            'bad': [{'bid': bid, 'why': 'Thiếu: ngày nhận'}]})
         assert 'Chưa lấy được ' + bid in sent[-1] and 'đã thử 3 lần' in sent[-1]
         client.post('/api/ext/pending', headers=hdr, json={'action': 'report', 'ok': [bid], 'bad': [], 'account': '18 Hàng Bè'})
-        assert sent[-1].startswith('⚠️ 18 Hàng Bè') and 'Test Guest' in sent[-1] and 'chưa thấy SĐT (đã thử 3 lần)' in sent[-1]
+        assert sent[-1].startswith('⚠️ 18 Hàng Bè') and 'Test Guest' in sent[-1] and 'chưa thấy SĐT + ảnh đặt phòng (đã thử 3 lần)' in sent[-1]
         # 3 tries at most
         db.session.execute(text("UPDATE mail_alerts SET fetched_at = NULL, fetch_tries = 3 WHERE mail_id = :m"), {'m': 'zz-' + bid})
         db.session.commit()
@@ -331,6 +331,16 @@ def test_redo_refetch_by_hand(client, db, app_module, booking, throwaway):
         assert st == {b1: 'run', b2: 'run'}
         A.mail_fetched(b1)                                                 # the extension saved it
         assert client.get('/api/moi/redo?bids=' + b1).get_json()['items'][0]['st'] == 'done'
+        # Dec 26: saved but the picture is missing / wrong → asked again by itself, no "done"
+        client.post('/api/ext/pending', headers=hdr, json={'action': 'report', 'ok': [b1], 'bad': [], 'account': 'ZZ'})
+        assert client.get('/api/moi/redo?bids=' + b1).get_json()['items'][0]['st'] == 'run'
+        # every try on the page failed → the extension's note puts the guest back on the list, once in 12 h
+        db.session.execute(text("DELETE FROM mail_alerts WHERE kind = 'redo' AND booking_id = :b"), {'b': b1}); db.session.commit()
+        for _ in range(2):
+            assert client.post('/api/ext/shot_note', headers=hdr, json={'booking_id': b1, 'again': True, 'error': 'ZZ'}).get_json()['success']
+        assert db.session.execute(text("SELECT COUNT(*) FROM mail_alerts WHERE kind = 'redo' AND booking_id = :b"), {'b': b1}).scalar() == 1
+        A._zbot_put(db, 'ext_shot_notes', [n for n in A._zbot_get(db, 'ext_shot_notes') or [] if n.get('booking_id') != b1])
+        A.mail_fetched(b1)
         assert b1 not in {r[0] for r in A._pending_query(db)} and b2 in {r[0] for r in A._pending_query(db)}
         # owner Dec 12: the list = announced by Zalo but NOT in the app (b1 is in the app → hidden; b2 still missing → shown)
         db.session.execute(text("""INSERT INTO mail_alerts (at, mail_id, kind, booking_id, prop, day, subject, seen)
@@ -460,8 +470,12 @@ def test_drawn_picture_never_replaces_a_real_one(app, db, client, booking):
     import os, base64, app as appmod
     hdr = {'X-Hotel-Token': os.getenv('EXTENSION_TOKEN', '')}
     bid = booking(guest_name='ZZ Shot Test', checkin_date='2030-02-01', checkout_date='2030-02-02')
-    img = lambda c: 'data:image/jpeg;base64,' + base64.b64encode(b'\xff\xd8\xff' + c * 50).decode()
-    post = lambda c, m: client.post('/api/ext/booking/screenshot', headers=hdr, json={'booking_id': bid, 'full': img(c), 'guest': img(c), 'method': m}).get_json()
+    import io
+    from PIL import Image
+    def img(c, size=(650, 610)):
+        o = io.BytesIO(); Image.new('RGB', size, (c[0], 90, 90)).save(o, 'JPEG')
+        return 'data:image/jpeg;base64,' + base64.b64encode(o.getvalue()).decode()
+    post = lambda c, m, s=(650, 610), g=None: client.post('/api/ext/booking/screenshot', headers=hdr, json={'booking_id': bid, 'full': img(c, s), 'guest': img(c, g or s), 'method': m}).get_json()
     q = lambda: db.session.execute(appmod.text("SELECT method, length(full_img) FROM booking_screenshots WHERE booking_id = :b"), {'b': bid}).fetchone()
     try:
         assert post(b'D', 'dom')['success']
@@ -470,6 +484,18 @@ def test_drawn_picture_never_replaces_a_real_one(app, db, client, booking):
         with app.app_context(): assert q()[0] == 'cdp'
         assert post(b'E', 'dom')['success']
         with app.app_context(): assert q()[0] == 'cdp'                 # the real picture stays
+        # owner Dec 26 (a 750×150 strip of the chat was the guest's picture): never stored, the good one stays
+        for s, g in (((748, 150), None), ((200, 180), None), ((748, 762), (748, 400))):
+            r = post(b'W', 'cdp', s, g)
+            assert not r['success'] and r['wrong'], (s, g)
+        assert client.get(f'/api/booking_screenshot/{bid}').status_code == 200
+        # a picture found wrong later ('bad') is never shown and any new one replaces it, a drawn one too
+        with app.app_context():
+            db.session.execute(appmod.text("UPDATE booking_screenshots SET method = 'bad' WHERE booking_id = :b"), {'b': bid}); db.session.commit()
+            assert bid not in appmod.moi_shot_times(db, [bid])
+        assert client.get(f'/api/booking_screenshot/{bid}').status_code == 404
+        assert post(b'N', 'dom')['success']
+        with app.app_context(): assert q()[0] == 'dom'
     finally:
         with app.app_context():
             db.session.execute(appmod.text("DELETE FROM booking_screenshots WHERE booking_id = :b"), {'b': bid}); db.session.commit()

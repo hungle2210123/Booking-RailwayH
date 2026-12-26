@@ -396,3 +396,27 @@ def test_clean_cookie_button():
     assert 'id="clean"' in rd('options.html')
     for n in ('options.js', 'verify.js'):
         assert "type: 'clean-now'" in rd(n) and '> 6000' in rd(n)
+
+
+def test_picture_is_checked_before_saving():
+    """Owner Dec 26 ("lỗi cũng phải có cách fix được"): both pictures were cut with a position measured
+    after the owner had scrolled → a strip of the chat was saved. ext 1.88 runs the real picture code on
+    tests/mock_shot_place.html: moved / old screen / something over the box = refused, a right one = saved."""
+    import pathlib, subprocess, sys, os, pytest
+    pytest.importorskip('playwright')
+    r = subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name('shot_place_check.py'))], capture_output=True,
+                       text=True, encoding='utf-8', env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
+    if "Executable doesn't exist" in r.stderr:
+        pytest.skip('no Chromium')
+    assert r.stdout.strip().endswith('ALL OK'), r.stdout + r.stderr[-800:]
+
+
+def test_dates_are_never_a_listing_name():
+    """Dec 26: "14 - 15 Tháng 12" (the dates beside the search box) became the name of property 17144562 → the Booking mails
+    of Thọ Nhuộm no longer matched it, so its new guests were not fetched."""
+    from core.booking_page_parser import _property_ok, is_date_line
+    for t in ('14 - 15 Tháng 12', '10 - 11 December', '24 – 25 Dec 2026', '30 Tháng 11 - 2 Tháng 12', '30 Nov - 2 Dec'):
+        assert is_date_line(t) and _property_ok(t) is None, t
+    for t in ("Cozy Homestay in Hanoi Center 'Le", 'The Bridgeview Loft - HaNoi Old Quarter', '2 Double Beds Heart of Hanoi Old Quarter',
+              'Phin & Rail Hanoi - 3 Min Walk to Train Street - Hanoi Old Quarter'):
+        assert _property_ok(t) == t

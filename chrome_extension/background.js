@@ -43,7 +43,9 @@ async function shoot(tab, auto = false) {
     let dataUrl = null, guestUrl = null, method = '';
     // 1.71 (owner Dec 7): 2 pictures — the owner's (everything), then the guest's with the private parts HIDDEN on the
     // page (content.js shotHide: commission, IATA, internal note…) — no more white boxes that can land beside the text
-    const hide = async () => (await tell({ type: 'shot-guest' }))?.ok === true;
+    // 1.88: the page moved since it was measured → this picture is worth nothing: stop, content.js takes it again
+    let moved = '';
+    const hide = async () => { const h = await tell({ type: 'shot-guest' }); if (!h?.ok) moved = h?.error || 'Trang Booking vừa thay đổi'; return h?.ok === true; };
     // 1) the owner is looking at it → the screen picture, as always
     if (now.active && win.focused && win.state !== 'minimized') {
       try { dataUrl = await chrome.tabs.captureVisibleTab(now.windowId, { format: 'png' }); method = 'screen'; } catch (e) {}
@@ -74,6 +76,7 @@ async function shoot(tab, auto = false) {
       }
     }
     if (!dataUrl) throw new Error('Chrome không vẽ được tab này');
+    if (moved) throw new Error(moved);
     const saved = await tell({ type: 'shot-image', dataUrl, guestUrl, auto, method });
     if (saved && !saved.ok) return { success: false, error: saved.error || 'Ảnh chưa lưu được' };   // 1.85: → drawn from the page
     return { success: true, method };
@@ -307,7 +310,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.87';
+const BG_VER = '1.88';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

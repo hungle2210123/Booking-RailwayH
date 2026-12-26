@@ -605,10 +605,10 @@ def _pending_query(_xdb):
           AND NOT EXISTS (SELECT 1 FROM bookings b JOIN guests g ON g.guest_id = b.guest_id
                           JOIN booking_screenshots s ON s.booking_id = b.booking_id
                           WHERE b.booking_id = m.booking_id AND COALESCE(g.phone, '') <> ''
-                            AND COALESCE(s.method, '') <> 'dom')   -- 1.49: only a DRAWN picture → try for a real one
+                            AND COALESCE(s.method, '') NOT IN ('dom', 'bad'))   -- 1.49: only a DRAWN picture → try for a real one
           -- a partner booking never shows the guest's phone → once saved with its picture it is done
           AND NOT EXISTS (SELECT 1 FROM bookings b JOIN booking_screenshots s ON s.booking_id = b.booking_id
-                          WHERE b.booking_id = m.booking_id AND b.via_partner IS TRUE)))
+                          WHERE b.booking_id = m.booking_id AND b.via_partner IS TRUE AND COALESCE(s.method, '') <> 'bad')))
         GROUP BY m.booking_id ORDER BY m.booking_id"""),
         {'d': _vn_now().date(), 'live': is_railway, 'since': _vn_now() - timedelta(hours=REDO_HOURS)}).fetchall()   # the tests run locally
 
@@ -657,24 +657,27 @@ def ext_pending():
         now = _vn_now()
         lines, bad = [], [b for b in (d.get('bad') or []) if isinstance(b, dict)][:8]
         for bid in [str(x)[:20] for x in (d.get('ok') or [])][:8]:
-            r = _xdb.session.execute(text("""SELECT b.guest_name, COALESCE(g.phone, '') FROM bookings b
-                LEFT JOIN guests g ON g.guest_id = b.guest_id WHERE b.booking_id = :b"""), {'b': bid}).fetchone()
-            if not (r and r[1]):
+            r = _xdb.session.execute(text("""SELECT b.guest_name, COALESCE(g.phone, ''), b.via_partner IS TRUE,
+                EXISTS (SELECT 1 FROM booking_screenshots s WHERE s.booking_id = b.booking_id AND COALESCE(s.method, '') <> 'bad')
+                FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id WHERE b.booking_id = :b"""), {'b': bid}).fetchone()
+            no_phone, no_pic = not (r and (r[1] or r[2])), not (r and r[3])
+            if no_phone or no_pic:           # Dec 26: a missing / wrong picture counts too
                 # saved but no phone (Nov 19: hidden tab) → try again in 10 min in a VISIBLE window; Zalo only at the last try
-                tries = _xdb.session.execute(text("SELECT MAX(COALESCE(fetch_tries, 0)) FROM mail_alerts WHERE booking_id = :b"),
+                tries = _xdb.session.execute(text("SELECT MIN(COALESCE(fetch_tries, 0)) FROM mail_alerts WHERE booking_id = :b AND kind IN ('last', 'new', 'msg', 'redo')"),
                                              {'b': bid}).scalar() or 0
                 if tries < 3:
                     _xdb.session.execute(text("UPDATE mail_alerts SET fetched_at = NULL WHERE booking_id = :b"), {'b': bid})
                     _xdb.session.commit()
                     continue
-                lines.append(f"{(r[0] if r else '') or bid} · chưa thấy SĐT (đã thử 3 lần) — mở Booking lấy số giúp")
+                miss = ' + '.join(x for x, no in (('SĐT', no_phone), ('ảnh đặt phòng', no_pic)) if no)
+                lines.append(f"{(r[0] if r else '') or bid} · chưa thấy {miss} (đã thử 3 lần) — mở Booking lấy giúp")
                 continue
-            lines.append(f"{r[0] or bid} · có SĐT")
+            lines.append(f"{r[0] or bid} · {'có SĐT' if r[1] else 'đặt qua đối tác'} · có ảnh")
         for b in bad:
             # Nov 20 (owner: "Chưa lấy được … Thiếu: ngày nhận…" 3 min after the booking — the page was not drawn yet):
             # not read → silent retry (10 min later / another profile); Zalo only when the 3rd try failed too
             bb = str(b.get('bid') or '')[:20]
-            tries = _xdb.session.execute(text("SELECT MAX(COALESCE(fetch_tries, 0)) FROM mail_alerts WHERE booking_id = :b"),
+            tries = _xdb.session.execute(text("SELECT MIN(COALESCE(fetch_tries, 0)) FROM mail_alerts WHERE booking_id = :b AND kind IN ('last', 'new', 'msg', 'redo')"),
                                          {'b': bb}).scalar()
             if tries is not None and tries < 3:
                 continue
@@ -1279,7 +1282,7 @@ def ext_mai():
                   AND (b.booking_id NOT LIKE '9990%' OR NOT :live) AND b.via_partner IS NOT TRUE
                   AND COALESCE(b.booking_status, '') NOT IN ('cancelled', 'deleted')
                   AND COALESCE(b.checkin_status, '') NOT IN ('cancelling', 'no_show')
-                  AND (COALESCE(g.phone, '') = '' OR NOT EXISTS (SELECT 1 FROM booking_screenshots s WHERE s.booking_id = b.booking_id))
+                  AND (COALESCE(g.phone, '') = '' OR NOT EXISTS (SELECT 1 FROM booking_screenshots s WHERE s.booking_id = b.booking_id AND COALESCE(s.method, '') <> 'bad'))
                 ORDER BY b.booking_id"""), {'d': datetime.strptime(q['day'], '%Y-%m-%d').date(), 'h': hotels, 'live': is_railway}):
             bid = r[0].split('-')[0]
             if bid not in seen and len(items) < 15:
@@ -1416,7 +1419,7 @@ def _redo_info(_xdb, bid):
     _ensure_property_column(); _ensure_shot_table()
     r = _xdb.session.execute(text("""
         SELECT b.booking_id, b.guest_name, b.checkin_date, b.checkout_date, b.hotel_id, b.property_name, b.actual_apartment,
-               COALESCE(g.phone, ''), EXISTS (SELECT 1 FROM booking_screenshots s WHERE s.booking_id = b.booking_id),
+               COALESCE(g.phone, ''), EXISTS (SELECT 1 FROM booking_screenshots s WHERE s.booking_id = b.booking_id AND COALESCE(s.method, '') <> 'bad'),
                b.via_partner IS TRUE, b.accommodation_name, COALESCE(b.checkin_status, ''), COALESCE(b.booking_status, '')
         FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id
         WHERE b.booking_id = :b OR b.booking_id LIKE :b || '-%' ORDER BY b.booking_id LIMIT 1"""), {'b': bid}).fetchone()
@@ -1436,7 +1439,7 @@ def _redo_info(_xdb, bid):
         {'b': bid, 't': _vn_now() - timedelta(hours=REDO_HOURS)}).fetchone()
     st = '' if not q else 'done' if q[2] else 'fail' if q[1] >= 3 else 'run' if q[1] else 'wait'
     ci, co = (r[2], r[3]) if r else (m[2], None)
-    return {'bid': bid, 'in_app': bool(r), 'guest': (r[1] if r else '') or (m[3] or ''),
+    return {'bid': bid, 'in_app': bool(r), 'pic_at': moi_shot_times(_xdb, [bid]).get(bid, 0), 'guest': (r[1] if r else '') or (m[3] or ''),
             'stay': ' → '.join(f'{d.day}/{d.month}' for d in (ci, co) if d),
             'place': MOI_STREET.get(int(apt)) if apt.isdigit() and int(apt) in MOI_STREET else '',
             'phone': bool(r and r[7]), 'pic': bool(r and r[8]), 'partner': bool(r and r[9]),
@@ -1444,6 +1447,30 @@ def _redo_info(_xdb, bid):
             'mail': m[0] is not None or m[2] is not None or bool(m[3]),
             'hotel_id': hid, 'prop': pname or '', 'st': st,
             'st_at': (q[2] or q[0]).strftime('%H:%M') if q else ''}
+
+
+def redo_queue(_xdb, bid, why='Lấy lại (bấm tay)', hotel_id=None, once_hours=0):
+    """Put ONE booking on the list the PC opens again on Booking (3 fresh tries). True = queued; None = its Booking property is
+    not known. once_hours: not again when a request of that booking is younger (the automatic ones)."""
+    _mail_ensure(_xdb)
+    bid = re.sub(r'\D', '', re.sub(r'-(?:p)?\d+$', '', str(bid or '')))
+    if not _REDO_ID.match(bid):
+        return None
+    if once_hours and _xdb.session.execute(text("SELECT 1 FROM mail_alerts WHERE kind = 'redo' AND booking_id = :b AND at > :t"),
+                                           {'b': bid, 't': _vn_now() - timedelta(hours=once_hours)}).fetchone():
+        return True
+    hid = hotel_id or _redo_info(_xdb, bid)['hotel_id']
+    name = _xdb.session.execute(text("SELECT name FROM booking_properties WHERE hotel_id = :h"), {'h': hid}).scalar() if hid else None
+    if not name:
+        return None
+    apt = _xdb.session.execute(text("SELECT MAX(apt) FROM mail_alerts WHERE booking_id = :b"), {'b': bid}).scalar() or ''
+    # one live request per booking: a new tap starts it again; the older mail rows get their 3 tries back too (the pending
+    # list counts the FEWEST tries of the booking's rows)
+    _xdb.session.execute(text("DELETE FROM mail_alerts WHERE kind = 'redo' AND booking_id = :b"), {'b': bid})
+    _xdb.session.execute(text("""INSERT INTO mail_alerts (at, kind, booking_id, prop, apt, subject, seen)
+        VALUES (:at, 'redo', :b, :p, :a, :s, TRUE)"""), {'at': _vn_now(), 'b': bid, 'p': name, 'a': apt, 's': why})
+    _xdb.session.commit()
+    return True
 
 
 def _redo_candidates(_xdb):
@@ -1477,18 +1504,7 @@ def moi_redo():
         for bid in [re.sub(r'\D', '', str(x)) for x in (d.get('bids') or [])][:30]:
             if not _REDO_ID.match(bid) or bid in done:
                 continue
-            info = _redo_info(_xdb, bid)
-            hid = chosen.get(bid) or info['hotel_id']
-            name = _xdb.session.execute(text("SELECT name FROM booking_properties WHERE hotel_id = :h"), {'h': hid}).scalar() if hid else None
-            if not name:
-                need.append(bid)
-                continue
-            apt = _xdb.session.execute(text("SELECT MAX(apt) FROM mail_alerts WHERE booking_id = :b"), {'b': bid}).scalar() or ''
-            # one live request per booking: a new tap starts it again (3 fresh tries)
-            _xdb.session.execute(text("DELETE FROM mail_alerts WHERE kind = 'redo' AND booking_id = :b"), {'b': bid})
-            _xdb.session.execute(text("""INSERT INTO mail_alerts (at, kind, booking_id, prop, apt, subject, seen)
-                VALUES (:at, 'redo', :b, :p, :a, 'Lấy lại (bấm tay)', TRUE)"""), {'at': _vn_now(), 'b': bid, 'p': name, 'a': apt})
-            done.append(bid)
+            (done if redo_queue(_xdb, bid, hotel_id=chosen.get(bid)) else need).append(bid)
         _xdb.session.commit()
         return jsonify({'success': True, 'queued': done, 'need_hotel': need,
                         'items': [_redo_info(_xdb, b) for b in done + need]})

@@ -275,10 +275,18 @@ def hotel_id_of(url):
     return v if re.fullmatch(r'\d{5,10}', v or '') else None
 
 
+def is_date_line(t):
+    """'24 - 25 Tháng 12' / '24 – 25 Dec 2026': the dates beside the search box, read as a listing name (Dec 26)."""
+    f = _fold(t).strip()
+    return bool(re.fullmatch(r"(?:\w{2,9},?\s+)?\d{1,2}(?:\s*(?:thang|thg)\s*\d{1,2}|\s+[a-z]{3,9})?\s*[-–—]\s*(?:\w{2,9},?\s+)?\d{1,2}\s*"
+                             r"(?:(?:thang|thg)\s*\d{1,2}|jan\w*|feb\w*|mar\w*|apr\w*|may|jun\w*|jul\w*|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*)"
+                             r"(?:,?\s*\d{4})?", f))
+
+
 def _property_ok(name):
     n = re.sub(r'\s+', ' ', str(name or '')).strip(' ·-|')
     if not (4 <= len(n) <= 150) or not re.search(r'[^\W\d_]{3}', n) or _fold(n) in ('booking.com', 'extranet') \
-            or _is_rate_line(n):        # Dec 11: "Non-refundable Rate-Family Room-01, Country Rate …" is a price, not a name
+            or is_date_line(n) or _is_rate_line(n):        # Dec 11: "Non-refundable Rate-Family Room-01, Country Rate …" is a price, not a name
         return None
     return n
 

@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>mock shot place</title>
+<!-- 1.88 page of tests/shot_place_check.py: reservation box + room box + the chat (its own scroll box) under it -->
+<style>
+body{margin:0;background:#f5f5f5;font-family:"Segoe UI",Arial,sans-serif;color:#1a1a1a}
+.wrap{padding:30px 24px}
+h1{font-size:24px;margin:0 0 12px}
+.card{background:#fff;border:1px solid #e7e7e7;border-radius:8px;padding:16px 20px;width:760px;display:flex;gap:40px}
+.col{display:flex;flex-direction:column;gap:12px;min-width:180px}
+.k{font-size:12px;color:#6b6b6b}.v{font-size:14px}
+.room{background:#fff;border:1px solid #e7e7e7;border-radius:8px;padding:16px 20px;width:760px;margin-top:16px;display:flex;justify-content:space-between}
+#res{display:flex;gap:16px;padding:16px;align-items:flex-start}#res img{border:2px solid #333;max-width:48%}
+</style></head><body>
+<div class="wrap"><h1>Reservation details</h1>
+<div id="grow"></div>
+<div class="card" id="card" style="position:relative">
+  <div id="tip" style="display:none;position:absolute;right:30px;bottom:10px;width:260px;background:#444d;color:#fff;padding:8px;z-index:9">Lưu ý: Lựa chọn này chỉ là ghi chú riêng dành cho Quý vị, không gửi cho khách.</div>
+  <div class="col">
+    <div><div class="k">Check-in</div><div class="v"><b>Mon 7 Dec 2026</b></div></div>
+    <div><div class="k">Check-out</div><div class="v"><b>Thu 10 Dec 2026</b></div></div>
+    <div><div class="k">Total price</div><div class="v"><b>VND 1,672,800</b></div></div>
+  </div>
+  <div class="col">
+    <div><div class="k">Guest name:</div><div class="v">ZZ Test Guest</div></div>
+    <div><div class="k">Channel:</div><div class="v">Booking.com</div></div>
+    <div><div class="k">Booking number:</div><div class="v">9990005899</div></div>
+    <div><div class="k">Received</div><div class="v">Mon 24 Aug 2026</div></div>
+    <div><div class="k">Notepad (internal only)</div><div class="v">Add your note here</div></div>
+  </div>
+  <div class="col">
+    <div><div class="k">Commissionable amount:</div><div class="v">VND 1,672,800</div></div>
+    <div><div class="k">Estimated commission:</div><div class="v">VND 250,920</div></div>
+    <div class="v" id="bare"><span class="k">IATA/TIDS code:</span> 96-1234</div>
+  </div>
+</div>
+<div class="room"><b>Queen Studio (Hoi Vu)</b><b>VND 1,672,800</b></div>
+</div>
+<div class="card" style="display:block;margin-top:16px"><h3>Conversation with guest</h3><div id="chat" style="height:300px;overflow-y:auto"><div style="background:#4a4a4a;color:#fff;margin:14px 0 14px 200px;padding:14px;line-height:1.6">Hello guest 0, we are delighted to welcome you to our property. Commission free. Standard check-in from 14:00.<br>Safe travels and see you soon!<br>Host Team</div><div style="background:#4a4a4a;color:#fff;margin:14px 0 14px 200px;padding:14px;line-height:1.6">Hello guest 1, we are delighted to welcome you to our property. Commission free. Standard check-in from 14:00.<br>Safe travels and see you soon!<br>Host Team</div><div style="background:#4a4a4a;color:#fff;margin:14px 0 14px 200px;padding:14px;line-height:1.6">Hello guest 2, we are delighted to welcome you to our property. Commission free. Standard check-in from 14:00.<br>Safe travels and see you soon!<br>Host Team</div><div style="background:#4a4a4a;color:#fff;margin:14px 0 14px 200px;padding:14px;line-height:1.6">Hello guest 3, we are delighted to welcome you to our property. Commission free. Standard check-in from 14:00.<br>Safe travels and see you soon!<br>Host Team</div><div style="background:#4a4a4a;color:#fff;margin:14px 0 14px 200px;padding:14px;line-height:1.6">Hello guest 4, we are delighted to welcome you to our property. Commission free. Standard check-in from 14:00.<br>Safe travels and see you soon!<br>Host Team</div><div style="background:#4a4a4a;color:#fff;margin:14px 0 14px 200px;padding:14px;line-height:1.6">Hello guest 5, we are delighted to welcome you to our property. Commission free. Standard check-in from 14:00.<br>Safe travels and see you soon!<br>Host Team</div><div style="background:#4a4a4a;color:#fff;margin:14px 0 14px 200px;padding:14px;line-height:1.6">Hello guest 6, we are delighted to welcome you to our property. Commission free. Standard check-in from 14:00.<br>Safe travels and see you soon!<br>Host Team</div><div style="background:#4a4a4a;color:#fff;margin:14px 0 14px 200px;padding:14px;line-height:1.6">Hello guest 7, we are delighted to welcome you to our property. Commission free. Standard check-in from 14:00.<br>Safe travels and see you soon!<br>Host Team</div><div style="background:#4a4a4a;color:#fff;margin:14px 0 14px 200px;padding:14px;line-height:1.6">Hello guest 8, we are delighted to welcome you to our property. Commission free. Standard check-in from 14:00.<br>Safe travels and see you soon!<br>Host Team</div><div style="background:#4a4a4a;color:#fff;margin:14px 0 14px 200px;padding:14px;line-height:1.6">Hello guest 9, we are delighted to welcome you to our property. Commission free. Standard check-in from 14:00.<br>Safe travels and see you soon!<br>Host Team</div><div style="background:#4a4a4a;color:#fff;margin:14px 0 14px 200px;padding:14px;line-height:1.6">Hello guest 10, we are delighted to welcome you to our property. Commission free. Standard check-in from 14:00.<br>Safe travels and see you soon!<br>Host Team</div><div style="background:#4a4a4a;color:#fff;margin:14px 0 14px 200px;padding:14px;line-height:1.6">Hello guest 11, we are delighted to welcome you to our property. Commission free. Standard check-in from 14:00.<br>Safe travels and see you soon!<br>Host Team</div><div style="background:#4a4a4a;color:#fff;margin:14px 0 14px 200px;padding:14px;line-height:1.6">Hello guest 12, we are delighted to welcome you to our property. Commission free. Standard check-in from 14:00.<br>Safe travels and see you soon!<br>Host Team</div><div style="background:#4a4a4a;color:#fff;margin:14px 0 14px 200px;padding:14px;line-height:1.6">Hello guest 13, we are delighted to welcome you to our property. Commission free. Standard check-in from 14:00.<br>Safe travels and see you soon!<br>Host Team</div></div></div>
+<div id="res"></div>
+<div style="height:1200px"></div>
+<script src="../chrome_extension/domshot.js"></script>
+<script>
+// stand-ins for the extension (content.js scope)
+const host = document.createElement('div'); document.body.appendChild(host);
+const panel = { classList: { remove() {}, add() {} } };
+const fold = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
+const rawText = el => (el?.textContent || '').trim();
+const resId = () => '9990005899';
+const esc = s => String(s); const toast = () => {}; const $ = () => null; const shotStampKey = b => 'x' + b;
+let lastPhoneToast = ''; const wait = ms => new Promise(r => setTimeout(r, ms));
+let saved = null;
+const api = async (_u, body) => { saved = body; return { success: true, booking_id: body.booking_id }; };
+window.HP = {};
+fetch('../chrome_extension/content.js').then(r => r.text()).then(src => {
+  src = src.replace('if (m < SHOT_MIN)', 'window.HPm = (window.HPm || []).concat(Math.round(m * 100)); if (m < SHOT_MIN)');
+  const a = src.indexOf('  const MASK_LABELS'), b = src.indexOf('  chrome.runtime.onMessage.addListener((msg, _sender, reply)');
+  (0, eval)(src.slice(a, b) + '\nwindow.HP = { prepareShot, shotHide, shotSafe, shotUnhide, finishShot, isMaskLabel, get pending() { return pendingShot; }, get err() { return lastShotError; }, get last() { return window.HPm || []; } };');
+  window.HP.ready = true;
+});
+</script>
+</body></html>

@@ -75,6 +75,27 @@
     }
   }
 
+  // 1.88 (owner Dec 26, a guest picture with Booking's CHAT drawn over it): what a scroll box (overflow) hides must not be
+  // drawn. clipOf(el) = the part of the page its parents let through (null = everything), kept per element in `memo`.
+  const cut = (a, b) => !a ? b : !b ? a : { left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) };
+  function clipOf(el, memo) {
+    const p = el.parentElement;
+    if (!p || p === document.body || p === document.documentElement) return null;
+    if (memo.has(p)) return memo.get(p);
+    let c = clipOf(p, memo);
+    const cs = css(p);
+    if (/hidden|auto|scroll|clip/.test(cs.overflowX + cs.overflowY) && cs.display !== 'inline' && cs.display !== 'contents') c = cut(c, p.getBoundingClientRect());
+    memo.set(p, c);
+    return c;
+  }
+  const seen = (r, c) => !c || (r.right > c.left + 1 && r.left < c.right - 1 && r.bottom > c.top + 1 && r.top < c.bottom - 1);
+  window.hpClipSeen = (el, memo) => seen(el.getBoundingClientRect(), clipOf(el, memo || new WeakMap()));
+  function clipped(x, c, draw) {
+    if (!c) { draw(); return; }
+    x.save(); x.beginPath(); x.rect(c.left, c.top, Math.max(0, c.right - c.left), Math.max(0, c.bottom - c.top)); x.clip();
+    try { draw(); } finally { x.restore(); }
+  }
+
   // area = {left, top, right, bottom, width, height} in viewport coordinates (getBoundingClientRect), skip = an element
   // never to draw (the extension's own buttons). Returns a canvas of the area at `scale`.
   window.hpDomShot = async function (area, skip, scale) {
@@ -87,7 +108,7 @@
     const pageBg = css(document.body).backgroundColor;
     if (alpha(pageBg) > 0) { x.fillStyle = pageBg; x.fillRect(area.left, area.top, area.width, area.height); }
     const skipTree = new Set();        // fixed / sticky bars (site header…) and hidden parts are not part of the box
-    const svgs = [], texts = [], hitEls = new WeakSet();
+    const svgs = [], texts = [], hitEls = new WeakSet(), memo = new WeakMap();
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     let n = walk.currentNode;
     while (n) {
@@ -105,19 +126,29 @@
       }
       const r = el.getBoundingClientRect();
       if (el.tagName.toLowerCase() === 'svg') {
-        if (hits(r, area) && shown(el)) svgs.push([el, cs, r]);
+        if (hits(r, area) && shown(el) && seen(r, clipOf(el, memo))) svgs.push([el, cs, r]);
         n = walk.nextSibling() || nextUp(walk); continue;
       }
       if (hits(r, area) && shown(el)) {
+        const c = clipOf(el, memo);
         hitEls.add(el);
-        paintBox(x, el, cs, r);
-        if (el.tagName === 'IMG' && el.complete && sameOrigin(el.currentSrc || el.src)) { try { x.drawImage(el, r.left, r.top, r.width, r.height); } catch (e) {} }
+        if (seen(r, c)) clipped(x, c, () => {
+          paintBox(x, el, cs, r);
+          if (el.tagName === 'IMG' && el.complete && sameOrigin(el.currentSrc || el.src)) { try { x.drawImage(el, r.left, r.top, r.width, r.height); } catch (e) {} }
+        });
       }
       n = walk.nextNode();
     }
     function nextUp(w) { let p; while ((p = w.parentNode())) { const sib = w.nextSibling(); if (sib) return sib; } return null; }
+    // the words BEFORE the icons: icons wait for loading, the page could move meanwhile
+    for (const t of texts) {
+      const el = t.parentElement;
+      if (!el || !shown(el)) continue;
+      const own = css(el), c = /hidden|auto|scroll|clip/.test(own.overflowX + own.overflowY) && own.display !== 'inline' ? cut(clipOf(el, memo), el.getBoundingClientRect()) : clipOf(el, memo);
+      if (c && (c.right <= c.left || c.bottom <= c.top || !hits({ ...c, width: 1, height: 1 }, area))) continue;
+      clipped(x, c, () => paintText(x, t, area));
+    }
     for (const [el, cs, r] of svgs) await paintSvg(x, el, cs, r);
-    for (const t of texts) { if (t.parentElement && shown(t.parentElement)) paintText(x, t, area); }
     return c;
   };
 })();
