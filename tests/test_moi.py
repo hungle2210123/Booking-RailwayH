@@ -749,6 +749,8 @@ def test_booking_mail_alert(app, db, client, monkeypatch):
     assert appmod.mail_parse('Booking.com - New booking! (5052369999, Friday, 13 November 2026)')['day'] == date(2026, 11, 13)
     assert appmod.mail_parse('Booking.com - Đặt phòng bị hủy (5052369999, Thứ Sáu, 13 tháng 11, 2026)')['kind'] == 'cancel'
     assert appmod.mail_parse('Hóa đơn hoa hồng tháng 10 của Quý vị') is None
+    assert appmod.mail_parse('Thay đổi người liên hệ về Đặt phòng') is None        # Dec 26: contact change, not a guest
+    assert appmod.mail_parse('Booking.com - Đặt phòng đã được thay đổi! (5052369999, Thứ Sáu, 13 tháng 11, 2026)')['kind'] == 'change'
     with app.app_context():
         keep = {k: appmod._zbot_get(db, k) for k in ('zbot_chats', 'mail_last')}
         tok = appmod._mail_token(db)

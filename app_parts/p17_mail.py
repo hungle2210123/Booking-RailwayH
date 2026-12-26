@@ -52,7 +52,8 @@ def mail_parse(subject, body=''):
             'change' if _re_m.search(r'thay doi|chinh sua|sua doi|modif|changed', s) else
             'last' if _re_m.search(r'phut cuoi|last[- ]minute', s) and _re_m.search(r'dat phong|booking|reservation', s) else
             'new' if _re_m.search(r'dat phong moi|new booking|new reservation', s) else None)
-    if not kind:
+    # Dec 26: "Thay đổi người liên hệ về Đặt phòng" (the owner changed a property's contact e-mail) is not a guest's change
+    if not kind or (kind == 'change' and _re_m.search(r'nguoi lien he|contact (?:person|details)', s)):
         return None
     m = _re_m.search(r'(?<!\d)(\d{9,11})(?!\d)', subject or '') or _re_m.search(r'(?<!\d)(\d{10})(?!\d)', body or '')
     day = None

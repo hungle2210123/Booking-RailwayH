@@ -743,3 +743,8 @@ role=button/link, span, div, p, u, label) whose text has the reveal words, the i
 parent ([tabindex] too) or itself. Not found although the words are on the page → `revealMissNote` sends the HTML
 around them once (emails masked) → `/api/ext/reveal_miss` (p02) keeps the last 10 in moi_settings `ext_reveal_miss`.
 If numbers are still missing: read that key, it shows the exact button.
+
+### Dec 26 — 3rd Booking account (Chrome "Profile 30" = 25HV)
+Properties 17868176 Hang Muoi Homestay → 878, 17948224 Phin & Rail → 506 (`booking_properties` + `bkcal_apt`); 17941312 = same
+name, dropped by the owner. Hidden in Giá & phòng (`bkcal_hidden`) until that profile's extension reports. Tasks "Giu Chrome" and
+"Mo May 6h55" now `Default,Profile 27,Profile 30`. Mail "Thay đổi người liên hệ về Đặt phòng" is skipped by `mail_parse`.
