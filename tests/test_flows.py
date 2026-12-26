@@ -945,3 +945,36 @@ def test_ext_reveal_button_found_on_english_page(client, db, monkeypatch):
         else:
             db.session.execute(_t("UPDATE moi_settings SET value = :v WHERE key = 'ext_reveal_miss'"), {'v': old})
         db.session.commit()
+
+
+@pytest.mark.db_write
+def test_clean_cookie_from_the_phone(client, db):
+    """Owner Dec 26: 'bấm trên app' → handed to that Chrome profile once, never to another, and not hours later."""
+    import json
+    from sqlalchemy import text
+    q = lambda st: db.session.execute(text(st))
+    pause = q("SELECT value FROM moi_settings WHERE key = 'ext_pause_until'").scalar()
+    ext = lambda pid, **k: client.post('/api/ext/clean', json={'pid': pid, 'hotels': ['99900001'], 'account': 'ZZ TEST', **k}).get_json()
+    row = lambda j: next(x for x in j['list'] if x['pid'] == 'zztest01')
+    try:
+        assert 'id' not in ext('zztest01-aaaa') and 'id' not in ext('zztest02-aaaa')
+        a = row(client.get('/api/moi/clean').get_json())
+        assert a['online'] and a['st'] == '' and 'ZZ TEST' in a['name']
+        assert row(client.post('/api/moi/clean', json={'pid': 'zztest01'}).get_json())['st'] == 'wait'
+        assert 'id' not in ext('zztest02-aaaa')
+        cid = ext('zztest01-aaaa')['id']
+        assert 'id' not in ext('zztest01-aaaa')                        # once only
+        ext('zztest01-aaaa', st='in', id='wrong')
+        assert row(client.get('/api/moi/clean').get_json())['st'] == 'taken'
+        ext('zztest01-aaaa', st='in', id=cid)
+        assert row(client.get('/api/moi/clean').get_json())['st'] == 'in'
+        db.session.execute(text("UPDATE moi_settings SET value = :v WHERE key = 'ext_clean_zztest01'"),
+                           {'v': json.dumps({'id': 'old', 'at': '2026-01-01 08:00:00', 'st': 'wait'})})
+        db.session.commit()
+        assert 'id' not in ext('zztest01-aaaa')                        # a PC switched on much later clears nothing
+        assert client.post('/api/moi/clean', json={'pid': 'nobody99'}).status_code == 404
+    finally:
+        db.session.rollback()
+        q("DELETE FROM moi_settings WHERE key LIKE 'ext%zztest0%'")
+        db.session.commit()
+    assert q("SELECT value FROM moi_settings WHERE key = 'ext_pause_until'").scalar() == pause

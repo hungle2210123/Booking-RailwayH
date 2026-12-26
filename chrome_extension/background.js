@@ -261,10 +261,10 @@ async function signedOutAlert() {
 // The owner signed in after the bot's message → start the morning run on the first Booking page that loads
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (info.status !== 'complete' || isSignIn(tab.url)) return;
-  const { hpWaitLogin, hpRunBusy, hpFetch, hpMonth } = await chrome.storage.local.get(['hpWaitLogin', 'hpRunBusy', 'hpFetch', 'hpMonth']);
+  const { hpWaitLogin, hpRunBusy, hpFetch, hpMonth, hpCleanBack } = await chrome.storage.local.get(['hpWaitLogin', 'hpRunBusy', 'hpFetch', 'hpMonth', 'hpCleanBack']);
   if (!hpWaitLogin) return;
   await chrome.storage.local.remove('hpWaitLogin');
-  if (Date.now() > hpWaitLogin) return;
+  if (Date.now() > hpWaitLogin || hpCleanBack?.tabId === tabId) return;      // 1.87: 🧹 signed in again → not the whole day's run
   // 1.36: signed in again in the middle of a run / a new-guest tab → that tab carries on by itself (content.js)
   if ((hpRunBusy && Date.now() - hpRunBusy < 180000) || hpFetch?.tabId === tabId || (hpMonth?.one && hpMonth.tabId === tabId)) return;
   await chrome.storage.local.set({ hpAutoRunUntil: Date.now() + 10 * 60000 });
@@ -307,7 +307,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.86';
+const BG_VER = '1.87';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -564,7 +564,26 @@ async function clearWeb() {
 // Booking's sign-in page). Same full clear as the automatic one, any number of times a day. Booking's tabs are closed
 // first (an open page could write its bad session back; its sessionStorage is not cleared by Chrome) → one new tab →
 // the sign-in script signs in → the guest who was open last is opened again, once (onUpdated below).
-async function cleanNow() {
+// 1.87 (owner Dec 26 "bấm trên app"): the same from the phone — cleanTick asks /api/ext/clean every 30 s, also while signed
+// out / paused (that is when it is needed). `req` = the phone's request: no guest is opened by hand, the server gives today's
+// guests without a number one more try. Both ways report, so the server's 6 h pause ends too.
+async function cleanReport(st, req, error) {
+  const { hpPid, hpHotels } = await chrome.storage.local.get(['hpPid', 'hpHotels']);
+  await apiCall('/api/ext/clean', { st, id: req || '', error: error || '', pid: hpPid || '', hotels: hpHotels || [] }).catch(() => {});
+}
+async function cleanTick() {
+  let { hpPid, hpHotels, hpAccount } = await chrome.storage.local.get(['hpPid', 'hpHotels', 'hpAccount']);
+  if (!hpHotels?.length) return;                       // a profile that never opened Booking's extranet
+  if (!hpPid) { hpPid = crypto.randomUUID(); await chrome.storage.local.set({ hpPid }); }
+  let r = null;
+  try { r = await apiCall('/api/ext/clean', { pid: hpPid, hotels: hpHotels, account: hpAccount || '' }); } catch (e) { return; }
+  if (!r?.id) return;
+  stayAwake(10);
+  let x;
+  try { x = await cleanNow(r.id); } catch (e) { x = { ok: false, error: String(e?.message || e) }; }
+  if (!x.ok) await cleanReport('fail', r.id, x.error);
+}
+async function cleanNow(req) {
   const st = await chrome.storage.local.get(['hpLastGuest', 'hpCal']);
   if (st.hpCal && Date.now() - st.hpCal.at < 5 * 60000) return { ok: false, error: 'máy đang sửa giá / phòng trên Booking — chờ vài phút rồi bấm lại' };
   const old = await chrome.tabs.query({ url: ['https://admin.booking.com/*', 'https://account.booking.com/*', 'https://auth.booking.com/*'] });
@@ -576,10 +595,12 @@ async function cleanNow() {
   let error = '';
   try { await clearWeb(); } catch (e) { error = String(e?.message || e); }
   if (!error) {
-    const g = st.hpLastGuest, back = g && Date.now() - g.at < 2 * 3600000 ? g.url : '';
-    await chrome.storage.local.set({ hpCookieReset: today(), ...(back ? { hpCleanBack: { tabId: tab.id, url: back, at: Date.now() } } : {}) });
+    const g = st.hpLastGuest, back = !req && g && Date.now() - g.at < 2 * 3600000 ? g.url : '';
+    await chrome.storage.local.set({ hpCookieReset: today(), hpCleanBack: { tabId: tab.id, url: back, at: Date.now(), req: req || '' } });
+    await cleanReport('done', req);
   }
   await chrome.tabs.update(tab.id, { url: GROUP_URL });
+  if (!error) setTimeout(() => checkSignedOut(tab.id), 25000);              // still signed out 2 min later → Zalo
   return error ? { ok: false, error } : { ok: true };
 }
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
@@ -590,7 +611,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   try { tab = await chrome.tabs.get(tabId); } catch (e) { return; }
   if (isSignIn(tab.url) || !(await chrome.storage.local.get('hpCleanBack')).hpCleanBack) return;
   await chrome.storage.local.remove('hpCleanBack');                         // one time only — never a loop
-  if (Date.now() - b.at > 20 * 60000) return;
+  if (b.req) cleanReport('in', b.req);
+  if (!b.url || Date.now() - b.at > 20 * 60000) return;
   const u = new URL(b.url), ses = new URL(tab.url).searchParams.get('ses');
   if (ses) u.searchParams.set('ses', ses);
   chrome.tabs.update(tabId, { url: u.href });
@@ -621,7 +643,7 @@ chrome.alarms.onAlarm.addListener(a => {
   if (a.name === 'hp-signout') signedOutAlert();
   if (a.name === 'hp-pending') selfUpdate().then(r => { if (!r) pendingCheck(); });   // new files first, then the check
   if (a.name === 'hp-cookie-reset') cookieReset();
-  if (a.name === 'hp-cal') calTick();
+  if (a.name === 'hp-cal') { cleanTick(); calTick(); }
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

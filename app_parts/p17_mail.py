@@ -1293,6 +1293,96 @@ def ext_mai():
     return jsonify({'success': True, 'items': items})
 
 
+# ── 🧹 Xóa sạch cookie from the phone (owner Dec 26: "không có cách nào để bấm trên điện thoại à? Bấm trên app") ──
+# One Booking account = one Chrome profile (pid). Its extension asks /api/ext/clean every 30 s (also while signed out / paused)
+# → `ext_seen_<pid8>` {hotels, acc, at} (written every 3 min at most). The owner's tap → `ext_clean_<pid8>` {id, at, st: wait →
+# taken → done → in | fail}. Handed out ONCE and only within 10 min of the tap: a PC switched on hours later clears nothing.
+CLEAN_APT = {'1': 'Hàng Bạc', '2': 'Hàng Bè', '506': 'Hội Vũ', '877': 'Thọ Nhuộm', '878': 'Hàng Muối'}
+
+
+def _clean_list(_xdb):
+    out = []
+    for k, v in _xdb.session.execute(text("SELECT key, value FROM moi_settings WHERE key LIKE 'ext\\_seen\\_%' ORDER BY key")).fetchall():
+        s, pid = json.loads(v), k[9:]
+        if _mai_min(s.get('at')) > 3 * 1440:
+            continue
+        apts = []
+        for h in s.get('hotels') or []:
+            n = CLEAN_APT.get(str(_bkcal_apt_of(_xdb, h) or ''))
+            if n and n not in apts:
+                apts.append(n)
+        acc = s.get('acc') if s.get('acc') not in ('', 'Booking', None) else ''
+        c = _zbot_get(_xdb, 'ext_clean_' + pid) or {}
+        age, st, err = _mai_min(c.get('at')), c.get('st') or '', c.get('err') or ''
+        if age > 180:
+            st = ''
+        elif st == 'wait' and age > 10:
+            st, err = 'fail', 'máy tính không nhận lệnh'
+        elif st == 'taken' and age > 10:
+            st, err = 'fail', 'máy tính không báo lại'
+        elif st == 'done' and age > 10:
+            st = 'slow'
+        out.append({'pid': pid, 'name': ' · '.join(x for x in [acc, ', '.join(apts)] if x) or 'Tài khoản Booking', 'online': _mai_min(s['at']) < 8,
+                    'seen': s['at'][11:16] + ' ' + s['at'][8:10] + '/' + s['at'][5:7], 'st': st, 'err': err,
+                    'at': str(c.get('at') or '')[11:16] if st else ''})
+    return out
+
+
+@app.route('/api/moi/clean', methods=['GET', 'POST'])
+def moi_clean():
+    """POST {pid} = the owner asked to clear that Chrome profile · GET = the profiles and how far each one is."""
+    from core.models import db as _xdb
+    _moi_ensure()
+    if request.method == 'POST':
+        pid = re.sub(r'[^\w]', '', str((request.get_json(silent=True) or {}).get('pid') or ''))[:8]
+        if not pid or not _zbot_get(_xdb, 'ext_seen_' + pid):
+            return jsonify({'success': False, 'error': 'Không thấy máy tính này'}), 404
+        c = _zbot_get(_xdb, 'ext_clean_' + pid) or {}
+        if c.get('st') not in ('wait', 'taken') or _mai_min(c.get('at')) > 10:
+            _zbot_put(_xdb, 'ext_clean_' + pid, {'id': secrets.token_hex(6), 'at': _vn_now().strftime('%Y-%m-%d %H:%M:%S'), 'st': 'wait'})
+    return jsonify({'success': True, 'list': _clean_list(_xdb)})
+
+
+@app.route('/api/ext/clean', methods=['POST'])
+def ext_clean():
+    """The extension: {pid, hotels, account} = anything to clear? → {id} once · {st: done | fail | in, id, error} = the report."""
+    err = _ext_auth_error()
+    if err:
+        return err
+    from core.models import db as _xdb
+    _moi_ensure()
+    d = request.get_json(silent=True) or {}
+    pid = re.sub(r'[^\w]', '', str(d.get('pid') or ''))[:8]
+    if len(pid) < 8:
+        return jsonify({'success': False})
+    hotels = sorted({str(h) for h in (d.get('hotels') or []) if str(h).isdigit()})[:30]
+    now, st = _vn_now(), d.get('st')
+    c = _zbot_get(_xdb, 'ext_clean_' + pid) or {}
+    if st in ('done', 'fail', 'in'):
+        if d.get('id') and d.get('id') == c.get('id'):
+            c.update(st=st, err=str(d.get('error') or '')[:120])
+            _zbot_put(_xdb, 'ext_clean_' + pid, c)
+        if st == 'done':
+            # clean again → the 6 h pause ends, and today's guests of this account that used up their 3 tries get ONE more
+            _zbot_put(_xdb, 'ext_pause_until', '')
+            _mail_ensure(_xdb)
+            _xdb.session.execute(text("""UPDATE mail_alerts m SET fetch_tries = 2
+                WHERE m.kind IN ('last', 'new', 'msg') AND m.day = :d AND COALESCE(m.fetch_tries, 0) >= 3
+                  AND EXISTS (SELECT 1 FROM booking_properties p WHERE """ + _prop_eq('p.name', 'm.prop') + """ AND p.hotel_id = ANY(:h))"""),
+                                 {'d': now.date(), 'h': hotels})
+            _xdb.session.commit()
+        return jsonify({'success': True})
+    s = _zbot_get(_xdb, 'ext_seen_' + pid) or {}
+    acc = str(d.get('account') or '').strip()[:40]
+    if s.get('hotels') != hotels or s.get('acc') != acc or _mai_min(s.get('at')) > 3:
+        _zbot_put(_xdb, 'ext_seen_' + pid, {'hotels': hotels, 'acc': acc, 'at': now.strftime('%Y-%m-%d %H:%M:%S')})
+    if c.get('st') == 'wait' and _mai_min(c.get('at')) <= 10:
+        c['st'] = 'taken'
+        _zbot_put(_xdb, 'ext_clean_' + pid, c)
+        return jsonify({'success': True, 'id': c['id']})
+    return jsonify({'success': True})
+
+
 # ── 🔁 Lấy lại đặt phòng (owner Dec 12: "có những lúc không lấy được những đặt phòng mới — có nút nào, hoặc tôi chụp màn hình
 # những đặt phòng mới được gửi thông báo qua Zalo bot, và hệ thống lấy lại chính xác những đặt phòng đó"). The owner picks
 # booking numbers: from the list of Booking mails whose guest is not (fully) in the app, from screenshots of the Zalo bot's

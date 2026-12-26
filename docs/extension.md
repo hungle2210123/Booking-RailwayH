@@ -227,6 +227,12 @@ Owner: "mỗi khi bị lỗi thì có một nút clear toàn bộ cookie all tim
 opens the overview → Tampermonkey signs in → the guest opened last (`hpLastGuest`, < 2 h) is opened again ONCE
 (`hpCleanBack`). Counts as the day's automatic clear (the next loop pauses 6 h). Refused while a 🏷️ price job runs.
 
+### 1.87 (Dec 26 2026) — 🧹 from the phone
+Owner: "bấm trên app". Card Lấy khách (/moi Hôm nay + /may-tinh) → `static/js/clean.js` sheet, one row per Chrome profile (named by its
+apartments), two taps → `POST /api/moi/clean` → `cleanTick` (every 30 s, also signed out / paused) → `cleanNow(id)` → report done → in
+(signed in again). p17: `ext_seen_<pid8>`, `ext_clean_<pid8>`; handed out once, ≤ 10 min after the tap. 'done' ends `ext_pause_until` and
+gives today's guests with 3 used tries ONE more. PC on + Chrome open needed.
+
 ### 1.49 (Nov 22 2026) — REAL pictures without the screen (permission "debugger")
 Owner: "tôi vẫn tin vào hình ảnh hơn" (wants real pixels, not the 1.48 drawing). background `shoot`: (1) tab in front of
 the focused window → captureVisibleTab ('screen'); (2) else `cdpShot` = chrome.debugger attach → `Page.captureScreenshot`

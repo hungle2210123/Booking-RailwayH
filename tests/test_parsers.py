@@ -388,7 +388,7 @@ def test_clean_cookie_button():
     import os
     rd = lambda n: open(os.path.join(os.path.dirname(__file__), '..', 'chrome_extension', n), encoding='utf-8').read()
     bg = rd('background.js')
-    fn = bg.split('async function cleanNow()')[1].split('\n}')[0]
+    fn = bg.split('async function cleanNow(req)')[1].split('\n}')[0]
     assert "'hpBlockUntil'" in fn and 'await clearWeb()' in fn and fn.index('tabs.remove') < fn.index('clearWeb()')
     assert 'since: 0' in bg.split('async function clearWeb()')[1].split('\n}')[0]
     back = bg.split('hpCleanBack: b')[1].split('});')[0]
