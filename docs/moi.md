@@ -327,7 +327,7 @@ are real cancellations (Hàng Bè had 10).
     `box` (cash lying in the box = `payment_marks.claimed_at` + `claim_amount`; NULL amount = an old tick = everything left),
     `claimed` = box > 0 and due == 0; `box_old` = box money of guests who left before the list's window. Staying longer after
     paying → box stays, the extra nights show as due (`tien_box`).
-  - Tab **Tiền** (`viewPay`, `S.tien` = T): segments *Chưa trả* (`dueView`: đã đi / trả hôm nay / đang ở, chips per apartment, green
+  - Tab **Tiền** (`viewPay`, `S.tien` = T): segments *Chưa trả* (`dueView`: đã đi / trả hôm nay / đang ở / đến hôm nay — each guest: place, dates + nights, "Đã ở 2/5 đêm · còn 3 đêm" (Dec 26), chips per apartment, green
     "Đã trả" → sheet: Trả đủ / Giảm 50·100·200 → Tiền mặt | Chuyển khoản, 8 s "Hoàn tác" bar `undoBar`; folded "khách đã trả" with
     Sửa, and "Khách báo hủy đã tới ngày ở"; amber tags "Chưa xếp căn" / "Chưa xác nhận đến" on the guest + a "Chưa xếp căn" chip) · *Hộp tiền* (`boxView`: a card per apartment with money, amount prefilled, gap ≤ 300k =
     grey "giảm giá", more = amber but still allowed; "Xem N khách" → untick = để lại trong hộp; one button "Nộp N căn") · *Đã nộp*

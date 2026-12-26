@@ -1014,28 +1014,28 @@ _💰 Tiền (owner Dec 25 2026: "mỗi lần kiểm tra số tiền phải lư�
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`
 
-## templates/moi.html (2212 lines)
-- templates/moi.html: 388 `roomKind` · 414 `M_staffBadge` · 418 `load` · 504 `Mai.onDone` · 505 `M.reload` · 506 `M.tab` · 507 `M.set` · 508 `M.day`
-- templates/moi.html: 509 `M.open` · 510 `M.close` · 511 `M.add` · 514 `M.addDates` · 515 `M.addPick` · 521 `M.addRooms` · 534 `M.addSave` · 554 `M.place`
-- templates/moi.html: 559 `M.unplace` · 565 `M.room` · 572 `M.confirm` · 606 `M.cleanLink` · 609 `M.staffLoad` · 611 `M.staffOpen` · 613 `M.logOpen` · 615 `M.logSet`
-- templates/moi.html: 616 `M.staffRe` · 618 `M.staffApt` · 621 `M.staffRename` · 624 `M.calOpen` · 625 `M.stfSet` · 628 `M.st` · 645 `M.cleanSetup` · 647 `M.zbotLoad`
-- templates/moi.html: 649 `M.zbTokSet` · 650 `M.zbotSave` · 651 `M.zbot` · 662 `M.zbotResend` · 669 `M.cleanDone` · 674 `M.cleanPrio` · 682 `M.stayClean` · 699 `M.stayClose`
-- templates/moi.html: 700 `M.stayAsk` · 708 `M.cleanCopy` · 709 `M.cancel` · 717 `M.quickCancel` · 727 `M.undoCancel` · 736 `M.cxList` · 754 `M.dueRestore` · 762 `M.cxClose`
-- templates/moi.html: 763 `M.cxRestore` · 769 `M.mark` · 773 `M.status` · 775 `M.dayuse` · 783 `M.payMsgLoad` · 791 `M.payMsgTap` · 794 `M.payMsgCopy` · 798 `M.payImgs`
-- templates/moi.html: 804 `M.copyPhone` · 805 `M.unreach` · 806 `M.renameRoom` · 814 `M.calDone` · 815 `M.remind` · 817 `M.eta` · 818 `M.remPreset` · 821 `M.remSave`
-- templates/moi.html: 830 `M.remDone` · 833 `M.etaSave` · 856 `M.phone` · 863 `M.send` · 864 `M.pickApt` · 865 `M.quick` · 867 `M.photo` · 868 `M.chatPhone`
-- templates/moi.html: 875 `M.edit` · 877 `M.extN` · 881 `M.splitApt` · 887 `M.extTyped` · 888 `M.editCalc` · 916 `M.editSave` · 953 `M.depLoad` · 957 `M.depOpen`
-- templates/moi.html: 960 `M.depBookOpen` · 961 `M.depF` · 962 `M.depAll` · 963 `M.depGo` · 964 `M.depAF` · 965 `M.depChip` · 967 `M.depTyped` · 969 `M.depSave`
-- templates/moi.html: 990 `M.tSeg` · 991 `M.tGo` · 992 `M.tOpen` · 993 `M.tSkip` · 994 `M.tKeep` · 995 `M.tType` · 997 `M.tBtn` · 999 `M.nopLoad`
-- templates/moi.html: 1001 `M.nopSave` · 1010 `M.nopUndo` · 1013 `M.tFind` · 1015 `undoBar` · 1019 `M.payOpen` · 1020 `M.pDisc` · 1021 `M.pType` · 1022 `M.pOwe`
-- templates/moi.html: 1025 `M.paid` · 1031 `M.undoPay` · 1035 `M.depDel` · 1037 `M.depMonth` · 1039 `M.pickG` · 1040 `M.auto` · 1055 `render` · 1070 `renderNav`
-- templates/moi.html: 1079 `M.aptJump` · 1088 `M.aptGo` · 1090 `renderFloat` · 1109 `viewDay` · 1255 `viewCal` · 1368 `M.cal` · 1372 `msgCard` · 1413 `M.outLoad`
-- templates/moi.html: 1429 `M.outGo` · 1433 `M.outSrc` · 1437 `M.outFind` · 1440 `M.outWa` · 1444 `M.outCopy` · 1445 `M.outSent` · 1451 `M.outPhone` · 1460 `M.askWa`
-- templates/moi.html: 1469 `isBk` · 1470 `M.askHuy` · 1483 `M.findOpen` · 1489 `M.findRun` · 1519 `M.findTplGet` · 1524 `M.findWaOne` · 1531 `M.findWa` · 1540 `M.findWaDraw`
-- templates/moi.html: 1550 `M.findWaPick` · 1562 `M.findWaGo` · 1563 `M.findBack` · 1565 `M.outPick` · 1572 `M.outPickDraw` · 1581 `M.outChoose` · 1582 `outRow` · 1599 `viewOut`
-- templates/moi.html: 1636 `viewMsg` · 1673 `M.aptSheetOpen` · 1694 `viewPay` · 1700 `dueView` · 1719 `boxView` · 1737 `M.tAll` · 1738 `nopView` · 1747 `shotErr`
-- templates/moi.html: 1759 `depAllView` · 1795 `depCkAll` · 1806 `depEvery` · 1828 `depLedger` · 1842 `depBars` · 1854 `payMsgBox` · 1873 `renderSheet` · 2196 `S_set`
-- templates/moi.html: 2197 `renderSheetPub` · 2198 `S_put`
+## templates/moi.html (2218 lines)
+- templates/moi.html: 389 `roomKind` · 415 `M_staffBadge` · 419 `load` · 505 `Mai.onDone` · 506 `M.reload` · 507 `M.tab` · 508 `M.set` · 509 `M.day`
+- templates/moi.html: 510 `M.open` · 511 `M.close` · 512 `M.add` · 515 `M.addDates` · 516 `M.addPick` · 522 `M.addRooms` · 535 `M.addSave` · 555 `M.place`
+- templates/moi.html: 560 `M.unplace` · 566 `M.room` · 573 `M.confirm` · 607 `M.cleanLink` · 610 `M.staffLoad` · 612 `M.staffOpen` · 614 `M.logOpen` · 616 `M.logSet`
+- templates/moi.html: 617 `M.staffRe` · 619 `M.staffApt` · 622 `M.staffRename` · 625 `M.calOpen` · 626 `M.stfSet` · 629 `M.st` · 646 `M.cleanSetup` · 648 `M.zbotLoad`
+- templates/moi.html: 650 `M.zbTokSet` · 651 `M.zbotSave` · 652 `M.zbot` · 663 `M.zbotResend` · 670 `M.cleanDone` · 675 `M.cleanPrio` · 683 `M.stayClean` · 700 `M.stayClose`
+- templates/moi.html: 701 `M.stayAsk` · 709 `M.cleanCopy` · 710 `M.cancel` · 718 `M.quickCancel` · 728 `M.undoCancel` · 737 `M.cxList` · 755 `M.dueRestore` · 763 `M.cxClose`
+- templates/moi.html: 764 `M.cxRestore` · 770 `M.mark` · 774 `M.status` · 776 `M.dayuse` · 784 `M.payMsgLoad` · 792 `M.payMsgTap` · 795 `M.payMsgCopy` · 799 `M.payImgs`
+- templates/moi.html: 805 `M.copyPhone` · 806 `M.unreach` · 807 `M.renameRoom` · 815 `M.calDone` · 816 `M.remind` · 818 `M.eta` · 819 `M.remPreset` · 822 `M.remSave`
+- templates/moi.html: 831 `M.remDone` · 834 `M.etaSave` · 857 `M.phone` · 864 `M.send` · 865 `M.pickApt` · 866 `M.quick` · 868 `M.photo` · 869 `M.chatPhone`
+- templates/moi.html: 876 `M.edit` · 878 `M.extN` · 882 `M.splitApt` · 888 `M.extTyped` · 889 `M.editCalc` · 917 `M.editSave` · 954 `M.depLoad` · 958 `M.depOpen`
+- templates/moi.html: 961 `M.depBookOpen` · 962 `M.depF` · 963 `M.depAll` · 964 `M.depGo` · 965 `M.depAF` · 966 `M.depChip` · 968 `M.depTyped` · 970 `M.depSave`
+- templates/moi.html: 991 `M.tSeg` · 992 `M.tGo` · 993 `M.tOpen` · 994 `M.tSkip` · 995 `M.tKeep` · 996 `M.tType` · 998 `M.tBtn` · 1000 `M.nopLoad`
+- templates/moi.html: 1002 `M.nopSave` · 1011 `M.nopUndo` · 1014 `M.tFind` · 1016 `undoBar` · 1020 `M.payOpen` · 1021 `M.pDisc` · 1022 `M.pType` · 1023 `M.pOwe`
+- templates/moi.html: 1026 `M.paid` · 1032 `M.undoPay` · 1036 `M.depDel` · 1038 `M.depMonth` · 1040 `M.pickG` · 1041 `M.auto` · 1056 `render` · 1071 `renderNav`
+- templates/moi.html: 1080 `M.aptJump` · 1089 `M.aptGo` · 1091 `renderFloat` · 1110 `viewDay` · 1256 `viewCal` · 1369 `M.cal` · 1373 `msgCard` · 1414 `M.outLoad`
+- templates/moi.html: 1430 `M.outGo` · 1434 `M.outSrc` · 1438 `M.outFind` · 1441 `M.outWa` · 1445 `M.outCopy` · 1446 `M.outSent` · 1452 `M.outPhone` · 1461 `M.askWa`
+- templates/moi.html: 1470 `isBk` · 1471 `M.askHuy` · 1484 `M.findOpen` · 1490 `M.findRun` · 1520 `M.findTplGet` · 1525 `M.findWaOne` · 1532 `M.findWa` · 1541 `M.findWaDraw`
+- templates/moi.html: 1551 `M.findWaPick` · 1563 `M.findWaGo` · 1564 `M.findBack` · 1566 `M.outPick` · 1573 `M.outPickDraw` · 1582 `M.outChoose` · 1583 `outRow` · 1600 `viewOut`
+- templates/moi.html: 1637 `viewMsg` · 1674 `M.aptSheetOpen` · 1695 `viewPay` · 1701 `dueView` · 1725 `boxView` · 1743 `M.tAll` · 1744 `nopView` · 1753 `shotErr`
+- templates/moi.html: 1765 `depAllView` · 1801 `depCkAll` · 1812 `depEvery` · 1834 `depLedger` · 1848 `depBars` · 1860 `payMsgBox` · 1879 `renderSheet` · 2202 `S_set`
+- templates/moi.html: 2203 `renderSheetPub` · 2204 `S_put`
 
 ## templates/nop_bai.html (19 lines)
 - (no named functions)
