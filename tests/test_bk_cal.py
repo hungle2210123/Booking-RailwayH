@@ -628,7 +628,7 @@ def test_bkcal_close_all_rooms_when_app_full(client, app_module, db, prop):
     assert sell(rooms, {'a': {'x': {'status': None, 'to_sell': 0}}, 'b': {'x': {'status': 'soldout', 'to_sell': 0}}}, 'x') == 0
 
 
-def test_closed_properties_are_read_too_and_each_account_has_its_turn():
+def test_closed_properties_are_read_too_and_each_account_has_its_turn(app_module):
     """Owner Dec 27: "căn hộ đã đóng nhưng vẫn còn khách … cũng phải check lại lượng khách tới" — Hội Vũ was closed on Booking
     on 23/12 and its list was not read for 4 days; and the 3rd Booking account answered "Lấy khách" in the main one's place."""
     node = shutil.which('node')
