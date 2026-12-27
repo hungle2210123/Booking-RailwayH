@@ -195,7 +195,7 @@ def moi_data():
             'apt': apt if apt in apt_ids else None, 'room_no': r[8], 'confirmed': confirmed,
             'listing': _room_label(r[4], keep_note=True) or (r[4] or ''), 'property': r[14] or '',
             'phone': phone, 'partner': bool(r[6]) and not phone,
-            'tb': is_two_bedroom(r[4], r[13]), 'vn': _vn_guest_name(r[1]),
+            'tb': is_two_bedroom(r[4], r[13]), 'vn': _vn_guest_name(r[1]), 'zh': _zh_guest(r[1], r[5]),
             'sent': sorted(k for k in done if k in J.STEP_KEYS), 'manual': J.MANUAL_KEY in done,
             'last': ({'label': last['label'], 'at': last['at']} if last else None),
             'next': J.recommended_step(done, ci, co, today, prefs['hidden']),
@@ -298,7 +298,7 @@ def moi_search():
                     'co': r[3].isoformat() if r[3] else '', 'apt': apt if apt in apt_ids else None, 'room_no': r[8],
                     'listing': _room_label(r[4], keep_note=True) or '', 'phone': phone,
                     'wa': links['wa'] if links else '', 'state': state, 'total': float(r[11] or 0),
-                    'vn': _vn_guest_name(r[1])})
+                    'vn': _vn_guest_name(r[1]), 'zh': _zh_guest(r[1], r[5])})
     return jsonify({'success': True, 'guests': out})
 
 
@@ -446,7 +446,7 @@ def moi_after_stay():
             'id': bid, 'name': J.clean_name((r[1] or bid).strip()), 'ci': ci.isoformat(), 'co': co.isoformat(),
             'nights': max((co - ci).days, 1), 'apt': apt, 'room_no': r[8], 'listing': _room_label(r[4], keep_note=True) or '',
             'phone': phone, 'wa': links['wa'] if links else '', 'partner': bool(r[6]) and not phone,
-            'vn': _vn_guest_name(r[1]), 'asked': J.vn_time(asked) if asked else '',
+            'vn': _vn_guest_name(r[1]), 'zh': _zh_guest(r[1], r[5]), 'asked': J.vn_time(asked) if asked else '',
             'state': ('Đã hủy' if (r[10] or '') == 'cancelled' else 'Báo hủy' if r[11] == 'cancelling'
                       else 'Không đến' if r[11] == 'no_show' else ''),
             'text': _greet_name(J.fill(t['content'], guest), r[1]) if t else '',

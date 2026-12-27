@@ -371,6 +371,12 @@ Nov 27 (owner: the button's message is for guests we could not reach): `_ask_wa_
 'Hỏi WhatsApp qua Booking (EN)' / '(VI)' (category 'Hỏi WhatsApp qua Booking', DB only — they hold the owner's WhatsApp
 number + wa.me link, editable in Mẫu Câu); Chinese guests keep WeChat; 'Xin số …' only as a fallback.
 
+**Dec 27 (ext 1.90) — 💚 Chinese guests are asked for WeChat** (owner: "khách Trung Quốc phải ưu tiên hỏi WeChat"):
+`_zh_guest(name, phone, page_text)` (p03) = True / False / None (no country code — most guests without a number). True → the
+button reads "Hỏi WeChat qua Booking" and sends 'Xin WeChat + giờ đến (中文)'; None → "Hỏi WhatsApp" + a small 💚 WeChat
+(POST ask_wa {zh:true}, also turns a waiting job into WeChat). Just before typing, `chatJob` sends the page to
+`/api/ext/chat_text`: cn/hk/mo/tw there → the WeChat text instead. Tests `test_chinese_guest_signs`, `test_ask_wechat_chinese_guest`.
+
 **Dec 12 (ext 1.72) — 🚫 Nhắn báo hủy phút chót** (owner: "thêm một nút nữa … bấm một cái là máy tính ở nhà tự bấm gửi"):
 on every Booking guest (numeric id) the /moi Nhắn khách card (beside 📩 Hỏi WhatsApp, under the phone row) and the guest
 card have `M.askHuy` → confirm (name + mã) → POST `/api/moi/ask_wa` {kind:'huy'} → `ext_chat_jobs.kind='huy'` with the

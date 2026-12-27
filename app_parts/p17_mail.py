@@ -748,6 +748,10 @@ HUY_PHUT_CHOT = 'Room Unavailable - HỦY PHÒNG PHÚT CHÓT'
 CHAT_KIND_LABEL = {'wa': 'hỏi WhatsApp', 'huy': 'báo hủy phút chót'}
 
 
+def _chat_label(kind, tpl=''):
+    return 'hỏi WeChat' if kind == 'wa' and tpl == AUTO_MSG_ZH_NAME else CHAT_KIND_LABEL.get(kind, 'khách')
+
+
 def _hotel_by_room(_xdb, bid, room):
     """Last resort (Dec 11): the room type ("Studio with Terrace (101 - 103 TN)") belongs to one Booking property → the
     property id of the other bookings of that room type (saved id, else their listing name)."""
@@ -771,9 +775,9 @@ def _huy_template(_xdb):
     return {'name': r[0], 'content': r[1]} if r and (r[1] or '').strip() else None
 
 
-def _ask_wa_text(_xdb, bid, kind='wa'):
+def _ask_wa_text(_xdb, bid, kind='wa', zh=False):
     """(job fields, error) for the Booking-chat message of this booking: 'wa' = ask for a number, 'huy' = last-minute
-    cancellation."""
+    cancellation. zh = the WeChat message whatever the name says (owner's 💚 WeChat button / the Booking page says cn)."""
     _ensure_partner_column()
     _ensure_property_column()
     try:
@@ -786,7 +790,7 @@ def _ask_wa_text(_xdb, bid, kind='wa'):
         SELECT COALESCE(g.full_name, b.guest_name), b.checkin_date, b.checkout_date, b.accommodation_name,
                b.property_name, b.booking_status,
                COALESCE(b.hotel_id, (SELECT MIN(p.hotel_id) FROM booking_properties p
-                                     WHERE """ + _prop_eq('p.name', 'b.property_name') + """))
+                                     WHERE """ + _prop_eq('p.name', 'b.property_name') + """)), g.phone
         FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id
         WHERE b.booking_id = :b"""), {'b': bid}).fetchone()
     if not r:
@@ -815,7 +819,7 @@ def _ask_wa_text(_xdb, bid, kind='wa'):
         own = {}
     vn = _is_vn_guest(name) or _vn_guest_name(name)   # Dec 11: a Vietnamese name without the 'vn' tag (/moi says Tiếng Việt)
     if kind != 'huy':
-        t = (tpls.get(AUTO_MSG_ZH_NAME) if _is_chinese_guest(name) else None) \
+        t = (tpls.get(AUTO_MSG_ZH_NAME) if zh or _zh_guest(name, r[7]) else None) \
             or own.get(ASK_WA_VI if vn else ASK_WA_EN) \
             or tpls.get(AUTO_MSG_PARTNER_VI_NAME if vn else AUTO_MSG_PARTNER_NAME)
     if not t:
@@ -837,7 +841,7 @@ def _chat_job_info(row):
 @app.route('/api/moi/ask_wa', methods=['GET', 'POST'])
 def moi_ask_wa():
     """GET ?booking_id=&kind= → the last job of this guest. POST {booking_id, kind?, again?} → queue the message (the PC
-    sends it). kind 'wa' (default) = ask for WhatsApp, 'huy' = last-minute cancellation (owner Dec 12)."""
+    sends it). kind 'wa' (default) = ask for WhatsApp, 'huy' = last-minute cancellation (owner Dec 12). zh = WeChat."""
     from core.models import db as _xdb
     _chat_ensure(_xdb)
     d = (request.get_json(silent=True) or {}) if request.method == 'POST' else {}
@@ -849,12 +853,21 @@ def moi_ask_wa():
     info = _chat_job_info(last) if last else None
     if request.method == 'GET':
         return jsonify({'success': True, 'job': info})
+    zh = kind == 'wa' and bool(d.get('zh'))
+    if last and last[1] == 'wait' and zh and last[5] != AUTO_MSG_ZH_NAME:     # WhatsApp still waiting → make it WeChat
+        job, err = _ask_wa_text(_xdb, bid, kind, zh=True)
+        if err:
+            return jsonify({'success': False, 'error': err})
+        if _xdb.session.execute(text("UPDATE ext_chat_jobs SET tpl = :t, body = :x WHERE id = :i AND status = 'wait'"),
+                                {'t': job['tpl'], 'x': job['body'], 'i': last[0]}).rowcount:
+            info['tpl'] = job['tpl']
+        _xdb.session.commit()
     if last and last[1] in ('wait', 'taken'):
         return jsonify({'success': True, 'job': info, 'queued': True})
     if last and last[1] == 'sent' and not d.get('again'):
         return jsonify({'success': False, 'job': info, 'already': True,
                         'error': f"Đã nhắn khách này lúc {info['done']}. Gửi lại lần nữa?"})
-    job, err = _ask_wa_text(_xdb, bid, kind)
+    job, err = _ask_wa_text(_xdb, bid, kind, zh=zh)
     if err:
         return jsonify({'success': False, 'error': err})
     now = _vn_now()
@@ -883,12 +896,12 @@ def ext_chat_jobs():
     stale = _xdb.session.execute(text("""UPDATE ext_chat_jobs SET status = CASE WHEN tries >= 2 THEN 'fail' ELSE 'wait' END,
                                      note = CASE WHEN tries >= 2 THEN 'máy tính không mở được đặt phòng (2 lần)' ELSE note END,
                                      done_at = CASE WHEN tries >= 2 THEN :now ELSE done_at END
-                                 WHERE status = 'taken' AND taken_at < :old RETURNING status, guest, booking_id, kind"""),
+                                 WHERE status = 'taken' AND taken_at < :old RETURNING status, guest, booking_id, kind, tpl"""),
                                  {'now': now, 'old': now - timedelta(minutes=10)}).fetchall()
     _xdb.session.commit()
     for f in stale:
         if f[0] == 'fail':
-            mail_notify(_xdb, f"⚠️ Chưa nhắn {CHAT_KIND_LABEL.get(f[3], 'khách')} được: {f[1] or f[2]} ({f[2]}) — máy tính không mở được đặt phòng")
+            mail_notify(_xdb, f"⚠️ Chưa nhắn {_chat_label(f[3], f[4])} được: {f[1] or f[2]} ({f[2]}) — máy tính không mở được đặt phòng")
     row = None
     if hotels:
         row = _xdb.session.execute(text("""SELECT id, booking_id, hotel_id, body, guest FROM ext_chat_jobs
@@ -903,6 +916,30 @@ def ext_chat_jobs():
                     'mai': _mai_offer(_xdb, hotels)})
 
 
+@app.route('/api/ext/chat_text', methods=['POST'])
+def ext_chat_text():
+    """{job, text} — the reservation page is open, just before typing: a guest saved without a country code whose page says
+    cn / hk / mo / tw gets the WeChat message instead of the WhatsApp one (owner Dec 27). → {text, zh}"""
+    err = _ext_auth_error()
+    if err:
+        return err
+    from core.models import db as _xdb
+    _chat_ensure(_xdb)
+    d = request.get_json(silent=True) or {}
+    jid = int(d.get('job') or 0)
+    r = _xdb.session.execute(text("SELECT booking_id, guest, kind, tpl, body, status FROM ext_chat_jobs WHERE id = :i"), {'i': jid}).fetchone()
+    if not r:
+        return jsonify({'success': False, 'error': 'no job'}), 404
+    body, zh = r[4], r[3] == AUTO_MSG_ZH_NAME
+    if r[2] == 'wa' and r[5] == 'taken' and not zh and _zh_guest(r[1], '', str(d.get('text') or '')[:60000]):
+        job, _e = _ask_wa_text(_xdb, r[0], 'wa', zh=True)
+        if job and job['tpl'] == AUTO_MSG_ZH_NAME:
+            body, zh = job['body'], True
+            _xdb.session.execute(text("UPDATE ext_chat_jobs SET tpl = :t, body = :x WHERE id = :i"), {'t': job['tpl'], 'x': body, 'i': jid})
+            _xdb.session.commit()
+    return jsonify({'success': True, 'text': body, 'zh': zh})
+
+
 @app.route('/api/ext/chat_done', methods=['POST'])
 def ext_chat_done():
     """{job, ok, clicked, final, why} — the extension finished one job → status + one Zalo line."""
@@ -913,7 +950,7 @@ def ext_chat_done():
     _chat_ensure(_xdb)
     d = request.get_json(silent=True) or {}
     jid = int(d.get('job') or 0)
-    r = _xdb.session.execute(text("SELECT guest, booking_id, status, tries, kind FROM ext_chat_jobs WHERE id = :i"), {'i': jid}).fetchone()
+    r = _xdb.session.execute(text("SELECT guest, booking_id, status, tries, kind, tpl FROM ext_chat_jobs WHERE id = :i"), {'i': jid}).fetchone()
     if not r:
         return jsonify({'success': False, 'error': 'no job'}), 404
     ok, why = bool(d.get('ok')), str(d.get('why') or '').strip()[:200]
@@ -923,9 +960,9 @@ def ext_chat_done():
                          {'s': st, 'n': why, 'now': _vn_now(), 'i': jid})
     _xdb.session.commit()
     if st == 'sent':
-        mail_notify(_xdb, f"✅ Đã nhắn {CHAT_KIND_LABEL.get(r[4], 'khách')} qua Booking: {r[0] or r[1]} ({r[1]})")
+        mail_notify(_xdb, f"✅ Đã nhắn {_chat_label(r[4], r[5])} qua Booking: {r[0] or r[1]} ({r[1]})")
     elif st == 'fail':
-        mail_notify(_xdb, f"⚠️ Chưa nhắn {CHAT_KIND_LABEL.get(r[4], 'khách')} được: {r[0] or r[1]} ({r[1]}) — {why or 'lỗi không rõ'}. Mở Booking xem giúp")
+        mail_notify(_xdb, f"⚠️ Chưa nhắn {_chat_label(r[4], r[5])} được: {r[0] or r[1]} ({r[1]}) — {why or 'lỗi không rõ'}. Mở Booking xem giúp")
     return jsonify({'success': True, 'status': st})
 
 

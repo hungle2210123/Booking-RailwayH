@@ -73,7 +73,7 @@ _p01_health_cancellations — health, cancellations centre, OK status, auto-sync
 - app_parts/p02_pages_extension.py:945 `ext_booking_phone` ← `/api/ext/booking/phone` POST — A reservation page now shows the guest phone (the owner clicked Booking's own
 - app_parts/p02_pages_extension.py:1027 `_typed_phone` — A number the owner typed / pasted ("0905 123 456", "+33 6 12 34 56 78", "0033…") → '+<digits>' or ''.
 
-## app_parts/p03_messages_journey.py (1420 lines)
+## app_parts/p03_messages_journey.py (1440 lines)
 _p03_messages_journey — phone from chat screenshots, /api/messages/phone, auto messages, AI reply, Booking screenshots, journey, Thu tiền (pay), /tin-nhanh, /messages_
 - app_parts/p03_messages_journey.py:13 `_owner_numbers` — Last 9 digits of every number written in the message templates (the owner's WhatsApp / WeChat / hotline).
 - app_parts/p03_messages_journey.py:25 `parse_chat_shot`
@@ -83,60 +83,61 @@ _p03_messages_journey — phone from chat screenshots, /api/messages/phone, auto
 - app_parts/p03_messages_journey.py:143 `_msg_phone_links` — Build click-to-message targets from a stored phone. wa = international digits (no + / no
 - app_parts/p03_messages_journey.py:219 `_guest_from` — Booking writes the guest's country code after the name ("JING CAO cn") or on its own line under it.
 - app_parts/p03_messages_journey.py:226 `_is_chinese_guest`
-- app_parts/p03_messages_journey.py:230 `_is_vn_guest`
-- app_parts/p03_messages_journey.py:234 `_auto_msg_for` — The template for a channel: name tagged "(EN)" / "(VI)", else the first non-partner one.
-- app_parts/p03_messages_journey.py:243 `_phone_tail` — Last 9 digits — the local number without the country code. Partner companies keep this part
-- app_parts/p03_messages_journey.py:253 `_real_guest_phone` — The guest's own number, or ''. On a partner booking a number is only kept when it is not the partner's —
-- app_parts/p03_messages_journey.py:263 `_room_label` — Room name for messages / the confirmation image — '' when the stored text is not a room name
-- app_parts/p03_messages_journey.py:282 `_ensure_partner_column` — bookings.via_partner = TRUE when the reservation came through a Booking.com partner company
-- app_parts/p03_messages_journey.py:298 `_auto_msg_templates` — Auto-message templates, oldest first (the first one is the default). Seeds one the first time.
-- app_parts/p03_messages_journey.py:326 `ext_auto_messages` ← `/api/ext/auto_messages` POST — Templates + this guest's details, so the extension can put a ready message into Booking's own
-- app_parts/p03_messages_journey.py:394 `_gemini_keys` — Every Gemini key set on the server, newest first (GOOGLE_API_KEY = the one added Oct 20; an old revoked one
-- app_parts/p03_messages_journey.py:405 `_gemini_json`
-- app_parts/p03_messages_journey.py:440 `_ai_guest_context` — What the web knows about this guest, as plain lines for the AI (no door codes / Wi-Fi passwords).
-- app_parts/p03_messages_journey.py:489 `ext_ai_reply` ← `/api/ext/ai_reply` POST
-- app_parts/p03_messages_journey.py:526 `_ensure_shot_table` — Screenshots of the Booking.com reservation box, taken by the extension: one per booking,
-- app_parts/p03_messages_journey.py:552 `shot_wrong` — Why this Booking picture cannot be a reservation box (None = fine). Owner Dec 26 (the guest picture was a
-- app_parts/p03_messages_journey.py:569 `_decode_data_url`
-- app_parts/p03_messages_journey.py:579 `booking_from_photo_shot` ← `/api/booking_from_photo/shot` POST — The Booking app screenshot of a booking added from /messages → its booking picture (full + guest version with
-- app_parts/p03_messages_journey.py:609 `ext_booking_screenshot` ← `/api/ext/booking/screenshot` POST — Save the reservation-box screenshot the extension took on the page the owner is viewing.
-- app_parts/p03_messages_journey.py:649 `booking_screenshot` ← `/api/booking_screenshot/<booking_id>` — The saved Booking.com screenshot: ?v=guest (default, safe to send) or ?v=full (owner).
-- app_parts/p03_messages_journey.py:668 `booking_card_data` ← `/api/booking_card/<booking_id>` — Data for the booking-confirmation image drawn on the phone (static/js/booking_card.js).
-- app_parts/p03_messages_journey.py:705 `_journey`
-- app_parts/p03_messages_journey.py:712 `_jsonable_steps`
-- app_parts/p03_messages_journey.py:717 `journey_settings` ← `/journey` — Which Mẫu Câu template + pictures each journey step sends, per apartment.
-- app_parts/p03_messages_journey.py:723 `journey_config` ← `/api/journey/config`
-- app_parts/p03_messages_journey.py:742 `journey_prefs` ← `/api/journey/prefs` GET,POST — The owner's buttons on each guest card: which steps are hidden, which templates are pinned.
-- app_parts/p03_messages_journey.py:753 `journey_map_set` ← `/api/journey/map` POST
-- app_parts/p03_messages_journey.py:776 `journey_images_add` ← `/api/journey/images/<int:template_id>` POST — Pictures for a template, uploaded from the phone (already resized there); kept in the database.
-- app_parts/p03_messages_journey.py:810 `journey_image_delete` ← `/api/journey/images/<int:image_id>` DELETE
-- app_parts/p03_messages_journey.py:818 `journey_image` ← `/api/journey/image/<int:image_id>`
-- app_parts/p03_messages_journey.py:829 `_journey_booking`
-- app_parts/p03_messages_journey.py:859 `_journey_texts`
-- app_parts/p03_messages_journey.py:867 `_needs_room` — '' = fine; else why the text has no room number yet (template uses {so_phong}, guest has none).
-- app_parts/p03_messages_journey.py:874 `_journey_tpl` — The template as the send sheet gets it: id, name and its Vietnamese text (for 🔵 Zalo), filled in.
-- app_parts/p03_messages_journey.py:883 `_vn_guest_name` — Vietnamese guest: country code 'vn' after the name, or Vietnamese letters in it.
-- app_parts/p03_messages_journey.py:889 `journey_guest` ← `/api/journey/guest/<booking_id>` — Everything the 'send' sheet needs for one guest: each step's message (for the guest's apartment),
-- app_parts/p03_messages_journey.py:957 `journey_templates` ← `/api/journey/templates`
-- app_parts/p03_messages_journey.py:963 `journey_compose` ← `/api/journey/compose` — Any Mẫu Câu template, filled in for this guest ('➕ Tin khác').
-- app_parts/p03_messages_journey.py:986 `journey_template_vi` ← `/api/journey/vi/<int:template_id>` GET,POST — The Vietnamese text of a template (raw, with tokens) — read / saved from the send sheet's ✏️ Sửa mẫu gốc.
-- app_parts/p03_messages_journey.py:1001 `journey_sent` ← `/api/journey/sent` POST
-- app_parts/p03_messages_journey.py:1020 `_ensure_pay_table`
-- app_parts/p03_messages_journey.py:1038 `_vnd`
-- app_parts/p03_messages_journey.py:1042 `_vn_now`
-- app_parts/p03_messages_journey.py:1046 `_pay_items`
-- app_parts/p03_messages_journey.py:1109 `pay_mark` ← `/api/pay/mark` POST — 🙋 khách báo đã trả (method) / bỏ · 📝 note · 🙈 không cần thu / bỏ.
-- app_parts/p03_messages_journey.py:1138 `pay_collect` ← `/api/pay/collect` POST — 💰 the money actually gathered for a booking: added to collected_amount (an undo sends the same amount
-- app_parts/p03_messages_journey.py:1181 `_pay_by_apartment` — [{apt, n, left, max_over, items}] — one block per apartment (unplaced last). Inside: the guest who has owed th
-- app_parts/p03_messages_journey.py:1212 `quick_page` ← `/tin-nhanh` · `/quick`
-- app_parts/p03_messages_journey.py:1278 `_quick_custom` — The owner's own /tin-nhanh groups (owner, Oct 30: "thêm được các mục tùy muốn") — journey_prefs 'quick_groups'
-- app_parts/p03_messages_journey.py:1290 `_quick_groups`
-- app_parts/p03_messages_journey.py:1294 `_quick_extra` — {group key: [template ids]} added by the owner to /tin-nhanh groups (journey_prefs 'quick_extra'), or with
-- app_parts/p03_messages_journey.py:1307 `quick_extra_set` ← `/api/quick/extra` POST — Add / remove a template in one /tin-nhanh group (📌 Hay dùng uses the journey favorites instead).
-- app_parts/p03_messages_journey.py:1334 `_quick_labels` — {template id (str): title shown in Tin nhanh} — journey_prefs 'quick_labels' (🏷 Đổi tên, owner Nov 7).
-- app_parts/p03_messages_journey.py:1345 `quick_label_set` ← `/api/quick/label` POST — 🏷 Đổi tên: {id, label} — the title of that sentence in Tin nhanh; the template's own name (Mẫu Câu) follows.
-- app_parts/p03_messages_journey.py:1370 `quick_group_set` ← `/api/quick/group` POST — The owner's own Tin nhanh groups: {action: 'add', title} · {action: 'rename', key, title} · {action: 'delete',
-- app_parts/p03_messages_journey.py:1410 `quick_manifest` ← `/tin-nhanh.webmanifest`
+- app_parts/p03_messages_journey.py:233 `_zh_guest` — Chinese guest (owner Dec 27: "khách Trung Quốc phải ưu tiên hỏi WeChat")? True / False / None = not known (no 
+- app_parts/p03_messages_journey.py:249 `_is_vn_guest`
+- app_parts/p03_messages_journey.py:253 `_auto_msg_for` — The template for a channel: name tagged "(EN)" / "(VI)", else the first non-partner one.
+- app_parts/p03_messages_journey.py:262 `_phone_tail` — Last 9 digits — the local number without the country code. Partner companies keep this part
+- app_parts/p03_messages_journey.py:272 `_real_guest_phone` — The guest's own number, or ''. On a partner booking a number is only kept when it is not the partner's —
+- app_parts/p03_messages_journey.py:282 `_room_label` — Room name for messages / the confirmation image — '' when the stored text is not a room name
+- app_parts/p03_messages_journey.py:301 `_ensure_partner_column` — bookings.via_partner = TRUE when the reservation came through a Booking.com partner company
+- app_parts/p03_messages_journey.py:317 `_auto_msg_templates` — Auto-message templates, oldest first (the first one is the default). Seeds one the first time.
+- app_parts/p03_messages_journey.py:345 `ext_auto_messages` ← `/api/ext/auto_messages` POST — Templates + this guest's details, so the extension can put a ready message into Booking's own
+- app_parts/p03_messages_journey.py:413 `_gemini_keys` — Every Gemini key set on the server, newest first (GOOGLE_API_KEY = the one added Oct 20; an old revoked one
+- app_parts/p03_messages_journey.py:424 `_gemini_json`
+- app_parts/p03_messages_journey.py:459 `_ai_guest_context` — What the web knows about this guest, as plain lines for the AI (no door codes / Wi-Fi passwords).
+- app_parts/p03_messages_journey.py:508 `ext_ai_reply` ← `/api/ext/ai_reply` POST
+- app_parts/p03_messages_journey.py:545 `_ensure_shot_table` — Screenshots of the Booking.com reservation box, taken by the extension: one per booking,
+- app_parts/p03_messages_journey.py:571 `shot_wrong` — Why this Booking picture cannot be a reservation box (None = fine). Owner Dec 26 (the guest picture was a
+- app_parts/p03_messages_journey.py:588 `_decode_data_url`
+- app_parts/p03_messages_journey.py:598 `booking_from_photo_shot` ← `/api/booking_from_photo/shot` POST — The Booking app screenshot of a booking added from /messages → its booking picture (full + guest version with
+- app_parts/p03_messages_journey.py:628 `ext_booking_screenshot` ← `/api/ext/booking/screenshot` POST — Save the reservation-box screenshot the extension took on the page the owner is viewing.
+- app_parts/p03_messages_journey.py:668 `booking_screenshot` ← `/api/booking_screenshot/<booking_id>` — The saved Booking.com screenshot: ?v=guest (default, safe to send) or ?v=full (owner).
+- app_parts/p03_messages_journey.py:687 `booking_card_data` ← `/api/booking_card/<booking_id>` — Data for the booking-confirmation image drawn on the phone (static/js/booking_card.js).
+- app_parts/p03_messages_journey.py:724 `_journey`
+- app_parts/p03_messages_journey.py:731 `_jsonable_steps`
+- app_parts/p03_messages_journey.py:736 `journey_settings` ← `/journey` — Which Mẫu Câu template + pictures each journey step sends, per apartment.
+- app_parts/p03_messages_journey.py:742 `journey_config` ← `/api/journey/config`
+- app_parts/p03_messages_journey.py:761 `journey_prefs` ← `/api/journey/prefs` GET,POST — The owner's buttons on each guest card: which steps are hidden, which templates are pinned.
+- app_parts/p03_messages_journey.py:772 `journey_map_set` ← `/api/journey/map` POST
+- app_parts/p03_messages_journey.py:795 `journey_images_add` ← `/api/journey/images/<int:template_id>` POST — Pictures for a template, uploaded from the phone (already resized there); kept in the database.
+- app_parts/p03_messages_journey.py:829 `journey_image_delete` ← `/api/journey/images/<int:image_id>` DELETE
+- app_parts/p03_messages_journey.py:837 `journey_image` ← `/api/journey/image/<int:image_id>`
+- app_parts/p03_messages_journey.py:848 `_journey_booking`
+- app_parts/p03_messages_journey.py:878 `_journey_texts`
+- app_parts/p03_messages_journey.py:886 `_needs_room` — '' = fine; else why the text has no room number yet (template uses {so_phong}, guest has none).
+- app_parts/p03_messages_journey.py:893 `_journey_tpl` — The template as the send sheet gets it: id, name and its Vietnamese text (for 🔵 Zalo), filled in.
+- app_parts/p03_messages_journey.py:902 `_vn_guest_name` — Vietnamese guest: country code 'vn' after the name, or Vietnamese letters in it.
+- app_parts/p03_messages_journey.py:908 `journey_guest` ← `/api/journey/guest/<booking_id>` — Everything the 'send' sheet needs for one guest: each step's message (for the guest's apartment),
+- app_parts/p03_messages_journey.py:977 `journey_templates` ← `/api/journey/templates`
+- app_parts/p03_messages_journey.py:983 `journey_compose` ← `/api/journey/compose` — Any Mẫu Câu template, filled in for this guest ('➕ Tin khác').
+- app_parts/p03_messages_journey.py:1006 `journey_template_vi` ← `/api/journey/vi/<int:template_id>` GET,POST — The Vietnamese text of a template (raw, with tokens) — read / saved from the send sheet's ✏️ Sửa mẫu gốc.
+- app_parts/p03_messages_journey.py:1021 `journey_sent` ← `/api/journey/sent` POST
+- app_parts/p03_messages_journey.py:1040 `_ensure_pay_table`
+- app_parts/p03_messages_journey.py:1058 `_vnd`
+- app_parts/p03_messages_journey.py:1062 `_vn_now`
+- app_parts/p03_messages_journey.py:1066 `_pay_items`
+- app_parts/p03_messages_journey.py:1129 `pay_mark` ← `/api/pay/mark` POST — 🙋 khách báo đã trả (method) / bỏ · 📝 note · 🙈 không cần thu / bỏ.
+- app_parts/p03_messages_journey.py:1158 `pay_collect` ← `/api/pay/collect` POST — 💰 the money actually gathered for a booking: added to collected_amount (an undo sends the same amount
+- app_parts/p03_messages_journey.py:1201 `_pay_by_apartment` — [{apt, n, left, max_over, items}] — one block per apartment (unplaced last). Inside: the guest who has owed th
+- app_parts/p03_messages_journey.py:1232 `quick_page` ← `/tin-nhanh` · `/quick`
+- app_parts/p03_messages_journey.py:1298 `_quick_custom` — The owner's own /tin-nhanh groups (owner, Oct 30: "thêm được các mục tùy muốn") — journey_prefs 'quick_groups'
+- app_parts/p03_messages_journey.py:1310 `_quick_groups`
+- app_parts/p03_messages_journey.py:1314 `_quick_extra` — {group key: [template ids]} added by the owner to /tin-nhanh groups (journey_prefs 'quick_extra'), or with
+- app_parts/p03_messages_journey.py:1327 `quick_extra_set` ← `/api/quick/extra` POST — Add / remove a template in one /tin-nhanh group (📌 Hay dùng uses the journey favorites instead).
+- app_parts/p03_messages_journey.py:1354 `_quick_labels` — {template id (str): title shown in Tin nhanh} — journey_prefs 'quick_labels' (🏷 Đổi tên, owner Nov 7).
+- app_parts/p03_messages_journey.py:1365 `quick_label_set` ← `/api/quick/label` POST — 🏷 Đổi tên: {id, label} — the title of that sentence in Tin nhanh; the template's own name (Mẫu Câu) follows.
+- app_parts/p03_messages_journey.py:1390 `quick_group_set` ← `/api/quick/group` POST — The owner's own Tin nhanh groups: {action: 'add', title} · {action: 'rename', key, title} · {action: 'delete',
+- app_parts/p03_messages_journey.py:1430 `quick_manifest` ← `/tin-nhanh.webmanifest`
 
 ## app_parts/p04_bookings_expenses.py (335 lines)
 _p04_bookings_expenses — /bookings list + add/edit/cancel/delete, manual entry, expenses API, save extracted_
@@ -344,7 +345,7 @@ _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bo
 - app_parts/p16_staff.py:1155 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
 - app_parts/p16_staff.py:1247 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
 
-## app_parts/p17_mail.py (1543 lines)
+## app_parts/p17_mail.py (1580 lines)
 _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận được mail thì hệ thống tự cập nhật trên app là đang có_
 - app_parts/p17_mail.py:21 `_mail_ensure`
 - app_parts/p17_mail.py:37 `_mail_token`
@@ -373,36 +374,38 @@ _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận �
 - app_parts/p17_mail.py:632 `_property_from_mail` — Owner Dec 5 (Guia Gill 6083139863, 'Hỏi WhatsApp qua Booking' → "Chưa biết chỗ nghỉ Booking"): a guest saved
 - app_parts/p17_mail.py:648 `ext_pending` ← `/api/ext/pending` POST
 - app_parts/p17_mail.py:729 `_chat_ensure`
-- app_parts/p17_mail.py:751 `_hotel_by_room` — Last resort (Dec 11): the room type ("Studio with Terrace (101 - 103 TN)") belongs to one Booking property → t
-- app_parts/p17_mail.py:765 `_huy_template` — The last-minute cancellation template: by its name, else any template whose name says 'PHÚT CHÓT'.
-- app_parts/p17_mail.py:774 `_ask_wa_text` — (job fields, error) for the Booking-chat message of this booking: 'wa' = ask for a number, 'huy' = last-minute
-- app_parts/p17_mail.py:832 `_chat_job_info`
-- app_parts/p17_mail.py:838 `moi_ask_wa` ← `/api/moi/ask_wa` GET,POST — GET ?booking_id=&kind= → the last job of this guest. POST {booking_id, kind?, again?} → queue the message (the
-- app_parts/p17_mail.py:871 `ext_chat_jobs` ← `/api/ext/chat_jobs` POST — The extension asks for ONE waiting job of its Booking account's properties (and takes it).
-- app_parts/p17_mail.py:907 `ext_chat_done` ← `/api/ext/chat_done` POST — {job, ok, clicked, final, why} — the extension finished one job → status + one Zalo line.
-- app_parts/p17_mail.py:932 `_claim_today` — True for the first caller of the day only (several gunicorn workers tick at the same minute).
-- app_parts/p17_mail.py:942 `morning_watch` — 7:20–7:59 VN: no run started today → one warning; a run started > 30 min ago and not finished → one warning.
-- app_parts/p17_mail.py:979 `moi_mail_bot` ← `/api/moi/mail_bot` POST — Setup of the booking bot: token (checked with getMe, then setWebhook) · test · remove a receiver · off (back t
-- app_parts/p17_mail.py:1016 `_mail_setup_info`
-- app_parts/p17_mail.py:1058 `moi_mail_setup` ← `/api/moi/mail_setup` — 📧 setup sheet: the script to paste into Google Apps Script (with this app's private address) + the last mail r
-- app_parts/p17_mail.py:1076 `_month_range_ok`
-- app_parts/p17_mail.py:1082 `ext_month_sync` ← `/api/ext/month_sync` POST
-- app_parts/p17_mail.py:1150 `ext_month_report` ← `/api/ext/month_report` POST — One Zalo line after the whole month run (all properties of this profile) — only when something is new / gone.
-- app_parts/p17_mail.py:1192 `_mai_acc` — Which Booking account a Chrome profile has: its properties include Thọ Nhuộm's (hotel 17144562) or not.
-- app_parts/p17_mail.py:1198 `_mai_min` — Minutes since 'YYYY-MM-DD HH:MM:SS'.
-- app_parts/p17_mail.py:1206 `_mai_offer` — The waiting request for this Chrome profile (today's first), or None (asked > 3 h ago / this account has it al
-- app_parts/p17_mail.py:1218 `_mai_missing` — Bookings for TODAY whose mail came > 5 min ago but that are not in the app (the automatic fetch did not get th
-- app_parts/p17_mail.py:1232 `moi_mai` ← `/api/moi/mai` GET,POST — POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is.
-- app_parts/p17_mail.py:1258 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
-- app_parts/p17_mail.py:1310 `_clean_list`
-- app_parts/p17_mail.py:1339 `moi_clean` ← `/api/moi/clean` GET,POST — POST {pid} = the owner asked to clear that Chrome profile · GET = the profiles and how far each one is.
-- app_parts/p17_mail.py:1354 `ext_clean` ← `/api/ext/clean` POST — The extension: {pid, hotels, account} = anything to clear? → {id} once · {st: done | fail | in, id, error} = t
-- app_parts/p17_mail.py:1404 `redo_numbers` — Booking numbers in a text (OCR of a Zalo screenshot / typed): 'Mã 6373767596' first, else any 9–11 digit numbe
-- app_parts/p17_mail.py:1420 `_redo_info` — What the app knows of one booking number: guest, stay, place, whether it is complete, its Booking property (ho
-- app_parts/p17_mail.py:1456 `redo_queue` — Put ONE booking on the list the PC opens again on Booking (3 fresh tries). True = queued; None = its Booking p
-- app_parts/p17_mail.py:1480 `_redo_candidates` — Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, 
-- app_parts/p17_mail.py:1499 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
-- app_parts/p17_mail.py:1527 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
+- app_parts/p17_mail.py:751 `_chat_label`
+- app_parts/p17_mail.py:755 `_hotel_by_room` — Last resort (Dec 11): the room type ("Studio with Terrace (101 - 103 TN)") belongs to one Booking property → t
+- app_parts/p17_mail.py:769 `_huy_template` — The last-minute cancellation template: by its name, else any template whose name says 'PHÚT CHÓT'.
+- app_parts/p17_mail.py:778 `_ask_wa_text` — (job fields, error) for the Booking-chat message of this booking: 'wa' = ask for a number, 'huy' = last-minute
+- app_parts/p17_mail.py:836 `_chat_job_info`
+- app_parts/p17_mail.py:842 `moi_ask_wa` ← `/api/moi/ask_wa` GET,POST — GET ?booking_id=&kind= → the last job of this guest. POST {booking_id, kind?, again?} → queue the message (the
+- app_parts/p17_mail.py:884 `ext_chat_jobs` ← `/api/ext/chat_jobs` POST — The extension asks for ONE waiting job of its Booking account's properties (and takes it).
+- app_parts/p17_mail.py:920 `ext_chat_text` ← `/api/ext/chat_text` POST — {job, text} — the reservation page is open, just before typing: a guest saved without a country code whose pag
+- app_parts/p17_mail.py:944 `ext_chat_done` ← `/api/ext/chat_done` POST — {job, ok, clicked, final, why} — the extension finished one job → status + one Zalo line.
+- app_parts/p17_mail.py:969 `_claim_today` — True for the first caller of the day only (several gunicorn workers tick at the same minute).
+- app_parts/p17_mail.py:979 `morning_watch` — 7:20–7:59 VN: no run started today → one warning; a run started > 30 min ago and not finished → one warning.
+- app_parts/p17_mail.py:1016 `moi_mail_bot` ← `/api/moi/mail_bot` POST — Setup of the booking bot: token (checked with getMe, then setWebhook) · test · remove a receiver · off (back t
+- app_parts/p17_mail.py:1053 `_mail_setup_info`
+- app_parts/p17_mail.py:1095 `moi_mail_setup` ← `/api/moi/mail_setup` — 📧 setup sheet: the script to paste into Google Apps Script (with this app's private address) + the last mail r
+- app_parts/p17_mail.py:1113 `_month_range_ok`
+- app_parts/p17_mail.py:1119 `ext_month_sync` ← `/api/ext/month_sync` POST
+- app_parts/p17_mail.py:1187 `ext_month_report` ← `/api/ext/month_report` POST — One Zalo line after the whole month run (all properties of this profile) — only when something is new / gone.
+- app_parts/p17_mail.py:1229 `_mai_acc` — Which Booking account a Chrome profile has: its properties include Thọ Nhuộm's (hotel 17144562) or not.
+- app_parts/p17_mail.py:1235 `_mai_min` — Minutes since 'YYYY-MM-DD HH:MM:SS'.
+- app_parts/p17_mail.py:1243 `_mai_offer` — The waiting request for this Chrome profile (today's first), or None (asked > 3 h ago / this account has it al
+- app_parts/p17_mail.py:1255 `_mai_missing` — Bookings for TODAY whose mail came > 5 min ago but that are not in the app (the automatic fetch did not get th
+- app_parts/p17_mail.py:1269 `moi_mai` ← `/api/moi/mai` GET,POST — POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is.
+- app_parts/p17_mail.py:1295 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
+- app_parts/p17_mail.py:1347 `_clean_list`
+- app_parts/p17_mail.py:1376 `moi_clean` ← `/api/moi/clean` GET,POST — POST {pid} = the owner asked to clear that Chrome profile · GET = the profiles and how far each one is.
+- app_parts/p17_mail.py:1391 `ext_clean` ← `/api/ext/clean` POST — The extension: {pid, hotels, account} = anything to clear? → {id} once · {st: done | fail | in, id, error} = t
+- app_parts/p17_mail.py:1441 `redo_numbers` — Booking numbers in a text (OCR of a Zalo screenshot / typed): 'Mã 6373767596' first, else any 9–11 digit numbe
+- app_parts/p17_mail.py:1457 `_redo_info` — What the app knows of one booking number: guest, stay, place, whether it is complete, its Booking property (ho
+- app_parts/p17_mail.py:1493 `redo_queue` — Put ONE booking on the list the PC opens again on Booking (3 fresh tries). True = queued; None = its Booking p
+- app_parts/p17_mail.py:1517 `_redo_candidates` — Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, 
+- app_parts/p17_mail.py:1536 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
+- app_parts/p17_mail.py:1564 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
 
 ## app_parts/p18_chi.py (1287 lines)
 _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zalo "Chi tiêu" (owner, Nov 22 2026:_
@@ -936,8 +939,8 @@ _💰 Tiền (owner Dec 25 2026: "mỗi lần kiểm tra số tiền phải lư�
 ## static/js/journey.js
 - static/js/journey.js: 11 `css` · 117 `toast` · 125 `copyNow` · 137 `copyText` · 147 `fetchGuest` · 161 `open` · 182 `sheetOpened` · 194 `close`
 - static/js/journey.js: 210 `render` · 241 `drawTabs` · 257 `renderStep` · 275 `imagesOnly` · 321 `toPng` · 331 `editor` · 385 `refreshLinks` · 456 `renderFav`
-- static/js/journey.js: 471 `editTemplate` · 513 `renderMore` · 564 `catButton` · 572 `togglePin` · 596 `askSent` · 636 `askWaHere` · 648 `setNoChannel` · 657 `drawNoChannel`
-- static/js/journey.js: 676 `markSent` · 686 `setApartment` · 704 `reshot` · 733 `zoom` · 768 `quick` · 784 `renderQuick` · 811 `pickTemplate`
+- static/js/journey.js: 471 `editTemplate` · 513 `renderMore` · 564 `catButton` · 572 `togglePin` · 596 `askSent` · 638 `askWaHere` · 650 `setNoChannel` · 659 `drawNoChannel`
+- static/js/journey.js: 678 `markSent` · 688 `setApartment` · 706 `reshot` · 735 `zoom` · 770 `quick` · 786 `renderQuick` · 813 `pickTemplate`
 
 ## static/js/mai.js
 - static/js/mai.js: 13 `inner` · 26 `ask`
@@ -962,7 +965,7 @@ _💰 Tiền (owner Dec 25 2026: "mỗi lần kiểm tra số tiền phải lư�
 - chrome_extension/content.js: 1400 `arrivalsToday` · 1436 `startGroup` · 1450 `stopGroup` · 1461 `showGroupDone` · 1472 `groupStep` · 1505 `refreshRunBtn` · 1568 `pickPage` · 1575 `pickBid`
 - chrome_extension/content.js: 1588 `pickSend` · 1620 `commLinks` · 1632 `commRefresh` · 1692 `nextPageBtn` · 1704 `readAllPages` · 1753 `monthJob` · 1800 `finishMonth` · 1805 `startRun`
 - chrome_extension/content.js: 1829 `finishRun` · 1844 `showRunDone` · 1854 `withSes` · 1861 `logoutLoop` · 1880 `fetchJob` · 1910 `chatBoxStrict` · 1917 `chatOpenSection` · 1923 `chatSendBtn`
-- chrome_extension/content.js: 1934 `chatJob` · 1984 `learnHotels` · 1997 `runStep` · 2099 `autoMorning` · 2173 `startTab`
+- chrome_extension/content.js: 1934 `chatJob` · 1986 `learnHotels` · 1999 `runStep` · 2101 `autoMorning` · 2175 `startTab`
 
 ## chrome_extension/background.js
 - chrome_extension/background.js: 6 `settings` · 30 `shoot` · 92 `cdpShot` · 118 `calDbg` · 191 `morningTime` · 196 `scheduleMorning` · 205 `stayAwake` · 214 `openTab`
@@ -1017,7 +1020,7 @@ _💰 Tiền (owner Dec 25 2026: "mỗi lần kiểm tra số tiền phải lư�
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`
 
-## templates/moi.html (2218 lines)
+## templates/moi.html (2221 lines)
 - templates/moi.html: 389 `roomKind` · 415 `M_staffBadge` · 419 `load` · 505 `Mai.onDone` · 506 `M.reload` · 507 `M.tab` · 508 `M.set` · 509 `M.day`
 - templates/moi.html: 510 `M.open` · 511 `M.close` · 512 `M.add` · 515 `M.addDates` · 516 `M.addPick` · 522 `M.addRooms` · 535 `M.addSave` · 555 `M.place`
 - templates/moi.html: 560 `M.unplace` · 566 `M.room` · 573 `M.confirm` · 607 `M.cleanLink` · 610 `M.staffLoad` · 612 `M.staffOpen` · 614 `M.logOpen` · 616 `M.logSet`
@@ -1033,12 +1036,12 @@ _💰 Tiền (owner Dec 25 2026: "mỗi lần kiểm tra số tiền phải lư�
 - templates/moi.html: 1002 `M.nopSave` · 1011 `M.nopUndo` · 1014 `M.tFind` · 1016 `undoBar` · 1020 `M.payOpen` · 1021 `M.pDisc` · 1022 `M.pType` · 1023 `M.pOwe`
 - templates/moi.html: 1026 `M.paid` · 1032 `M.undoPay` · 1036 `M.depDel` · 1038 `M.depMonth` · 1040 `M.pickG` · 1041 `M.auto` · 1056 `render` · 1071 `renderNav`
 - templates/moi.html: 1080 `M.aptJump` · 1089 `M.aptGo` · 1091 `renderFloat` · 1110 `viewDay` · 1256 `viewCal` · 1369 `M.cal` · 1373 `msgCard` · 1414 `M.outLoad`
-- templates/moi.html: 1430 `M.outGo` · 1434 `M.outSrc` · 1438 `M.outFind` · 1441 `M.outWa` · 1445 `M.outCopy` · 1446 `M.outSent` · 1452 `M.outPhone` · 1461 `M.askWa`
-- templates/moi.html: 1470 `isBk` · 1471 `M.askHuy` · 1484 `M.findOpen` · 1490 `M.findRun` · 1520 `M.findTplGet` · 1525 `M.findWaOne` · 1532 `M.findWa` · 1541 `M.findWaDraw`
-- templates/moi.html: 1551 `M.findWaPick` · 1563 `M.findWaGo` · 1564 `M.findBack` · 1566 `M.outPick` · 1573 `M.outPickDraw` · 1582 `M.outChoose` · 1583 `outRow` · 1600 `viewOut`
-- templates/moi.html: 1637 `viewMsg` · 1674 `M.aptSheetOpen` · 1695 `viewPay` · 1701 `dueView` · 1725 `boxView` · 1743 `M.tAll` · 1744 `nopView` · 1753 `shotErr`
-- templates/moi.html: 1765 `depAllView` · 1801 `depCkAll` · 1812 `depEvery` · 1834 `depLedger` · 1848 `depBars` · 1860 `payMsgBox` · 1879 `renderSheet` · 2202 `S_set`
-- templates/moi.html: 2203 `renderSheetPub` · 2204 `S_put`
+- templates/moi.html: 1430 `M.outGo` · 1434 `M.outSrc` · 1438 `M.outFind` · 1441 `M.outWa` · 1445 `M.outCopy` · 1446 `M.outSent` · 1452 `M.outPhone` · 1464 `M.askWa`
+- templates/moi.html: 1473 `isBk` · 1474 `M.askHuy` · 1487 `M.findOpen` · 1493 `M.findRun` · 1523 `M.findTplGet` · 1528 `M.findWaOne` · 1535 `M.findWa` · 1544 `M.findWaDraw`
+- templates/moi.html: 1554 `M.findWaPick` · 1566 `M.findWaGo` · 1567 `M.findBack` · 1569 `M.outPick` · 1576 `M.outPickDraw` · 1585 `M.outChoose` · 1586 `outRow` · 1603 `viewOut`
+- templates/moi.html: 1640 `viewMsg` · 1677 `M.aptSheetOpen` · 1698 `viewPay` · 1704 `dueView` · 1728 `boxView` · 1746 `M.tAll` · 1747 `nopView` · 1756 `shotErr`
+- templates/moi.html: 1768 `depAllView` · 1804 `depCkAll` · 1815 `depEvery` · 1837 `depLedger` · 1851 `depBars` · 1863 `payMsgBox` · 1882 `renderSheet` · 2205 `S_set`
+- templates/moi.html: 2206 `renderSheetPub` · 2207 `S_put`
 
 ## templates/nop_bai.html (19 lines)
 - (no named functions)

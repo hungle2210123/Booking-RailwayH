@@ -1124,6 +1124,51 @@ def test_cash_deposit_book(app, db, client):
             db.session.commit()
 
 
+def test_chinese_guest_signs(app_module):
+    """Owner Dec 27: Chinese guests are asked for WeChat. True / False (another country) / None (not known)."""
+    z = app_module._zh_guest
+    assert z('yanni jiang cn') and z('YICHI TSAI tw') and z('王伟') and z('Huang Hui', '+86 203 5640 799')
+    assert z('Lucas de Kok nl') is False and z('Nguyễn Văn An') is False and z('Jing Cao sg', '+86 139 0000 0000') is False
+    assert z('Huang Hui') is None and z('wei li') is None and z('さくら 田中') is None
+    assert z('Huang Hui', '', 'Đặt phòng\nHuang Hui cn\n2 người lớn') and z('Huang Hui', '', 'Huang Hui\ncn\n')
+    assert z('Huang Hui', '', 'Huang Hui\nkr\n') is None
+
+
+@pytest.mark.db_write
+def test_ask_wechat_chinese_guest(client, db, booking, app_module):
+    """Owner Dec 27: no number + Chinese → 'Xin WeChat …' is sent; country only on the Booking page → chat_text swaps it."""
+    A = app_module
+    hid = db.session.execute(text("SELECT hotel_id, name FROM booking_properties ORDER BY hotel_id LIMIT 1")).fetchone()
+    told, real = [], A.mail_notify
+    A.mail_notify = lambda _db, msg: told.append(msg)
+    ask = lambda bid, **k: client.post('/api/moi/ask_wa', json={'booking_id': bid, **k}).get_json()
+    body = lambda i: db.session.execute(text("SELECT body FROM ext_chat_jobs WHERE id = :i"), {'i': i}).scalar()
+    try:
+        a = ask(booking(guest_name='Zed Tester cn', property_name=hid[1]))['job']
+        assert a['tpl'] == A.AUTO_MSG_ZH_NAME and '微信号' in body(a['id']) and '{' not in body(a['id'])
+        db.session.execute(text("UPDATE ext_chat_jobs SET status = 'sent' WHERE id = :i"), {'i': a['id']})
+        db.session.commit()
+        b2 = booking(guest_name='Zed Unknown', property_name=hid[1])                    # country not known
+        b = ask(b2)['job']
+        assert b['tpl'] == A.ASK_WA_EN
+        assert ask(b2, zh=True)['job']['tpl'] == A.AUTO_MSG_ZH_NAME and '微信号' in body(b['id'])  # 💚 WeChat while waiting
+        db.session.execute(text("UPDATE ext_chat_jobs SET status = 'sent' WHERE id = :i"), {'i': b['id']})
+        db.session.commit()
+        c = ask(booking(guest_name='Zed Page', property_name=hid[1]))['job']
+        j = client.post('/api/ext/chat_jobs', json={'hotels': [hid[0]], 'pid': 'zz-test'}).get_json()['jobs'][0]
+        assert j['job'] == c['id']
+        t = client.post('/api/ext/chat_text', json={'job': c['id'], 'text': 'Zed Page\nfr\n'}).get_json()
+        assert not t['zh'] and 'WhatsApp' in t['text']
+        t = client.post('/api/ext/chat_text', json={'job': c['id'], 'text': 'Zed Page\ncn\n'}).get_json()
+        assert t['zh'] and '微信号' in t['text'] and 'Zed Page' in t['text']
+        client.post('/api/ext/chat_done', json={'job': c['id'], 'ok': True})
+        assert 'hỏi WeChat' in told[-1]
+    finally:
+        A.mail_notify = real
+        db.session.execute(text("DELETE FROM ext_chat_jobs WHERE booking_id LIKE '9990%'"))
+        db.session.commit()
+
+
 @pytest.mark.db_write
 def test_ask_whatsapp_from_phone(client, db, booking, app_module):
     """📩 Hỏi WhatsApp từ điện thoại (owner Nov 27): /moi tap → job → the extension of the right Booking account takes it

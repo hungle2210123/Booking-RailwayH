@@ -612,11 +612,11 @@
         // the PC at home types the 'Hỏi WhatsApp qua Booking' Mẫu Câu into Booking's chat, same as /moi M.askWa)
         const bk = st && /^\d{6,12}$/.test(String(st.bid || ''));
         bar.innerHTML = `<div class="jr-ask-q">Không ghi là đã nhắn.${chan ? ` Khách không dùng <b>${CH[chan]}</b>?` : ''}</div>
-          ${bk ? `<div class="jr-ask-b"><button type="button" class="askwa">📩 Hỏi WhatsApp qua Booking</button></div>
+          ${bk ? `<div class="jr-ask-b"><button type="button" class="askwa">📩 Hỏi ${askApp()} qua Booking</button></div>
           <div class="jr-ask-st"></div>` : ''}
           <div class="jr-ask-b">${chan ? `<button type="button" class="mark">📌 Ghi nhớ: khách không có ${CH[chan]}</button>` : ''}
             <button type="button" class="skip">Bỏ qua</button></div>
-          <div class="jr-ask-tip">${bk ? '📩 = máy tính ở nhà nhắn khách trong Booking xin số WhatsApp, Zalo báo khi xong. ' : ''}Hoặc thử <b>${ch === 'zalo' ? 'WhatsApp' : 'Zalo'}</b> / <b>SMS</b> ở dưới.</div>`;
+          <div class="jr-ask-tip">${bk ? '📩 = máy tính ở nhà nhắn khách trong Booking xin ${askApp()}, Zalo báo khi xong. ' : ''}Hoặc thử <b>${ch === 'zalo' ? 'WhatsApp' : 'Zalo'}</b> / <b>SMS</b> ở dưới.</div>`;
         const aw = bar.querySelector('.askwa');
         if (aw) aw.onclick = () => askWaHere(aw, bar.querySelector('.jr-ask-st'));
         const m = bar.querySelector('.mark');
@@ -633,15 +633,17 @@
     if (at) at.before(bar); else body.prepend(bar);
     bar.scrollIntoView({ block: 'center' });
   }
+  // owner Dec 27: Chinese guests are asked for WeChat (the server picks the message the same way)
+  const askApp = () => (st && st.data && st.data.booking && st.data.booking.zh ? 'WeChat' : 'WhatsApp');
   async function askWaHere(btn, out, again) {
     if (!st) return;
     btn.disabled = true; btn.textContent = '⏳ Đang gửi lệnh…';
     const j = await fetch('/api/moi/ask_wa', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ booking_id: st.bid, again: !!again }) }).then(x => x.json()).catch(() => null);
-    btn.disabled = false; btn.textContent = '📩 Hỏi WhatsApp qua Booking';
+    btn.disabled = false; btn.textContent = `📩 Hỏi ${askApp()} qua Booking`;
     if (j && j.already) { if (confirm(j.error)) askWaHere(btn, out, true); return; }
     if (!j || !j.success) { if (out) out.textContent = '⚠️ Chưa gửi lệnh: ' + ((j && j.error) || 'lỗi mạng'); return; }
-    btn.textContent = '✅ Đã gửi lệnh hỏi WhatsApp'; btn.disabled = true;
+    btn.textContent = `✅ Đã gửi lệnh hỏi ${askApp()}`; btn.disabled = true;
     if (out) out.textContent = j.queued ? `Đã có lệnh lúc ${j.job.at} — máy tính đang nhắn, Zalo sẽ báo.`
       : '📩 Máy tính ở nhà nhắn khách qua Booking trong 1–2 phút, Zalo báo khi xong.';
   }

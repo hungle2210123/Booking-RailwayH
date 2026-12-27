@@ -1957,7 +1957,7 @@
       return;
     }
     try { sessionStorage.setItem(key + '_busy', '1'); } catch (e) {}
-    toast('📩 Lệnh từ điện thoại: nhắn hỏi WhatsApp cho ' + esc(job.guest || job.bid) + '…', 'ok', 8000);
+    toast('📩 Lệnh từ điện thoại: nhắn khách ' + esc(job.guest || job.bid) + '…', 'ok', 8000);
     let box = null;
     for (let i = 0; i < 40 && !box; i++) {          // the reservation page draws its parts after loading
       box = chatBoxStrict();
@@ -1965,7 +1965,9 @@
       if (!box) await wait(1000);
     }
     if (!box) return done(false, 'không thấy khung "Soạn tin nhắn" trên trang đặt phòng', { final: true });
-    putInChat(box, job.text);
+    // 1.90 (owner Dec 27): saved without a country code → the page says cn/hk/mo/tw? the server answers the WeChat message
+    const t = await Promise.race([api('/api/ext/chat_text', { job: job.job, text: capture().text }).catch(() => null), wait(10000)]);
+    putInChat(box, (t && t.success && t.text) || job.text);
     await wait(2000);                                // Booking enables its Gửi after the text is in
     const btn = chatSendBtn(box);
     if (!btn) return done(false, 'đã điền tin nhưng không thấy nút Gửi — mở Booking bấm Gửi giúp', { final: true });

@@ -1391,7 +1391,7 @@ button.info.on{border-color:#0E1525;background:#fff}
           : b.partner ? `<span class="tag" style="background:#F5F3FF;color:#5B21B6">Đối tác · nhắn qua Booking</span><button class="tag" onclick="M.phone('${b.id}')" style="border:1.5px dashed #A78BFA;background:#fff;color:#5B21B6;font-weight:800">+ Số khách gửi</button>`
           : `<button class="tag" onclick="M.phone('${b.id}')" style="border:1.5px dashed #F59E0B;background:#FFFBEB;color:#92400E;font-weight:800">+ Thêm số khách gửi</button>`}
         ${b.no_wa ? '<span class="tag" style="background:#FEF2F2;color:#B91C1C;font-size:11px;font-weight:800">Không dùng WhatsApp</span>' : ''}${b.no_zalo ? '<span class="tag" style="background:#FEF2F2;color:#B91C1C;font-size:11px;font-weight:800">Không dùng Zalo</span>' : ''}</div>
-      ${!b.phone || b.unreach || b.no_wa || isBk(b.id) ? `<div style="display:flex;gap:6px;margin-top:8px">${!b.phone || b.unreach || b.no_wa ? `<button onclick="M.askWa('${b.id}')" style="flex:1;min-height:46px;border-radius:12px;border:none;background:#16A34A;color:#fff;font-size:13px;font-weight:800">📩 Hỏi WhatsApp qua Booking</button>` : ''}${isBk(b.id) ? `<button onclick="M.askHuy('${b.id}')" style="flex:1;min-height:46px;border-radius:12px;border:1.5px solid #FCA5A5;background:#fff;color:#B91C1C;font-size:13px;font-weight:800">🚫 Nhắn báo hủy phút chót</button>` : ''}</div>` : ''}
+      ${!b.phone || b.unreach || b.no_wa || isBk(b.id) ? `<div style="display:flex;gap:6px;margin-top:8px">${!b.phone || b.unreach || b.no_wa ? askWaBtns(b, 'flex:1;min-height:46px;border-radius:12px;font-size:13px;font-weight:800', true) : ''}${isBk(b.id) ? `<button onclick="M.askHuy('${b.id}')" style="flex:1;min-height:46px;border-radius:12px;border:1.5px solid #FCA5A5;background:#fff;color:#B91C1C;font-size:13px;font-weight:800">🚫 Nhắn báo hủy phút chót</button>` : ''}</div>` : ''}
       <div style="display:flex;gap:10px;align-items:center;margin-top:10px;background:#F7F8FA;border-radius:12px;padding:8px">
         ${shotImg(b, 'guest', 'shot', '')}
         <div style="flex:1;min-width:0;font-size:11px;color:#475569;font-weight:600;line-height:1.5"><div>Chỗ nghỉ: <b style="color:#0E1525">${esc(b.property || '—')}</b></div>
@@ -1458,12 +1458,15 @@ button.info.on{border-color:#0E1525;background:#fff}
   };
   // 📩 Hỏi WhatsApp qua Booking (owner, Nov 27): a guest without a number → ONE tap → the PC at home (Chrome extension)
   // opens the reservation, types the 'Xin số …' message into Booking's chat and presses Gửi; Zalo tells when it is done
-  M.askWa = async (id, again) => {
-    const r = await post('/api/moi/ask_wa', { booking_id: id, again: !!again });
+  // owner Dec 27: a Chinese guest (g.zh) is asked for WeChat, not WhatsApp; country not known (null) → a small 💚 WeChat beside
+  const askWaBtns = (g, css, long) => `<button onclick="M.askWa('${g.id}')" style="${css};border:none;background:#16A34A;color:#fff">📩 Hỏi ${g.zh ? 'WeChat' : 'WhatsApp'}${long ? ' qua Booking' : ''}</button>`
+    + (g.zh === null ? `<button onclick="M.askWa('${g.id}',false,true)" style="${css};flex:0 0 auto;padding:0 12px;border:1.5px solid #86EFAC;background:#fff;color:#15803D">💚 WeChat</button>` : '');
+  M.askWa = async (id, again, zh) => {
+    const r = await post('/api/moi/ask_wa', { booking_id: id, again: !!again, zh: !!zh });
     const j = r.j || {};
-    if (j.already) { if (confirm(j.error)) M.askWa(id, true); return; }
+    if (j.already) { if (confirm(j.error)) M.askWa(id, true, zh); return; }
     if (!r.ok || !j.success) return toast('Chưa gửi lệnh: ' + (j.error || 'lỗi mạng'));
-    toast(j.queued ? 'Đã có lệnh lúc ' + j.job.at + ' — máy tính đang nhắn, Zalo sẽ báo' : '📩 Đã gửi lệnh — máy tính ở nhà nhắn khách qua Booking trong 1–2 phút, Zalo báo khi xong');
+    toast(j.queued ? 'Đã có lệnh lúc ' + j.job.at + ' — máy tính đang nhắn, Zalo sẽ báo' : '📩 Đã gửi lệnh' + (/WeChat/.test(j.job.tpl) ? ' xin WeChat' : '') + ' — máy tính ở nhà nhắn khách qua Booking trong 1–2 phút, Zalo báo khi xong');
   };
   // 🚫 Nhắn báo hủy phút chót (owner, Dec 12): same road as Hỏi WhatsApp — the PC at home types the Mẫu Câu template
   // 'Room Unavailable - HỦY PHÒNG PHÚT CHÓT' into Booking's chat and presses Gửi. Asks first (it tells the guest to cancel).
@@ -1502,7 +1505,7 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
           ${byId[g.id] ? `<button onclick="M.open('${g.id}')" style="${btn};border:none;background:#0E1525;color:#fff">Thẻ khách</button>` : ''}
           <button onclick="M.close();M.send('${g.id}','__more')" style="${btn};border:1px solid #E2E5EB;background:#fff;color:#0E1525">💬 Nhắn mẫu</button>
-          ${!g.wa && !g.state ? `<button onclick="M.askWa('${g.id}')" style="${btn};border:none;background:#16A34A;color:#fff">📩 Hỏi WhatsApp</button>` : ''}
+          ${!g.wa && !g.state ? askWaBtns(g, btn) : ''}
           ${g.wa ? `<a id="fwa_${g.id}" href="https://wa.me/${g.wa}" target="_blank" rel="noopener" onclick="return M.findWaOne(event,'${g.id}')" style="${btn};border:none;background:#16A34A;color:#fff">🟢 WhatsApp</a><a href="tel:${esc(g.phone)}" style="${btn};border:1px solid #E2E5EB;background:#fff;color:#0E1525">📞</a>` : ''}</div></div>`; }).join('')
       || '<div class="empty" style="padding:20px 0">Không thấy khách nào.</div>';
     const ft = await M.findTplGet();
@@ -1587,7 +1590,7 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
     const action = g.asked ? `<button onclick="M.outSent('${g.id}',false)" style="${btn};flex:1;border:1px solid #BBF7D0;background:#F0FDF4;color:#15803D">✅ Đã hỏi thăm · ${esc(g.asked)}</button>`
       : !g.wa ? (g.partner ? `<span style="${btn};flex:1;background:#F5F3FF;color:#5B21B6;font-size:12px">Đối tác · không có số</span><button onclick="M.outPhone('${g.id}')" style="${btn};border:1.5px dashed #A78BFA;background:#fff;color:#5B21B6">+ Số</button>`
         : `<button onclick="M.outPhone('${g.id}')" style="${btn};flex:1;border:1.5px dashed #F59E0B;background:#FFFBEB;color:#92400E">+ Thêm số WhatsApp</button>`)
-        + `<button onclick="M.askWa('${g.id}')" style="${btn};flex-basis:100%;border:none;background:#16A34A;color:#fff">📩 Hỏi WhatsApp qua Booking</button>`
+        + askWaBtns(g, btn + ';flex:1 1 60%', true)
       : !txt ? `<button onclick="M.outPick()" style="${btn};flex:1;border:1.5px dashed #94A3B8;background:#fff;color:#0E1525">Chọn mẫu câu trước</button>`
       : `<a href="${href}" target="_blank" rel="noopener" onclick="M.outWa('${g.id}')" style="${btn};flex:1;background:#16A34A;color:#fff">🟢 Nhắn WhatsApp</a>`
         + `<button onclick="M.outCopy('${g.id}')" style="${btn};border:1px solid #E2E5EB;background:#fff;color:#0E1525" aria-label="Chép tin">📋</button>`
@@ -2180,7 +2183,7 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
         <span class="num" style="flex:1 0 auto;white-space:nowrap;font-size:14px;font-weight:800;color:#1D4ED8">${b.phone ? `<a href="tel:${esc(b.phone)}" style="text-decoration:none">${esc(b.phone)}</a>` : b.partner ? 'Đối tác — chưa có số khách' : 'Chưa có số điện thoại'}</span>
         ${b.phone ? `<a href="tel:${esc(b.phone)}" style="min-height:36px;border-radius:9px;border:none;font-size:12px;font-weight:800;padding:0 10px;display:inline-flex;align-items:center;text-decoration:none;min-height:38px;background:#16A34A;color:#fff">📞 Gọi</a><button onclick="M.copyPhone('${b.id}')" style="min-height:36px;border-radius:9px;border:none;font-size:12px;font-weight:800;padding:0 10px;display:inline-flex;align-items:center;text-decoration:none;min-height:38px;background:#fff;color:#1D4ED8">📋 Copy</button><a href="https://wa.me/${waNum(b.phone)}" target="_blank" rel="noopener" style="min-height:38px;border-radius:9px;font-size:12px;font-weight:800;padding:0 10px;display:inline-flex;align-items:center;text-decoration:none;background:#fff;color:#15803D;border:1.5px solid #86EFAC">💬 WhatsApp</a>` : ''}
         <button onclick="M.phone('${b.id}')" style="min-height:38px;border-radius:10px;border:none;background:#fff;color:#1D4ED8;font-size:12px;font-weight:800;padding:0 12px">${b.phone ? 'Sửa' : 'Thêm số'}</button>
-        ${b.phone && !b.unreach && !b.no_wa ? '' : `<button onclick="M.askWa('${b.id}')" style="flex-basis:100%;min-height:44px;border-radius:10px;border:none;background:#16A34A;color:#fff;font-size:14px;font-weight:800">📩 Hỏi WhatsApp qua Booking</button>`}${isBk(b.id) ? `<button onclick="M.askHuy('${b.id}')" style="flex-basis:100%;min-height:44px;border-radius:12px;border:1.5px solid #FCA5A5;background:#fff;color:#B91C1C;font-size:13px;font-weight:800">🚫 Nhắn báo hủy phút chót</button>` : ''}</div>
+        ${b.phone && !b.unreach && !b.no_wa ? '' : askWaBtns(b, 'flex:1 1 60%;min-height:44px;border-radius:10px;font-size:14px;font-weight:800', true)}${isBk(b.id) ? `<button onclick="M.askHuy('${b.id}')" style="flex-basis:100%;min-height:44px;border-radius:12px;border:1.5px solid #FCA5A5;background:#fff;color:#B91C1C;font-size:13px;font-weight:800">🚫 Nhắn báo hủy phút chót</button>` : ''}</div>
       ${payMsgBox(b)}
       <div style="display:flex;gap:10px;align-items:center;margin-top:8px;background:#F7F8FA;border-radius:12px;padding:8px">
         ${shotImg(b, 'full', '', 'width:72px;height:96px;object-fit:cover;border-radius:8px;background:#E2E5EB;flex-shrink:0')}

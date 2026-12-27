@@ -227,6 +227,25 @@ def _is_chinese_guest(name, page_text=''):
     return _guest_from(AUTO_MSG_ZH_COUNTRIES, name, page_text)
 
 
+_ZH_PHONE = re.compile(r'^\s*(\+|00)\s*(86|852|853|886)')
+
+
+def _zh_guest(name, phone='', page_text=''):
+    """Chinese guest (owner Dec 27: "khách Trung Quốc phải ưu tiên hỏi WeChat")? True / False / None = not known (no country
+    code after the name). Signs: cn/hk/mo/tw after the name (saved, or on the Booking page), a name in Chinese characters,
+    a +86/852/853/886 number (also the partner's number: it carries the guest's country code)."""
+    name = str(name or '').strip()
+    if _is_chinese_guest(name, page_text):
+        return True
+    if name and page_text and re.search(rf"(?im)^\s*{re.escape(name)}\s+(?-i:{'|'.join(AUTO_MSG_ZH_COUNTRIES)})\s*$", str(page_text)):
+        return True
+    if _vn_guest_name(name) or re.search(r'\S\s+\S+\s+[a-z]{2}$', name):      # another country ("wei li" = a name, not a code)
+        return False
+    if re.search('[\u4e00-\u9fff]', name) and not re.search('[\u3040-\u30ff]', name):
+        return True
+    return True if _ZH_PHONE.match(str(phone or '')) else None
+
+
 def _is_vn_guest(name, page_text=''):
     return _guest_from(('vn',), name, page_text)
 
@@ -945,6 +964,7 @@ def journey_guest(booking_id):
                         'booking': {'id': b['id'], 'name': J.clean_name(b['name']), 'nhan': b['guest']['nhan'],
                                     'tra': b['guest']['tra'], 'phong': b['guest']['phong'], 'phone': b['phone'],
                                     'links': b['links'], 'partner': b['partner'], 'vn': _vn_guest_name(b['name']),
+                                    'zh': _zh_guest(b['name'], b['phone']),
                                     'no_whatsapp': 'no_whatsapp' in sent, 'no_zalo': 'no_zalo' in sent,
                                     'apt': b['apt'], 'apartments': b['apartments']}})
     except Exception as e:
