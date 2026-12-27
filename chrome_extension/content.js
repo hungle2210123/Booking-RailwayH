@@ -1756,8 +1756,8 @@
     try { job = await chrome.runtime.sendMessage({ type: 'month-job' }); } catch (e) {}
     if (!job || !job.hotels?.length) return;
     await wait(2500);
-    // owner Nov 25: "đang lấy lịch của những căn hộ đã đóng cửa rồi" → first stop = the group overview: keep only the
-    // properties that are NOT "Đóng / Không thể đặt phòng" (an account with one property has no overview → kept as is)
+    // first stop = the group overview: which properties, the open ones first. 1.89 (owner Dec 27): the closed ones are read
+    // too — their guests who booked before still come (an account with one property has no overview → kept as is)
     if (!job.checked) {
       const ses0 = new URL(location.href).searchParams.get('ses') || '';
       let went = ''; try { went = sessionStorage.getItem('hp_month_grp') || ''; } catch (e) {}
@@ -1777,7 +1777,15 @@
     const hid = job.hotels[job.i];
     if (!hid) { finishMonth(job); return; }
     if (!isResList() || u.searchParams.get('hotel_id') !== hid || u.searchParams.get('date_from') !== job.from) {
-      if (ses) location.href = monthUrl(hid, ses, job);      // no session yet = sign-in page: Tampermonkey signs in first
+      if (!ses) return;                                      // no session yet = sign-in page: Tampermonkey signs in first
+      // 1.89: a property whose list does not open (closed / no rights) is left after 2 goes, so the next ones are still read
+      const k = 'hp_month_go_' + job.at0 + '_' + hid;
+      let n = 0; try { n = +sessionStorage.getItem(k) || 0; sessionStorage.setItem(k, n + 1); } catch (e) {}
+      if (n < 2) { location.href = monthUrl(hid, ses, job); return; }
+      let sk = null;
+      try { sk = await chrome.runtime.sendMessage({ type: 'month-step', created: [], gone: [], rows: 0 }); } catch (e) {}
+      if (sk && sk.hotels[sk.i]) { location.href = monthUrl(sk.hotels[sk.i], ses, sk); return; }
+      finishMonth(sk || job);
       return;
     }
     toast(`📅 Đang lấy khách ${job.one ? '' : 'hôm nay + ngày mai'} · chỗ nghỉ ${job.i + 1}/${job.hotels.length} · ${esc(job.from)} → ${esc(job.to)}`, 'ok', 5000);

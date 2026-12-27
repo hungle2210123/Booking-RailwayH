@@ -1185,12 +1185,14 @@ def ext_month_report():
 # Button on /moi and /may-tinh → `mai_req<d>` {id, day} → the extension of each Booking account (polls chat_jobs every minute)
 # reads Booking's list for THAT day only (month job with one day), adds the missing guests, then opens those of that day
 # without phone / picture. State per account: `mai_acc<d>_tn` / `mai_acc<d>_chung` {id, st: run → list → done, rows, new, at}.
-MAI_ACC = {'tn': 'Thọ Nhuộm', 'chung': '3 căn chung'}
+MAI_ACC = {'tn': 'Thọ Nhuộm', 'chung': 'Hàng Bạc · Hàng Bè · Hội Vũ · Hàng Muối', '25hv': '25HV'}
+MAI_25HV = {'17868176', '17948224'}       # the 3rd account (Dec 25): it used to answer for 'chung' → the main account got no turn
 
 
 def _mai_acc(_xdb, hotels):
     """Which Booking account a Chrome profile has: its properties include Thọ Nhuộm's (hotel 17144562) or not."""
-    return 'tn' if '17144562' in {str(h) for h in hotels} else 'chung'
+    hs = {str(h) for h in hotels}
+    return 'tn' if '17144562' in hs else '25hv' if hs & MAI_25HV else 'chung'
 
 
 def _mai_min(at):
@@ -1242,6 +1244,8 @@ def moi_mai():
         for k, name in MAI_ACC.items():
             a = _zbot_get(_xdb, f'mai_acc{d}_{k}') or {}
             a = a if q.get('id') and a.get('id') == q['id'] else {}
+            if k == '25hv' and not a:             # its Chrome is not always open → shown once it answers, never waited for
+                continue
             st = a.get('st') or 'wait'
             if st == 'list' and _mai_min(a.get('at')) > 20:    # the guests are in; opening them for the phone got stuck
                 st = 'done'

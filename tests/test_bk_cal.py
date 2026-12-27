@@ -626,3 +626,14 @@ def test_bkcal_close_all_rooms_when_app_full(client, app_module, db, prop):
     assert sell(rooms, {'a': {'x': {'status': 'open', 'to_sell': 2}}, 'b': {'x': {'status': 'closed', 'to_sell': 1}}}, 'x') == 2
     assert sell(rooms, {'a': {'x': {'status': 'open', 'to_sell': 2}}}, 'x') is None
     assert sell(rooms, {'a': {'x': {'status': None, 'to_sell': 0}}, 'b': {'x': {'status': 'soldout', 'to_sell': 0}}}, 'x') == 0
+
+
+def test_closed_properties_are_read_too_and_each_account_has_its_turn():
+    """Owner Dec 27: "căn hộ đã đóng nhưng vẫn còn khách … cũng phải check lại lượng khách tới" — Hội Vũ was closed on Booking
+    on 23/12 and its list was not read for 4 days; and the 3rd Booking account answered "Lấy khách" in the main one's place."""
+    node = shutil.which('node')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if node:
+        r = subprocess.run([node, os.path.join(root, 'tests', 'month_closed_check.js')], cwd=root, capture_output=True, text=True, encoding='utf-8')
+        assert r.returncode == 0 and 'ALL OK' in r.stdout, r.stderr
+    assert [app_module._mai_acc(None, h) for h in (['17144562'], ['16980252', '17866134'], ['17868176', '17948224'])] == ['tn', 'chung', '25hv']

@@ -342,6 +342,11 @@ page applied the date filter. `/api/ext/month_report` → one Zalo line (new gue
   list job (`monthRange`) reads arrivals TODAY + TOMORROW only (was: to the end of the month). The 57 guests already taken
   for 29/11–31/12 were kept (owner chose "Giữ lại"). Manual "📅 Lưu cả danh sách vào lịch" still saves whatever range is shown.
 
+- **1.89 (owner Dec 27: "căn hộ đã đóng nhưng vẫn còn khách … cũng phải check lại lượng khách tới"):** the Nov 25 rule above is
+  REVERSED: closed properties are read too (open first, then closed), in the daily list and in "Lấy khách hôm nay / ngày
+  mai". `hpClosed` is gone; `DROPPED` (background.js) = properties the owner gave up. Hội Vũ was closed on 23/12 and its list
+  was not read from 24/12 to 27/12. A property whose list does not open is left after 2 goes (`hp_month_go_…`).
+
 ### 1.58 (owner Nov 27) — 📩 Hỏi WhatsApp từ điện thoại
 Owner: guests with no number / booked via a partner could only be asked for WhatsApp from the PC. Now /moi (guest card
 phone row, 🔍 Tìm khách, Hỏi thăm list) has "📩 Hỏi WhatsApp qua Booking" (`M.askWa`) → POST `/api/moi/ask_wa` (p17) →

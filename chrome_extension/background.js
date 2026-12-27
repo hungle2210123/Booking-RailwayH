@@ -310,7 +310,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.88.1';
+const BG_VER = '1.89';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -491,10 +491,13 @@ function monthRange() {
   const t = new Date(), tm = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1);
   return { from: today(), to: tm.toLocaleDateString('sv') };
 }
+// 1.89 (owner Dec 27: "có những căn hộ đã đóng rồi nhưng cũng phải check lại lượng khách tới"): a property closed on Booking
+// still has guests who booked before → it is read too, after the open ones. Left out: only what the owner dropped for good.
+const DROPPED = ['17941312'];                          // "căn đó bỏ đi" (Dec 25)
 // 📥 1.67 Lấy khách ngày mai (owner Dec 4: "chỉ lấy một ngày thôi"): the list job above with ONE day; then the guests of that
 // day still without phone / picture are opened like new guests (hpFetch). Only after the owner tapped the button.
 async function maiCheck(hotels) {
-  const { hpMonth, hpClosed } = await chrome.storage.local.get(['hpMonth', 'hpClosed']);
+  const { hpMonth } = await chrome.storage.local.get('hpMonth');
   if (hpMonth) {
     let open = true;
     try { await chrome.tabs.get(hpMonth.tabId); } catch (e) { open = false; }
@@ -506,8 +509,8 @@ async function maiCheck(hotels) {
   if (!r?.success) return false;
   stayAwake(20);
   const tab = await openTab(GROUP_URL, false);
-  await chrome.storage.local.set({ hpMonth: { one: MAI.id, day: today(), at: Date.now(), tabId: tab.id, i: 0, from: MAI.day, to: MAI.day,
-    hotels: hotels.filter((id) => !(hpClosed || []).includes(id)), created: [], gone: [], rows: 0, tries: 1 } });
+  await chrome.storage.local.set({ hpMonth: { one: MAI.id, day: today(), at0: Date.now(), at: Date.now(), tabId: tab.id, i: 0, from: MAI.day, to: MAI.day,
+    hotels: hotels.filter((id) => !DROPPED.includes(id)), created: [], gone: [], rows: 0, tries: 1 } });
   setTimeout(() => checkSignedOut(tab.id), 25000);
   return true;
 }
@@ -529,10 +532,9 @@ async function monthCheck(hotels) {
     if (tries > 3) { await chrome.storage.local.set({ hpMonthDay: today() }); await chrome.storage.local.remove('hpMonth'); return false; }
   }
   const { from, to } = monthRange();
-  const { hpClosed } = await chrome.storage.local.get('hpClosed');      // closed properties seen on the overview before
   const tab = await openTab(GROUP_URL, false);
-  await chrome.storage.local.set({ hpMonth: { day: today(), at: Date.now(), tabId: tab.id, i: 0, from, to,
-    hotels: hotels.filter((id) => !(hpClosed || []).includes(id)),
+  await chrome.storage.local.set({ hpMonth: { day: today(), at0: Date.now(), at: Date.now(), tabId: tab.id, i: 0, from, to,
+    hotels: hotels.filter((id) => !DROPPED.includes(id)),
     created: [], gone: [], rows: 0, tries } });
   setTimeout(() => checkSignedOut(tab.id), 25000);
   return true;
@@ -702,14 +704,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     chrome.storage.local.get('hpMonth').then(({ hpMonth }) => sendResponse(hpMonth && hpMonth.tabId === sender.tab?.id ? hpMonth : null));
     return true;
   }
-  if (msg?.type === 'month-hotels') {                 // the overview said which properties are open
-    chrome.storage.local.get(['hpMonth', 'hpClosed']).then(async ({ hpMonth, hpClosed }) => {
+  if (msg?.type === 'month-hotels') {                 // the overview: open properties first, then the closed ones
+    chrome.storage.local.get('hpMonth').then(async ({ hpMonth }) => {
       if (!hpMonth || hpMonth.tabId !== sender.tab?.id) return sendResponse(null);
-      const closed = new Set([...(hpClosed || []), ...(msg.closed || [])]);
-      (msg.open || []).forEach((id) => closed.delete(id));
-      hpMonth.hotels = (msg.open || hpMonth.hotels).filter((id) => !closed.has(id));
+      hpMonth.hotels = [...new Set(msg.open ? [...msg.open, ...(msg.closed || [])] : hpMonth.hotels)].filter((id) => !DROPPED.includes(id));
       hpMonth.checked = true; hpMonth.at = Date.now();
-      await chrome.storage.local.set({ hpMonth, hpClosed: [...closed] });
+      await chrome.storage.local.set({ hpMonth });
       sendResponse(hpMonth);
     });
     return true;

@@ -344,7 +344,7 @@ _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bo
 - app_parts/p16_staff.py:1155 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
 - app_parts/p16_staff.py:1247 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
 
-## app_parts/p17_mail.py (1539 lines)
+## app_parts/p17_mail.py (1543 lines)
 _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận được mail thì hệ thống tự cập nhật trên app là đang có_
 - app_parts/p17_mail.py:21 `_mail_ensure`
 - app_parts/p17_mail.py:37 `_mail_token`
@@ -388,21 +388,21 @@ _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận �
 - app_parts/p17_mail.py:1076 `_month_range_ok`
 - app_parts/p17_mail.py:1082 `ext_month_sync` ← `/api/ext/month_sync` POST
 - app_parts/p17_mail.py:1150 `ext_month_report` ← `/api/ext/month_report` POST — One Zalo line after the whole month run (all properties of this profile) — only when something is new / gone.
-- app_parts/p17_mail.py:1191 `_mai_acc` — Which Booking account a Chrome profile has: its properties include Thọ Nhuộm's (hotel 17144562) or not.
-- app_parts/p17_mail.py:1196 `_mai_min` — Minutes since 'YYYY-MM-DD HH:MM:SS'.
-- app_parts/p17_mail.py:1204 `_mai_offer` — The waiting request for this Chrome profile (today's first), or None (asked > 3 h ago / this account has it al
-- app_parts/p17_mail.py:1216 `_mai_missing` — Bookings for TODAY whose mail came > 5 min ago but that are not in the app (the automatic fetch did not get th
-- app_parts/p17_mail.py:1230 `moi_mai` ← `/api/moi/mai` GET,POST — POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is.
-- app_parts/p17_mail.py:1254 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
-- app_parts/p17_mail.py:1306 `_clean_list`
-- app_parts/p17_mail.py:1335 `moi_clean` ← `/api/moi/clean` GET,POST — POST {pid} = the owner asked to clear that Chrome profile · GET = the profiles and how far each one is.
-- app_parts/p17_mail.py:1350 `ext_clean` ← `/api/ext/clean` POST — The extension: {pid, hotels, account} = anything to clear? → {id} once · {st: done | fail | in, id, error} = t
-- app_parts/p17_mail.py:1400 `redo_numbers` — Booking numbers in a text (OCR of a Zalo screenshot / typed): 'Mã 6373767596' first, else any 9–11 digit numbe
-- app_parts/p17_mail.py:1416 `_redo_info` — What the app knows of one booking number: guest, stay, place, whether it is complete, its Booking property (ho
-- app_parts/p17_mail.py:1452 `redo_queue` — Put ONE booking on the list the PC opens again on Booking (3 fresh tries). True = queued; None = its Booking p
-- app_parts/p17_mail.py:1476 `_redo_candidates` — Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, 
-- app_parts/p17_mail.py:1495 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
-- app_parts/p17_mail.py:1523 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
+- app_parts/p17_mail.py:1192 `_mai_acc` — Which Booking account a Chrome profile has: its properties include Thọ Nhuộm's (hotel 17144562) or not.
+- app_parts/p17_mail.py:1198 `_mai_min` — Minutes since 'YYYY-MM-DD HH:MM:SS'.
+- app_parts/p17_mail.py:1206 `_mai_offer` — The waiting request for this Chrome profile (today's first), or None (asked > 3 h ago / this account has it al
+- app_parts/p17_mail.py:1218 `_mai_missing` — Bookings for TODAY whose mail came > 5 min ago but that are not in the app (the automatic fetch did not get th
+- app_parts/p17_mail.py:1232 `moi_mai` ← `/api/moi/mai` GET,POST — POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is.
+- app_parts/p17_mail.py:1258 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
+- app_parts/p17_mail.py:1310 `_clean_list`
+- app_parts/p17_mail.py:1339 `moi_clean` ← `/api/moi/clean` GET,POST — POST {pid} = the owner asked to clear that Chrome profile · GET = the profiles and how far each one is.
+- app_parts/p17_mail.py:1354 `ext_clean` ← `/api/ext/clean` POST — The extension: {pid, hotels, account} = anything to clear? → {id} once · {st: done | fail | in, id, error} = t
+- app_parts/p17_mail.py:1404 `redo_numbers` — Booking numbers in a text (OCR of a Zalo screenshot / typed): 'Mã 6373767596' first, else any 9–11 digit numbe
+- app_parts/p17_mail.py:1420 `_redo_info` — What the app knows of one booking number: guest, stay, place, whether it is complete, its Booking property (ho
+- app_parts/p17_mail.py:1456 `redo_queue` — Put ONE booking on the list the PC opens again on Booking (3 fresh tries). True = queued; None = its Booking p
+- app_parts/p17_mail.py:1480 `_redo_candidates` — Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, 
+- app_parts/p17_mail.py:1499 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
+- app_parts/p17_mail.py:1527 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
 
 ## app_parts/p18_chi.py (1287 lines)
 _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zalo "Chi tiêu" (owner, Nov 22 2026:_
@@ -960,15 +960,15 @@ _💰 Tiền (owner Dec 25 2026: "mỗi lần kiểm tra số tiền phải lư�
 - chrome_extension/content.js: 887 `toggleMic` · 947 `shotStill` · 953 `overBox` · 966 `prepareShot` · 1003 `shotMeasure` · 1056 `shotHide` · 1072 `shotUnhide` · 1082 `shotSafe`
 - chrome_extension/content.js: 1098 `shotMatch` · 1128 `finishShot` · 1232 `cancelShot` · 1241 `restoreFloating` · 1292 `guestLinks` · 1326 `groupTable` · 1339 `groupProps` · 1378 `numUnder`
 - chrome_extension/content.js: 1400 `arrivalsToday` · 1436 `startGroup` · 1450 `stopGroup` · 1461 `showGroupDone` · 1472 `groupStep` · 1505 `refreshRunBtn` · 1568 `pickPage` · 1575 `pickBid`
-- chrome_extension/content.js: 1588 `pickSend` · 1620 `commLinks` · 1632 `commRefresh` · 1692 `nextPageBtn` · 1704 `readAllPages` · 1753 `monthJob` · 1792 `finishMonth` · 1797 `startRun`
-- chrome_extension/content.js: 1821 `finishRun` · 1836 `showRunDone` · 1846 `withSes` · 1853 `logoutLoop` · 1872 `fetchJob` · 1902 `chatBoxStrict` · 1909 `chatOpenSection` · 1915 `chatSendBtn`
-- chrome_extension/content.js: 1926 `chatJob` · 1976 `learnHotels` · 1989 `runStep` · 2091 `autoMorning` · 2165 `startTab`
+- chrome_extension/content.js: 1588 `pickSend` · 1620 `commLinks` · 1632 `commRefresh` · 1692 `nextPageBtn` · 1704 `readAllPages` · 1753 `monthJob` · 1800 `finishMonth` · 1805 `startRun`
+- chrome_extension/content.js: 1829 `finishRun` · 1844 `showRunDone` · 1854 `withSes` · 1861 `logoutLoop` · 1880 `fetchJob` · 1910 `chatBoxStrict` · 1917 `chatOpenSection` · 1923 `chatSendBtn`
+- chrome_extension/content.js: 1934 `chatJob` · 1984 `learnHotels` · 1997 `runStep` · 2099 `autoMorning` · 2173 `startTab`
 
 ## chrome_extension/background.js
 - chrome_extension/background.js: 6 `settings` · 30 `shoot` · 92 `cdpShot` · 118 `calDbg` · 191 `morningTime` · 196 `scheduleMorning` · 205 `stayAwake` · 214 `openTab`
 - chrome_extension/background.js: 221 `morningRun` · 238 `checkSignedOut` · 249 `signedOutAlert` · 290 `selfUpdate` · 306 `ensureAlarm` · 325 `apiCall` · 338 `loginRetry` · 353 `pendingCheck`
-- chrome_extension/background.js: 405 `chatCheck` · 434 `calCheck` · 439 `calCheck2` · 471 `pubUrl` · 479 `calTick` · 490 `monthRange` · 496 `maiCheck` · 514 `maiListed`
-- chrome_extension/background.js: 521 `monthCheck` · 544 `logoutLoop` · 559 `clearWeb` · 573 `cleanReport` · 577 `cleanTick` · 589 `cleanNow` · 623 `cookieReset`
+- chrome_extension/background.js: 405 `chatCheck` · 434 `calCheck` · 439 `calCheck2` · 471 `pubUrl` · 479 `calTick` · 490 `monthRange` · 499 `maiCheck` · 517 `maiListed`
+- chrome_extension/background.js: 524 `monthCheck` · 546 `logoutLoop` · 561 `clearWeb` · 575 `cleanReport` · 579 `cleanTick` · 591 `cleanNow` · 625 `cookieReset`
 
 ## chrome_extension/bkcal.js
 - chrome_extension/bkcal.js: 42 `boxes` · 59 `columns` · 86 `roomHeads` · 107 `bar` · 116 `readGeo` · 168 `readTest` · 226 `readGrid` · 236 `waitGrid`
