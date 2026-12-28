@@ -227,11 +227,12 @@ Owner: "mỗi khi bị lỗi thì có một nút clear toàn bộ cookie all tim
 opens the overview → Tampermonkey signs in → the guest opened last (`hpLastGuest`, < 2 h) is opened again ONCE
 (`hpCleanBack`). Counts as the day's automatic clear (the next loop pauses 6 h). Refused while a 🏷️ price job runs.
 
-### 1.91 (Dec 28 2026) — the WHOLE box is in the picture, always with the room type
+### 1.91–1.92 (Dec 28 2026) — the WHOLE box is in the picture, always with the room type
 Owner: "không có hiện được thông tin phòng là phòng loại nào … không thiếu thông tin nào". Cause: a picture only held what fits in
 the Chrome window; a long box (guest's note) or a low window lost the room box under it (most cdp pictures were cut a bit).
-- background `cdpShot(tab, between, clip)`: `Page.captureScreenshot` with `clip` (page coordinates from content `clipOf`) +
-  `captureBeyondViewport`, 2x pixels → also below the window's edge. `captureVisibleTab` only when the whole box fits (`prep.cut` false).
+- background `cdpBox`: `Emulation.setDeviceMetricsOverride` (same width, height = the box, 2x pixels) → box measured again → 2
+  pictures → saved → override cleared. (1.91 used `clip` + `captureBeyondViewport`: Chrome drops the scroll bar while doing it,
+  the page gets 15 px wider → refused on the real page; headless Chromium hides scroll bars so the test did not see it.) `captureVisibleTab` only when the whole box fits (`prep.cut` false).
 - content.js `roomsOf`: every room box (name, price, dates; as many as "Total rooms"); `roomReady` waits ≤ 8 s for it; missing / cut →
   refused and taken again; only the very last drawn try is saved without it, then `shot_note {again}` → "Lấy lại" (once in 12 h).
 - `python tests/shot_place_check.py` has the long box, low window, 2 rooms, no-room cases.

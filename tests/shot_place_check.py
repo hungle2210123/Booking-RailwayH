@@ -24,25 +24,28 @@ async def main():
             pg = await br.new_page(viewport={'width': size[0], 'height': size[1]})
             cdp = await pg.context.new_cdp_session(pg)
             await pg.goto(url); await pg.wait_for_function('window.HP && window.HP.ready')
-            async def snap(c=None):            # c = like background.js cdpShot (1.91): a part of the page, also below the window
-                if not c: return await pg.screenshot(type='png')
-                r = await cdp.send('Page.captureScreenshot', {'format': 'png', 'clip': c, 'captureBeyondViewport': True})
-                return base64.b64decode(r['data'])
+            async def snap(): return base64.b64decode((await cdp.send('Page.captureScreenshot', {'format': 'png'}))['data'])
             uri = lambda b: 'data:image/png;base64,' + base64.b64encode(b).decode()
             if before: await pg.evaluate(before)
             stale = uri(await snap())
             prep = await pg.evaluate(f'HP.prepareShot(true, {str(lax).lower()})')
+            if clip and prep['ok']:            # like background.js cdpBox (1.92): the tab made high enough, measured again
+                await pg.evaluate('HP.cancelShot()')
+                await cdp.send('Emulation.setDeviceMetricsOverride', {'width': prep['vw'], 'height': max(prep['vh'], prep['need']), 'deviceScaleFactor': 2, 'mobile': False})
+                await asyncio.sleep(.3)
+                prep = await pg.evaluate('HP.prepareShot(true)')
+                assert not prep.get('cut'), prep
             res = {'ok': False}
             if dom:
                 res = await pg.evaluate('(async()=>({ok: await HP.finishShot(null), err: HP.err}))()')
             elif prep['ok']:
-                full = stale if wrong else uri(await snap(clip and prep['clip']))
+                full = stale if wrong else uri(await snap())
                 if between: await pg.evaluate(between)
                 h = await pg.evaluate('HP.shotHide()')
                 if h['ok']:
-                    guest = uri(await snap(clip and h['clip']))
+                    guest = uri(await snap())
                     if after: await pg.evaluate(after)
-                    res = await pg.evaluate('([f,g,c])=>(async()=>({ok: await HP.finishShot(f,"cdp",g,c), err: HP.err}))()', [full, guest, clip])
+                    res = await pg.evaluate('([f,g])=>(async()=>({ok: await HP.finishShot(f,"cdp",g), err: HP.err}))()', [full, guest])
                 else:
                     res = {'ok': False, 'err': h['error']}
             saved = await pg.evaluate('saved')

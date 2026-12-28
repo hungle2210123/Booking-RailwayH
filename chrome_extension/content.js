@@ -1038,16 +1038,14 @@
     host.style.visibility = 'hidden';            // our own buttons must not appear in the picture
     panel.classList.remove('open');
     const p = pendingShot = { bid, card, idLeaf, spot: spotOf(card), ...m, hidden: null, floating, auto: !!auto, backTo, noRoom,
-                              area0: m.area, vw: window.innerWidth, vh: window.innerHeight };
+                              vw: window.innerWidth, vh: window.innerHeight };
     // never leave things hidden (a late guest picture is refused: finishShot checks p.unhid)
     setTimeout(() => { if (pendingShot === p) { host.style.visibility = ''; restoreFloating(floating); } shotUnhide(p); }, 15000);
-    return { ok: true, ...clipOf(m.area) };
+    return { ok: true, ...fitOf(m.area) };
   }
-  // 1.91: the box as a place on the PAGE (not the window) → background.js asks Chrome for exactly this part, also what is
-  // below the window's edge; cut = the box does not fit in the window (a screen picture would lose its bottom)
-  const clipOf = a => ({ clip: { x: Math.max(0, a.left + window.scrollX), y: Math.max(0, a.top + window.scrollY), width: a.width, height: a.height,
-                                 scale: Math.max(1, 2 / (window.devicePixelRatio || 1)) },
-                         cut: a.top < 0 || a.bottom > window.innerHeight || a.left < -12 || a.right > window.innerWidth + 12 });
+  // 1.92: does the whole box fit in the window (cut = no)? need = the height the tab must have to show it (background.js cdpBox)
+  const fitOf = a => ({ vw: window.innerWidth, vh: window.innerHeight, need: Math.ceil(a.height) + 160,
+                        cut: a.top < 0 || a.bottom > window.innerHeight });
 
   // Where the picture is and what the guest must not see, measured NOW (called again between the 2 pictures)
   function shotMeasure(card) {
@@ -1114,7 +1112,7 @@
       el.style.setProperty('visibility', 'hidden', 'important');
       return [el, was];
     });
-    return { ok: true, n: p.hidden.length, ...clipOf(p.area) };
+    return { ok: true, n: p.hidden.length, ...fitOf(p.area) };
   }
   function shotUnhide(p) {
     if (!p) return;
@@ -1172,8 +1170,7 @@
   const SHOT_MIN = 0.62;
 
   let lastShotError = '';
-  // clipped (1.91): the pictures are exactly the box (area0 / area), not the window
-  async function finishShot(dataUrl, method, guestUrl, clipped) {
+  async function finishShot(dataUrl, method, guestUrl) {
     const p = pendingShot;
     pendingShot = null;
     try {
@@ -1186,9 +1183,9 @@
         i.src = url;
       });
       // one picture → canvas: screen pictures are the viewport (scale = width / viewport), drawn ones are the box
-      const screenPic = (img, area) => clipped ? { img, s: img.width / area.width, ox: area.left, oy: area.top, a: area } : { img, s: img.width / p.vw, ox: 0, oy: 0,
+      const screenPic = img => ({ img, s: img.width / p.vw, ox: 0, oy: 0,
         a: { left: Math.max(0, p.area.left), top: Math.max(0, p.area.top),
-             right: Math.min(p.vw, p.area.right), bottom: Math.min(p.vh, img.height * p.vw / img.width, p.area.bottom) } };
+             right: Math.min(p.vw, p.area.right), bottom: Math.min(p.vh, img.height * p.vw / img.width, p.area.bottom) } });
       const drawnPic = img => ({ img, s: img.width / p.area.width, ox: p.area.left, oy: p.area.top, a: p.area });
       const make = (pic, masked) => {
         const { img, s, ox, oy, a } = pic;
@@ -1220,10 +1217,10 @@
       let full, guest;
       let fullPic, guestPic = null;
       if (dataUrl) {
-        fullPic = screenPic(await load(dataUrl), p.area0);
+        fullPic = screenPic(await load(dataUrl));
         // the guest picture: the 2nd screen picture (private parts hidden on the page) — only if it really differs
         // from the 1st one (Chrome drew the hidden page) and nothing private came back
-        if (guestUrl && guestUrl !== dataUrl && shotSafe(p)) guestPic = screenPic(await load(guestUrl), p.area);
+        if (guestUrl && guestUrl !== dataUrl && shotSafe(p)) guestPic = screenPic(await load(guestUrl));
         if (guestPic) { guest = make(guestPic, true); await check(guest, guestPic); }   // private parts still hidden here
         shotUnhide(p); p.unhid = false;
         full = make(fullPic, false); await check(full, fullPic);
@@ -1306,7 +1303,7 @@
     } else if (msg?.type === 'shot-image') {
       // 1.85: answer only when the picture is really SAVED (was: "success" at once → a failure at this last step was
       // silent and never tried again)
-      finishShot(msg.dataUrl, msg.method, msg.guestUrl, msg.clipped).then(ok => reply({ ok: !!ok, error: ok ? '' : lastShotError }));
+      finishShot(msg.dataUrl, msg.method, msg.guestUrl).then(ok => reply({ ok: !!ok, error: ok ? '' : lastShotError }));
       return true;
     } else if (msg?.type === 'shot-error') {
       cancelShot();

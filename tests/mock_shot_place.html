@@ -57,7 +57,7 @@ window.HP = {};
 fetch('../chrome_extension/content.js').then(r => r.text()).then(src => {
   src = src.replace('if (m < SHOT_MIN)', 'window.HPm = (window.HPm || []).concat(Math.round(m * 100)); if (m < SHOT_MIN)');
   const a = src.indexOf('  const MASK_LABELS'), b = src.indexOf('  chrome.runtime.onMessage.addListener((msg, _sender, reply)');
-  (0, eval)(src.slice(a, b) + '\nwindow.HP = { prepareShot, shotHide, roomsOf, findCard, shotSafe, shotUnhide, finishShot, isMaskLabel, get pending() { return pendingShot; }, get err() { return lastShotError; }, get last() { return window.HPm || []; } };');
+  (0, eval)(src.slice(a, b) + '\nwindow.HP = { prepareShot, cancelShot, shotHide, roomsOf, findCard, shotSafe, shotUnhide, finishShot, isMaskLabel, get pending() { return pendingShot; }, get err() { return lastShotError; }, get last() { return window.HPm || []; } };');
   window.HP.ready = true;
 });
 </script>
