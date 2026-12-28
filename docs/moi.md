@@ -225,6 +225,14 @@ cần nhập thêm chữ A". Before, covered rooms were numbered after her own (
 - 📖 `clean_guide(codes)` = the how-to for the ones who cover (owner: "cần có một hướng dẫn"; small letters): in the 8:00 list,
   every "nhờ dọn giùm" message, and the answer to "hướng dẫn". "xong hết a" with both kinds open → the bot asks which.
 
+## 🟩 Lịch: phòng đã dọn xong ngay ở ô hôm nay (Dec 28)
+Owner: no other tab to check which empty rooms are ready; ready = "được cô đánh dấu dọn xong rồi".
+- `clean_ready(day)` (p16) → payload `ready` in /api/moi/data and /api/moi/zbot: {"apt:room": {s}} for rooms with nobody inside:
+  done (today) · ok (reported on / after the last check-out, earlier day) = green "✓ Sạch"; todo = amber "Chưa dọn"; ask = the
+  last guest left earlier and nobody reported → "Chưa báo dọn", never green. `clean_state.last` = day of each room's last report.
+- "Theo phòng" view only (rows = rooms). Tonight's guest not arrived covers the cell → the mark is a chip under the room name.
+  Tap a cell / chip = mark or unmark, always asked first (`M.readyTap` → clean_done). Test `test_calendar_shows_cleaned_rooms`.
+
 ## 🧹 Dọn xong bằng số (Nov 11)
 Owner: the cleaners' phones are slow → no link / page; they answer the bot with a NUMBER.
 - **Fixed numbers per cleaner** (owner: "chia ra rõ 2 bên"): `CLEAN_SIDES` in p16 — cô Dung = Hàng Bạc 1-4, Hàng Bè 5-6 ·

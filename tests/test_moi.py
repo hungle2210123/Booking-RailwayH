@@ -1931,3 +1931,29 @@ def test_cover_said_in_zalo(app_module, db, monkeypatch):
     finally:
         db.session.rollback()
         db.session.execute(text("DELETE FROM staff_log WHERE chat_id LIKE 'zz-%'")); db.session.commit()
+
+
+@pytest.mark.db_write
+def test_calendar_shows_cleaned_rooms(app_module, db, booking, monkeypatch):
+    """Owner, Dec 28: today's cell of an empty room = green only when the cleaner reported it cleaned (or the owner ticked)."""
+    from datetime import date, datetime
+    from sqlalchemy import text
+    A, box = app_module, {}
+    real = A._zbot_get
+    monkeypatch.setattr(A, '_zbot_get', lambda x, k, d=None: box.get(k, d) if k == 'clean_state' else real(x, k, d))
+    monkeypatch.setattr(A, '_zbot_put', lambda x, k, v: box.__setitem__(k, v))
+    monkeypatch.setattr(A, '_vn_now', lambda: datetime(2030, 1, 12, 14, 0))
+    bid = booking(checkin_date='2030-01-10', checkout_date='2030-01-12')
+    db.session.execute(text("UPDATE bookings SET actual_apartment = '877', room_no = 3, checkin_status = 'confirmed' WHERE booking_id = :b"), {'b': bid})
+    db.session.commit()
+    see = lambda d: A.clean_ready(db, date(2030, 1, d)).get('877:3')
+    assert see(11) is None                                      # the guest is inside
+    assert see(12) == {'s': 'todo'} and see(13) == {'s': 'ask', 'out': '2030-01-12'}
+    A.clean_mark(db, '877:3', True, 'app')
+    assert see(12)['s'] == 'done' and see(12)['at'] == '14:00'
+    assert see(13) == {'s': 'ok', 'at': '2030-01-12'}           # reported yesterday → still ready today
+    A.clean_mark(db, '877:3', False)
+    assert see(13)['s'] == 'ask'
+    monkeypatch.setattr(A, '_vn_now', lambda: datetime(2030, 1, 13, 9, 0))
+    A.clean_mark(db, '877:3', True, 'app')                      # the owner ticks it the next day
+    assert see(13)['s'] == 'ok'

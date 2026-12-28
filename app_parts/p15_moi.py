@@ -235,7 +235,7 @@ def moi_data():
     return jsonify({'success': True, 'today': today.isoformat(), 'reminders': rems, 'apartments': apts, 'bookings': out,
                     'cancelled': cancelled,
                     'steps': [{'key': s['key'], 'emoji': s['emoji'], 'label': s['label']} for s in buttons],
-                    'collectors': list(PAY_COLLECTORS), 'clean': _moi_clean_now(_xdb, today),
+                    'collectors': list(PAY_COLLECTORS), 'clean': _moi_clean_now(_xdb, today), 'ready': _moi_ready_now(_xdb, today),
                     'box_old': _moi_box_old(_xdb, since)})
 
 
@@ -253,6 +253,15 @@ def _moi_box_old(_xdb, since):
         if box > 0:
             out.append({'id': r[0], 'name': J.clean_name((r[1] or r[0]).strip()), 'apt': J.apt_id_of(r[2]), 'room_no': r[3], 'box': box})
     return out
+
+
+def _moi_ready_now(_xdb, today):
+    """🟩 which rooms are cleaned, for today's cells of the calendar (p16 clean_ready); {} if it cannot be built."""
+    try:
+        return clean_ready(_xdb, today)
+    except Exception:
+        _xdb.session.rollback()
+        return {}
 
 
 def _moi_clean_now(_xdb, today):
@@ -1130,6 +1139,7 @@ def moi_zbot():
                     'chats': [dict(c, id=k) for k, c in chats.items()], 'last': _zbot_get(_xdb, 'zbot_last'),
                     'sent_day': _zbot_get(_xdb, 'zbot_sent'), 'loop': ZBOT_BEAT,
                     'clean': clean_board(_xdb, (datetime.utcnow() + timedelta(hours=7)).date()),
+                    'ready': _moi_ready_now(_xdb, (datetime.utcnow() + timedelta(hours=7)).date()),
                     'clean_text': clean_message(_xdb, (datetime.utcnow() + timedelta(hours=7)).date())})
 
 

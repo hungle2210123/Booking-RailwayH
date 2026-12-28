@@ -658,8 +658,9 @@ def clean_rooms(_xdb, day):
     ([{key, apt, no, label, prio, done}], state, apartments). `prio` = the owner marked it '⚡ dọn sớm' in the app."""
     iso = day.isoformat()
     st = _zbot_get(_xdb, 'clean_state') or {}
-    if st.get('day') != iso:
-        st = {'day': iso, 'done': {}, 'prio': [], 'stay': []}
+    if st.get('day') != iso:       # a new day; `last` = the day each room was last reported cleaned (clean_ready)
+        st = {'day': iso, 'done': {}, 'prio': [], 'stay': [],
+              'last': dict(st.get('last') or {}, **{k: st['day'] for k in (st.get('done') or {}) if st.get('day')})}
     st.setdefault('done', {}); st.setdefault('prio', []); st.setdefault('stay', [])
     rows = _xdb.session.execute(text("""
         SELECT actual_apartment, room_no FROM bookings
@@ -956,10 +957,45 @@ def extra_changes(_xdb, now):
     return True
 
 
+def clean_ready(_xdb, day, got=None):
+    """🟩 Lịch, ô hôm nay (owner, Dec 28: "phòng nào sẵn sàng rồi thì điền dấu / màu vào ô hôm nay … được cô đánh dấu dọn xong
+    rồi"). {"apt:room": {s, at, by, out}} for every room WITHOUT a guest inside now:
+    done = reported cleaned today · ok = reported on / after the last check-out (an earlier day) · todo = on today's list, not
+    reported · ask = the last guest left before today and nobody ever reported it (never shown as ready)."""
+    items, st, apts = got or clean_rooms(_xdb, day)
+    board, last = {x['key']: x for x in items}, st.get('last') or {}
+    rows = _xdb.session.execute(text("""
+        SELECT actual_apartment, room_no, BOOL_OR(checkin_date <= :d AND checkout_date > :d), MAX(checkout_date) FILTER (WHERE checkout_date < :d)
+        FROM bookings WHERE checkin_status = 'confirmed' AND COALESCE(booking_status, '') NOT IN ('cancelled', 'deleted')
+          AND room_no IS NOT NULL AND COALESCE(actual_apartment, '') <> '' GROUP BY 1, 2"""), {'d': day}).fetchall()
+    past, out = {f'{r[0]}:{r[1]}': (r[2], r[3]) for r in rows}, {}
+    for a in apts:
+        for no in range(1, a['rooms'] + 1):
+            k = f"{a['id']}:{no}"
+            inside, left = past.get(k, (False, None))
+            x = board.get(k)
+            if inside:
+                continue
+            if x:
+                out[k] = {'s': 'done', 'at': x['done'].get('at') or '', 'by': x['done'].get('by') or ''} if x['done'] else {'s': 'todo'}
+            elif not left or (last.get(k) or '') >= left.isoformat():
+                out[k] = {'s': 'ok', 'at': last.get(k) or ''}
+            else:
+                out[k] = {'s': 'ask', 'out': left.isoformat()}
+    return out
+
+
 def clean_mark(_xdb, key, on, by=''):
     """Mark / unmark one room of today as cleaned (the owner, in the app). Returns the fresh board."""
     today = _vn_now().date()
-    items, st, _ = clean_rooms(_xdb, today)
+    items, st, apts = clean_rooms(_xdb, today)
+    if not any(x['key'] == key for x in items) and any(key == f"{a['id']}:{n}" for a in apts for n in range(1, a['rooms'] + 1)):
+        st.setdefault('last', {})             # a room of an earlier day (clean_ready 'ask'): the owner says it is clean
+        if on:
+            st['last'][key] = today.isoformat()
+        else:
+            st['last'].pop(key, None)
+        _zbot_put(_xdb, 'clean_state', st)
     if any(x['key'] == key for x in items):
         if on:
             st['done'][key] = {'at': _vn_now().strftime('%H:%M'), 'by': by}

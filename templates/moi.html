@@ -194,6 +194,9 @@ div.gfree{cursor:default}.gfree .gn{color:#64748B}.gfree .g2{color:#94A3B8}
 .croom .cst{display:flex;flex-direction:column;justify-content:center;padding-left:10px;font-size:12px;font-weight:700;color:#1E293B}
 .rname{border:none;text-align:left;font-family:inherit;font-size:12px;font-weight:700;color:#1E293B;padding:0 4px 0 10px;line-height:1.2;word-break:break-word}
 .rname span{display:block;font-size:9px;opacity:.45}
+.rdy{flex-direction:column;font-family:inherit;padding:2px;line-height:1.2;text-align:center}
+.rdy b{font-size:12px;font-weight:800}.rdy small{font-size:10px;font-weight:700;opacity:.85}
+.rchip{display:inline-block;align-self:flex-start;margin-top:3px;padding:1px 5px;border-radius:6px;font-style:normal;font-size:10px;font-weight:800;line-height:1.4}
 .slot{grid-row:1;border-radius:10px;border:1.5px dashed #E3E6EC;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#94A3B8}
 .bar{grid-row:1;z-index:1;border-radius:10px;padding:4px 8px;text-align:left;overflow:hidden;min-width:0;border:none}
 .bar b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:12px;font-weight:800;line-height:1.2;overflow:hidden;word-break:break-word}
@@ -670,8 +673,10 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.cleanDone = async (key, on) => {          // owner ticks a room cleaned (the cleaners do it by answering the number in Zalo)
     const j = (await post('/api/moi/zbot', { action: 'clean_done', key, on })).j || {};
     if (!j.success) return toast('Chưa lưu được: ' + (j.error || 'lỗi'));
-    S.zbot = j; render();
+    S.zbot = j; if (j.ready) S.data.ready = j.ready; render();
   };
+  // 🟩 today's cell of an empty room in the calendar (owner Dec 28): tap = mark / unmark it cleaned, always asked first
+  M.readyTap = (key, on, label) => { if (S.pick) return; if (confirm(on ? label + ' đã dọn xong, sẵn sàng đón khách?' : 'Bỏ dấu dọn xong của ' + label + '?')) M.cleanDone(key, on); };
   M.cleanPrio = async (key, on, label) => {    // ⚡ ưu tiên dọn sớm — the bot tells the cleaners at once
     if (!confirm(on ? 'Báo các cô DỌN SỚM phòng ' + label + '?\nBot Zalo sẽ nhắn cho các cô ngay.' : 'Bỏ ưu tiên phòng ' + label + '?\nBot sẽ báo các cô dọn như bình thường.')) return;
     const j = (await post('/api/moi/zbot', { action: 'clean_prio', key, on })).j || {};
@@ -1295,7 +1300,14 @@ button.info.on{border-color:#0E1525;background:#fff}
         <b${(pay || xBtn) && !tiny ? ' style="padding-right:30px"' : ''}>${esc(tiny ? (b.du ? '☀' : (lost ? '📵 ' : '') + b.name.split(' ')[0]) : name)}</b>${tiny ? '' : (() => { const k = roomKind(b.listing, a.id); return `<small class="rk${k ? '' : ' unk'}">${esc(k || 'chưa rõ loại')}</small>`; })()}${pn || b.total ? (N === 3 && !tiny ? `<small class="num">${b.nights} đêm · ${pn}${b.ciO <= 0 && !b.confirmed && b.coO > 0 ? ' · chờ' : ''}</small>${tot}` : `<small class="num">${tiny || w < 4 ? short(b.total || b.per_night) : pn + ' · Σ' + short(b.total)}</small>`) : ''}</button>`;
     };
     // empty halves: a whole free day says "trống"; a free afternoon after a check-out also says "trống" (free tonight)
-    const slots = (taken, nl = 1) => days.map((dd) => { const L = 2 * (dd - ws), fl = !taken.has(L), fr = !taken.has(L + 1), gr = `grid-row:1 / span ${nl};`;
+    // 🟩 TODAY's cell of an empty room says if the cleaner reported it done (owner Dec 28) — S.data.ready, p16 clean_ready
+    const RDY = { done: ['✓ Sạch', '#DCFCE7', '#86EFAC', '#166534'], ok: ['✓ Sạch', '#DCFCE7', '#86EFAC', '#166534'], todo: ['Chưa dọn', '#FEF3C7', '#FCD34D', '#92400E'], ask: ['Chưa báo dọn', '#fff', '#FCD34D', '#92400E'] };
+    const rdyOf = (aid, no) => { const r = ((S.data.ready || {})[aid + ':' + no]) || null; if (!r) return null; const c = RDY[r.s];
+      return { t: c[0], sub: r.s === 'done' ? r.at : r.s === 'ok' && r.at ? r.at.slice(8, 10) + '/' + r.at.slice(5, 7) : r.s === 'ask' ? 'trả ' + r.out.slice(8, 10) + '/' + r.out.slice(5, 7) : '',
+        sty: `background:${c[1]};border:1.5px solid ${c[2]};color:${c[3]};`, sign: r.s === 'done' || r.s === 'ok' ? '✓' : '!',
+        tap: r.s === 'ok' ? '' : `onclick="M.readyTap('${aid}:${no}',${r.s === 'done' ? 'false' : 'true'},'${esc(((aptById[aid] || {}).short || '') + ' ' + rn(aid, no)).replace(/'/g, '')}')"` }; };
+    const slots = (taken, nl = 1, rk = null) => days.map((dd) => { const L = 2 * (dd - ws), fl = !taken.has(L), fr = !taken.has(L + 1), gr = `grid-row:1 / span ${nl};`;
+      if (rk && dd === 0 && fr) return `<button class="slot rdy" ${rk.tap} style="${gr}grid-column:${fl ? `${L + 2} / span 2` : L + 3};${rk.sty}" aria-label="${rk.t}">${N === 3 ? `<b>${rk.t}</b>${rk.sub ? `<small class="num">${rk.sub}</small>` : ''}` : `<b>${rk.sign}</b>`}</button>`;
       if (fl && fr) return `<div class="slot" style="${gr}grid-column:${L + 2} / span 2">${N === 3 ? 'trống' : ''}</div>`;
       return (fl ? `<div class="slot" style="${gr}grid-column:${L + 2}"></div>` : '') + (fr ? `<div class="slot" style="${gr}grid-column:${L + 3}">${N === 3 ? 'trống' : ''}</div>` : ''); }).join('');
     // two guests on the same room at the same time (owner, Nov 7): stacked in 2 lines instead of one hiding the other
@@ -1324,7 +1336,8 @@ button.info.on{border-color:#0E1525;background:#fff}
       if (room) {
         for (let no = 1; no <= a.rooms; no++) {
           const mine = list.filter((b) => b.room_no === no), nl = laneUp(mine), clash = clashIn(mine);
-          rows += `<div class="cg croom" style="grid-template-columns:${cols};min-height:${nl > 1 ? nl * 46 + 'px;grid-template-rows:repeat(' + nl + ',1fr)' : rowH};row-gap:3px"><button class="cst rname" style="grid-row:1 / span ${nl};grid-column:1" onclick="M.renameRoom(${a.id},${no})" aria-label="Đổi tên ${esc(rn(a.id, no))}">${esc(rn(a.id, no))}${clash ? '<span style="opacity:1;color:#B91C1C;font-size:10px;font-weight:800;line-height:1.2">2 khách 1 đêm — chạm khách → ☀ / đổi phòng</span>' : pickable(a.id, no) && !fits(pk, a.id, no) ? '<span style="opacity:1;color:#B91C1C;font-size:10px;font-weight:800">trùng khách</span>' : '<span>✏️</span>'}</button>${slots(span(mine), nl)}${mine.map((b) => bar(b, a)).join('')}${drop(a.id, no)}</div>`;
+          const rk = rdyOf(a.id, no), wait = rk && mine.some((b) => !b.confirmed && !b.du && b.ciO <= 0 && b.coO > 0);   // tonight's guest covers the cell → the mark sits under the room name
+          rows += `<div class="cg croom" style="grid-template-columns:${cols};min-height:${nl > 1 ? nl * 46 + 'px;grid-template-rows:repeat(' + nl + ',1fr)' : rowH};row-gap:3px"><button class="cst rname" style="grid-row:1 / span ${nl};grid-column:1" onclick="M.renameRoom(${a.id},${no})" aria-label="Đổi tên ${esc(rn(a.id, no))}">${esc(rn(a.id, no))}${clash ? '<span style="opacity:1;color:#B91C1C;font-size:10px;font-weight:800;line-height:1.2">2 khách 1 đêm — chạm khách → ☀ / đổi phòng</span>' : pickable(a.id, no) && !fits(pk, a.id, no) ? '<span style="opacity:1;color:#B91C1C;font-size:10px;font-weight:800">trùng khách</span>' : wait ? `<i class="rchip" role="button" ${rk.tap.replace('onclick="', 'onclick="event.stopPropagation();')} style="${rk.sty}">${rk.t}</i>` : '<span>✏️</span>'}</button>${slots(span(mine), nl, rk)}${mine.map((b) => bar(b, a)).join('')}${drop(a.id, no)}</div>`;
         }
         const noRoom = list.filter((b) => !b.room_no || b.room_no > a.rooms);
         if (noRoom.length) {          // placed in the apartment, no room yet: one lane per overlap
@@ -1364,7 +1377,8 @@ button.info.on{border-color:#0E1525;background:#fff}
       <div class="card cal hcal"><div style="width:${width};padding:8px 8px 10px 0">
         <div class="cg" style="grid-template-columns:${cols};padding-bottom:6px;border-bottom:1px solid #EEF0F4"><div class="cst"></div>${head}</div>${rows}</div></div>
       <div class="legend"><span><i style="width:18px;height:11px;border-radius:3px;background:#1976D2;display:inline-block"></i>Có khách</span><span><i style="width:18px;height:11px;border-radius:3px;border:1.5px dashed #1976D2;display:inline-block"></i>Chưa xác nhận</span><span><i style="width:18px;height:11px;border-radius:3px;border:1.5px dashed #CBD5E1;display:inline-block"></i>Trống</span><span><i style="width:18px;height:11px;border-radius:3px;background:#FEF3C7;border:1.5px dashed #F59E0B;display:inline-block"></i>Chưa có số phòng</span><span><i style="width:18px;height:11px;border-radius:3px;background:#FEE2E2;border:1.5px dashed #DC2626;display:inline-block"></i>📵 Không liên lạc được</span><span><i style="width:18px;height:11px;border-radius:3px;background:#F1F5F9;border:1.5px dotted #64748B;display:inline-block"></i>📋 Mới lấy từ danh sách (chưa SĐT)</span></div>
-      <div class="legend" style="padding-top:0"><span><i class="paym" style="position:static;background:#16A34A">✓</i>Đã trả</span><span><i class="paym" style="position:static;background:#F59E0B">½</i>Trả một phần</span><span><i class="paym" style="position:static;background:#DC2626">₫</i>Chưa trả (khách đã đến)</span><span><i style="width:16px;height:12px;border-radius:3px;background:#FFFBEB;border:1.5px solid #94A3B8"></i>☀ Ở trong ngày (không tính đêm)</span></div>`;
+      <div class="legend" style="padding-top:0"><span><i class="paym" style="position:static;background:#16A34A">✓</i>Đã trả</span><span><i class="paym" style="position:static;background:#F59E0B">½</i>Trả một phần</span><span><i class="paym" style="position:static;background:#DC2626">₫</i>Chưa trả (khách đã đến)</span><span><i style="width:16px;height:12px;border-radius:3px;background:#FFFBEB;border:1.5px solid #94A3B8"></i>☀ Ở trong ngày (không tính đêm)</span></div>
+      <div class="legend" style="padding-top:0"><span><i style="width:18px;height:11px;border-radius:3px;background:#DCFCE7;border:1.5px solid #86EFAC"></i>Hôm nay: cô đã báo dọn xong</span><span><i style="width:18px;height:11px;border-radius:3px;background:#FEF3C7;border:1.5px solid #FCD34D"></i>Chưa dọn xong</span></div>`;
   }
   M.cal = (dir) => { S.calStart = Math.max(-10, Math.min(45 - S.calN, S.calStart + dir * (S.calN === 3 ? 1 : S.calN === 14 ? 7 : 3))); render(); };
 
