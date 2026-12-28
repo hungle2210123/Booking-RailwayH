@@ -1061,7 +1061,7 @@
     if (area.left < 0) area = box({ ...area, left: 0 });
     if (head && R(head).top - 4 > area.top) {                 // not the link line above the title, not even its lower edge
       const h = R(head).top, up = leaves.map(R).filter(r => r.top < h - 4 && r.bottom > h - 4 && r.bottom <= h + 8).map(r => r.bottom);
-      area = box({ ...area, top: Math.max(h - 4, ...up) });
+      area = box({ ...area, top: Math.max(h, ...up) });
     }
     // What the guest must not see: commission, IATA, internal notes, Booking's notices, partner box
     // masks = white boxes (2nd layer) · hide = the page elements hidden for the guest picture
