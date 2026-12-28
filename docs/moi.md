@@ -206,11 +206,28 @@ page and stay zoomed (the 15px bồi dưỡng / trừ tiền inputs). Fix in moi
 900px. Never add a phone field under 16px (test `test_iphone_zoom_lock`).
 
 
+## 🤝 Dọn giùm = số + chữ A (Dec 28)
+Owner: "hôm nào mà cô này làm giùm cho cô khác thì cũng cần hướng dẫn và cho cô đó có quyền nhắn tin khi dọn phòng xong. Chỉ
+cần nhập thêm chữ A". Before, covered rooms were numbered after her own (the same room was 9 for Hường, 5 for Tuyết).
+- `clean_scope(day, chat)` = the ONE rule of who covers whom (never re-compute "covered" elsewhere); `clean_codes` = what she
+  answers ('3' / '3A'), `clean_view` items carry c / g / who / off. Two sides covered at once → A and B (days off first).
+- Who covers: a cleaner on an approved day off → every cleaner working, or ONLY the one the owner named in Zalo ("mai cô Hường
+  dọn giùm cô Dung", "cô Dung nghỉ mai, cô Hường dọn giùm" = leave + cover; the others are told they are free). A cleaner says
+  it herself on any day: "em dọn giùm cô Dung". Undo: "cô Hường không dọn giùm cô Dung nữa". Kept as `staff_log` kind 'help'
+  (note = chat id of the one helped); `staff_month` skips the kind, and gives the +150k only to the named one when there is one.
+- Answers (`_clean_words`): 1A · 1 A · A1 · "một A"; "1 ạ" is only polite; "1 a" with both rooms open → the bot asks. "xong
+  hết" = her own rooms only, "xong hết A" = the covered ones. 1A works on a normal day too when only one other room has that
+  number, else the bot asks whose. The old running numbers (9, 11…) are still understood.
+- A room done by one → the other cleaners who have it on their list are told "không cần dọn nữa" (`_clean_tell_others`).
+- Owner's status: one line per side, "Dung nghỉ → Hường + Tuyết dọn giùm: còn 3/4"; same in the /moi board (who / off / help).
+- Tests `test_cover_*` run in memory (`_cover_world`). Do NOT run the older bot tests with a half in-memory store: they
+  restore `zbot_ask` through `_zbot_put`, and a value of 2030 left in the DB stops every reminder.
+
 ## 🧹 Dọn xong bằng số (Nov 11)
 Owner: the cleaners' phones are slow → no link / page; they answer the bot with a NUMBER.
 - **Fixed numbers per cleaner** (owner: "chia ra rõ 2 bên"): `CLEAN_SIDES` in p16 — cô Dung = Hàng Bạc 1-4, Hàng Bè 5-6 ·
   chị Hường = Thợ Nhuộm 1-4, Hội Vũ 5-8 (matched by first name; `chat['apts']` overrides). `clean_nums` = her numbers;
-  the other side continues after hers (used when the other cleaner is off → `clean_view` gives her those rooms too).
+  a room she COVERS for another cleaner keeps that cleaner's number + the letter A (next section).
 - `clean_rooms(day)` = rooms of the day (arrived guests leaving, with a room number); state `moi_settings 'clean_state'`
   {day, done, prio}. `clean_message(day, chat)` = the 8:00 text: a cleaner gets HER rooms + how to answer, the owner both lists.
 - `staff_clean_reply`: "1" / "1 3" / "xong một" / "xong hết" / "bỏ 2" / a room number (101) → mark / unmark; the bot answers

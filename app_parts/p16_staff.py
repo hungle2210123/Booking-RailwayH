@@ -1,6 +1,7 @@
 # p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bot (p15_moi zbot_*) in plain words.
 #  · a cleaner writes "mai em xin nghỉ" → a leave waits for the owner → the owner taps Duyệt in /moi (or answers the bot
-#    "duyệt") → the cleaner is told; on her day off the 8:00 message skips her and tells the other one "dọn cả 2 bên".
+#    "duyệt") → the cleaner is told; on her day off the 8:00 message skips her and the others get her rooms
+#    under "🤝 DỌN GIÙM" with HER numbers + the letter A (1A, 3A) — see clean_scope.
 #  · extra work ("làm thêm"): the owner records it in /moi (or writes to the bot "hôm nay cô Dung dọn 2 phòng thêm 150")
 #    → saved at once and the cleaner is told; a cleaner reporting it herself waits for the owner like a leave.
 #  · month view: days off + extra jobs + total extra money per cleaner; "Gửi tổng kết" sends each one her own month.
@@ -263,14 +264,151 @@ def staff_off_on(_xdb, day):
 
 
 def staff_clean_note(_xdb, day, cid):
-    """Line put on top of the 8:00 message for cleaner `cid` when another cleaner is off that day."""
+    """Line put on top of the 8:00 message for cleaner `cid` when she covers another one that day."""
+    c = _staff_people(_xdb).get(cid)
+    names = [g['who'] for g in clean_scope(_xdb, day, c) if g['who'] and g['off']] if c else []
+    if not names:
+        return ''
+    return f"⚠️ Hôm nay {', '.join(names)} nghỉ — nhờ dọn giùm phòng của {', '.join(names)} nhé.\n\n"
+
+
+# ── 🤝 Dọn giùm (owner, Dec 28: "hôm nào mà cô này làm giùm cho cô khác thì cũng cần hướng dẫn và cho cô đó có quyền nhắn
+#    tin khi dọn phòng xong. Chỉ cần nhập thêm chữ A"). A room keeps the number of the cleaner whose side it is; whoever
+#    covers answers that number + the letter A (1A, 3A). Before, the numbers went on after her own ones: the same room was
+#    9 for one cleaner and 5 for the other. Two sides covered at once → A and B.
+#    Who covers: a cleaner on an approved day off → every cleaner working that day, or ONLY the one the owner named
+#    ("mai cô Hường dọn giùm cô Dung"). A cleaner may also say it herself on any day ("em dọn giùm cô Dung").
+#    Stored as staff_log kind 'help': chat_id = who helps, note = chat id of the one helped, source 'owner' | 'bot'.
+def staff_helps(_xdb, day):
+    """[(helper, helped, by_owner)] of that day."""
+    _staff_ensure(_xdb)
+    return [(r[0], r[1], r[2] == 'owner') for r in _xdb.session.execute(text(
+        "SELECT chat_id, note, source FROM staff_log WHERE kind = 'help' AND status = 'approved' AND day = :d ORDER BY id"),
+        {'d': day}).fetchall()]
+
+
+def clean_scope(_xdb, day, chat):
+    """What cleaner `chat` covers on `day` besides her own side:
+    [{l: 'A', who: 'Dung', off: True, chat: her chat or None, apts: [ids]}]. The last one may be the apartments that belong
+    to nobody (who = ''). [] = only her own rooms."""
+    side = clean_side(chat)
+    if not side:
+        return []
     people = _staff_people(_xdb)
-    if cid not in people:
-        return ''
-    off = [people[o] for o in staff_off_on(_xdb, day) if o in people and o != cid]
-    if not off:
-        return ''
-    return f"⚠️ Hôm nay {', '.join(_staff_name(c) for c in off)} nghỉ — dọn CẢ 2 BÊN nhé.\n\n"
+    cid = next((k for k, c in people.items() if c == chat), None) or next(
+        (k for k, c in people.items() if clean_side(c) == side and _staff_name(c) == _staff_name(chat)), None)
+    off, helps = staff_off_on(_xdb, day), staff_helps(_xdb, day)
+    if cid in off:
+        return []
+    out = []
+    for o, c in sorted(people.items(), key=lambda kv: kv[0] not in off):       # the ones on a day off first → letter A
+        apts = [i for i in clean_side(c) if i not in side]
+        if o == cid or not apts:
+            continue
+        mine = any(h == cid and t == o for h, t, _ in helps)
+        named = {h for h, t, own in helps if t == o and own and h not in off}   # the owner named who does it → only her
+        if mine or (o in off and not named):
+            out.append({'who': _staff_name(c), 'off': o in off, 'chat': c, 'apts': apts})
+    owned = {i for c in people.values() for i in clean_side(c)} | set(side)
+    loose = [a['id'] for a in _moi_apartments(_xdb) if a['id'] not in owned]
+    if loose:
+        out.append({'who': '', 'off': False, 'chat': None, 'apts': loose})
+    for g, letter in zip(out, 'ABCDEFGH'):
+        g['l'] = letter
+    return out
+
+
+def clean_apts(_xdb, day, chat):
+    """Every apartment id she cleans that day (her own + the ones she covers)."""
+    return clean_side(chat) + [i for g in clean_scope(_xdb, day, chat) for i in g['apts']]
+
+
+def clean_codes(_xdb, day, chat, apts, scope=None):
+    """{"apt:room": what she answers} — '3' for her own room, '3A' for a room she covers."""
+    side, nums = clean_side(chat), clean_nums(apts, chat)
+    out = {k: str(n) for k, n in nums.items() if int(k.split(':')[0]) in side}
+    for g in (clean_scope(_xdb, day, chat) if scope is None else scope):
+        theirs = clean_nums([a for a in apts if a['id'] in g['apts']] if not g['chat'] else apts, g['chat'])
+        out.update({k: f"{n}{g['l']}" for k, n in theirs.items() if int(k.split(':')[0]) in g['apts']})
+    return out
+
+
+def clean_who(_xdb, day, apt):
+    """First names of everyone who cleans that apartment on `day` ('Hường + Tuyết'), '' = nobody."""
+    off = staff_off_on(_xdb, day)
+    return ' + '.join(_staff_name(c).split()[0] for cid, c in _staff_people(_xdb).items()
+                      if cid not in off and apt in clean_apts(_xdb, day, c))
+
+
+def staff_cover_text(_xdb, day, chat, head):
+    """`head` + how to answer (+ today's list when the 8:00 message is already out)."""
+    codes = [g['l'] for g in clean_scope(_xdb, day, chat) if g['who']] or ['A']
+    out = head + f"\nDọn xong phòng nào, nhắn số KÈM CHỮ {' / '.join(codes)} (vd: 1{codes[0]})."
+    if day == _vn_now().date() and (_zbot_get(_xdb, 'clean_sent') or {}).get('day') == day.isoformat():
+        left = [x for x in clean_view(_xdb, day, chat) if not x['done']]
+        out += '\n\nHôm nay còn:\n' + clean_lines(left) if left else '\n\nHôm nay không còn phòng nào cần dọn.'
+    return out
+
+
+def staff_help_set(_xdb, helper, target, day, by_owner, on=True, tell=True):
+    """Cleaner `helper` cleans for `target` on `day` (or not any more). `tell` = send her the message."""
+    _staff_ensure(_xdb)
+    had = _xdb.session.execute(text("SELECT id, source FROM staff_log WHERE kind = 'help' AND status = 'approved' AND chat_id = :h "
+                                    "AND note = :t AND day = :d"), {'h': helper, 't': target, 'd': day}).fetchall()
+    people = _staff_people(_xdb)
+    who, d = _staff_name(people.get(target)), _staff_day_label(day)
+    covering = lambda: {k for k, c in people.items() if any(g['chat'] == people.get(target) for g in clean_scope(_xdb, day, c))}
+    if on:
+        before = covering() if by_owner else set()
+        if had and by_owner:
+            _xdb.session.execute(text("UPDATE staff_log SET source = 'owner' WHERE id = :i"), {'i': had[0][0]})
+            _xdb.session.commit()
+        elif not had:
+            _staff_add(_xdb, helper, 'help', day, 'approved', 'owner' if by_owner else 'bot', note=target)
+        if tell:
+            _staff_say(helper, staff_cover_text(_xdb, day, people.get(helper), f"🤝 {d}: nhờ dọn giùm phòng của {who} nhé."), copy=False)
+        for k in (before - covering() - {helper} if by_owner else ()):      # were asked before the owner named one → freed
+            _staff_say(k, f"↩️ {d}: {_staff_name(people.get(helper))} dọn giùm {who} rồi — mình không cần dọn giùm nữa nhé.", copy=False)
+    elif had:
+        _xdb.session.execute(text("UPDATE staff_log SET status = 'deleted' WHERE id = ANY(:i)"), {'i': [r[0] for r in had]})
+        _xdb.session.commit()
+        if tell:
+            _staff_say(helper, f"↩️ {d}: không cần dọn giùm {who} nữa nhé.", copy=False)
+    return bool(had)
+
+
+STAFF_HELP_VERB = r'\b(?:don|lam)(?: (?:xong|phong|rui|roi|dep|viec))*\s+(?:gium|giup|dum|ho|thay)\b'
+
+
+def staff_help_parse(_xdb, msg, me=None):
+    """'em dọn giùm cô Dung' · 'mai cô Hường dọn thay cô Dung' · 'nhờ cô Dung dọn giùm em' → (helper, helped, on) or None.
+    Needs the verb AND a name in the right place ("dung" is also đúng / đừng / dùng)."""
+    t = _fold(msg)
+    m = _re.search(STAFF_HELP_VERB, t)
+    if not m:
+        return None
+    names = {}
+    for cid, c in _staff_people(_xdb).items():
+        for w in _fold(_staff_name(c)).split():
+            if len(w) >= 3 and w not in ('nguyen', 'tran', 'pham', 'hoang', 'phan', 'thi', 'van'):
+                names[w] = cid if names.get(w, cid) == cid else None       # a word two of them share names nobody
+    names = {w: cid for w, cid in names.items() if cid}
+    if not names:
+        return None
+    one = r'\b(' + '|'.join(sorted(names, key=len, reverse=True)) + r')\b'
+    before, after = t[:m.start()], t[m.end():]
+    a = _re.match(r'\s*(?:cho\s+)?(?:(?:phong|ben|phan|viec)\s+)?(?:cua\s+|cho\s+)?(?:(?:co|chi|em|c|ban)\s+)?' + one, after)
+    b = [names[x] for x in _re.findall(r'\b(?:co|chi|em|c|ban|nho)\s+' + one, before)] or [names[x] for x in _re.findall('^' + one, before.strip())]
+    if a:
+        helper, target = (b[-1] if b else me), names[a.group(1)]
+    elif me and b and _re.match(r'\s*(?:cho\s+)?(?:em|minh|toi|chi|co)\b', after):
+        helper, target = b[-1], me
+    else:
+        return None
+    if not helper or helper == target:
+        return None
+    on = not _re.search(r'\b(khong|ko|k|thoi|huy|bo|khoi)(?:\s+(?:can|phai|nhan|nua|co|em|chi))*\s*$', before)
+    return helper, target, on
 
 
 def _staff_add(_xdb, cid, kind, day, status, source, rooms=None, amount=None, note=''):
@@ -319,7 +457,7 @@ def staff_leave(_xdb, cid, d, by_owner, note=''):
 
 def staff_decide(_xdb, rid, ok):
     """Owner approves / refuses a waiting leave or extra → the cleaner is told; an approved day off today/tomorrow is
-    told to the other cleaners too ("dọn cả 2 bên")."""
+    told to the ones who cover her too, with how to answer (1A, 3A…)."""
     r = _staff_row(_xdb, rid)
     if not r or r['status'] != 'pending':
         return None
@@ -338,9 +476,9 @@ def staff_decide(_xdb, rid, ok):
     if r['kind'] == 'leave':
         _staff_say(r['chat_id'], f"{'✅ Đã duyệt' if ok else '❌ Chưa duyệt được'}: nghỉ {d}.")
         if ok and r['day'] >= _vn_now().date():
-            for cid in people:
-                if cid != r['chat_id']:
-                    _staff_say(cid, f"📢 {d} {who} nghỉ — hôm đó dọn CẢ 2 BÊN nhé.")
+            for cid, c in people.items():
+                if any(g['chat'] == people.get(r['chat_id']) for g in clean_scope(_xdb, r['day'], c)):
+                    _staff_say(cid, staff_cover_text(_xdb, r['day'], c, f"📢 {d} {who} nghỉ — nhờ dọn giùm phòng của {who} nhé."))
     else:
         _staff_say(r['chat_id'], f"{'✅ Đã ghi' if ok else '❌ Không ghi'}: làm thêm {d} — {_staff_extra_text(r)}.")
     return r
@@ -364,6 +502,11 @@ def staff_month(_xdb, ym):
     rows = _xdb.session.execute(text(
         "SELECT id, chat_id, kind, day, rooms, amount, note, status, source FROM staff_log "
         "WHERE day >= :a AND day < :b AND status <> 'deleted' ORDER BY day, id"), {'a': a, 'b': b}).mappings().fetchall()
+    named = {}                                 # 🤝 {(day, who is off): {the cleaners the owner named}} → only they get the +150k
+    for r in rows:
+        if r['kind'] == 'help' and r['source'] == 'owner':
+            named.setdefault((r['day'].isoformat(), r['note']), set()).add(r['chat_id'])
+    rows = [r for r in rows if r['kind'] != 'help']
     people = _staff_people(_xdb)
     out = {cid: {'id': cid, 'name': _staff_name(c), 'leaves': [], 'extras': [], 'extra_total': 0, 'leave_days': 0,
                  'fines': [], 'fine_total': 0} for cid, c in people.items()}
@@ -395,9 +538,14 @@ def staff_month(_xdb, ym):
             if x['status'] == 'approved':
                 off_by_day.setdefault(x['day'], set()).add(p['id'])
     for p in out.values():
-        p['covers'] = [{'day': d, 'label': _staff_day_label(date.fromisoformat(d)),
-                        'who': ', '.join(out[o]['name'] for o in offs if o in out)}
-                       for d, offs in sorted(off_by_day.items()) if p['id'] not in offs and p['id'] in people]
+        p['covers'] = []
+        for d, offs in sorted(off_by_day.items()):
+            if p['id'] in offs or p['id'] not in people:
+                continue
+            hers = [o for o in offs if not (named.get((d, o), set()) - offs) or p['id'] in named[(d, o)]]
+            if hers:
+                p['covers'].append({'day': d, 'label': _staff_day_label(date.fromisoformat(d)),
+                                    'who': ', '.join(out[o]['name'] for o in hers if o in out)})
         p['minus'] = p['leave_days'] * rate
         p['plus'] = len(p['covers']) * rate
         p['net'] = p['plus'] - p['minus'] + p['extra_total'] - p['fine_total']
@@ -429,6 +577,7 @@ def staff_month_text(p, ym):
 
 
 STAFF_HELP = ("Nhắn cho bot:\n• Xin nghỉ: \"mai em xin nghỉ\" / \"nghỉ thứ 7\" / \"nghỉ 10-12/11\"\n"
+              "• Dọn giùm: \"em dọn giùm cô ...\" → xong phòng nào nhắn số kèm chữ A (vd: 1A)\n"
               "• Làm thêm: \"hôm nay em làm thêm 2 phòng\"\n• Xem tháng: \"xem tháng\"\n• Hủy tin vừa gửi: \"hủy\"")
 
 
@@ -447,6 +596,19 @@ CLEAN_DONE = {'xong', 'song', 'xog', 'xg', 'sog', 'sach'}          # "Đã song"
 CLEAN_BLOCK = {'nghi', 'them', 'thang', 'mai', 'hom', 'thu', 'ngay', 'tuan', 'k', 'nghin', 'ngan', 'trieu', 'tien', 'luong', 'xem'}
 STAFF_ACK = 'Dạ, bot đã chuyển lời cho anh Lộc ạ.'
 CLEAN_HINT = 'Dọn xong phòng nào, nhắn SỐ của phòng đó (vd: 1 — hoặc 1 3 nếu xong 2 phòng).'
+
+
+def clean_hint(items):
+    """How to answer, with an example from HER list; a covered room: the number + the letter."""
+    far = [x['c'] for x in items if x.get('g')]
+    if not far:
+        return CLEAN_HINT
+    ex = f"(vd: {far[0]}" + (f" — hoặc {far[0]} {far[1]} nếu xong 2 phòng)" if len(far) > 1 else ')')
+    near = next((x['c'] for x in items if not x.get('g')), None)
+    return ((f'Dọn xong phòng nào, nhắn SỐ của phòng đó (vd: {near}).\n' if near else '')
+            + f'Phòng DỌN GIÙM: nhắn số KÈM CHỮ {far[0][-1]} {ex}.')
+
+
 CLEAN_SIDES = {'dung': [1, 2], 'huong': [877, 506], 'tuyet': [878]}   # first name (folded) → her apartments (owner Dec 19: cô Tuyết = Hàng Muối)
 
 
@@ -501,39 +663,61 @@ def clean_rooms(_xdb, day):
 
 
 def clean_view(_xdb, day, chat, got=None):
-    """The rooms of the day THIS cleaner must clean, with her numbers: her side + the apartments nobody working today has."""
+    """The rooms of the day THIS cleaner must clean: her side, then the ones she covers (clean_scope). Each item gets
+    c = what she answers ('3' / '3A'), g = 0 for her own · 1, 2… for a covered side, who = whose side it is."""
     side = clean_side(chat)
     if not side:
         return []
     items, _, apts = got or clean_rooms(_xdb, day)
-    off = staff_off_on(_xdb, day)
-    covered = {i for cid, c in _staff_people(_xdb).items() if cid not in off for i in clean_side(c)}
-    nums = clean_nums(apts, chat)
-    return sorted((dict(x, n=nums.get(x['key'], 0)) for x in items if x['apt'] in side or x['apt'] not in covered),
-                  key=lambda x: x['n'])
+    scope = clean_scope(_xdb, day, chat)
+    nums, codes = clean_nums(apts, chat), clean_codes(_xdb, day, chat, apts, scope)
+    out = []
+    for x in items:
+        g = 0 if x['apt'] in side else next((i for i, s in enumerate(scope, 1) if x['apt'] in s['apts']), None)
+        if g is not None and x['key'] in codes:
+            out.append(dict(x, n=nums.get(x['key'], 0), c=codes[x['key']], g=g, who=scope[g - 1]['who'] if g else '',
+                            off=bool(g and scope[g - 1]['off'])))
+    return sorted(out, key=lambda x: (x['g'], int(_re.match(r'\d+', x['c']).group())))
 
 
 def clean_board(_xdb, day, got=None):
-    """All rooms of the day for the owner / the app: each with the number and name of the cleaner whose side it is."""
+    """All rooms of the day for the owner / the app: each with the number and name of the cleaner whose side it is;
+    help = who cleans it instead / as well ('Hường + Tuyết'), off = the cleaner of that side is off."""
     items, _, apts = got or clean_rooms(_xdb, day)
-    people = list(_staff_people(_xdb).values())
+    people, off, memo = _staff_people(_xdb), staff_off_on(_xdb, day), {}
     out = []
     for x in items:
-        c = next((p for p in people if x['apt'] in clean_side(p)), None)
-        out.append(dict(x, n=clean_nums(apts, c).get(x['key'], 0) if c else 0, who=_staff_name(c) if c else ''))
+        if x['apt'] not in memo:
+            cid = next((k for k, p in people.items() if x['apt'] in clean_side(p)), None)
+            c = people.get(cid)
+            who = [w for w in clean_who(_xdb, day, x['apt']).split(' + ') if w and (not c or w != _staff_name(c).split()[0])]
+            memo[x['apt']] = (c, cid in off, ' + '.join(who))
+        c, is_off, helpers = memo[x['apt']]
+        out.append(dict(x, n=clean_nums(apts, c).get(x['key'], 0) if c else 0, who=_staff_name(c) if c else '', off=is_off, help=helpers))
     return sorted(out, key=lambda x: (x['who'] == '', x['who'], x['n']))
 
 
 def clean_lines(items):
-    return '\n'.join((f"{x['n']}. " if x.get('n') else '• ') + x['label'] + (' (khách đang ở)' if x.get('stay') else '')
-                     + (' — ⚡ ƯU TIÊN dọn sớm' if x['prio'] else '')
-                     + (f" ✅ {x['done'].get('at', '')}".rstrip() if x['done'] else '') for x in items)
+    """One line per room; the rooms she covers come under their own title."""
+    out, g = [], 0
+    for x in items:
+        if x.get('g') and x['g'] != g:
+            g = x['g']
+            out.append(('\n' if out else '') + (f"🤝 DỌN GIÙM {x['who']}" + (' (nghỉ)' if x.get('off') else '') if x['who'] else '🤝 PHÒNG CHƯA CÓ NGƯỜI')
+                       + f" — nhắn kèm chữ {x['c'][-1]}:")
+        num = x.get('c') or x.get('n')
+        out.append((f'{num}. ' if num else '• ') + x['label'] + (' (khách đang ở)' if x.get('stay') else '')
+                   + (' — ⚡ ƯU TIÊN dọn sớm' if x['prio'] else '')
+                   + (f" ✅ {x['done'].get('at', '')}".rstrip() if x['done'] else ''))
+    return '\n'.join(out)
 
 
 def clean_groups(board):
     out = []
     for who in dict.fromkeys(x['who'] for x in board):
-        out.append(f"— {who or 'Chưa chia cho ai'} —\n" + clean_lines([x for x in board if x['who'] == who]))
+        x = next(x for x in board if x['who'] == who)
+        extra = (' (nghỉ)' if x.get('off') else '') + (f" · {x['help']} dọn giùm" if x.get('help') else '')
+        out.append(f"— {who or 'Chưa chia cho ai'}{extra} —\n" + clean_lines([x for x in board if x['who'] == who]))
     return '\n'.join(out)
 
 
@@ -547,13 +731,19 @@ def clean_short(items):
 
 
 def clean_status(_xdb, day, every=False):
-    """One line per cleaner for the owner: what is left (or, every=True, all her rooms of the day)."""
-    got, off, out = clean_rooms(_xdb, day), staff_off_on(_xdb, day), []
-    for cid, c in _staff_people(_xdb).items():
-        if cid in off or not clean_side(c):
+    """One line per cleaner for the owner: what is left (or, every=True, all her rooms of the day). A side that others
+    cover has its own line with their names — not repeated under each of them."""
+    board, off, out = clean_board(_xdb, day), staff_off_on(_xdb, day), []
+    rows = [(_staff_name(c), cid in off) for cid, c in _staff_people(_xdb).items() if clean_side(c)]
+    if any(not x['who'] for x in board):
+        rows.append(('', False))
+    for name, is_off in rows:
+        v = [x for x in board if x['who'] == name]
+        if is_off and not v:
             continue
-        v = clean_view(_xdb, day, c, got)
-        who = _staff_name(c).split()[0]
+        who = name.split()[0] if name else 'Chưa chia cho ai'
+        helper = next((x['help'] for x in v if x['help']), '')
+        who += (' nghỉ' if is_off else '') + (f' → {helper} dọn giùm' if helper else ' → CHƯA CÓ AI DỌN' if is_off else '')
         if not v:
             out.append(f'• {who}: không có phòng')
         elif every:
@@ -577,7 +767,10 @@ def clean_message(_xdb, day, chat=None):
         v = clean_view(_xdb, day, chat, got)
         eb = extra_bed_lines(extra_beds_for(_xdb, day, chat, beds))
         eb = '\n\n' + eb if eb else ''
-        return head + (clean_lines(v) + tail + eb + '\n\n' + CLEAN_HINT if v else 'Hôm nay bên mình không có phòng trả.' + tail + eb)
+        if not v:
+            return head + 'Hôm nay bên mình không có phòng trả.' + tail + eb
+        own = '' if any(not x['g'] for x in v) else 'Phần của mình hôm nay không có phòng.\n\n'
+        return head + own + clean_lines(v) + tail + eb + '\n\n' + clean_hint(v)
     eb = extra_bed_lines(beds, names=True)
     if not got[0]:
         return _moi_clean_text(_xdb, day) + ('\n\n' + eb if eb else '')
@@ -675,19 +868,13 @@ def extra_bed_lines(rows, names=False):
             + '\n'.join(f"• {x['label']}{' · ' + x['name'] if names else ''}: {extra_bed_text(x['n'])}" for x in rows))
 
 
-def _clean_covered(_xdb, day):
-    off = staff_off_on(_xdb, day)
-    return {i for cid, c in _staff_people(_xdb).items() if cid not in off for i in clean_side(c)}
-
-
 def extra_beds_for(_xdb, day, chat, rows=None):
     """The 🛏 rows a cleaner must prepare: her apartments + those nobody working today has (same rule as clean_view)."""
-    side = clean_side(chat)
     rows = extra_beds(_xdb, day) if rows is None else rows
-    if not side:
+    if not clean_side(chat):
         return rows
-    covered = _clean_covered(_xdb, day)
-    return [x for x in rows if x['apt'] is not None and (x['apt'] in side or x['apt'] not in covered)]
+    hers = clean_apts(_xdb, day, chat)
+    return [x for x in rows if x['apt'] is not None and x['apt'] in hers]
 
 
 def guestn_note(_xdb, bid, n):
@@ -807,11 +994,11 @@ def clean_prio(_xdb, key, on):
             v = next((i for i in clean_view(_xdb, today, c) if i['key'] == key), None)
             if not v:
                 return ''
-            name = f"{v['n']}. {x['label']}"
-            return (f"⚡ ƯU TIÊN dọn sớm: {name} — khách vào sớm, dọn phòng này TRƯỚC giúp em. Xong nhắn số {v['n']}."
+            name = f"{v['c']}. {x['label']}"
+            return (f"⚡ ƯU TIÊN dọn sớm: {name} — khách vào sớm, dọn phòng này TRƯỚC giúp em. Xong nhắn số {v['c']}."
                     if on else f"↩️ {name} không cần dọn sớm nữa, dọn như bình thường nhé.")
         return ''
-    who = next((_staff_name(c).split()[0] for c in _staff_people(_xdb).values() if x['apt'] in clean_side(c)), 'các cô')
+    who = clean_who(_xdb, today, x['apt']) or 'các cô'
     _clean_send(_xdb, today, make, lambda: (f"⚡ Đã báo {who} dọn sớm: {x['label']}." if on else f"↩️ Đã báo {who} bỏ ưu tiên: {x['label']}."))
     return clean_board(_xdb, today)
 
@@ -847,24 +1034,49 @@ def clean_stay(_xdb, key, on):
                              {'v': json.dumps({'day': today.isoformat(), 'keys': sorted(keys)}, ensure_ascii=False)})
         _xdb.session.commit()
     label = clean_label(a, no)
-    off = staff_off_on(_xdb, today)
-    covered = {i for cid, p in _staff_people(_xdb).items() if cid not in off for i in clean_side(p)}
 
     def make(c):
-        if not clean_side(c) or not (a['id'] in clean_side(c) or a['id'] not in covered):
+        n = clean_codes(_xdb, today, c, apts).get(key) if clean_side(c) else None
+        if not n:
             return ''
-        n = clean_nums(apts, c).get(key, 0)
         return (f"🧽 Dọn phòng KHÁCH ĐANG Ở: {n}. {label} — khách vẫn ở tiếp. Xong nhắn số {n}." if on
                 else f"↩️ {n}. {label} (khách đang ở) KHÔNG cần dọn nữa.")
-    who = next((_staff_name(c).split()[0] for c in _staff_people(_xdb).values() if a['id'] in clean_side(c)), 'các cô')
+    who = clean_who(_xdb, today, a['id']) or 'các cô'
     _clean_send(_xdb, today, make, lambda: (f"🧽 Đã báo {who} dọn phòng khách đang ở: {label}." if on
                                             else f"↩️ Đã báo {who} không cần dọn {label} nữa."))
     return clean_board(_xdb, today)
 
 
+def _clean_words(msg):
+    """[(kind, value, letter, sure)] of a report, in order: ('n', 3, 'A', True) for 3A / 3 A · ('n', 3, 'A', False) for '3 a'
+    (it may be the polite "3 ạ" typed without accents) · ('n', 3, '', True) · ('w', 'xong', '', True). 'ạ' is never a letter."""
+    raw = _ud.normalize('NFC', msg or '')
+    tk = [(m.group(), m.start(), m.end()) for m in _re.finditer(r'\d+|[^\W\d_]+', raw)]
+    letter = lambda i: 0 <= i < len(tk) and tk[i][0] in ('A', 'a', 'B', 'b', 'C', 'c')
+    out, i = [], 0
+    while i < len(tk):
+        w, s, e = tk[i]
+        f = _fold(w)
+        val = int(w) if w.isdigit() else CLEAN_NUM.get(f)
+        nxt = tk[i + 1] if letter(i + 1) else None
+        if w in ('A', 'a', 'B', 'b') and i + 1 < len(tk) and tk[i + 1][0].isdigit() and tk[i + 1][1] == e:       # "A1"
+            out.append(('n', int(tk[i + 1][0]), w.upper(), True)); i += 2
+            continue
+        if val is not None and nxt:
+            gap = raw[e:nxt[1]]
+            if gap in ('', '-', '.', ' - ') or (not gap.strip() and '\n' not in gap):
+                if gap.strip() or not gap or nxt[0].isupper() or nxt[0] == 'a':
+                    out.append(('n', val, nxt[0].upper(), bool(gap.strip()) or not gap or nxt[0].isupper())); i += 2
+                    continue
+        out.append(('n', val, '', True) if w.isdigit() else ('w', f, w if w in ('A', 'B', 'C') else '', True))
+        i += 1
+    return out
+
+
 def staff_clean_reply(_xdb, chat, msg):
-    """'1' / '1 3' / 'xong một' / 'xong hết' / 'bỏ 2' from a cleaner → mark HER rooms of today. None = the message is
-    about something else (or the sender has no side — the owner ticks in the app)."""
+    """'1' / '1 3' / 'xong một' / 'xong hết' / 'bỏ 2' from a cleaner → mark HER rooms of today; '1A' / '1A 3A' / 'xong hết A'
+    → the rooms she cleans for another cleaner. None = the message is about something else (or the sender has no side —
+    the owner ticks in the app)."""
     if not clean_side(chat):
         return None
     t = _fold(msg)
@@ -872,39 +1084,95 @@ def staff_clean_reply(_xdb, chat, msg):
     # not a room report: other requests (nghỉ, làm thêm, tiền…), dates / times / money
     if not toks or any(w in CLEAN_BLOCK for w in toks) or _re.search(r'\d\s*[/:]\s*\d|\d[.,]\d{3}|\d{4,}', t):
         return None
-    known = all(w.isdigit() or w in CLEAN_NUM or w in CLEAN_FILL or w in CLEAN_UNDO for w in toks)
+    words = _clean_words(msg)
+    plain = [v for k, v, _l, _s in words if k == 'w']
+    known = all(w in CLEAN_NUM or w in CLEAN_FILL or w in CLEAN_UNDO for w in plain)
     said = any(w in CLEAN_DONE for w in toks)
     if not (known or said):         # free text with a number in it ("phòng 5 hết giấy") is NOT a report
         return None
-    nums = [int(w) for w in toks if w.isdigit()] + ([CLEAN_NUM[w] for w in toks if w in CLEAN_NUM] if known else [])
-    undo = bool(nums) and any(w in CLEAN_UNDO for w in toks)
-    every = not nums and said and ('het' in toks or 'ca' in toks) and not any(w in CLEAN_UNDO for w in toks)
-    if not nums and not every:
+    asked = [(v, l, s) for k, v, l, s in words if k == 'n']
+    if known:
+        asked += [(CLEAN_NUM[w], '', True) for w in plain if w in CLEAN_NUM]
+    undo = bool(asked) and any(w in CLEAN_UNDO for w in toks)
+    every = not asked and said and ('het' in toks or 'ca' in toks) and not any(w in CLEAN_UNDO for w in toks)
+    if not asked and not every:
         return None
     today = _vn_now().date()
+    me = next((k for k, c in _staff_people(_xdb).items() if c == chat), None)
+    hp = staff_help_parse(_xdb, msg, me) if me else None
+    if hp and hp[0] == me and hp[2]:           # "xong 1 3 giùm cô Dung": the numbers are cô Dung's
+        if _re.search(r'\d\s*phong\b', t):    # "dọn xong giùm cô Dung 2 phòng" = how many, not which
+            return None
+        staff_help_set(_xdb, me, hp[1], today, False, tell=False)
+        her = _staff_people(_xdb).get(hp[1])
+        let = next((g['l'] for g in clean_scope(_xdb, today, chat) if g['chat'] == her), '')
+        asked = [(v, l or let, True) for v, l, s in asked]
     got = clean_rooms(_xdb, today)
-    st, apts = got[1], got[2]
-    view = clean_view(_xdb, today, chat, got)
-    mine = {n: k for k, n in clean_nums(apts, chat).items()}
+    items, st, apts = got
+    view, scope = clean_view(_xdb, today, chat, got), clean_scope(_xdb, today, chat)
+    codes = clean_codes(_xdb, today, chat, apts, scope)
+    key_of = {c: k for k, c in codes.items()}
+    room = lambda k: clean_label(next(a for a in apts if str(a['id']) == k.split(':')[0]), int(k.split(':')[1]))
+    people, side = _staff_people(_xdb), clean_side(chat)
+
+    def others(n):
+        """nA when she covers nobody by name today: the rooms with number n on the other cleaners' lists."""
+        out = []
+        for c in people.values():
+            for x in items:
+                if x['apt'] in clean_side(c) and x['apt'] not in side and (
+                        clean_nums(apts, c).get(x['key']) == n or x['label'].split()[-1] == str(n)):
+                    out.append(dict(x, c=f"{clean_nums(apts, c).get(x['key'])}A", g=1, who=_staff_name(c), off=False))
+        return out
     hit, bad = [], []
+
+    def take(x):
+        if x['key'] not in [h['key'] for h in hit]:
+            hit.append(x)
     if every:
-        hit = [x for x in view if not x['done']]
-    for n in nums:
-        x = next((i for i in view if i['n'] == n), None)
-        if not x and n not in mine:
+        far = next((l for k, _v, l, _s in words if k == 'w' and l), '')       # "xong hết A" = the rooms she covers
+        if not far and toks[-1] == 'a' and not any(not x['g'] and not x['done'] for x in view):
+            far = 'A'                          # typed small, and nothing of her own is left
+        hit = [x for x in view if not x['done'] and (x['g'] and x['c'].endswith(far) if far else not x['g'])]
+    for n, letter, sure in asked:
+        own = next((i for i in view if not i['g'] and i['c'] == str(n)), None)
+        if letter:
+            far = [i for i in view if i['c'] == f'{n}{letter}'] or [
+                i for i in view if i['g'] and i['c'].endswith(letter) and i['label'].split()[-1] == str(n)]
+            if not far and letter == 'A' and not any(g['who'] for g in scope):
+                far = others(n)
+            if not sure:                       # "1 a": 1A, or the polite "1 ạ"?
+                if own and not own['done'] and any(not x['done'] for x in far) and not undo:
+                    bad.append(f"Số {n} là phòng nào ạ? {own['label']} thì nhắn {n} · {far[0]['label']} (dọn giùm {far[0]['who']}) thì nhắn liền {n}{letter}.")
+                    continue
+                if own and (not own['done'] or undo or not far) or not far:
+                    letter = ''
+            if letter:
+                if len(far) == 1:
+                    take(far[0])
+                elif far:
+                    bad.append(f"{n}{letter} là phòng của ai ạ? " + ' · '.join(f"{x['label']} ({x['who']})" for x in far)
+                               + f'. Nhắn "dọn giùm cô {far[0]["who"].split()[0]}" trước, rồi nhắn lại {n}{letter}.')
+                elif f'{n}{letter}' in key_of:
+                    bad.append(f"{n}{letter} là {room(key_of[f'{n}{letter}'])} — hôm nay phòng này không có trong danh sách dọn.")
+                else:
+                    bad.append(f'Hôm nay không có phòng dọn giùm số {n}{letter}.')
+                continue
+        x = own
+        if not x and str(n) not in key_of:
             same = [i for i in view if i['label'].split()[-1] == str(n)]      # she typed the ROOM number (101)
             if len(same) > 1:
                 bad.append(f"Phòng {n} có ở {', '.join(i['label'].rsplit(' ', 1)[0] for i in same)} — nhắn số thứ tự: "
-                           + ' hoặc '.join(str(i['n']) for i in same))
+                           + ' hoặc '.join(i['c'] for i in same))
                 continue
-            x = same[0] if same else None
+            # the number a covered room had before Dec 28 (after her own ones) is still understood
+            x = same[0] if same else next((i for i in view if i['g'] and i['n'] == n), None)
         if x:
-            if x not in hit:
-                hit.append(x)
-        elif n in mine:
-            aid, no = mine[n].split(':')
-            a = next(a for a in apts if str(a['id']) == aid)
-            bad.append(f"Số {n} là {clean_label(a, int(no))} — hôm nay phòng này không có trong danh sách dọn.")
+            take(x)
+        elif str(n) in key_of:
+            far = next((i for i in view if i['g'] and not i['done'] and _re.match(r'\d+', i['c']).group() == str(n)), None)
+            bad.append(f"Số {n} là {room(key_of[str(n)])} — hôm nay phòng này không có trong danh sách dọn."
+                       + (f" Nếu xong {far['label']} (dọn giùm {far['who']}) thì nhắn {far['c']}." if far else ''))
         else:
             bad.append(f'Không có phòng số {n}.')
     by, at = _staff_name(chat), _vn_now().strftime('%H:%M')
@@ -915,16 +1183,34 @@ def staff_clean_reply(_xdb, chat, msg):
             st['done'][x['key']] = {'at': at, 'by': by}
     if hit:
         _zbot_put(_xdb, 'clean_state', st)
+        _clean_tell_others(_xdb, today, me, chat, hit, undo, apts)
     left = [x for x in clean_view(_xdb, today, chat) if not x['done']]
     out = []
     if hit:
-        out.append(('↩️ Đã bỏ dấu: ' if undo else '✅ Đã ghi dọn xong: ') + ', '.join(x['label'] for x in hit) + '.')
+        out.append(('↩️ Đã bỏ dấu: ' if undo else '✅ Đã ghi dọn xong: ')
+                   + ', '.join(x['label'] + (f" (giùm {x['who']})" if x['g'] and x['who'] else '') for x in hit) + '.')
     out += bad
     if left:
         out.append('Còn lại:\n' + clean_lines(left))
+        if every and all(x['g'] for x in left):
+            out.append(f"Phòng dọn giùm xong thì nhắn riêng: {left[0]['c']}, hoặc \"xong hết {left[0]['c'][-1]}\".")
     elif hit:
         out.append('🎉 Hôm nay đã dọn xong hết. Cảm ơn chị!')
     return '\n'.join(out)
+
+
+def _clean_tell_others(_xdb, day, me, chat, hit, undo, apts):
+    """Two cleaners have the same room on their list (one covers, or two cover together) → the other one is told at once
+    that it is done, so nobody goes there twice."""
+    off, who = staff_off_on(_xdb, day), _staff_name(chat)
+    for cid, c in _staff_people(_xdb).items():
+        if cid == me or cid in off or not c.get('on') or c == chat:
+            continue
+        codes = clean_codes(_xdb, day, c, apts)
+        rows = [f"{codes[x['key']]}. {x['label']}" for x in hit if x['key'] in codes]
+        if rows:
+            _staff_say(cid, (f"↩️ {who} báo lại CHƯA dọn xong: " if undo else f"✅ {who} đã dọn xong: ") + ', '.join(rows)
+                       + ('.' if undo else ' — không cần dọn nữa nhé.'), copy=False)
 
 
 def clean_ask(_xdb, now):
@@ -952,9 +1238,9 @@ def clean_ask(_xdb, now):
         lines = clean_lines(left) if side else clean_groups(left)
         if slot == '1230':
             return (f'🧹 12:30 — dọn tới đâu rồi ạ? Đã xong {len(every) - len(left)}/{len(every)} phòng.\nChưa báo xong:\n'
-                    + lines + ('\n\n' + CLEAN_HINT if side else ''))
+                    + lines + ('\n\n' + clean_hint(left) if side else ''))
         return (f'⏰ {slot[:2]}:{slot[2:]} — còn {len(left)} phòng chưa báo xong:\n' + lines
-                + ('\n\nXong phòng nào nhắn số giúp em. Chưa kịp phòng nào thì báo anh Lộc nhé.' if side else ''))
+                + ('\n\nXong phòng nào nhắn số' + (' (phòng dọn giùm nhớ kèm chữ)' if any(x['g'] for x in left) else '') + ' giúp em. Chưa kịp phòng nào thì báo anh Lộc nhé.' if side else ''))
     return _clean_send(_xdb, day, make, lambda: f'⏰ {slot[:2]}:{slot[2:]} — bot đã nhắc các cô.\n' + clean_status(_xdb, day)) > 0
 
 
@@ -1018,21 +1304,13 @@ def clean_changes(_xdb, now):
     new_rows = [x for x in items if x['key'] in new]
     if not gone_rows and not new_rows:
         return False
-    people = _staff_people(_xdb)
-    off = staff_off_on(_xdb, day)
-    covered = {i for cid, c in people.items() if cid not in off for i in clean_side(c)}
-
-    def mine(c, apt):
-        side = clean_side(c)
-        return apt in side or apt not in covered
-
     def make(c):
         if not clean_side(c):
             return ''
-        nums = clean_nums(apts, c)
-        lines = [f"❌ KHÔNG cần dọn nữa: {nums.get(x['key'], '')}. {x['label']} — {x['why']}." for x in gone_rows if mine(c, x['apt'])]
-        lines += [f"➕ THÊM phòng cần dọn: {nums.get(x['key'], '')}. {x['label']} — xong nhắn số {nums.get(x['key'], '')}."
-                  for x in new_rows if mine(c, x['apt'])]
+        code = clean_codes(_xdb, day, c, apts)
+        lines = [f"❌ KHÔNG cần dọn nữa: {code[x['key']]}. {x['label']} — {x['why']}." for x in gone_rows if x['key'] in code]
+        lines += [f"➕ THÊM phòng cần dọn: {code[x['key']]}. {x['label']} — xong nhắn số {code[x['key']]}."
+                  for x in new_rows if x['key'] in code]
         if not lines:
             return ''
         left = [x for x in clean_view(_xdb, day, c, got) if not x['done']]
@@ -1064,6 +1342,17 @@ def _clean_after_booking_change(resp):
     return resp
 
 
+def staff_leave_cover(_xdb, msg):
+    """The owner's "cô Dung nghỉ mai, cô Hường dọn giùm / dọn thay" → (Hường, Dung, True) or None."""
+    t = _fold(msg)
+    v, off = _re.search(STAFF_HELP_VERB, t), _re.search(r'\bnghi\b', t)
+    if not v or not off:
+        return None
+    a, _ = _staff_find(_xdb, t[:off.start()])
+    b, _ = _staff_find(_xdb, t[off.end():v.start()]) if off.end() < v.start() else (None, None)
+    return (b, a, True) if a and b and a != b else None
+
+
 def staff_handle_text(_xdb, cid, chat, msg):
     """A message to the bot from a cleaner or the owner. Returns the reply text ('' = none)."""
     _staff_ensure(_xdb)
@@ -1086,6 +1375,29 @@ def staff_handle_text(_xdb, cid, chat, msg):
             return f"{'✅ Đã duyệt' if ok else '❌ Đã từ chối'}: {who} — {'nghỉ' if r['kind'] == 'leave' else 'làm thêm'} {_staff_day_label(r['day'])}."
         cid2, c2 = _staff_find(_xdb, msg)
         days = staff_parse_days(msg, today)
+        hp = staff_help_parse(_xdb, msg) or staff_leave_cover(_xdb, msg)
+        if hp:                                 # 🤝 "mai cô Hường dọn giùm cô Dung" · "cô Dung nghỉ mai, cô Hường dọn giùm"
+            helper, target, on = hp
+            ppl, ds = _staff_people(_xdb), [d for d in (days or [today]) if d >= today]
+            if not ds or len(ds) > 14:
+                return 'Chưa rõ ngày nào — ghi vd "mai cô Hường dọn giùm cô Dung".'
+            leave = on and bool(_re.search(r'\bnghi\b', t))
+            for d in ds:
+                if leave:                      # first who covers, then the day off → only she is told
+                    staff_help_set(_xdb, helper, target, d, True, tell=False)
+                    if staff_leave(_xdb, target, d, True, msg) == 'approved':
+                        continue
+                staff_help_set(_xdb, helper, target, d, True, on)
+            hn, tn, dl = _staff_name(ppl[helper]), _staff_name(ppl[target]), ', '.join(_staff_day_label(d) for d in ds)
+            out = (f"✅ Đã ghi: {dl} — {tn} nghỉ, {hn} dọn giùm." if leave else f"🤝 Đã báo {hn} dọn giùm {tn}: {dl}." if on
+                   else f"↩️ Đã báo {hn} không cần dọn giùm {tn} nữa: {dl}.")
+            money = staff_parse_money(msg) if on else None
+            if money:
+                rid = _staff_add(_xdb, helper, 'extra', ds[0], 'approved', 'owner', rooms=staff_parse_rooms(msg), amount=money, note=msg)
+                r = _staff_row(_xdb, rid)
+                _staff_say(helper, f"🎁 Đã ghi {_staff_day_label(ds[0])}: {_staff_extra_text(r)}.")
+                out += f" + {_staff_extra_text(r)}."
+            return out
         if _re.search(r'\bnghi\b', t) and not _re.search(r'\bthem\b', t):
             if not cid2:
                 return 'Chưa rõ cô nào — ghi tên, vd "cô Dung nghỉ mai".'
@@ -1123,6 +1435,22 @@ def staff_handle_text(_xdb, cid, chat, msg):
         p = next((x for x in staff_month(_xdb, ym) if x['id'] == cid), None)
         return staff_month_text(p, ym) if p else 'Chưa có gì trong tháng này.'
     days = staff_parse_days(msg, today)
+    hp = None if _re.search(r'\bnghi\b', t) else staff_help_parse(_xdb, msg, cid)
+    if hp:                                     # 🤝 "em dọn giùm cô Dung" → she may answer that side's rooms with 1A, 3A…
+        helper, target, on = hp
+        ds = [d for d in (days or [today]) if d >= today][:14]
+        ppl = _staff_people(_xdb)
+        for d in ds:
+            staff_help_set(_xdb, helper, target, d, False, on, tell=helper != cid)
+        if ds:
+            dl, tn = ', '.join(_staff_day_label(d) for d in ds), _staff_name(ppl[target])
+            if helper != cid:
+                return f"🤝 Đã báo {_staff_name(ppl[helper])}: {dl}."
+            out = staff_cover_text(_xdb, ds[0], ppl[cid], f"🤝 Đã ghi: {dl} dọn giùm {tn}.") if on else f"↩️ Đã bỏ: {dl} không dọn giùm {tn} nữa."
+            if on and (staff_parse_rooms(msg) or staff_parse_money(msg)):     # with a count / money = also an extra job, as before
+                rid = _staff_add(_xdb, cid, 'extra', ds[0], 'pending', 'bot', rooms=staff_parse_rooms(msg), amount=staff_parse_money(msg), note=msg)
+                out += f"\n\n📝 Làm thêm: {_staff_extra_text(_staff_row(_xdb, rid))} — chờ duyệt."
+            return out
     if _re.search(r'\bnghi\b', t) and not _re.search(r'\blam them\b', t):
         if not days:
             return 'Em nghỉ ngày nào ạ? Nhắn vd "nghỉ mai", "nghỉ thứ 7" hoặc "nghỉ 10/11".'
@@ -1188,10 +1516,16 @@ def moi_staff():
                                + (f" — {note}" if note else '') + f" ({_staff_day_label(day)})." + ('' if fine else ' Cảm ơn chị!'))
         elif act == 'delete':
             r = _staff_row(_xdb, int(d.get('id') or 0))
+            cover = []
+            if r and r['kind'] == 'leave' and r['status'] == 'approved' and r['day'] >= today:
+                her = _staff_people(_xdb).get(r['chat_id'])
+                cover = [k for k, c in _staff_people(_xdb).items() if any(g['off'] and g['chat'] == her for g in clean_scope(_xdb, r['day'], c))]
             _xdb.session.execute(text("UPDATE staff_log SET status = 'deleted' WHERE id = :i"), {'i': int(d.get('id') or 0)})
             _xdb.session.commit()
             if r and r['status'] == 'approved':      # she was told → take it back (owner, Nov 11: "bấm nhầm người")
                 _staff_say(r['chat_id'], staff_recall_text(r))
+                for k in cover:
+                    _staff_say(k, f"↩️ {_staff_day_label(r['day'])}: {_staff_name(_staff_people(_xdb).get(r['chat_id']))} vẫn đi làm — không cần dọn giùm nữa nhé.", copy=False)
         elif act == 'role':
             chats = _staff_chats(_xdb)
             if d.get('id') in chats and d.get('role') in ('staff', 'owner', ''):

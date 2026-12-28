@@ -926,7 +926,7 @@ def _zbot_send_clean(_xdb, day=None, only=None, prefix=''):
     """Send the cleaning message of `day` to every chat that is on (or only `only`). Returns [(name, ok, error)]."""
     day = day or (datetime.utcnow() + timedelta(hours=7)).date()
     chats = _zbot_get(_xdb, 'zbot_chats', {}) or {}
-    off = staff_off_on(_xdb, day)          # p16: a cleaner on an approved day off gets nothing; the other "dọn cả 2 bên"
+    off = staff_off_on(_xdb, day)          # p16: a cleaner on an approved day off gets nothing; the others cover ("dọn giùm", 1A 3A)
     out = []
     live = {k: c for k, c in chats.items() if c.get('on') and k not in off}
     girls = [k for k, c in live.items() if clean_side(c)]          # p16: cleaners with a side
@@ -939,7 +939,7 @@ def _zbot_send_clean(_xdb, day=None, only=None, prefix=''):
         # p16: each cleaner gets HER rooms with her fixed numbers — she answers the number when a room is done
         body = staff_clean_note(_xdb, day, cid) + prefix + clean_message(_xdb, day, c)
         if c.get('role') == 'staff':
-            body += '\n\nXin nghỉ: nhắn "mai em xin nghỉ" · Làm thêm: "hôm nay em làm thêm 2 phòng"'
+            body += '\n\nXin nghỉ: nhắn "mai em xin nghỉ" · Làm thêm: "hôm nay em làm thêm 2 phòng" · Dọn giùm: "em dọn giùm cô ..."'
         r = _zbot_call('sendMessage', {'chat_id': cid, 'text': body})
         out.append((c.get('name') or cid, bool(r.get('ok')), '' if r.get('ok') else str(r.get('description') or r)[:160]))
     if not only and girls:      # the owner: ONE short message, a line per cleaner with room names (owner, Nov 12)

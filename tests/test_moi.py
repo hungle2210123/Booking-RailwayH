@@ -321,7 +321,7 @@ def test_zalo_bot_tick_reads_db_token(monkeypatch):
 
 def test_staff_leave_and_extra_via_bot(client, monkeypatch):
     """Owner, Nov 6: a cleaner writes "mai em xin nghỉ" to the Zalo bot → waits → the owner answers "duyệt" → she is
-    told, the other cleaner is told "dọn CẢ 2 BÊN", and on that day the 8:00 message skips her and warns the other.
+    told, the other cleaner is asked to cover (numbers + letter A), and on that day the 8:00 message skips her and warns the other.
     The owner writing "hôm nay cô Dung dọn 2 phòng thêm 150" records 2 rooms / 150.000đ at once."""
     import app as appmod
     from datetime import timedelta
@@ -345,7 +345,7 @@ def test_staff_leave_and_extra_via_bot(client, monkeypatch):
         j = client.get('/api/moi/staff').get_json()
         assert any(p['who'] == 'ZZTEST Dung Trần' and p['kind'] == 'leave' for p in j['pending'])
         say('zz-o', 'duyệt')
-        assert 'Đã duyệt' in to('zz-a')[-1] and 'CẢ 2 BÊN' in to('zz-b')[-1]
+        assert 'Đã duyệt' in to('zz-a')[-1] and 'nhờ dọn giùm phòng của ZZTEST Dung' in to('zz-b')[-1] and '1A' in to('zz-b')[-1]
         assert any('Bot → ZZTEST Hường' in x for x in to('zz-o'))       # the owner sees what the cleaners got
         with appmod.app.app_context():
             tomorrow = appmod._vn_now().date() + timedelta(days=1)
@@ -643,9 +643,9 @@ def test_clean_done_by_number(app, db, booking, monkeypatch):
             assert appmod.clean_ask(db, datetime(2030, 1, 12, 13, 31)) is False and len(sent) == n   # all done → no reminder
             r = appmod.staff_clean_reply(db, huong, 'bỏ 3')
             assert r.startswith('↩️') and 'Còn lại' in r and not appmod.clean_board(db, D)[0]['done']
-            # chị Hường off → cô Dung covers: the room appears in HER list, numbered after her own 6
-            appmod._zbot_put(db, 'zbot_chats', {'zz-a': dung, 'zz-o': boss})
-            assert '13. Thợ Nhuộm' in appmod.clean_message(db, D, dung)
+            # chị Hường off → cô Dung covers: the room keeps chị Hường's number + the letter A (owner, Dec 28)
+            monkeypatch.setattr(appmod, 'staff_off_on', lambda _x, _d: {'zz-b'})
+            assert '3A. Thợ Nhuộm' in appmod.clean_message(db, D, dung)
         finally:
             for k, v in keep.items():
                 if v is None:
@@ -1802,3 +1802,128 @@ def test_ticked_leaving_guest_says_paid(client):
     html = client.get('/moi').get_data(as_text=True)
     assert "const guestPaid = (b) => b.paid || b.claimed ? '<div class=\"g4\" style=\"color:#15803D\">✓ Đã trả</div>'" in html
     assert 'Chưa trả</div>' in html and "<div class=\"g4\" style=\"color:#DC2626\">Chưa thu</div>" not in html
+
+
+def _cover_world(A, monkeypatch, off=(), helps=()):
+    """Three cleaners, 6 rooms of today, all in memory: nothing is written to the real settings, nothing is sent."""
+    from datetime import datetime
+    D = datetime(2030, 1, 12, 12, 5)
+    chats = {'zz-a': {'name': 'Dung', 'role': 'staff', 'on': True, 'apts': [1, 2]},
+             'zz-b': {'name': 'Hường', 'role': 'staff', 'on': True, 'apts': [877, 506]},
+             'zz-c': {'name': 'Tuyết', 'role': 'staff', 'on': True, 'apts': [878]},
+             'zz-o': {'name': 'Chủ', 'role': 'owner', 'on': True}}
+    apts = [{'id': 1, 'rooms': 4, 'name': 'HB'}, {'id': 2, 'rooms': 2, 'name': 'HBe'}, {'id': 877, 'rooms': 4, 'name': 'TN'},
+            {'id': 506, 'rooms': 4, 'name': 'HV'}, {'id': 878, 'rooms': 4, 'name': 'HM'}]
+    box = {'zbot_chats': chats, 'clean_state': {'day': '2030-01-12', 'done': {}, 'prio': [], 'stay': []}}
+    keys, sent = ['1:1', '1:3', '2:2', '877:1', '506:2', '878:1'], []
+    W = {'box': box, 'sent': sent, 'off': set(off), 'helps': list(helps), 'chats': chats, 'day': D.date(), 'keys': keys}
+
+    def rooms(_x, _d):
+        st = box['clean_state']
+        return ([{'key': k, 'apt': int(k.split(':')[0]), 'no': int(k.split(':')[1]), 'prio': False, 'done': st['done'].get(k), 'stay': False,
+                  'label': A.clean_label(next(a for a in apts if a['id'] == int(k.split(':')[0])), int(k.split(':')[1]))} for k in W['keys']], st, apts)
+    monkeypatch.setattr(A, '_vn_now', lambda: D)
+    monkeypatch.setattr(A, '_zbot_get', lambda _x, k, d=None: box.get(k, d))
+    monkeypatch.setattr(A, '_zbot_put', lambda _x, k, v: box.__setitem__(k, v))
+    monkeypatch.setattr(A, '_zbot_call', lambda m, b=None, timeout=15: (sent.append((b['chat_id'], b['text'])) or {'ok': True}))
+    monkeypatch.setattr(A, '_moi_apartments', lambda _x: apts)
+    monkeypatch.setattr(A, 'clean_rooms', rooms)
+    monkeypatch.setattr(A, 'extra_beds', lambda *_: [])
+    monkeypatch.setattr(A, 'staff_off_on', lambda *_: W['off'])
+    monkeypatch.setattr(A, 'staff_helps', lambda *_: W['helps'])
+    return W
+
+
+def test_cover_letter_a(app_module, db, monkeypatch):
+    """Owner, Dec 28: a cleaner who cleans for another one answers that cleaner's number + the letter A (before, the same
+    room was 9 for Hường and 5 for Tuyết)."""
+    A = app_module
+    W = _cover_world(A, monkeypatch, off={'zz-a'})
+    c, D = W['chats'], W['day']
+    say = lambda who, m: A.staff_clean_reply(db, c[who], m)
+    done = lambda: set(W['box']['clean_state']['done'])
+    codes = lambda who: [x['c'] for x in A.clean_view(db, D, c[who])]
+    assert codes('zz-b') == ['1', '6', '1A', '3A', '6A'] and codes('zz-c') == ['1', '1A', '3A', '6A']     # same code for both
+    m = A.clean_message(db, D, c['zz-b'])
+    assert 'DỌN GIÙM Dung (nghỉ)' in m and '1A. ' in m and 'KÈM CHỮ A (vd: 1A — hoặc 1A 3A' in m
+    r = say('zz-b', '1A')
+    assert done() == {'1:1'} and '(giùm Dung)' in r
+    assert [t for k, t in W['sent'] if k == 'zz-c'][-1].startswith('✅ Hường đã dọn xong: 1A.') and not [1 for k, _ in W['sent'] if k == 'zz-a']
+    say('zz-b', '1')
+    assert done() == {'1:1', '877:1'}                                   # her own 1 is another room
+    say('zz-c', 'xong 3 a, 6A ạ')
+    assert done() == {'1:1', '877:1', '1:3', '2:2'}
+    say('zz-c', 'bỏ 3A 6a')
+    assert done() == {'1:1', '877:1'}
+    say('zz-b', 'xong hết')                                             # "all" = her own rooms only
+    assert done() == {'1:1', '877:1', '506:2'}
+    say('zz-b', 'xong hết A')
+    assert done() == {'1:1', '877:1', '506:2', '1:3', '2:2'}
+    W['box']['clean_state']['done'] = {}
+    say('zz-c', '1 ạ')                                                  # the polite word is not the letter
+    assert done() == {'878:1'}
+    W['box']['clean_state']['done'] = {}
+    assert 'phòng nào' in say('zz-c', '1 a') and not done()             # typed without accents, both open → asks
+    assert 'nhắn 3A' in say('zz-b', '3') and not done()                 # forgot the letter → told
+    say('zz-b', '9')                                                    # the number used before Dec 28 still works
+    assert done() == {'1:1'}
+    say('zz-b', 'xong một A ba A')
+    assert done() == {'1:1', '1:3'}
+    s = A.clean_status(db, D)
+    assert 'Dung nghỉ → Hường + Tuyết dọn giùm: còn 1/3' in s and s.count('Hàng Bè') == 1
+
+
+def test_cover_without_day_off_and_named(app_module, db, monkeypatch):
+    """Helping on a normal day: 1A works by itself when only one other room has that number, else the bot asks whose;
+    'em dọn giùm cô Dung' says it; the owner naming one cleaner for a day off → only she covers."""
+    A = app_module
+    W = _cover_world(A, monkeypatch)
+    c, D, P = W['chats'], W['day'], A.staff_help_parse
+    say = lambda who, m: A.staff_clean_reply(db, c[who], m)
+    done = lambda: set(W['box']['clean_state']['done'])
+    assert [x['c'] for x in A.clean_view(db, D, c['zz-b'])] == ['1', '6']
+    say('zz-b', '3A')
+    assert done() == {'1:3'}
+    assert 'của ai' in say('zz-b', '1A') and done() == {'1:3'}          # Dung's 1 or Tuyết's 1
+    assert P(db, 'em dọn giùm cô Dung', 'zz-b') == ('zz-b', 'zz-a', True)
+    assert P(db, 'Hôm nay em làm hộ chị Tuyết', 'zz-b') == ('zz-b', 'zz-c', True)
+    assert P(db, 'nhờ cô Dung dọn giùm em', 'zz-b') == ('zz-a', 'zz-b', True)
+    assert P(db, 'mai cô Hường dọn thay cô Dung') == ('zz-b', 'zz-a', True)
+    assert P(db, 'cô Hường không dọn giùm cô Dung nữa') == ('zz-b', 'zz-a', False)
+    assert P(db, 'chị dọn giúp em phòng 3', 'zz-b') is None and P(db, 'em dọn xong đúng giờ', 'zz-b') is None
+    assert A.staff_leave_cover(db, 'cô Dung nghỉ mai, cô Hường dọn giùm') == ('zz-b', 'zz-a', True)
+    W['helps'] = [('zz-b', 'zz-a', False)]
+    say('zz-b', '1A')
+    assert done() == {'1:3', '1:1'}
+    W['off'], W['helps'] = {'zz-a'}, [('zz-b', 'zz-a', True)]           # the owner named Hường
+    assert [x['c'] for x in A.clean_view(db, D, c['zz-c'])] == ['1'] and '6A' in [x['c'] for x in A.clean_view(db, D, c['zz-b'])]
+    W['off'], W['helps'] = {'zz-a', 'zz-c'}, []                         # two off → A and B
+    assert [x['c'] for x in A.clean_view(db, D, c['zz-b'])] == ['1', '6', '1A', '3A', '6A', '1B']
+    W['box']['clean_state']['done'] = {}
+    say('zz-b', '1B 6a')
+    assert done() == {'878:1', '2:2'}
+
+
+@pytest.mark.db_write
+def test_cover_said_in_zalo(app_module, db, monkeypatch):
+    """The words of the owner / a cleaner reach the book (staff_log 'help'), the right one is told, and only the cleaner
+    the owner named gets the +150k."""
+    from sqlalchemy import text
+    A = app_module
+    real_off, real_helps = A.staff_off_on, A.staff_helps
+    W = _cover_world(A, monkeypatch)
+    monkeypatch.setattr(A, 'staff_off_on', real_off); monkeypatch.setattr(A, 'staff_helps', real_helps)
+    c = W['chats']
+    to = lambda k: [t for i, t in W['sent'] if i == k]
+    try:
+        r = A.staff_handle_text(db, 'zz-b', c['zz-b'], 'em dọn giùm cô Dung')
+        assert 'Đã ghi' in r and '1A' in r and A.staff_helps(db, W['day']) == [('zz-b', 'zz-a', False)]
+        r = A.staff_handle_text(db, 'zz-o', c['zz-o'], 'mai cô Dung nghỉ, cô Hường dọn giùm')
+        assert 'Dung nghỉ, Hường dọn giùm' in r and 'nhờ dọn giùm phòng của Dung' in to('zz-b')[-1] and not to('zz-c')
+        m = {p['id']: p for p in A.staff_month(db, '2030-01')}
+        assert len(m['zz-b']['covers']) == 1 and not m['zz-c']['covers'] and not m['zz-b']['extras']
+        A.staff_handle_text(db, 'zz-o', c['zz-o'], 'mai cô Tuyết dọn giùm cô Dung')
+        assert 'nhờ dọn giùm phòng của Dung' in to('zz-c')[-1]
+    finally:
+        db.session.rollback()
+        db.session.execute(text("DELETE FROM staff_log WHERE chat_id LIKE 'zz-%'")); db.session.commit()
