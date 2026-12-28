@@ -19,29 +19,38 @@ async def main():
     async with async_playwright() as pw:
         br = await pw.chromium.launch()
 
-        async def run(name, want, between='', after='', before='', wrong=False, dom=False):
+        async def run(name, want, between='', after='', before='', wrong=False, dom=False, clip=False, size=(1100, 800), lax=False, tall=0):
             nonlocal bad
-            pg = await br.new_page(viewport={'width': 1100, 'height': 800})
+            pg = await br.new_page(viewport={'width': size[0], 'height': size[1]})
+            cdp = await pg.context.new_cdp_session(pg)
             await pg.goto(url); await pg.wait_for_function('window.HP && window.HP.ready')
-            snap = lambda: pg.screenshot(type='png')
+            async def snap(c=None):            # c = like background.js cdpShot (1.91): a part of the page, also below the window
+                if not c: return await pg.screenshot(type='png')
+                r = await cdp.send('Page.captureScreenshot', {'format': 'png', 'clip': c, 'captureBeyondViewport': True})
+                return base64.b64decode(r['data'])
             uri = lambda b: 'data:image/png;base64,' + base64.b64encode(b).decode()
             if before: await pg.evaluate(before)
             stale = uri(await snap())
-            prep = await pg.evaluate('HP.prepareShot(true)')
+            prep = await pg.evaluate(f'HP.prepareShot(true, {str(lax).lower()})')
             res = {'ok': False}
             if dom:
                 res = await pg.evaluate('(async()=>({ok: await HP.finishShot(null), err: HP.err}))()')
             elif prep['ok']:
-                full = stale if wrong else uri(await snap())
+                full = stale if wrong else uri(await snap(clip and prep['clip']))
                 if between: await pg.evaluate(between)
                 h = await pg.evaluate('HP.shotHide()')
                 if h['ok']:
-                    guest = uri(await snap())
+                    guest = uri(await snap(clip and h['clip']))
                     if after: await pg.evaluate(after)
-                    res = await pg.evaluate('([f,g])=>(async()=>({ok: await HP.finishShot(f,"cdp",g), err: HP.err}))()', [full, guest])
+                    res = await pg.evaluate('([f,g,c])=>(async()=>({ok: await HP.finishShot(f,"cdp",g,c), err: HP.err}))()', [full, guest, clip])
                 else:
                     res = {'ok': False, 'err': h['error']}
             saved = await pg.evaluate('saved')
+            if saved and tall:                 # the whole box is really in the picture
+                from PIL import Image
+                import io
+                w, hh = Image.open(io.BytesIO(base64.b64decode(saved['guest'].split(',')[1]))).size
+                if hh < tall: res = {'ok': False, 'err': f'{w}x{hh} < {tall}'}
             good = bool(res['ok']) == want and bool(saved) == want
             bad += not good
             print('OK ' if good else 'BAD', name, '→', 'saved' if res['ok'] else 'refused: ' + str(res.get('err') or prep.get('error')), await pg.evaluate('HP.last'))
@@ -61,6 +70,19 @@ async def main():
         await run('chat_scrolled', True, before="document.getElementById('chat').scrollTop=9999")
         await run('drawn', True, before="document.getElementById('chat').scrollTop=9999", dom=True)
         await run('started_low', True, before='scrollTo(0, 900)')
+        # 1.91 (owner Dec 28): a box longer than the window lost the room type
+        long = "document.getElementById('note').style.display='block'"
+        norm = "document.getElementById('room1').style.display='none'"
+        two = "document.getElementById('nrooms').textContent='2'"
+        await run('long_box_window_picture', False, before=long)
+        await run('long_box', True, before=long, clip=True, tall=1500)
+        await run('long_box_low_narrow_window', True, before=long, clip=True, size=(840, 420), tall=1500)
+        await run('clip_scrolled_between', False, between='scrollBy(0, 40)', clip=True)
+        await run('clip_wrong_place', False, before=long, clip=True, between="document.getElementById('grow').style.height='60px'")
+        await run('no_room_yet', False, before=norm, clip=True)
+        await run('no_room_last_try', True, before=norm, dom=True, lax=True)
+        await run('one_of_two_rooms', False, before=two, clip=True)
+        await run('two_rooms', True, before=two + ";document.getElementById('room2').style.display='flex'", clip=True, tall=950)
         await br.close()
     srv.shutdown()
     print('ALL OK' if not bad else f'{bad} WRONG')

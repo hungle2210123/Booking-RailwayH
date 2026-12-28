@@ -958,20 +958,20 @@ _💰 Tiền (owner Dec 25 2026: "mỗi lần kiểm tra số tiền phải lư�
 ## chrome_extension/content.js
 - chrome_extension/content.js: 122 `allDocs` · 133 `cellsOf` · 140 `fromTable` · 156 `fromBookingNumbers` · 185 `captureList` · 194 `diagnostics` · 219 `capture` · 262 `show`
 - chrome_extension/content.js: 313 `save` · 348 `showList` · 406 `showProblem` · 489 `phonesIn` · 497 `phoneNear` · 505 `guestPhone` · 513 `toast` · 536 `checkPhone`
-- chrome_extension/content.js: 568 `autoShot` · 607 `domAutoShot` · 617 `shotNote` · 628 `shotAfterReveal` · 658 `phoneWatch` · 676 `findRevealEl` · 685 `revealMissNote` · 710 `revealSignedOut`
-- chrome_extension/content.js: 715 `autoRevealTry` · 743 `chatBox` · 749 `putInChat` · 823 `chatThread` · 833 `pageBookingNumber` · 840 `aiAsk` · 851 `drawAi` · 886 `stopMic`
-- chrome_extension/content.js: 887 `toggleMic` · 947 `shotStill` · 953 `overBox` · 966 `prepareShot` · 1003 `shotMeasure` · 1056 `shotHide` · 1072 `shotUnhide` · 1082 `shotSafe`
-- chrome_extension/content.js: 1098 `shotMatch` · 1128 `finishShot` · 1232 `cancelShot` · 1241 `restoreFloating` · 1292 `guestLinks` · 1326 `groupTable` · 1339 `groupProps` · 1378 `numUnder`
-- chrome_extension/content.js: 1400 `arrivalsToday` · 1436 `startGroup` · 1450 `stopGroup` · 1461 `showGroupDone` · 1472 `groupStep` · 1505 `refreshRunBtn` · 1568 `pickPage` · 1575 `pickBid`
-- chrome_extension/content.js: 1588 `pickSend` · 1620 `commLinks` · 1632 `commRefresh` · 1692 `nextPageBtn` · 1704 `readAllPages` · 1753 `monthJob` · 1800 `finishMonth` · 1805 `startRun`
-- chrome_extension/content.js: 1829 `finishRun` · 1844 `showRunDone` · 1854 `withSes` · 1861 `logoutLoop` · 1880 `fetchJob` · 1910 `chatBoxStrict` · 1917 `chatOpenSection` · 1923 `chatSendBtn`
-- chrome_extension/content.js: 1934 `chatJob` · 1986 `learnHotels` · 1999 `runStep` · 2101 `autoMorning` · 2175 `startTab`
+- chrome_extension/content.js: 568 `autoShot` · 608 `roomReady` · 614 `domAutoShot` · 624 `shotNote` · 635 `shotAfterReveal` · 665 `phoneWatch` · 683 `findRevealEl` · 692 `revealMissNote`
+- chrome_extension/content.js: 717 `revealSignedOut` · 722 `autoRevealTry` · 750 `chatBox` · 756 `putInChat` · 830 `chatThread` · 840 `pageBookingNumber` · 847 `aiAsk` · 858 `drawAi`
+- chrome_extension/content.js: 893 `stopMic` · 894 `toggleMic` · 954 `shotStill` · 960 `overBox` · 974 `findCard` · 994 `roomsOf` · 1019 `prepareShot` · 1053 `shotMeasure`
+- chrome_extension/content.js: 1104 `shotHide` · 1119 `shotUnhide` · 1129 `shotSafe` · 1145 `shotMatch` · 1176 `finishShot` · 1284 `cancelShot` · 1293 `restoreFloating` · 1344 `guestLinks`
+- chrome_extension/content.js: 1378 `groupTable` · 1391 `groupProps` · 1430 `numUnder` · 1452 `arrivalsToday` · 1488 `startGroup` · 1502 `stopGroup` · 1513 `showGroupDone` · 1524 `groupStep`
+- chrome_extension/content.js: 1557 `refreshRunBtn` · 1620 `pickPage` · 1627 `pickBid` · 1640 `pickSend` · 1672 `commLinks` · 1684 `commRefresh` · 1744 `nextPageBtn` · 1756 `readAllPages`
+- chrome_extension/content.js: 1805 `monthJob` · 1852 `finishMonth` · 1857 `startRun` · 1881 `finishRun` · 1896 `showRunDone` · 1906 `withSes` · 1913 `logoutLoop` · 1932 `fetchJob`
+- chrome_extension/content.js: 1962 `chatBoxStrict` · 1969 `chatOpenSection` · 1975 `chatSendBtn` · 1986 `chatJob` · 2038 `learnHotels` · 2051 `runStep` · 2153 `autoMorning` · 2227 `startTab`
 
 ## chrome_extension/background.js
-- chrome_extension/background.js: 6 `settings` · 30 `shoot` · 92 `cdpShot` · 118 `calDbg` · 191 `morningTime` · 196 `scheduleMorning` · 205 `stayAwake` · 214 `openTab`
-- chrome_extension/background.js: 221 `morningRun` · 238 `checkSignedOut` · 249 `signedOutAlert` · 290 `selfUpdate` · 306 `ensureAlarm` · 325 `apiCall` · 338 `loginRetry` · 353 `pendingCheck`
-- chrome_extension/background.js: 405 `chatCheck` · 434 `calCheck` · 439 `calCheck2` · 471 `pubUrl` · 479 `calTick` · 490 `monthRange` · 499 `maiCheck` · 517 `maiListed`
-- chrome_extension/background.js: 524 `monthCheck` · 546 `logoutLoop` · 561 `clearWeb` · 575 `cleanReport` · 579 `cleanTick` · 591 `cleanNow` · 625 `cookieReset`
+- chrome_extension/background.js: 6 `settings` · 30 `shoot` · 95 `cdpShot` · 122 `calDbg` · 195 `morningTime` · 200 `scheduleMorning` · 209 `stayAwake` · 218 `openTab`
+- chrome_extension/background.js: 225 `morningRun` · 242 `checkSignedOut` · 253 `signedOutAlert` · 294 `selfUpdate` · 310 `ensureAlarm` · 329 `apiCall` · 342 `loginRetry` · 357 `pendingCheck`
+- chrome_extension/background.js: 409 `chatCheck` · 438 `calCheck` · 443 `calCheck2` · 475 `pubUrl` · 483 `calTick` · 494 `monthRange` · 503 `maiCheck` · 521 `maiListed`
+- chrome_extension/background.js: 528 `monthCheck` · 550 `logoutLoop` · 565 `clearWeb` · 579 `cleanReport` · 583 `cleanTick` · 595 `cleanNow` · 629 `cookieReset`
 
 ## chrome_extension/bkcal.js
 - chrome_extension/bkcal.js: 42 `boxes` · 59 `columns` · 86 `roomHeads` · 107 `bar` · 116 `readGeo` · 168 `readTest` · 226 `readGrid` · 236 `waitGrid`

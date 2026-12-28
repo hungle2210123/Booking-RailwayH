@@ -40,14 +40,16 @@ async function shoot(tab, auto = false) {
     const now = await chrome.tabs.get(tab.id);
     if (!BOOKING_RE.test(now.url || '')) throw new Error('Trang Booking không còn mở');
     const win = await chrome.windows.get(now.windowId);
-    let dataUrl = null, guestUrl = null, method = '';
+    let dataUrl = null, guestUrl = null, method = '', clipped = false;
     // 1.71 (owner Dec 7): 2 pictures — the owner's (everything), then the guest's with the private parts HIDDEN on the
     // page (content.js shotHide: commission, IATA, internal note…) — no more white boxes that can land beside the text
     // 1.88: the page moved since it was measured → this picture is worth nothing: stop, content.js takes it again
     let moved = '';
-    const hide = async () => { const h = await tell({ type: 'shot-guest' }); if (!h?.ok) moved = h?.error || 'Trang Booking vừa thay đổi'; return h?.ok === true; };
+    const hide = async () => { const h = await tell({ type: 'shot-guest' }); if (!h?.ok) moved = h?.error || 'Trang Booking vừa thay đổi'; return h?.ok === true ? h : null; };
     // 1) the owner is looking at it → the screen picture, as always
-    if (now.active && win.focused && win.state !== 'minimized') {
+    // 1.91 (owner Dec 28 "không có hiện được … phòng loại nào"): only when the whole box fits in the window; a longer box
+    // (a guest's note, a low window) → 2) which takes the exact part of the page, also below the window's edge
+    if (!prep.cut && now.active && win.focused && win.state !== 'minimized') {
       try { dataUrl = await chrome.tabs.captureVisibleTab(now.windowId, { format: 'png' }); method = 'screen'; } catch (e) {}
       if (dataUrl && await hide()) {
         await new Promise(r => setTimeout(r, 650));          // Chrome allows 2 screen pictures a second
@@ -59,7 +61,7 @@ async function shoot(tab, auto = false) {
     // 2) 1.49 (owner Nov 22 "tôi vẫn tin vào hình ảnh hơn"): Chrome draws the tab itself (DevTools protocol) — a REAL
     //    picture without the screen: window behind other apps / not focused / locked PC. Tested Nov 22 (Chrome 157):
     //    always works while the tab is the front tab of a NOT minimized window; minimized = never.
-    if (!dataUrl) { const r = await cdpShot(tab.id, hide); if (r) { dataUrl = r.full; guestUrl = r.guest; method = 'cdp'; } }
+    if (!dataUrl) { const r = await cdpShot(tab.id, hide, prep.clip); if (r) { dataUrl = r.full; guestUrl = r.guest; method = 'cdp'; clipped = !!prep.clip; } }
     // 3) still nothing (minimized window / a tab behind another tab): bring it up WITHOUT taking the focus for half a
     //    second, take the picture, put everything back
     if (!dataUrl) {
@@ -69,7 +71,7 @@ async function shoot(tab, auto = false) {
         if (wasMin) await chrome.windows.update(now.windowId, { state: 'normal', focused: false });
         if (!now.active) await chrome.tabs.update(tab.id, { active: true });
         await new Promise(r => setTimeout(r, 600));
-        const r = await cdpShot(tab.id, hide); if (r) { dataUrl = r.full; guestUrl = r.guest; method = 'cdp-front'; }
+        const r = await cdpShot(tab.id, hide, prep.clip); if (r) { dataUrl = r.full; guestUrl = r.guest; method = 'cdp-front'; clipped = !!prep.clip; }
       } finally {
         if (!now.active && prev && prev.id !== tab.id) chrome.tabs.update(prev.id, { active: true }).catch(() => {});
         if (wasMin) chrome.windows.update(now.windowId, { state: 'minimized' }).catch(() => {});
@@ -77,7 +79,7 @@ async function shoot(tab, auto = false) {
     }
     if (!dataUrl) throw new Error('Chrome không vẽ được tab này');
     if (moved) throw new Error(moved);
-    const saved = await tell({ type: 'shot-image', dataUrl, guestUrl, auto, method });
+    const saved = await tell({ type: 'shot-image', dataUrl, guestUrl, auto, method, clipped });
     if (saved && !saved.ok) return { success: false, error: saved.error || 'Ảnh chưa lưu được' };   // 1.85: → drawn from the page
     return { success: true, method };
   } catch (e) {
@@ -89,21 +91,23 @@ async function shoot(tab, auto = false) {
 // once (Chrome shows its "đang gỡ lỗi" bar only while attached). Only this command — nothing is read or run on the page.
 // 1.71: with `between` (content.js hides the private parts) a 2nd picture in the SAME attach = the guest's → { full, guest }
 let cdpBusy = false;
-async function cdpShot(tabId, between) {
+// 1.91: `clip` = the part of the PAGE to take, also outside the window (captureBeyondViewport)
+async function cdpShot(tabId, between, clip) {
   if (cdpBusy) return null;
   cdpBusy = true;
   const t = { tabId }, mine = tabId === calDbgTab;        // 1.79: a calendar job holds DevTools → never detach it here
-  const cap = async () => {
-    const r = await Promise.race([chrome.debugger.sendCommand(t, 'Page.captureScreenshot', { format: 'png' }).catch(() => null),
+  const cap = async (c) => {
+    const r = await Promise.race([chrome.debugger.sendCommand(t, 'Page.captureScreenshot', c ? { format: 'png', clip: c, captureBeyondViewport: true } : { format: 'png' }).catch(() => null),
                                   new Promise(res => setTimeout(() => res(null), 4000))]);
     return r?.data ? 'data:image/png;base64,' + r.data : null;
   };
   try {
     if (!mine) { try { await chrome.debugger.attach(t, '1.3'); } catch (e) { if (!/already attached/i.test(e.message || '')) return null; } }
-    const full = await cap();
+    const full = await cap(clip);
     if (!full) return null;
     let guest = null;
-    if (between && await between()) { await new Promise(r => setTimeout(r, 200)); guest = await cap(); }
+    const next = between ? await between() : null;
+    if (next) { await new Promise(r => setTimeout(r, 200)); guest = await cap(clip && next.clip); }
     return { full, guest };
   } finally {
     if (!mine) { try { await chrome.debugger.detach(t); } catch (e) {} }
@@ -310,7 +314,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.90';
+const BG_VER = '1.91';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

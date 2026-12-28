@@ -588,12 +588,12 @@
       }
       return r;
     };
-    return real().then(async r => {
+    return roomReady(bid).then(real).then(async r => {
       if (r?.success || r?.error === 'busy') return r;
       const why = r?.error;
       for (let n = 0; n < 2 && resId() === bid; n++) {
         if (n) await wait(1200);
-        r = await domAutoShot();
+        r = await domAutoShot(n === 1);              // 1.91: only the very last try may be without the room box
         if (r?.success) return r;
       }
       return why ? { ...r, error: `${why} · ${r?.error || ''}` } : r;
@@ -604,10 +604,17 @@
       return r;
     }).catch(() => { autoShotDone.delete(key); return null; });
   }
-  async function domAutoShot() {
+  // 1.91: the room box (type of room, price, dates) can be drawn later than the info box → wait for it, 8 s at most
+  async function roomReady(bid) {
+    for (let t = 0; t < 16 && resId() === bid; t++) {
+      try { const c = findCard(); if (c && !roomsOf(c.card).missing) return; } catch (e) {}
+      await wait(500);
+    }
+  }
+  async function domAutoShot(lax) {
     if (!window.hpDomShot) return { success: false, error: 'domshot.js chưa nạp' };
     let prep;
-    try { prep = prepareShot(true); } catch (e) { cancelShot(); return { success: false, error: e.message }; }
+    try { prep = prepareShot(true, lax); } catch (e) { cancelShot(); return { success: false, error: e.message }; }
     if (!prep?.ok) return { success: false, error: prep?.error };
     return (await finishShot(null)) ? { success: true, dom: true } : { success: false, error: 'Không vẽ được khung đặt phòng: ' + lastShotError };
   }
@@ -942,12 +949,12 @@
   // both cut with the position measured before the 2nd one; the owner scrolled in between → both cut at the wrong
   // place, and nothing looked at the result. Now: `spot` = where the box is; it must be the same before and after each
   // picture, else nothing is saved and the pictures are taken again.
-  const spotOf = card => { const r = R(card); return [r.left, r.top, r.width, r.height, window.innerWidth, window.innerHeight]; };
+  const spotOf = card => { const r = R(card); return [r.left, r.top, r.width, r.height, window.innerWidth]; };
   const MOVED = 'Trang bị cuộn lúc đang chụp';
   function shotStill(p) {
     if (!p || !p.card.isConnected || resId() !== p.bid || p.unhid) return false;
-    const now = spotOf(p.card);
-    return now.every((v, i) => Math.abs(v - p.spot[i]) <= 1.5);
+    // (not the window's height: Chrome's "đang gỡ lỗi" bar changes it while nothing moves on the page)
+    return spotOf(p.card).every((v, i) => Math.abs(v - p.spot[i]) <= 1.5);
   }
   // Something lying over the box (Booking's grey help bubble, a menu): positioned, with its own background + words
   function overBox(card, area) {
@@ -963,13 +970,11 @@
     });
   }
 
-  function prepareShot(auto) {
-    if (pendingShot) return { ok: false, error: 'busy' };
-    const bid = resId();
-    if (!bid) return { ok: false, error: 'Mở trang chi tiết của một đặt phòng rồi chụp lại' };
-    let leaves = visibleLeaves();
+  // The info box of the reservation (guest, dates, price, booking number)
+  function findCard() {
+    const leaves = visibleLeaves();
     const idLeaf = leaves.find(el => /^(ma so dat phong|booking number|reservation number)/.test(ft(el)));
-    if (!idLeaf) return { ok: false, error: 'Không thấy khung thông tin đặt phòng trên trang này' };
+    if (!idLeaf) return null;
     // The info box: smallest ancestor holding the check-in and the total, plus its own padding/border
     let card = idLeaf;
     while (card.parentElement && card.parentElement !== document.body) {
@@ -981,6 +986,46 @@
       const a = R(card), b = R(p);
       if (b.width <= a.width + 60 && b.height <= a.height + 80) card = p; else break;
     }
+    return { card, idLeaf };
+  }
+
+  // 1.91 (owner Dec 28 "không có hiện được thông tin phòng là phòng loại nào"): the room boxes under the info box
+  // ("Standard Studio … VND 570,775" + the 2 dates), one per room. `missing` = why the picture would not be complete.
+  function roomsOf(card, leaves = visibleLeaves()) {
+    const cardR = R(card), boxes = [];
+    const want = +(fold(card.innerText || '').match(/(?:tong so phong|total rooms)\D{0,6}(\d+)/) || [])[1] || 1;
+    const prices = leaves.filter(el => /^(vnd|₫)\s?[\d.,]+$|^[\d.,]+\s?(vnd|₫)$/.test(ft(el)) && R(el).top > cardR.bottom - 5)
+      .sort((a, b) => R(a).top - R(b).top);
+    let end = cardR.bottom, area = null, n = 0;
+    for (const price of prices) {
+      if (n >= want) break;
+      if (boxes.some(b => b.contains(price))) continue;
+      if (R(price).top > end + (n ? 200 : 420)) break;
+      // climb to the whole room box: stop below the container that also holds the info box
+      let blk = price;
+      while (blk.parentElement && !blk.parentElement.contains(card) && R(blk.parentElement).height <= 450) blk = blk.parentElement;
+      const t = fold(blk.innerText || ''), r = R(blk);
+      if (n && (t.match(/20\d\d/g) || []).length < 2) break;                 // not a room any more (totals, other parts)
+      const part = r.height <= 450 ? box(r) : box({ left: cardR.left, right: cardR.right, top: cardR.bottom, bottom: R(price).bottom + 70 });
+      area = area ? union(area, part) : part;
+      end = area.bottom; boxes.push(blk);
+      n += Math.max(1, prices.filter(x => blk.contains(x)).length);
+      const name = t.replace(/vnd|₫|check-?in|check-?out|thang|[\d.,\s]+/g, ' ').replace(/[^a-z]+/g, ' ').trim();
+      if (name.length < 5) return { area, missing: 'Trang chưa hiện tên loại phòng' };
+    }
+    return { area, missing: !n ? 'Trang chưa hiện loại phòng' : n < want ? `Trang mới hiện ${n}/${want} phòng` : '' };
+  }
+
+  function prepareShot(auto, lax) {
+    if (pendingShot) return { ok: false, error: 'busy' };
+    const bid = resId();
+    if (!bid) return { ok: false, error: 'Mở trang chi tiết của một đặt phòng rồi chụp lại' };
+    const found = findCard();
+    if (!found) return { ok: false, error: 'Không thấy khung thông tin đặt phòng trên trang này' };
+    const { card, idLeaf } = found;
+    // 1.91: no room type on the page yet → no picture (by hand / last try: taken, and said)
+    const noRoom = roomsOf(card).missing;
+    if (noRoom && auto && !lax) return { ok: false, error: noRoom };
     // Put it near the top of the screen (instantly, so positions are final)
     const backTo = window.scrollY;
     window.scrollTo({ top: Math.max(0, R(card).top + window.scrollY - 70), behavior: 'instant' });
@@ -992,12 +1037,17 @@
     floating.forEach(el => { el.dataset.hpVis = el.style.visibility; el.style.visibility = 'hidden'; });
     host.style.visibility = 'hidden';            // our own buttons must not appear in the picture
     panel.classList.remove('open');
-    const p = pendingShot = { bid, card, idLeaf, spot: spotOf(card), ...m, hidden: null, floating, auto: !!auto, backTo,
-                              vw: window.innerWidth, vh: window.innerHeight, cut: m.area.bottom > window.innerHeight };
+    const p = pendingShot = { bid, card, idLeaf, spot: spotOf(card), ...m, hidden: null, floating, auto: !!auto, backTo, noRoom,
+                              area0: m.area, vw: window.innerWidth, vh: window.innerHeight };
     // never leave things hidden (a late guest picture is refused: finishShot checks p.unhid)
     setTimeout(() => { if (pendingShot === p) { host.style.visibility = ''; restoreFloating(floating); } shotUnhide(p); }, 15000);
-    return { ok: true };
+    return { ok: true, ...clipOf(m.area) };
   }
+  // 1.91: the box as a place on the PAGE (not the window) → background.js asks Chrome for exactly this part, also what is
+  // below the window's edge; cut = the box does not fit in the window (a screen picture would lose its bottom)
+  const clipOf = a => ({ clip: { x: Math.max(0, a.left + window.scrollX), y: Math.max(0, a.top + window.scrollY), width: a.width, height: a.height,
+                                 scale: Math.max(1, 2 / (window.devicePixelRatio || 1)) },
+                         cut: a.top < 0 || a.bottom > window.innerHeight || a.left < -12 || a.right > window.innerWidth + 12 });
 
   // Where the picture is and what the guest must not see, measured NOW (called again between the 2 pictures)
   function shotMeasure(card) {
@@ -1007,16 +1057,14 @@
     const head = leaves.find(el => /^(chi tiet dat phong|reservation details|booking details)$/.test(ft(el)));
     if (head && R(head).bottom <= cardR.top + 2 && cardR.top - R(head).bottom < 140) area = union(area, R(head));
     // The room block under it ("Studio … VND 1.007.760" + dates)
-    const price = leaves.find(el => /^vnd\s?[\d.,]+$/.test(ft(el)) && R(el).top > cardR.bottom - 5 && R(el).top < cardR.bottom + 420);
-    if (price) {
-      // climb to the whole room box: stop below the container that also holds the info box
-      let blk = price;
-      while (blk.parentElement && !blk.parentElement.contains(card) && R(blk.parentElement).height <= 450) blk = blk.parentElement;
-      area = R(blk).height <= 450 ? union(area, R(blk))
-        : union(area, { left: cardR.left, right: cardR.right, top: cardR.bottom, bottom: R(price).bottom + 70 });
-    }
+    const rooms = roomsOf(card, leaves).area;
+    if (rooms) area = union(area, rooms);
     area = grow(area, 10);
-    if (head && R(head).top - 4 > area.top) area = box({ ...area, top: R(head).top - 4 });   // not the link line above the title
+    if (area.left < 0) area = box({ ...area, left: 0 });
+    if (head && R(head).top - 4 > area.top) {                 // not the link line above the title, not even its lower edge
+      const h = R(head).top, up = leaves.map(R).filter(r => r.top < h - 4 && r.bottom > h - 4 && r.bottom <= h + 8).map(r => r.bottom);
+      area = box({ ...area, top: Math.max(h - 4, ...up) });
+    }
     // What the guest must not see: commission, IATA, internal notes, Booking's notices, partner box
     // masks = white boxes (2nd layer) · hide = the page elements hidden for the guest picture
     const masks = [], hide = new Set(), memo = new WeakMap();
@@ -1061,13 +1109,12 @@
     shotUnhide(p);
     p.unhid = false;
     Object.assign(p, shotMeasure(p.card), { vw: window.innerWidth, vh: window.innerHeight });
-    p.cut = p.area.bottom > window.innerHeight;
     p.hidden = p.hide.map(el => {
       const was = [el.style.getPropertyValue('visibility'), el.style.getPropertyPriority('visibility')];
       el.style.setProperty('visibility', 'hidden', 'important');
       return [el, was];
     });
-    return { ok: true, n: p.hidden.length };
+    return { ok: true, n: p.hidden.length, ...clipOf(p.area) };
   }
   function shotUnhide(p) {
     if (!p) return;
@@ -1125,7 +1172,8 @@
   const SHOT_MIN = 0.62;
 
   let lastShotError = '';
-  async function finishShot(dataUrl, method, guestUrl) {
+  // clipped (1.91): the pictures are exactly the box (area0 / area), not the window
+  async function finishShot(dataUrl, method, guestUrl, clipped) {
     const p = pendingShot;
     pendingShot = null;
     try {
@@ -1138,9 +1186,9 @@
         i.src = url;
       });
       // one picture → canvas: screen pictures are the viewport (scale = width / viewport), drawn ones are the box
-      const screenPic = img => ({ img, s: img.width / p.vw, ox: 0, oy: 0,
+      const screenPic = (img, area) => clipped ? { img, s: img.width / area.width, ox: area.left, oy: area.top, a: area } : { img, s: img.width / p.vw, ox: 0, oy: 0,
         a: { left: Math.max(0, p.area.left), top: Math.max(0, p.area.top),
-             right: Math.min(p.vw, p.area.right), bottom: Math.min(p.vh, p.area.bottom) } });
+             right: Math.min(p.vw, p.area.right), bottom: Math.min(p.vh, img.height * p.vw / img.width, p.area.bottom) } };
       const drawnPic = img => ({ img, s: img.width / p.area.width, ox: p.area.left, oy: p.area.top, a: p.area });
       const make = (pic, masked) => {
         const { img, s, ox, oy, a } = pic;
@@ -1161,6 +1209,9 @@
       const whole = pic => { const r = R(p.idLeaf); return r.width > 0 && r.top >= pic.a.top && r.bottom + 14 <= pic.a.bottom && r.left >= pic.a.left && r.right <= pic.a.right; };
       const check = async (canvas, pic) => {
         if (!whole(pic)) throw new Error('Ảnh thiếu mã đặt phòng');
+        // 1.91: the WHOLE box, down to the room type — never a picture cut at the window's edge
+        if (pic.a.bottom < p.area.bottom - 1 || pic.a.top > p.area.top + 1 || (pic.img.height || 0) / pic.s < pic.a.bottom - pic.oy - 3)
+          throw new Error('Ảnh bị cắt mất phần dưới (loại phòng)');
         if (!dataUrl || !window.hpDomShot) return;
         const a = pic.a, d = await window.hpDomShot({ ...a, width: a.right - a.left, height: a.bottom - a.top }, host, 1);
         const m = shotMatch(canvas, d);
@@ -1169,10 +1220,10 @@
       let full, guest;
       let fullPic, guestPic = null;
       if (dataUrl) {
-        fullPic = screenPic(await load(dataUrl));
+        fullPic = screenPic(await load(dataUrl), p.area0);
         // the guest picture: the 2nd screen picture (private parts hidden on the page) — only if it really differs
         // from the 1st one (Chrome drew the hidden page) and nothing private came back
-        if (guestUrl && guestUrl !== dataUrl && shotSafe(p)) guestPic = screenPic(await load(guestUrl));
+        if (guestUrl && guestUrl !== dataUrl && shotSafe(p)) guestPic = screenPic(await load(guestUrl), p.area);
         if (guestPic) { guest = make(guestPic, true); await check(guest, guestPic); }   // private parts still hidden here
         shotUnhide(p); p.unhid = false;
         full = make(fullPic, false); await check(full, fullPic);
@@ -1180,7 +1231,6 @@
         // 1.48: no screen picture → draw the box from the page (positions are those of prepareShot: draw BEFORE
         // the page scrolls back). Not limited to the screen: a long box is never cut.
         fullPic = drawnPic(await window.hpDomShot(p.area, host));
-        p.cut = false;
         full = make(fullPic, false); await check(full, fullPic);
       }
       if (!guestPic) {
@@ -1191,9 +1241,10 @@
         if (!shotSafe(p)) throw new Error('Trang Booking vừa thay đổi — chụp lại nhé');
         guestPic = g;
         guest = make(guestPic, true); await check(guest, { ...guestPic, a: p.area });
-        if (dataUrl) p.cut = false;
       }
       if (overBox(p.card, p.area).length) throw new Error('Có khung che lên đặt phòng');   // came after we measured → next try hides it
+      const roomNow = roomsOf(p.card).missing;             // 1.91: the room box may have come / gone meanwhile
+      if (roomNow !== p.noRoom) throw new Error(roomNow || 'Loại phòng vừa hiện ra — chụp lại');
       if (!shotStill(p)) throw new Error(MOVED);          // nothing moved from the 1st measure to the last drawing
       shotUnhide(p);
       restoreFloating(p.floating);
@@ -1204,6 +1255,7 @@
       const r = await api('/api/ext/booking/screenshot', { booking_id: p.bid, full, guest, method: dataUrl ? (method || 'screen') : 'dom' });
       if (r?.success && !dataUrl && p.auto && lastShotError) shotNote(p.bid, 'vẽ lại vì: ' + lastShotError);   // why no real picture
       if (!r?.success) throw new Error(r?.error || 'Lỗi không rõ');
+      if (p.noRoom && p.auto) shotNote(p.bid, 'ảnh thiếu loại phòng: ' + p.noRoom, true);     // → "Lấy lại" list, once in 12 h
       try { sessionStorage.setItem(shotStampKey(p.bid), String(Date.now())); } catch (e) {}
       if (p.auto) {
         if (lastPhoneToast) toast(lastPhoneToast + '<br>📸 Đã lưu luôn <b>ảnh đặt phòng</b> (bản gửi khách đã che hoa hồng)', 'ok');
@@ -1215,7 +1267,7 @@
         <p class="hint">Đây là bản <b>gửi khách</b> (đã che hoa hồng, IATA, ghi chú nội bộ). Bản đầy đủ cũng đã lưu để quản lý.
           ${r.on_web ? 'Trên điện thoại: <b>💬 Nhắn Khách</b> hoặc trang lịch → <b>📷 Ảnh</b> → Gửi.'
                      : '⚠️ Đặt phòng này chưa có trên web — bấm 📥 để thêm.'}
-          ${p.cut ? '<br>⚠️ Khung dài hơn màn hình nên phần dưới bị cắt — thu nhỏ trang (Ctrl và phím −) rồi chụp lại.' : ''}</p>
+          ${p.noRoom ? '<br>⚠️ ' + esc(p.noRoom) + ' — đợi trang tải xong rồi chụp lại.' : ''}</p>
         <img src="${guest}" alt="" style="width:100%;border-radius:10px;border:1px solid #e2e8f0">
         <div class="row"><button class="close" id="b_close" type="button">Đóng</button></div>`;
       panel.classList.add('open');
@@ -1254,7 +1306,7 @@
     } else if (msg?.type === 'shot-image') {
       // 1.85: answer only when the picture is really SAVED (was: "success" at once → a failure at this last step was
       // silent and never tried again)
-      finishShot(msg.dataUrl, msg.method, msg.guestUrl).then(ok => reply({ ok: !!ok, error: ok ? '' : lastShotError }));
+      finishShot(msg.dataUrl, msg.method, msg.guestUrl, msg.clipped).then(ok => reply({ ok: !!ok, error: ok ? '' : lastShotError }));
       return true;
     } else if (msg?.type === 'shot-error') {
       cancelShot();
