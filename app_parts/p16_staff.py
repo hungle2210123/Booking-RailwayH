@@ -1,7 +1,7 @@
 # p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bot (p15_moi zbot_*) in plain words.
 #  · a cleaner writes "mai em xin nghỉ" → a leave waits for the owner → the owner taps Duyệt in /moi (or answers the bot
 #    "duyệt") → the cleaner is told; on her day off the 8:00 message skips her and the others get her rooms
-#    under "🤝 DỌN GIÙM" with HER numbers + the letter A (1A, 3A) — see clean_scope.
+#    under "🤝 DỌN GIÙM" with HER numbers + the letter a (1a, 3a) — see clean_scope.
 #  · extra work ("làm thêm"): the owner records it in /moi (or writes to the bot "hôm nay cô Dung dọn 2 phòng thêm 150")
 #    → saved at once and the cleaner is told; a cleaner reporting it herself waits for the owner like a leave.
 #  · month view: days off + extra jobs + total extra money per cleaner; "Gửi tổng kết" sends each one her own month.
@@ -274,7 +274,7 @@ def staff_clean_note(_xdb, day, cid):
 
 # ── 🤝 Dọn giùm (owner, Dec 28: "hôm nào mà cô này làm giùm cho cô khác thì cũng cần hướng dẫn và cho cô đó có quyền nhắn
 #    tin khi dọn phòng xong. Chỉ cần nhập thêm chữ A"). A room keeps the number of the cleaner whose side it is; whoever
-#    covers answers that number + the letter A (1A, 3A). Before, the numbers went on after her own ones: the same room was
+#    covers answers that number + the letter a (1a, 3a; small, owner Dec 28, capitals work too). Before, the numbers went on after her own ones: the same room was
 #    9 for one cleaner and 5 for the other. Two sides covered at once → A and B.
 #    Who covers: a cleaner on an approved day off → every cleaner working that day, or ONLY the one the owner named
 #    ("mai cô Hường dọn giùm cô Dung"). A cleaner may also say it herself on any day ("em dọn giùm cô Dung").
@@ -289,7 +289,7 @@ def staff_helps(_xdb, day):
 
 def clean_scope(_xdb, day, chat):
     """What cleaner `chat` covers on `day` besides her own side:
-    [{l: 'A', who: 'Dung', off: True, chat: her chat or None, apts: [ids]}]. The last one may be the apartments that belong
+    [{l: 'a', who: 'Dung', off: True, chat: her chat or None, apts: [ids]}]. The last one may be the apartments that belong
     to nobody (who = ''). [] = only her own rooms."""
     side = clean_side(chat)
     if not side:
@@ -313,7 +313,7 @@ def clean_scope(_xdb, day, chat):
     loose = [a['id'] for a in _moi_apartments(_xdb) if a['id'] not in owned]
     if loose:
         out.append({'who': '', 'off': False, 'chat': None, 'apts': loose})
-    for g, letter in zip(out, 'ABCDEFGH'):
+    for g, letter in zip(out, 'abcdefgh'):
         g['l'] = letter
     return out
 
@@ -342,12 +342,25 @@ def clean_who(_xdb, day, apt):
 
 def staff_cover_text(_xdb, day, chat, head):
     """`head` + how to answer (+ today's list when the 8:00 message is already out)."""
-    codes = [g['l'] for g in clean_scope(_xdb, day, chat) if g['who']] or ['A']
-    out = head + f"\nDọn xong phòng nào, nhắn số KÈM CHỮ {' / '.join(codes)} (vd: 1{codes[0]})."
+    out, codes = head, []
     if day == _vn_now().date() and (_zbot_get(_xdb, 'clean_sent') or {}).get('day') == day.isoformat():
         left = [x for x in clean_view(_xdb, day, chat) if not x['done']]
+        codes = [x['c'] for x in left if x['g']]
         out += '\n\nHôm nay còn:\n' + clean_lines(left) if left else '\n\nHôm nay không còn phòng nào cần dọn.'
-    return out
+    return out + '\n\n' + clean_guide(codes or [f"{n}{g['l']}" for g in clean_scope(_xdb, day, chat)[:1] for n in (1, 3)])
+
+
+def clean_guide(codes=(), near=None):
+    """📖 How to answer for the rooms she cleans for another cleaner (owner, Dec 28: "cần có một hướng dẫn cho người dọn giùm
+    biết cú pháp"). `codes` = real ones from her list ('1a', '3a'). Sent with every "dọn giùm" message and the 8:00 list,
+    and as the answer to "hướng dẫn"."""
+    c = (list(codes) + ['1a', '3a'])[:2] if len(codes) != 1 else [codes[0]]
+    return ('📖 CÁCH NHẮN PHÒNG DỌN GIÙM\n'
+            f'Nhắn số phòng + chữ {c[0][-1]}, viết liền:\n'
+            f'• Xong 1 phòng → nhắn: {c[0]}\n'
+            + (f'• Xong 2 phòng → nhắn: {c[0]} {c[1]}\n' if len(c) > 1 else '')
+            + f'• Nhắn nhầm → nhắn: bỏ {c[0]}\n'
+            'Phòng của mình thì nhắn số như mọi ngày, không thêm chữ' + (f' (vd: {near}).' if near else '.'))
 
 
 def staff_help_set(_xdb, helper, target, day, by_owner, on=True, tell=True):
@@ -457,7 +470,7 @@ def staff_leave(_xdb, cid, d, by_owner, note=''):
 
 def staff_decide(_xdb, rid, ok):
     """Owner approves / refuses a waiting leave or extra → the cleaner is told; an approved day off today/tomorrow is
-    told to the ones who cover her too, with how to answer (1A, 3A…)."""
+    told to the ones who cover her too, with how to answer (1a, 3a…)."""
     r = _staff_row(_xdb, rid)
     if not r or r['status'] != 'pending':
         return None
@@ -577,7 +590,7 @@ def staff_month_text(p, ym):
 
 
 STAFF_HELP = ("Nhắn cho bot:\n• Xin nghỉ: \"mai em xin nghỉ\" / \"nghỉ thứ 7\" / \"nghỉ 10-12/11\"\n"
-              "• Dọn giùm: \"em dọn giùm cô ...\" → xong phòng nào nhắn số kèm chữ A (vd: 1A)\n"
+              "• Dọn giùm: \"em dọn giùm cô ...\" → xong phòng nào nhắn số kèm chữ a (vd: 1a)\n"
               "• Làm thêm: \"hôm nay em làm thêm 2 phòng\"\n• Xem tháng: \"xem tháng\"\n• Hủy tin vừa gửi: \"hủy\"")
 
 
@@ -598,15 +611,17 @@ STAFF_ACK = 'Dạ, bot đã chuyển lời cho anh Lộc ạ.'
 CLEAN_HINT = 'Dọn xong phòng nào, nhắn SỐ của phòng đó (vd: 1 — hoặc 1 3 nếu xong 2 phòng).'
 
 
-def clean_hint(items):
-    """How to answer, with an example from HER list; a covered room: the number + the letter."""
+def clean_hint(items, full=False):
+    """How to answer, with an example from HER list; a covered room: the number + the letter (full = the whole 📖 guide)."""
     far = [x['c'] for x in items if x.get('g')]
     if not far:
         return CLEAN_HINT
     ex = f"(vd: {far[0]}" + (f" — hoặc {far[0]} {far[1]} nếu xong 2 phòng)" if len(far) > 1 else ')')
     near = next((x['c'] for x in items if not x.get('g')), None)
+    if full:
+        return clean_guide(far, near)
     return ((f'Dọn xong phòng nào, nhắn SỐ của phòng đó (vd: {near}).\n' if near else '')
-            + f'Phòng DỌN GIÙM: nhắn số KÈM CHỮ {far[0][-1]} {ex}.')
+            + f'Phòng DỌN GIÙM: nhắn số kèm chữ {far[0][-1]}, viết liền {ex}.')
 
 
 CLEAN_SIDES = {'dung': [1, 2], 'huong': [877, 506], 'tuyet': [878]}   # first name (folded) → her apartments (owner Dec 19: cô Tuyết = Hàng Muối)
@@ -770,7 +785,7 @@ def clean_message(_xdb, day, chat=None):
         if not v:
             return head + 'Hôm nay bên mình không có phòng trả.' + tail + eb
         own = '' if any(not x['g'] for x in v) else 'Phần của mình hôm nay không có phòng.\n\n'
-        return head + own + clean_lines(v) + tail + eb + '\n\n' + clean_hint(v)
+        return head + own + clean_lines(v) + tail + eb + '\n\n' + clean_hint(v, full=True)
     eb = extra_bed_lines(beds, names=True)
     if not got[0]:
         return _moi_clean_text(_xdb, day) + ('\n\n' + eb if eb else '')
@@ -1048,7 +1063,7 @@ def clean_stay(_xdb, key, on):
 
 
 def _clean_words(msg):
-    """[(kind, value, letter, sure)] of a report, in order: ('n', 3, 'A', True) for 3A / 3 A · ('n', 3, 'A', False) for '3 a'
+    """[(kind, value, letter, sure)] of a report, in order: ('n', 3, 'a', True) for 3a / 3A / 3 A · ('n', 3, 'a', False) for '3 a'
     (it may be the polite "3 ạ" typed without accents) · ('n', 3, '', True) · ('w', 'xong', '', True). 'ạ' is never a letter."""
     raw = _ud.normalize('NFC', msg or '')
     tk = [(m.group(), m.start(), m.end()) for m in _re.finditer(r'\d+|[^\W\d_]+', raw)]
@@ -1059,22 +1074,22 @@ def _clean_words(msg):
         f = _fold(w)
         val = int(w) if w.isdigit() else CLEAN_NUM.get(f)
         nxt = tk[i + 1] if letter(i + 1) else None
-        if w in ('A', 'a', 'B', 'b') and i + 1 < len(tk) and tk[i + 1][0].isdigit() and tk[i + 1][1] == e:       # "A1"
-            out.append(('n', int(tk[i + 1][0]), w.upper(), True)); i += 2
+        if w in ('A', 'a', 'B', 'b') and i + 1 < len(tk) and tk[i + 1][0].isdigit() and tk[i + 1][1] == e:       # "a1"
+            out.append(('n', int(tk[i + 1][0]), w.lower(), True)); i += 2
             continue
         if val is not None and nxt:
             gap = raw[e:nxt[1]]
             if gap in ('', '-', '.', ' - ') or (not gap.strip() and '\n' not in gap):
-                if gap.strip() or not gap or nxt[0].isupper() or nxt[0] == 'a':
-                    out.append(('n', val, nxt[0].upper(), bool(gap.strip()) or not gap or nxt[0].isupper())); i += 2
+                if gap.strip() or not gap or nxt[0].isupper() or nxt[0] in 'ab':
+                    out.append(('n', val, nxt[0].lower(), bool(gap.strip()) or not gap or nxt[0] != 'a')); i += 2
                     continue
-        out.append(('n', val, '', True) if w.isdigit() else ('w', f, w if w in ('A', 'B', 'C') else '', True))
+        out.append(('n', val, '', True) if w.isdigit() else ('w', f, w.lower() if w in ('A', 'a', 'B', 'b') else '', w != 'a'))
         i += 1
     return out
 
 
 def staff_clean_reply(_xdb, chat, msg):
-    """'1' / '1 3' / 'xong một' / 'xong hết' / 'bỏ 2' from a cleaner → mark HER rooms of today; '1A' / '1A 3A' / 'xong hết A'
+    """'1' / '1 3' / 'xong một' / 'xong hết' / 'bỏ 2' from a cleaner → mark HER rooms of today; '1a' / '1a 3a' / 'xong hết a'
     → the rooms she cleans for another cleaner. None = the message is about something else (or the sender has no side —
     the owner ticks in the app)."""
     if not clean_side(chat):
@@ -1122,7 +1137,7 @@ def staff_clean_reply(_xdb, chat, msg):
             for x in items:
                 if x['apt'] in clean_side(c) and x['apt'] not in side and (
                         clean_nums(apts, c).get(x['key']) == n or x['label'].split()[-1] == str(n)):
-                    out.append(dict(x, c=f"{clean_nums(apts, c).get(x['key'])}A", g=1, who=_staff_name(c), off=False))
+                    out.append(dict(x, c=f"{clean_nums(apts, c).get(x['key'])}a", g=1, who=_staff_name(c), off=False))
         return out
     hit, bad = [], []
 
@@ -1130,18 +1145,22 @@ def staff_clean_reply(_xdb, chat, msg):
         if x['key'] not in [h['key'] for h in hit]:
             hit.append(x)
     if every:
-        far = next((l for k, _v, l, _s in words if k == 'w' and l), '')       # "xong hết A" = the rooms she covers
-        if not far and toks[-1] == 'a' and not any(not x['g'] and not x['done'] for x in view):
-            far = 'A'                          # typed small, and nothing of her own is left
+        far, sure = next(((l, s) for k, _v, l, s in words if k == 'w' and l), ('', True))      # "xong hết a" = the rooms she covers
+        mine, theirs = ([x for x in view if not x['done'] and bool(x['g']) == g] for g in (False, True))
+        if not sure and mine and theirs:       # … or the polite "xong hết ạ" without accents → never guess
+            return ('Xong hết phòng nào ạ?\n• Phòng của mình → nhắn: ' + ' '.join(x['c'] for x in mine)
+                    + '\n• Phòng dọn giùm → nhắn: ' + ' '.join(x['c'] for x in theirs))
+        if not sure and not theirs:
+            far = ''
         hit = [x for x in view if not x['done'] and (x['g'] and x['c'].endswith(far) if far else not x['g'])]
     for n, letter, sure in asked:
         own = next((i for i in view if not i['g'] and i['c'] == str(n)), None)
         if letter:
             far = [i for i in view if i['c'] == f'{n}{letter}'] or [
                 i for i in view if i['g'] and i['c'].endswith(letter) and i['label'].split()[-1] == str(n)]
-            if not far and letter == 'A' and not any(g['who'] for g in scope):
+            if not far and letter == 'a' and not any(g['who'] for g in scope):
                 far = others(n)
-            if not sure:                       # "1 a": 1A, or the polite "1 ạ"?
+            if not sure:                       # "1 a": 1a, or the polite "1 ạ"?
                 if own and not own['done'] and any(not x['done'] for x in far) and not undo:
                     bad.append(f"Số {n} là phòng nào ạ? {own['label']} thì nhắn {n} · {far[0]['label']} (dọn giùm {far[0]['who']}) thì nhắn liền {n}{letter}.")
                     continue
@@ -1240,7 +1259,7 @@ def clean_ask(_xdb, now):
             return (f'🧹 12:30 — dọn tới đâu rồi ạ? Đã xong {len(every) - len(left)}/{len(every)} phòng.\nChưa báo xong:\n'
                     + lines + ('\n\n' + clean_hint(left) if side else ''))
         return (f'⏰ {slot[:2]}:{slot[2:]} — còn {len(left)} phòng chưa báo xong:\n' + lines
-                + ('\n\nXong phòng nào nhắn số' + (' (phòng dọn giùm nhớ kèm chữ)' if any(x['g'] for x in left) else '') + ' giúp em. Chưa kịp phòng nào thì báo anh Lộc nhé.' if side else ''))
+                + ('\n\nXong phòng nào nhắn số' + (f" (phòng dọn giùm nhớ kèm chữ, vd {next(x['c'] for x in left if x['g'])})" if any(x['g'] for x in left) else '') + ' giúp em. Chưa kịp phòng nào thì báo anh Lộc nhé.' if side else ''))
     return _clean_send(_xdb, day, make, lambda: f'⏰ {slot[:2]}:{slot[2:]} — bot đã nhắc các cô.\n' + clean_status(_xdb, day)) > 0
 
 
@@ -1436,7 +1455,7 @@ def staff_handle_text(_xdb, cid, chat, msg):
         return staff_month_text(p, ym) if p else 'Chưa có gì trong tháng này.'
     days = staff_parse_days(msg, today)
     hp = None if _re.search(r'\bnghi\b', t) else staff_help_parse(_xdb, msg, cid)
-    if hp:                                     # 🤝 "em dọn giùm cô Dung" → she may answer that side's rooms with 1A, 3A…
+    if hp:                                     # 🤝 "em dọn giùm cô Dung" → she may answer that side's rooms with 1a, 3a…
         helper, target, on = hp
         ds = [d for d in (days or [today]) if d >= today][:14]
         ppl = _staff_people(_xdb)
@@ -1474,8 +1493,9 @@ def staff_handle_text(_xdb, cid, chat, msg):
         return f"📝 Đã ghi làm thêm {_staff_day_label(d)}: {_staff_extra_text(r)} — chờ duyệt."
     if _re.fullmatch(r'(ok|oke|okay|vang|da|nhan|da nhan|ok a|vang a|da a)[.! a]*', t):
         return ''
-    if _re.fullmatch(r'(help|huong dan|giup|cach nhan|\?)[.! ?]*', t):
-        return STAFF_HELP
+    if _re.fullmatch(r'(cho em |xem )?(help|huong dan|giup|cach nhan|cu phap|\?)( don gium| nhan tin| su dung)?[.! ?a]*', t):
+        far = [x['c'] for x in clean_view(_xdb, today, chat) if x['g']]
+        return '📖 ' + STAFF_HELP + '\n\n' + clean_guide(far)
     return STAFF_ACK        # owner, Nov 12: no long "Bot chưa hiểu" menu — her words go to the owner as they are
 
 

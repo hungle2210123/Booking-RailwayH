@@ -206,22 +206,24 @@ page and stay zoomed (the 15px bồi dưỡng / trừ tiền inputs). Fix in moi
 900px. Never add a phone field under 16px (test `test_iphone_zoom_lock`).
 
 
-## 🤝 Dọn giùm = số + chữ A (Dec 28)
+## 🤝 Dọn giùm = số + chữ a (Dec 28)
 Owner: "hôm nào mà cô này làm giùm cho cô khác thì cũng cần hướng dẫn và cho cô đó có quyền nhắn tin khi dọn phòng xong. Chỉ
 cần nhập thêm chữ A". Before, covered rooms were numbered after her own (the same room was 9 for Hường, 5 for Tuyết).
 - `clean_scope(day, chat)` = the ONE rule of who covers whom (never re-compute "covered" elsewhere); `clean_codes` = what she
-  answers ('3' / '3A'), `clean_view` items carry c / g / who / off. Two sides covered at once → A and B (days off first).
+  answers ('3' / '3a'), `clean_view` items carry c / g / who / off. Two sides covered at once → a and b (days off first).
 - Who covers: a cleaner on an approved day off → every cleaner working, or ONLY the one the owner named in Zalo ("mai cô Hường
   dọn giùm cô Dung", "cô Dung nghỉ mai, cô Hường dọn giùm" = leave + cover; the others are told they are free). A cleaner says
   it herself on any day: "em dọn giùm cô Dung". Undo: "cô Hường không dọn giùm cô Dung nữa". Kept as `staff_log` kind 'help'
   (note = chat id of the one helped); `staff_month` skips the kind, and gives the +150k only to the named one when there is one.
-- Answers (`_clean_words`): 1A · 1 A · A1 · "một A"; "1 ạ" is only polite; "1 a" with both rooms open → the bot asks. "xong
-  hết" = her own rooms only, "xong hết A" = the covered ones. 1A works on a normal day too when only one other room has that
+- Answers (`_clean_words`): 1a · 1A · 1 A · a1 · "một a"; "1 ạ" is only polite; "1 a" with both rooms open → the bot asks. "xong
+  hết" = her own rooms only, "xong hết a" = the covered ones. 1a works on a normal day too when only one other room has that
   number, else the bot asks whose. The old running numbers (9, 11…) are still understood.
 - A room done by one → the other cleaners who have it on their list are told "không cần dọn nữa" (`_clean_tell_others`).
 - Owner's status: one line per side, "Dung nghỉ → Hường + Tuyết dọn giùm: còn 3/4"; same in the /moi board (who / off / help).
 - Tests `test_cover_*` run in memory (`_cover_world`). Do NOT run the older bot tests with a half in-memory store: they
   restore `zbot_ask` through `_zbot_put`, and a value of 2030 left in the DB stops every reminder.
+- 📖 `clean_guide(codes)` = the how-to for the ones who cover (owner: "cần có một hướng dẫn"; small letters): in the 8:00 list,
+  every "nhờ dọn giùm" message, and the answer to "hướng dẫn". "xong hết a" with both kinds open → the bot asks which.
 
 ## 🧹 Dọn xong bằng số (Nov 11)
 Owner: the cleaners' phones are slow → no link / page; they answer the bot with a NUMBER.
