@@ -337,6 +337,34 @@ def chot_split(amount, due):
     return {'tn': tn, 'hm': amount - tn}
 
 
+def chot_items(_xdb, last, rows):
+    """What the card's rows are made of since the last chốt (owner Dec 29: "bấm vào đây để xem những khoản chi sau lần chốt đó"):
+    {dt | gop | ra: [{k, day, amount, t, s, id, img}]} newest first. New = SAVED after the chốt (created_at is UTC), whatever day it
+    carries; a transfer has no saving time → its check-in day. What an old row's change / delete moved = one "khoản cũ" line, so
+    every list adds up to its row."""
+    out = {'dt': [], 'gop': [], 'ra': []}
+    at = datetime.strptime(last['at'], '%H:%M %d/%m/%Y') if last else datetime(2000, 1, 1)
+    utc, rid = at - timedelta(hours=7), (last or {}).get('rid') or 0
+    new_dep = {r[0] for r in _xdb.session.execute(text("SELECT id FROM cash_deposits WHERE created_at > :t"), {'t': utc})}
+    for r in _dep_book(_xdb):
+        if r['pot'] in CHOT_KEYS and (r['day'] > f'{at:%Y-%m-%d}' if r['ck'] else r['id'] in new_dep):
+            out['dt'].append({'k': r['pot'], 'day': r['day'], 'amount': int(r['amount']), 't': r['note'] or '💵 Tiền mặt nộp',
+                              's': 'Khách chuyển khoản' if r['ck'] else 'Tiền mặt', 'id': None, 'img': False})
+    for i, kind, amount, apt, d, old, cat, to, note, payer, img in _xdb.session.execute(text("""SELECT id, kind, amount, apt, at,
+            COALESCE(apt, '') = '' AND created_at < :le, cat, to_name, note, payer, image IS NOT NULL FROM chi_receipts
+            WHERE COALESCE(book, '') <> 'rieng' AND created_at > :t AND id <> :r ORDER BY at DESC"""), {'le': st_legacy_end(), 't': utc, 'r': rid}):
+        k = 'hm' if old else st_unit_of_apt(apt, d)
+        if k in CHOT_KEYS:
+            out['gop' if kind == 'thu' else 'ra'].append({'k': k, 'day': f'{d:%Y-%m-%d}', 'amount': int(amount or 0), 't': note or to or cat or '—',
+                's': ' · '.join(x for x in (cat, to if note else '', payer and payer + ' trả') if x), 'id': i, 'img': bool(img)})
+    for f, L in out.items():
+        for k in CHOT_KEYS:
+            d = rows[k][f] - sum(x['amount'] for x in L if x['k'] == k)
+            if d:
+                L.append({'k': k, 'day': '', 'amount': d, 't': 'Khoản cũ ghi muộn, sửa hoặc xóa sau lần chốt', 's': '', 'id': None, 'img': False})
+    return out
+
+
 def chot_state(_xdb):
     if sr_cfg():
         return None
@@ -351,6 +379,7 @@ def chot_state(_xdb):
         rows.append({'id': i, 'amount': int(amount), 'parts': parts, 'snap': snap, 'rid': rid, 'note': note, 'at': f'{at:%H:%M %d/%m/%Y}'})
     C = chot_compute(chot_books(_xdb), rows)
     last = rows[-1]['id'] if rows else None
+    C['items'] = chot_items(_xdb, rows[-1] if rows else None, C['rows'])
     C['list'] = [{**{f: r[f] for f in ('id', 'amount', 'parts', 'note', 'at')}, 'undo': r['id'] == last and r['rid'] is None} for r in reversed(rows)]
     return C
 

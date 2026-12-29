@@ -198,5 +198,7 @@ Owner's answers (Dec 6): **6/4 for Thọ Nhuộm + Hàng Muối**, 3 căn chung 
   before** → a late or corrected row fixes the next amount by itself; never by month, whatever period chip is on.
 - Table `so_chot`: amount, parts {tn, hm}, snap (the books at that moment → "từ lần chốt trước"), at. `chot_compute` is pure (tests).
   A smaller amount leaves the rest as "↪ Lần trước còn lại"; ↩ Bỏ = only the last one. `expect` + advisory lock = no double tap.
+- Tap 💵 Doanh thu mới / 💰 Góp thêm / ⬆️ Đã chi (a place's number = that place) → its items since the last chốt, with 🧾 Biên lai
+  (`chot_items`: saved after the chốt, whatever day they carry; the lists always add up to the row).
 - A chốt is NOT a Thu chi row. The first one (21/12, 49.030.792) had been typed as "vốn góp" of Hàng Muối (`rid` = that row): it
   is in the books twice, so the chốt takes it off; if that row is ever deleted the chốt stops counting by itself (`chot_state`).

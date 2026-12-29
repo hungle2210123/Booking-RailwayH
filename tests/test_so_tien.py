@@ -340,6 +340,9 @@ def test_chot_matches_the_page(client):
     con = sum(r['amount'] for r in dep['all_rows'] if r['pot'] in ('tn', 'hm')) + sum(
         r['amount'] * (1 if r['kind'] == 'thu' else -1) for r in items if r['book'] != 'rieng' and r['place'] in ('tn', 'hm'))
     assert C['con'] == con and C['rows']['all']['due'] == con - C['done']
+    for f, L in C['items'].items():                          # tap a row = its items: they add up to the row, per book
+        for k in ('tn', 'hm'):
+            assert sum(x['amount'] for x in L if x['k'] == k) == C['rows'][k][f], (f, k)
     r = client.post('/api/sotien', json={'action': 'chot', 'amount': 1000, 'expect': C['rows']['all']['due'] + 1})
     assert r.status_code == 409
     assert len(client.get('/api/sotien').get_json()['chot']['list']) == len(C['list'])
