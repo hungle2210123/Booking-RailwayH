@@ -26,9 +26,12 @@ def test_vi_page_numbers(client):
     for X in (v['mine'], v['thao']):
         assert X['left'] == sum(x['v'] for x in X['rows'])
         assert all(x['v'] == sum(i['amount'] for i in x['items']) for x in X['rows'] if x['items'])
-    assert v['mine']['left'] + v['company'] == v['total']
+    assert v['mine']['left'] + v['company'] + v['direct'] == v['total']
+    # the rule: Hàng Muối rows under my name / chị Thảo's = what leaves the 3 căn chung book, person by person
+    for w, X, k in (('me', v['mine'], 'bohm'), ('thao', v['thao'], 'phm')):
+        assert sum(x['amount'] for x in v['out'] if x['w'] == w and x['dst'] == 'hm') == -sum(x['v'] for x in X['rows'] if x['k'] == k) == sum(x['amount'] for x in v['von'] if x['w'] == w)
     ck = [r['amount'] for r in client.get('/api/moi/deposits').get_json()['all_rows'] if r.get('ck')]
-    assert v['thao']['got'] == sum(ck) == sum(a for m in v['thao']['months'] for a in m['v'].values())
+    assert v['thao']['got'] == sum(ck) == sum(x['v'] for x in v['thao']['rows'] if x['k'] in ('ck3', 'ckc'))
     for bad in ({'action': 'chuyen', 'src': 'me', 'dst': 'me', 'amount': 5}, {'action': 'can', 'src': 'tn', 'dst': 'hm', 'amount': 5},
                 {'action': 'chuyen', 'src': 'thao', 'dst': 'me', 'amount': 0}, {'action': 'zz', 'amount': 5}):
         assert client.post('/api/vi', json=bad).status_code == 400
@@ -51,12 +54,12 @@ def test_vi_moves(client, db):
         ids.append(client.post('/api/vi', json={'action': 'can', 'src': 'hb', 'dst': 'hm', 'amount': 2222, 'note': 'ZZ TEST'}).get_json()['id'])
         c = g()
         assert c['mine']['left'] == b['mine']['left'] - 2222     # my money of the 3 căn went into Hàng Muối
-        assert c['total'] == b['total'] and sum(x['amount'] for x in c['can']) == sum(x['amount'] for x in b['can']) + 2222
+        assert c['total'] == b['total'] and sum(x['amount'] for x in c['out']) == sum(x['amount'] for x in b['out']) + 2222
         assert client.get('/api/sotien').get_json()['chot']['rows']['hm']['due'] == due + 2222
         for i in ids:
             assert client.post('/api/vi', json={'action': 'del', 'id': i}).get_json()['success']
         z = g()
-        assert (z['total'], z['thao'], z['can']) == (a['total'], a['thao'], a['can'])
+        assert (z['total'], z['thao'], z['out']) == (a['total'], a['thao'], a['out'])
         assert client.get('/api/sotien').get_json()['chot']['rows']['hm']['due'] == due
     finally:
         db.session.execute(text("DELETE FROM chi_receipts WHERE sender = 'Chuyển tiền' AND note LIKE '%ZZ TEST%'"))

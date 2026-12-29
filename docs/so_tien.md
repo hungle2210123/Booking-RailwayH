@@ -219,3 +219,9 @@ Owner's answers (Dec 6): **6/4 for Thọ Nhuộm + Hàng Muối**, 3 căn chung 
   settle with A Tí (always equal, tested). A cost whose payer is "Chị Thảo" (`VI_THAO`) comes off hers, never off mine; for
   Hàng Muối / Thọ Nhuộm it is an advance (their books already count it as spent → the chốt amount does not change).
   so_vi kind 'mo' = cash of the 3 căn of Nov 1–21, before the deposit book. Is the cash of the 3 căn mine or hers in the end? Not settled.
+- **Hàng Muối ↔ 3 căn chung rule** (owner, last word Dec 29: "chỉ những cái khoản đã đc lưu vào thu chi và để tên chị Thảo hoặc tôi
+  cho căn hàng muối thì sẽ đc ghi vào 3 căn chung"): `vi_hm()` = Thu chi rows of Hàng Muối with that name (money put in, not a
+  tenant's cọc; and costs chị Thảo paid herself). They leave the 3 căn chung column: row "↔ Bỏ vào Hàng Muối" └ Tôi └ Chị Thảo, and
+  each person's own list. A cost under the owner's name is NOT counted (paid from everybody's vốn → would count twice).
+  Costs chị Thảo paid straight have no vốn row → Hàng Muối gets "↔ Chị Thảo trả thẳng" in (`direct`); the chốt with A Tí is unchanged,
+  so in my hands = mine + chốt + direct. Changing the payer name in Thu chi is all it takes.

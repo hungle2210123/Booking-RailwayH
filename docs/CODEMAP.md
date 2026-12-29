@@ -648,13 +648,14 @@ _💰 Tiền (owner Dec 25 2026: "mỗi lần kiểm tra số tiền phải lư�
 - app_parts/p26_tien.py:136 `_nop_reverse` — ↩ Undo deposits made here: their guests go back into the box, the deposit rows are deleted (kept in the edit l
 - app_parts/p26_tien.py:154 `moi_nop` ← `/api/moi/nop` GET,POST — POST {key, lines: [{pot, amount, guests: [booking ids]}]} = one trip to the bank · {undo: key}. GET → {trips}.
 
-## app_parts/p27_vi_tien.py (238 lines)
+## app_parts/p27_vi_tien.py (254 lines)
 _👛 Tiền đang ở đâu (owner Dec 29 2026: "nhìn vào những cái bảng này tôi cũng chả biết là tiền bạc như thế nào … tìm cách để sau_
-- app_parts/p27_vi_tien.py:26 `_vi_ensure`
-- app_parts/p27_vi_tien.py:38 `vi_compute` — Pure. flows = [{g, at, amount (signed), …}] · count = {amount, at} the last 🔢 Đếm lại tiền or None.
-- app_parts/p27_vi_tien.py:54 `vi_flows` — Every đồng in / out of the owner's hands, signed.
-- app_parts/p27_vi_tien.py:86 `vi_state` — Everything the 👛 card shows (owner only).
-- app_parts/p27_vi_tien.py:172 `vi_api` ← `/api/vi` GET,POST — GET → the 👛 Tiền đang ở đâu card. POST {action: chuyen (src, dst: me|thao) | can (src: own place, dst: tn|hm) 
+- app_parts/p27_vi_tien.py:28 `_vi_ensure`
+- app_parts/p27_vi_tien.py:40 `vi_compute` — Pure. flows = [{g, at, amount (signed), …}] · count = {amount, at} the last 🔢 Đếm lại tiền or None.
+- app_parts/p27_vi_tien.py:56 `vi_hm` — Who put money into Hàng Muối, newest first: w = ati | me | thao | vay (family) | khach (tenants); direct = a c
+- app_parts/p27_vi_tien.py:76 `vi_flows` — Every đồng in / out of the owner's hands, signed.
+- app_parts/p27_vi_tien.py:108 `vi_state` — Everything the 👛 card shows (owner only).
+- app_parts/p27_vi_tien.py:188 `vi_api` ← `/api/vi` GET,POST — GET → the 👛 Tiền đang ở đâu card. POST {action: chuyen (src, dst: me|thao) | can (src: own place, dst: tn|hm) 
 
 ## core/__init__.py (3 lines)
 
@@ -1014,16 +1015,16 @@ _👛 Tiền đang ở đâu (owner Dec 29 2026: "nhìn vào những cái bảng
 
 # Templates (inline JS functions)
 
-## templates/chi.html (2215 lines)
+## templates/chi.html (2221 lines)
 - templates/chi.html: 693 `desk` · 735 `det` · 758 `catColor` · 763 `sumBy` · 768 `donut` · 780 `legend` · 784 `dayChart` · 826 `groups`
 - templates/chi.html: 836 `drawGroups` · 861 `drawStat` · 900 `tab` · 913 `pfig` · 924 `potView` · 932 `drawPlaces` · 948 `drawLai` · 988 `laiSave`
 - templates/chi.html: 995 `vonList` · 1001 `laiSheet` · 1029 `coverSheet` · 1039 `pctSheet` · 1054 `nopCkAll` · 1063 `nopEvery` · 1080 `nopStrip` · 1084 `nopAllView`
-- templates/chi.html: 1123 `drawNop` · 1132 `nopAdd` · 1152 `drawNopIn` · 1247 `view` · 1258 `breakdown` · 1275 `cashOf` · 1288 `drawDups` · 1299 `chotOpen`
-- templates/chi.html: 1307 `chotBox` · 1320 `chotPost` · 1326 `chotSheet` · 1345 `viRow` · 1349 `viBox` · 1369 `viPost` · 1376 `viMove` · 1389 `viCount`
-- templates/chi.html: 1400 `drawBooks` · 1488 `inTree` · 1507 `detailPanel` · 1521 `detailBody` · 1631 `potDetail` · 1648 `bookPanel` · 1672 `draw` · 1725 `load`
-- templates/chi.html: 1761 `photoField` · 1771 `usePhoto` · 1777 `pasteClip` · 1794 `photoWire` · 1802 `shrink` · 1812 `form` · 1817 `bookField` · 1824 `pinInline`
-- templates/chi.html: 1845 `bookWire` · 1854 `kindField` · 1860 `catField` · 1867 `kindWire` · 1881 `add` · 1923 `nopEdit` · 1949 `edit` · 1988 `pick`
-- templates/chi.html: 2005 `save` · 2012 `pinSheet` · 2047 `soRieng` · 2067 `share` · 2081 `copy` · 2087 `botGuide` · 2112 `drawBot` · 2128 `post`
+- templates/chi.html: 1123 `drawNop` · 1132 `nopAdd` · 1152 `drawNopIn` · 1247 `view` · 1258 `breakdown` · 1275 `cashOf` · 1291 `drawDups` · 1302 `chotOpen`
+- templates/chi.html: 1310 `chotBox` · 1323 `chotPost` · 1329 `chotSheet` · 1348 `viRow` · 1352 `viBox` · 1372 `viPost` · 1379 `viMove` · 1392 `viCount`
+- templates/chi.html: 1403 `drawBooks` · 1494 `inTree` · 1513 `detailPanel` · 1527 `detailBody` · 1637 `potDetail` · 1654 `bookPanel` · 1678 `draw` · 1731 `load`
+- templates/chi.html: 1767 `photoField` · 1777 `usePhoto` · 1783 `pasteClip` · 1800 `photoWire` · 1808 `shrink` · 1818 `form` · 1823 `bookField` · 1830 `pinInline`
+- templates/chi.html: 1851 `bookWire` · 1860 `kindField` · 1866 `catField` · 1873 `kindWire` · 1887 `add` · 1929 `nopEdit` · 1955 `edit` · 1994 `pick`
+- templates/chi.html: 2011 `save` · 2018 `pinSheet` · 2053 `soRieng` · 2073 `share` · 2087 `copy` · 2093 `botGuide` · 2118 `drawBot` · 2134 `post`
 
 ## templates/desk.html (1421 lines)
 - templates/desk.html: 257 `shotErr` · 346 `load` · 359 `loadRev` · 372 `needRev` · 390 `D.tab` · 391 `D.set` · 392 `D.q` · 393 `Mai.onDone`
