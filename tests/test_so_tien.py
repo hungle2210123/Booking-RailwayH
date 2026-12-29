@@ -307,3 +307,41 @@ def test_each_apartment_its_own_book(client, app_module):
     assert [(p['k'], p['name']) for p in cfg['places']] == [('tn', 'Thọ Nhuộm'), ('hm', 'Hàng Muối'), ('hb', 'Hàng Bạc'),
         ('hbe', 'Hàng Bè'), ('hv', 'Hội Vũ'), ('chung', '3 căn chung (cũ)')] and cfg['all'] == 'Tất cả sổ'
     assert len({p['color'] for p in cfg['places']}) == 6                          # every book its own colour
+
+
+def test_chot_with_the_company(app_module):
+    """Owner Dec 29: "một nút để xác nhận những số tiền tôi đã chốt sổ cho công ty … nộp vào nữa thì hệ thống cập nhật để tôi
+    biết sẽ chốt bao nhiêu nữa": what is still to settle = everything in − out − settled before, late rows included."""
+    A = app_module
+    B0 = {'tn': {'dt': 100, 'gop': 0, 'ra': 60}, 'hm': {'dt': 20, 'gop': 50, 'ra': 50}}
+    c0 = A.chot_compute(B0, [])
+    assert c0['rows']['all']['due'] == 60 and c0['con'] == 60 and c0['done'] == 0
+    due = {k: c0['rows'][k]['due'] for k in ('tn', 'hm')}
+    chot = {'amount': 60, 'parts': A.chot_split(60, due), 'snap': B0}
+    assert A.chot_compute(B0, [chot])['rows']['all'] == {'dt': 0, 'gop': 0, 'ra': 0, 'cu': 0, 'due': 0}
+    # more deposits + a cost (any date) → only the new money; every column adds up
+    B1 = {'tn': {'dt': 130, 'gop': 0, 'ra': 65}, 'hm': {'dt': 25, 'gop': 50, 'ra': 50}}
+    R = A.chot_compute(B1, [chot])['rows']
+    assert (R['tn']['due'], R['hm']['due'], R['all']['due']) == (25, 5, 30)
+    assert all(r['dt'] + r['gop'] - r['ra'] + r['cu'] == r['due'] for r in R.values())
+    # only a part handed over → the rest is carried to the next one; too much → a minus
+    part = {'amount': 20, 'parts': A.chot_split(20, {'tn': 25, 'hm': 5}), 'snap': B1}
+    R = A.chot_compute(B1, [chot, part])['rows']
+    assert R['all']['cu'] == R['all']['due'] == 10
+    assert A.chot_split(40, {'tn': 25, 'hm': 5}) == {'tn': 25, 'hm': 15}
+
+
+def test_chot_matches_the_page(client):
+    """The card's "Còn lại từ đầu" is the overview's own number, and a chốt with an old amount (second tap) writes nothing."""
+    s = client.get('/api/sotien').get_json()
+    C = s['chot']
+    items = client.get('/api/chi/list?month=all').get_json()['items']
+    dep = client.get('/api/moi/deposits').get_json()
+    con = sum(r['amount'] for r in dep['all_rows'] if r['pot'] in ('tn', 'hm')) + sum(
+        r['amount'] * (1 if r['kind'] == 'thu' else -1) for r in items if r['book'] != 'rieng' and r['place'] in ('tn', 'hm'))
+    assert C['con'] == con and C['rows']['all']['due'] == con - C['done']
+    r = client.post('/api/sotien', json={'action': 'chot', 'amount': 1000, 'expect': C['rows']['all']['due'] + 1})
+    assert r.status_code == 409
+    assert len(client.get('/api/sotien').get_json()['chot']['list']) == len(C['list'])
+    first = [c for c in C['list'] if not c['undo']]
+    assert not first or not client.post('/api/sotien', json={'action': 'chot_del', 'id': first[-1]['id']}).get_json()['success']

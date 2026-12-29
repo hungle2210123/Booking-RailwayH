@@ -191,3 +191,12 @@ Owner's answers (Dec 6): **6/4 for Thọ Nhuộm + Hàng Muối**, 3 căn chung 
 - Owner: "doanh thu … chưa thấy số tiền được tách ra từ khoản chuyển khoản". /chi-tieu "Gồm những gì": under 💵 Doanh thu two
   sub rows per book — └ Tiền mặt (N lần nộp · %) and └ Chuyển khoản (N khoản khách CK · %), from `pfig` nop / ck (+ nNop / nCk);
   tap = 📒 Nộp tiền tab. The top card says "Doanh thu X (tiền mặt a · CK b)".
+
+### Dec 29 — 🤝 Chốt sổ với công ty (card under "Gồm những gì", /chi-tieu; owner only, not on the share page / sổ riêng)
+- Owner: one button to confirm the money handed to the company, then the page says how much is still to settle after new deposits.
+- Công ty = Thọ Nhuộm + Hàng Muối (`CHOT_KEYS`). **Cần chốt = Còn lại từ đầu (every đồng in − out, same as the overview) − all chốt
+  before** → a late or corrected row fixes the next amount by itself; never by month, whatever period chip is on.
+- Table `so_chot`: amount, parts {tn, hm}, snap (the books at that moment → "từ lần chốt trước"), at. `chot_compute` is pure (tests).
+  A smaller amount leaves the rest as "↪ Lần trước còn lại"; ↩ Bỏ = only the last one. `expect` + advisory lock = no double tap.
+- A chốt is NOT a Thu chi row. The first one (21/12, 49.030.792) had been typed as "vốn góp" of Hàng Muối (`rid` = that row): it
+  is in the books twice, so the chốt takes it off; if that row is ever deleted the chốt stops counting by itself (`chot_state`).

@@ -43,6 +43,8 @@ def _st_ensure(_xdb):
            cover_n INTEGER NOT NULL DEFAULT 1, created_at TIMESTAMP NOT NULL DEFAULT NOW(), deleted_at TIMESTAMP)""",
         """CREATE TABLE IF NOT EXISTS so_tien_cover (receipt_id INTEGER PRIMARY KEY, cover_from VARCHAR(7) NOT NULL,
            cover_n INTEGER NOT NULL DEFAULT 1)""",
+        """CREATE TABLE IF NOT EXISTS so_chot (id SERIAL PRIMARY KEY, amount BIGINT NOT NULL, parts TEXT NOT NULL, snap TEXT NOT NULL,
+           rid INTEGER, note TEXT NOT NULL DEFAULT '', at TIMESTAMP NOT NULL, deleted_at TIMESTAMP)""",
     ):
         _xdb.session.execute(text(sql))
     _xdb.session.commit()
@@ -292,6 +294,81 @@ def so_tien_data(_xdb):
             'cats': ST_CATS, 'unplaced': unplaced, 'data': st_compute(dep, receipts, entries, covers, pct, today)}
 
 
+# ── 🤝 Chốt sổ với công ty (owner Dec 29: "sau khi tiền về tài khoản của tôi đã nộp cho công ty rồi thì cần có một nút để xác nhận …
+# và sau khi tôi nộp vào nữa thì hệ thống cập nhật để tôi biết tôi sẽ chốt sổ với công ty bao nhiêu tiền nữa") ──────────────────
+# Công ty = the partnership books Thọ Nhuộm + Hàng Muối. The owner holds the money received and pays the costs out of it, so
+#   cần chốt = (every đồng in − out of the two books, the page's "Còn lại") − everything settled before.
+# Only the running total decides, so a row added / changed late corrects the next amount by itself. `snap` = the books at the
+# moment of a chốt → "mới từ lần chốt trước". A chốt never writes a Thu chi row (typed as "vốn góp" the same money counts twice).
+# `rid`: the Dec 21 chốt WAS typed as such a vốn row (chi_receipts id) → it counts only while that row is in the book.
+CHOT_KEYS = ('tn', 'hm')
+
+
+def chot_books(_xdb):
+    """{place: {dt: tiền phòng, gop: other money in, ra: money out}} from the start — the same count as the page's cashOf()."""
+    B = {k: {'dt': 0, 'gop': 0, 'ra': 0} for k in CHOT_KEYS}
+    for r in _dep_book(_xdb):
+        if r['pot'] in B:
+            B[r['pot']]['dt'] += int(r['amount'])
+    for kind, amount, apt, at, old in _xdb.session.execute(text("""SELECT kind, amount, apt, at,
+            COALESCE(apt, '') = '' AND created_at < :le FROM chi_receipts WHERE COALESCE(book, '') <> 'rieng'"""), {'le': st_legacy_end()}):
+        k = 'hm' if old else st_unit_of_apt(apt, at)
+        if k in B:
+            B[k]['gop' if kind == 'thu' else 'ra'] += int(amount or 0)
+    return B
+
+
+def chot_compute(B, chots):
+    """Pure. chots = [{amount, parts, snap, …}] oldest first → what is new since the last one + what is still to settle."""
+    con = lambda x: x['dt'] + x['gop'] - x['ra']
+    done = {k: sum(int(c['parts'].get(k, 0)) for c in chots) for k in CHOT_KEYS}
+    snap = chots[-1]['snap'] if chots else {k: {'dt': 0, 'gop': 0, 'ra': 0} for k in CHOT_KEYS}
+    out = {k: {**{f: B[k][f] - snap[k][f] for f in ('dt', 'gop', 'ra')}, 'cu': con(snap[k]) - done[k], 'due': con(B[k]) - done[k]}
+           for k in CHOT_KEYS}
+    out['all'] = {f: sum(out[k][f] for k in CHOT_KEYS) for f in ('dt', 'gop', 'ra', 'cu', 'due')}
+    return {'rows': out, 'con': sum(con(B[k]) for k in CHOT_KEYS), 'done': sum(done.values())}
+
+
+def chot_split(amount, due):
+    """An amount handed over → its part per book: exactly what each owes when it is the whole sum, else Thọ Nhuộm first."""
+    if amount == due['tn'] + due['hm']:
+        return {'tn': due['tn'], 'hm': due['hm']}
+    tn = max(0, min(amount, due['tn']))
+    return {'tn': tn, 'hm': amount - tn}
+
+
+def chot_state(_xdb):
+    if sr_cfg():
+        return None
+    rows = []
+    for i, amount, parts, snap, rid, note, at, there in _xdb.session.execute(text("""SELECT c.id, c.amount, c.parts, c.snap, c.rid, c.note, c.at,
+            EXISTS (SELECT 1 FROM chi_receipts r WHERE r.id = c.rid) FROM so_chot c WHERE c.deleted_at IS NULL ORDER BY c.at, c.id""")):
+        parts, snap = json.loads(parts), json.loads(snap)
+        gone = rid is not None and not there
+        if gone:                                         # its vốn row was deleted: the money is not in the book twice any more
+            snap['hm']['gop'] -= int(amount)
+            parts = {k: 0 for k in CHOT_KEYS}
+        rows.append({'id': i, 'amount': int(amount), 'parts': parts, 'snap': snap, 'rid': rid, 'note': note, 'at': f'{at:%H:%M %d/%m/%Y}'})
+    C = chot_compute(chot_books(_xdb), rows)
+    last = rows[-1]['id'] if rows else None
+    C['list'] = [{**{f: r[f] for f in ('id', 'amount', 'parts', 'note', 'at')}, 'undo': r['id'] == last and r['rid'] is None} for r in reversed(rows)]
+    return C
+
+
+def chot_save(_xdb, amount, expect, note):
+    """Settled with the company → (state, error). `expect` = the amount the page showed: a second tap or a new row since = refused."""
+    _xdb.session.execute(text('SELECT pg_advisory_xact_lock(872212)'))
+    C = chot_state(_xdb)
+    if expect != C['rows']['all']['due']:
+        _xdb.session.rollback()
+        return 'Số cần chốt vừa thay đổi (hoặc đã chốt rồi) — xem lại số mới rồi bấm.'
+    _xdb.session.execute(text("INSERT INTO so_chot (amount, parts, snap, note, at) VALUES (:a, :p, :s, :n, :t)"),
+                         {'a': amount, 'p': json.dumps(chot_split(amount, {k: C['rows'][k]['due'] for k in CHOT_KEYS})),
+                          's': json.dumps(chot_books(_xdb)), 'n': note, 't': _vn_now()})
+    _xdb.session.commit()
+    return ''
+
+
 def _st_month_ok(m):
     return bool(_st_re.fullmatch(r'20\d\d-(0[1-9]|1[0-2])', str(m or '')))
 
@@ -313,6 +390,8 @@ def so_tien_api():
     try:
         if request.method == 'GET':
             D = so_tien_data(_xdb)
+            if not request.args.get('brief'):
+                D['chot'] = chot_state(_xdb)
             if request.args.get('brief'):                # the 3 rows of the Sổ nộp tiền card on /moi
                 cur = D['today'][:7]
                 D['data'] = {k: {'month': cur, **{f: next((m[f] for m in X['months'] if m['month'] == cur), 0)
@@ -365,6 +444,19 @@ def so_tien_api():
         if act == 'del':                                  # kept with deleted_at = the history stays
             n = _xdb.session.execute(text("UPDATE so_tien SET deleted_at = NOW() WHERE id = :i AND deleted_at IS NULL"),
                                      {'i': int(d.get('id') or 0)}).rowcount
+            _xdb.session.commit()
+            return jsonify({'success': bool(n)})
+        if act in ('chot', 'chot_del') and sr_cfg():
+            return jsonify({'success': False, 'error': 'Sổ này không có phần chốt với công ty'}), 400
+        if act == 'chot':
+            amount = int(d.get('amount') or 0)
+            if amount <= 0 or amount > 10_000_000_000:
+                return jsonify({'success': False, 'error': 'Gõ số tiền đã chốt'}), 400
+            err = chot_save(_xdb, amount, int(d.get('expect') or 0), str(d.get('note') or '').strip()[:200])
+            return jsonify({'success': not err, 'error': err}), 409 if err else 200
+        if act == 'chot_del':                             # ↩ only the last one (kept with deleted_at)
+            n = _xdb.session.execute(text("""UPDATE so_chot SET deleted_at = NOW() WHERE id = :i AND rid IS NULL AND deleted_at IS NULL
+                AND id = (SELECT id FROM so_chot WHERE deleted_at IS NULL ORDER BY at DESC, id DESC LIMIT 1)"""), {'i': int(d.get('id') or 0)}).rowcount
             _xdb.session.commit()
             return jsonify({'success': bool(n)})
         if act == 'cover':

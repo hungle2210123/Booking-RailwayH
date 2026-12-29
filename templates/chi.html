@@ -232,13 +232,19 @@
   .pdot { display:inline-flex; width:18px; height:18px; border-radius:6px; color:#fff; font-style:normal; font-size:11px; font-weight:800; align-items:center; justify-content:center; margin-right:6px; vertical-align:-3px; }
   @media (max-width:600px) { .ov3 b { font-size:14.5px; } .ov3 > div { padding:8px; } }
   .ovs { margin-top:14px; font-size:13.5px; font-weight:800; }
+  /* 🤝 Chốt sổ với công ty (owner Dec 29) */
+  .cty { margin-top:16px; border:1.5px solid #DDE1E7; border-radius:14px; padding:12px 14px; }
+  .cty .ch { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; } .cty .ch > div { flex:1 1 200px; } .cty .ch b.big { display:block; font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .cty .ch .ok { color:#15803D; } .cty .ovt { margin-top:8px; } .cty .ovt td, .mt .cty .ovt td { cursor:default; padding:6px 4px; } .cty .eq { margin-top:8px; line-height:1.5; }
+  .cty .cl { display:flex; align-items:baseline; gap:10px; padding:9px 2px; border-top:1px solid #F1F3F6; font-size:14px; } .cty .cl > span { flex:1; min-width:0; } .cty .cl small { display:block; color:#64748B; font-weight:600; }
+  .cty .cl button { border:0; background:none; color:#B91C1C; font-weight:800; font-size:13px; min-height:36px; }
   .qact { display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:8px; margin-top:10px; } .qact .btn { min-height:46px; font-size:14px; padding:0 6px; }
   @media (max-width:420px) { .qact { grid-template-columns:1fr 1fr; } .qact .btn.dark { grid-column:1 / -1; } }
   .bg ol { margin:8px 0 0; padding-left:20px; font-size:14px; line-height:1.55; color:#334155; } .bg li { margin-bottom:7px; }
   .bg .tip { margin-top:8px; font-size:13px; line-height:1.5; color:#475569; background:#F8FAFC; border-radius:10px; padding:8px 10px; }
   .bg .use div { font-size:14px; line-height:1.5; color:#334155; margin-top:6px; }
   @media (min-width:1000px) { .ovw.has { display:grid; grid-template-columns:minmax(0, 600px) minmax(0, 1fr); gap:0 28px; align-items:start; }
-    .ovR { border-left:1px solid var(--line); padding-left:24px; } .ovw.has .ovL details.ovd { display:none; } }
+    .ovR { border-left:1px solid var(--line); padding-left:24px; } .ovw.has .ovL > details.ovd { display:none; } }
   /* owner Dec 21: several places on the computer = one wide table (.mt), every place visible, no side scroll */
   @media (min-width:1000px) {
     .ovw.has.mt { grid-template-columns:minmax(0, 1fr); }
@@ -1278,6 +1284,39 @@
     el.innerHTML = L.length ? `<details class="card dpw" open><summary>⚠️ ${L.length} cặp nghi trùng <span>· xem rồi xóa bớt một, hoặc bấm Không trùng</span></summary><div class="dpl">${L.map((p) => `<div class="dpp"><div class="dph"><b class="num">${p.kind === 'thu' ? '+' : ''}${money(p.amount)}</b><button class="btn" onclick="Chi.notDup(${p.rows[0].id}, ${p.rows[1].id})">✓ Không trùng, giữ cả hai</button></div>
       <div class="dpg">${p.rows.map((r, i) => one(r, i, p)).join('')}</div></div>`).join('')}</div></details>` : '';
   }
+  // 🤝 Chốt sổ với công ty (owner Dec 29): the money of Thọ Nhuộm + Hàng Muối the owner still has to hand to the company = the
+  // table's "Còn lại" from the start − every chốt before (server p22 chot_state). Never by month; one button; a small history.
+  const chotDate = (c) => c.at.slice(6);
+  function chotBox(keys) {
+    const C = !RO && SOT && SOT.chot; if (!C || !keys.some((k) => C.rows[k])) return '';
+    const R = C.rows, A = R.all, due = A.due, last = C.list[0], fm = innerWidth < 600 ? mshort : money;
+    const td = (v, s) => `<td>${v ? (v < 0 ? '−' : s) + fm(Math.abs(v)) : '–'}</td>`;
+    const row = (l, f, sign, cls) => `<tr class="${cls || ''}"><td>${l}</td>${['tn', 'hm', 'all'].map((k) => td(R[k][f] * sign, cls ? '' : '+')).join('')}</tr>`;
+    return `<div class="cty" id="cty"><div class="ch"><div><span class="mut">🤝 ${due < 0 ? 'Chi nhiều hơn thu, công ty còn thiếu mình' : 'Cần chốt với công ty'}</span>
+        <b class="big${due ? '' : ' ok'}">${due ? money(Math.abs(due)) : '✓ Đã chốt hết'}</b></div>${due > 0 ? '<button class="btn dark" onclick="Chi.chot()">✅ Đã đưa công ty · Chốt sổ</button>' : ''}</div>
+      <table class="ovt"><tr><th>${last ? 'Từ lần chốt ' + chotDate(last) : 'Từ đầu'}</th><th>Thọ Nhuộm</th><th>Hàng Muối</th><th>Tổng</th></tr>
+        ${row('💵 Doanh thu mới', 'dt', 1)}${A.gop || R.tn.gop || R.hm.gop ? row('💰 Góp thêm', 'gop', 1) : ''}${row('⬆️ Đã chi', 'ra', -1)}${A.cu || R.tn.cu || R.hm.cu ? row('↪ Lần trước còn lại', 'cu', 1) : ''}${row('= Cần chốt', 'due', 1, 'tot')}</table>
+      <div class="mut eq">Còn lại từ đầu ${money(C.con)} − đã chốt ${money(C.done)}${C.done ? '' : ' (chưa chốt lần nào)'}. Tính cả dự án, không theo tháng.</div>
+      ${C.list.length ? `<details class="ovd"><summary>Các lần đã chốt (${C.list.length})</summary>${C.list.map((c) => `<div class="cl"><span><b>${esc(chotDate(c))}</b><small>Thọ Nhuộm ${mshort(c.parts.tn)} · Hàng Muối ${mshort(c.parts.hm)}${c.note ? ' · ' + esc(c.note) : ''}</small></span><b class="num">${money(c.amount)}</b>${c.undo ? `<button onclick="Chi.chotDel(${c.id})">↩ Bỏ</button>` : ''}</div>`).join('')}</details>` : ''}</div>`;
+  }
+  async function chotPost(body, btn) {
+    if (btn) btn.disabled = true;
+    const j = await fetch('/api/sotien', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({}));
+    if (!j.success) alert(j.error || 'Chưa lưu được, thử lại.');
+    $('sh').style.display = 'none'; await load(month);
+  }
+  function chotSheet() {
+    const due = SOT.chot.rows.all.due;
+    $('shIn').innerHTML = `<div style="font-size:16px;font-weight:800">🤝 Chốt sổ với công ty</div>
+      <div class="mut" style="margin-top:4px;line-height:1.5">Thọ Nhuộm + Hàng Muối · cần chốt <b>${money(due)}</b>. Bấm khi tiền đã đưa công ty.</div>
+      <label class="fl">Số tiền đã đưa (đồng)<input id="cAmt" inputmode="numeric" autocomplete="off" value="${due.toLocaleString('vi-VN')}"></label><div class="mut" id="cLeft" style="margin-top:4px"></div>
+      <label class="fl">Ghi chú<input id="cNote" autocomplete="off" placeholder="Không bắt buộc"></label>
+      <div class="mut" style="margin-top:8px;line-height:1.5">Không cần ghi thêm khoản "vốn góp" cho số này, ghi nữa là tính 2 lần.</div>${shBtns('cSave')}`;
+    const a = $('cAmt'), val = () => Number(a.value.replace(/\D/g, '')), left = () => { const d = due - val(); $('cLeft').textContent = !val() ? '' : !d ? '✓ Đủ, chốt xong về 0' : d > 0 ? `Còn ${money(d)} chuyển sang lần sau` : `Đưa dư ${money(-d)}, trừ vào lần sau`; };
+    a.oninput = () => { const n = a.value.replace(/\D/g, ''); a.value = n ? Number(n).toLocaleString('vi-VN') : ''; left(); }; left();
+    $('cSave').onclick = () => (val() ? chotPost({ action: 'chot', amount: val(), expect: due, note: $('cNote').value }, $('cSave')) : alert('Gõ số tiền'));
+    $('sh').style.display = 'flex';
+  }
   function drawBooks() {
     drawDups();
     const per = J.month === 'all' ? 'cả dự án' : monLbl(J.month).toLowerCase();
@@ -1333,6 +1372,7 @@
         ${vrow('sum', 'Cộng tiền ra', '', (x) => x.ra)}
         ${vrow('tot', '= Còn lại (vào − ra)', '', (x) => x.con, false, '', true)}</table></div>
       ${BOOK && BOOK !== 'rieng' ? `<div class="ovf">Đang xem riêng ${esc(bookLbl(BOOK))} · <button onclick="Chi.book(null)">✕ Xem tất cả</button></div>` : ''}`;
+    h += chotBox(keys);
     // every hạng mục, in and out — tap = only those items in the list
     const side = (k) => { const m = new Map(); for (const r of C.R.filter((x) => x.kind === k)) m.set(r.cat || '', (m.get(r.cat || '') || 0) + r.amount);
       return [...m.entries()].sort((a, b) => b[1] - a[1]); };
@@ -2015,6 +2055,7 @@
     psel: (p) => { PSEL = PSEL === p ? null : p; GSEL = null; CSEL = null; drawBooks();
       const el = document.querySelector('.ovR'); if (PSEL !== null && el) { el.scrollTop = 0; if (!WIDE.matches) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
     gsel: (g) => { PSEL = null; GSEL = GSEL === g ? null : g; CSEL = null; if (GSEL) BOOK = null; else DP = null; drawBooks(); },
+    chot: chotSheet, chotDel: (id) => { if (confirm('Bỏ lần chốt này? Số tiền sẽ quay lại phần cần chốt.')) chotPost({ action: 'chot_del', id }); },
     dp: (k) => { DP = k; drawBooks(); },                    // the panel's căn buttons
     dpc: (k, e, on) => { if (on && DP !== k) { e.stopPropagation(); DP = k; drawBooks(); } else DP = k; },   // a number in a căn's column (the row's own tap follows)
     csel: (k, b, c) => { PSEL = null; CSEL = !k || (CSEL && CSEL.k === k && CSEL.b === b && CSEL.c === c) ? null : { k, b, c }; if (!CSEL) DP = null; GSEL = null; const had = BOOK; BOOK = null; had ? draw() : drawBooks(); },
