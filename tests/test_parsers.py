@@ -170,7 +170,7 @@ def test_extension_scripts_and_domshot_loaded_first():
     js = next(c['js'] for c in m['content_scripts'] if 'content.js' in c['js'])
     assert js.index('domshot.js') < js.index('content.js')
     src = open(os.path.join(d, 'content.js'), encoding='utf-8').read()
-    assert 'hpDomShot(p.area, host)' in src and 'domAutoShot()' in src
+    assert 'hpDomShot(p.area, host)' in src and 'await domAutoShot(' in src
     node = shutil.which('node')
     if node:
         for f in os.listdir(d):
@@ -273,8 +273,10 @@ def test_guest_picture_is_a_second_picture_with_private_parts_hidden():
     assert 'guestUrl && guestUrl !== dataUrl && shotSafe(p)' in c        # Chrome really drew the hidden page
     assert 'const h = shotHide(p);' in c                                  # no safe 2nd picture → drawn guest picture
     assert c.count('shotUnhide(') >= 4                                    # never left hidden (finish, error, cancel, timer)
-    assert "type: 'shot-guest'" in b and 'cdpShot(tab.id, hide)' in b and 'guestUrl, auto, method' in b
-    assert 'async function cdpShot(tabId, between)' in b
+    # 1.92 cdpBox: full picture → private parts hidden (refused when that fails) → guest picture → saved
+    box = b[b.index('async function cdpBox('):b.index('async function cdpShot(')]
+    order = [box.index(x) for x in ('const full = await cap()', "type: 'shot-guest'", 'if (!h?.ok) throw', 'const guest = await cap()', "type: 'shot-image'")]
+    assert order == sorted(order) and 'guestUrl, auto, method' in b
     ver = json.loads((root / 'manifest.json').read_text(encoding='utf-8'))['version']
     assert tuple(int(x) for x in ver.split('.')) >= (1, 71, 0)
 
@@ -420,3 +422,44 @@ def test_dates_are_never_a_listing_name():
     for t in ("Cozy Homestay in Hanoi Center 'Le", 'The Bridgeview Loft - HaNoi Old Quarter', '2 Double Beds Heart of Hanoi Old Quarter',
               'Phin & Rail Hanoi - 3 Min Walk to Train Street - Hanoi Old Quarter'):
         assert _property_ok(t) == t
+
+
+def test_owner_clicks_are_left_alone():
+    """Owner Dec 29: "mỗi lần tôi bấm vào web nhảy lộn xộn quá" — a guest opened by hand: no reveal click, no save, no picture;
+    inside a run everything as before. Signing in by hand never moves the owner's tab, the run gets its own."""
+    import os, subprocess
+    rd = lambda n: open(os.path.join(os.path.dirname(__file__), '..', 'chrome_extension', n), encoding='utf-8').read()
+    c, b = rd('content.js'), rd('background.js')
+    phone = c[c.index('  async function checkPhone()'):c.index('  // ⚡ Auto-capture of the reservation box')]
+    reveal = c[c.index('  function autoRevealTry()'):c.index("  chrome.storage.sync.get({ hpAutoReveal: true })")]
+    js = """
+    let run = null, calls = 0, clicks = 0, timers = [];
+    const runGet = () => run, chrome = { runtime: { id: 1 } }, location = { href: 'x' }, sessionStorage = { setItem() {} };
+    let phoneBusy = false, busy = false, phoneSaved = {}, autoRevealOn = true, revealTimer = null;
+    const phoneDone = new Set(), revealClicked = new Set(), digitsOf = x => x, esc = x => x, toast = () => {}, capture = () => ({});
+    const isPartnerBooking = () => false, guestPhone = () => '123', revealedNow = () => false, shotAfterReveal = () => {}, resId = () => '1';
+    const revealSignedOut = () => false, revealMissNote = () => {}, revealKey = x => x;
+    const findRevealEl = () => ({ isConnected: true, click() { clicks++; } }), setTimeout = f => { timers.push(f); return 1; };
+    const api = async () => { calls++; return { success: true, status: 'same' }; };
+    """ + phone + reveal + """
+    (async () => { const go = async () => { const s = autoRevealTry(); timers.splice(0).forEach(f => f()); await checkPhone(); return s; };
+      const a = await go(); const one = [a, calls, clicks]; run = { items: [] }; const b = await go();
+      console.log(JSON.stringify([one, [b, calls, clicks]])); })();"""
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True, encoding='utf-8')
+    assert r.stdout.strip() == '[[false,0,0],[true,1,1]]', r.stdout + r.stderr
+    assert 'if (!runGet() || host.contains(e.target)) return;' in c
+    assert 'me !== hpAutoTab' in c.split('async function autoMorning()')[1][:900]
+    # signed in by hand in tab 5: tab 5 untouched, the run opens its own tab; in the extension's sign-in tab 9: goes on there
+    fn = b[b.index('chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {'):b.index('chrome.runtime.onInstalled.addListener(scheduleMorning);')]
+    js = """
+    const go = async (id, signUrl) => { const S = { hpWaitLogin: Date.now() + 1e6, hpSignTab: 9 }, log = []; let cb;
+      const GROUP_URL = 'g', isSignIn = u => u === 'login', openTab = async () => { log.push('open'); return { id: 77 }; };
+      const autoTab = async i => { S.hpAutoTab = i; };
+      const chrome = { storage: { local: { get: async () => ({ ...S }), set: async o => Object.assign(S, o), remove: async k => { delete S[k]; } } },
+        tabs: { onUpdated: { addListener(f) { cb = f; } }, get: async () => { if (!signUrl) throw 1; return { url: signUrl }; },
+          update: async i => { log.push('update' + i); return { id: i }; }, sendMessage: async () => {} } };
+      """ + fn + """
+      await cb(id, { status: 'complete' }, { url: 'https://admin.booking.com/x' }); return log.join('+') + ':' + S.hpAutoTab; };
+    (async () => console.log([await go(5, ''), await go(5, 'login'), await go(9, 'admin')].join(' ')))();"""
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True, encoding='utf-8')
+    assert r.stdout.strip() == 'open:77 update9:9 update9:9', r.stdout + r.stderr

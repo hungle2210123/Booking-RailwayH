@@ -257,6 +257,8 @@ async function openTab(url, active = false) {
 }
 // The morning run of the day. `force` = the watchdog (pendingCheck) retries a morning that never really began:
 // no tab, tab closed, Chrome started late, the 7:00 alarm missed. hpMorningGo (content.js) = it began.
+// 1.93: the tab of the automatic run — content.js autoMorning starts in this tab only
+const autoTab = id => chrome.storage.local.set({ hpAutoTab: id });
 async function morningRun(force = false) {
   const st = await chrome.storage.local.get(['hpLastMorning', 'hpMorningTry', 'hpBlockUntil']);
   if (st.hpBlockUntil && Date.now() < st.hpBlockUntil) return;     // 1.53 Booking block → wait
@@ -267,7 +269,7 @@ async function morningRun(force = false) {
   stayAwake();
   await chrome.storage.local.set({ hpLastMorning: today(), hpAutoRunUntil: Date.now() + 10 * 60000, hpMorningTry: { day: today(), n } });
   let tab;
-  try { tab = await openTab(GROUP_URL, false); } catch (e) {
+  try { tab = await openTab(GROUP_URL, false); await autoTab(tab.id); } catch (e) {
     await chrome.storage.local.set({ hpAutoRunUntil: 0 });      // no tab → the 1-minute watchdog tries again
     return;
   }
@@ -310,6 +312,16 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   // 1.36: signed in again in the middle of a run / a new-guest tab → that tab carries on by itself (content.js)
   if ((hpRunBusy && Date.now() - hpRunBusy < 180000) || hpFetch?.tabId === tabId || (hpMonth?.one && hpMonth.tabId === tabId)) return;
   await chrome.storage.local.set({ hpAutoRunUntil: Date.now() + 10 * 60000 });
+  // 1.93 (owner Dec 29 "web nhảy lộn xộn"): signed in by hand in the owner's own tab → that tab stays where it is, the run
+  // goes to the extension's own tab (the one still on the sign-in page, else a new window behind)
+  const { hpSignTab } = await chrome.storage.local.get('hpSignTab');
+  if (tabId !== hpSignTab) {
+    let own = null;
+    try { if (isSignIn((await chrome.tabs.get(hpSignTab)).url)) own = await chrome.tabs.update(hpSignTab, { url: GROUP_URL }); } catch (e) {}
+    try { if (!own) own = await openTab(GROUP_URL, false); await autoTab(own.id); } catch (e) { await chrome.storage.local.set({ hpAutoRunUntil: 0 }); }
+    return;
+  }
+  await autoTab(tabId);
   const home = GROUP_URL;
   if (/\/hotel\/hoteladmin\/(extranet_ng\/manage\/home|groups\/)/i.test(tab.url)) chrome.tabs.sendMessage(tabId, { type: 'hp-morning-start' }).catch(() => {});
   else chrome.tabs.update(tabId, { url: home });       // home page shows the "Khách đến" list
@@ -349,7 +361,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.92.1';
+const BG_VER = '1.93.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -678,6 +690,7 @@ async function cookieReset() {
   stayAwake();
   await chrome.storage.local.set({ hpAutoRunUntil: Date.now() + 15 * 60000 });
   const tab = await openTab(GROUP_URL, false);
+  await autoTab(tab.id);
   setTimeout(() => checkSignedOut(tab.id), 25000);
 }
 chrome.alarms.onAlarm.addListener(a => {
@@ -696,6 +709,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     (async () => {
       await chrome.storage.local.set({ hpLastMorning: today(), hpAutoRunUntil: Date.now() + 10 * 60000 });
       const tab = await openTab(GROUP_URL, true);
+      await autoTab(tab.id);
       setTimeout(() => checkSignedOut(tab.id), 25000);
     })().then(() => sendResponse({ success: true }));
     return true;

@@ -9,6 +9,8 @@ paths:
   never send messages. ONE exception (owner, 17/11/2026, accepts the account risk): "▶ Mở từng khách" (content.js end)
   opens the guests of the visible list one by one at human speed after the owner presses it, saves each, returns.
   Also by itself at 7:00 daily (background.js alarm opens admin.booking.com, uses the owner's open session, never logs in). It only reads the page the owner opened and TYPES into Booking's chat box; the owner presses Gửi.
+- 1.93 (owner Dec 29, "web nhảy lộn xộn"): a guest the OWNER opens is left alone — auto-reveal, phone save, picture, scrolling work
+  ONLY inside a run (`runGet()`); an automatic run uses only its own tab (`hpAutoTab`), never the owner's tab.
 - The extension never logs in to Booking or handles the owner's passwords. Re-login after a logout = separate Tampermonkey script
   `tools/tu-dong-dang-nhap/` (login pages only); keep the extension and that script apart.
 - Booking "Yêu cầu xác minh bổ sung" (1.28, owner decision): `verify.js` clicks "Nhắn tin cho tôi", the Zalo booking bot asks

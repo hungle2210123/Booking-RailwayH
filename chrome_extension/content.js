@@ -533,7 +533,11 @@
   const phoneDone = new Set();
   let phoneSaved = { bid: '', at: 0 }, shotSavedFor = '';   // ▶ Mở từng khách moves on as soon as both are done
   let phoneBusy = false;
+  // 1.93 (owner Dec 29: "không cần lấy những cái đặt phòng nữa, vì mỗi lần tôi bấm vào web nhảy lộn xộn quá"): a guest the
+  // OWNER opens is left alone — no click on "Hiển thị số", no scrolling / picture, nothing saved by itself (📥 and 📸 are
+  // there for that). All of it works only inside a run: the morning, new guests, "▶ Mở từng khách".
   async function checkPhone() {
+    if (!runGet()) return;
     if (phoneBusy || busy || !chrome.runtime?.id) return;
     const partner = isPartnerBooking();
     const ph = guestPhone();
@@ -650,7 +654,7 @@
   }
   // Chỉ phản ứng khi bạn bấm đúng nút "Hiển thị số điện thoại"; số hiện ra sau đó một chút.
   document.addEventListener('click', e => {
-    if (host.contains(e.target)) return;
+    if (!runGet() || host.contains(e.target)) return;          // 1.93
     const el = e.target.closest ? e.target.closest('button, a, [role="button"], [role="link"], span, div') : null;
     if (!isRevealEl(el)) return;
     revealAt = Date.now();
@@ -721,7 +725,7 @@
   }
   function autoRevealTry() {
     const bid = resId();
-    if (!autoRevealOn || !bid || revealClicked.has(bid) || revealSignedOut(bid)) return false;
+    if (!autoRevealOn || !runGet() || !bid || revealClicked.has(bid) || revealSignedOut(bid)) return false;
     if (revealTimer) return true;
     if (isPartnerBooking()) return false;
     const el = findRevealEl();
@@ -2151,6 +2155,10 @@
     if (!chrome.runtime?.id || runGet() || resId()) return;
     const { hpAutoRunUntil } = await chrome.storage.local.get('hpAutoRunUntil');
     if (!hpAutoRunUntil || Date.now() > hpAutoRunUntil) return;
+    // 1.93: only the tab the extension opened for the run — never a Booking tab the owner is using
+    const { hpAutoTab } = await chrome.storage.local.get('hpAutoTab');
+    const me = (await chrome.runtime.sendMessage({ type: 'tab-id' }).catch(() => null))?.id;
+    if (me == null || me !== hpAutoTab) return;
     // 1.34: being on the overview counts as "tried" → a property home reached later never bounces back (was a loop)
     if (/\/groups\//.test(location.pathname)) { try { sessionStorage.setItem('hp_tried_group', '1'); } catch (e) {} }
     for (let t = 0; t < 40; t++) {                 // the home page draws the "Khách đến" list after loading

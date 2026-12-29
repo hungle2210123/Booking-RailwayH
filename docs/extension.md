@@ -807,3 +807,11 @@ If numbers are still missing: read that key, it shows the exact button.
 Properties 17868176 Hang Muoi Homestay → 878, 17948224 Phin & Rail → 506 (`booking_properties` + `bkcal_apt`); 17941312 = same
 name, dropped by the owner. Hidden in Giá & phòng (`bkcal_hidden`) until that profile's extension reports. Tasks "Giu Chrome" and
 "Mo May 6h55" now `Default,Profile 27,Profile 30`. Mail "Thay đổi người liên hệ về Đặt phòng" is skipped by `mail_parse`.
+
+### 1.93 (owner Dec 29) — a guest the owner opens by hand is left alone
+"Không cần lấy những cái đặt phòng nữa, vì mỗi lần tôi bấm vào web nhảy lộn xộn quá" → chosen: only when HE clicks; runs go on.
+- content.js `checkPhone`, the click listener and `autoRevealTry` return at once unless `runGet()` (morning, new guests, Lấy lại,
+  "▶ Mở từng khách"). By hand: 📥 (reads the number on the page too) and 📸. This replaces the Dec 26 "hiện số là tự chụp" by hand.
+- `hpAutoTab` = the tab opened for the run; `autoMorning` starts in that tab only. Signing in by hand in another tab used to send
+  that tab to the overview and run in it → now the run gets its own tab / window behind.
+- Test `test_owner_clicks_are_left_alone`.
