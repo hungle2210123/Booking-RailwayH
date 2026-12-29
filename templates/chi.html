@@ -240,6 +240,11 @@
   .cty .ci { background:#F7F8FA; border-radius:10px; padding:2px 10px 6px; margin-top:8px; } .cty .ci .cl { font-size:13.5px; } .cty .ci .cl button { color:#1D4ED8; white-space:nowrap; } .cty .ci .cl > span { overflow-wrap:anywhere; } @media (max-width:600px) { .cty .ci .cl button i { display:none; } .cty .ci .cl { gap:6px; } }
   .cty .cl { display:flex; align-items:baseline; gap:10px; padding:9px 2px; border-top:1px solid #F1F3F6; font-size:14px; } .cty .cl > span { flex:1; min-width:0; } .cty .cl small { display:block; color:#64748B; font-weight:600; }
   .cty .cl button { border:0; background:none; color:#B91C1C; font-weight:800; font-size:13px; min-height:36px; }
+  .vi { margin:0 0 16px; } .vi .ch .btn { min-height:44px; } .vi b.big { display:block; font-size:24px; font-weight:800; font-variant-numeric:tabular-nums; } .vi b.big.neg { color:#B91C1C; }
+  .vi .vg { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; margin-top:12px; } @media (min-width:760px) { .vi .vg { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:28px; } }
+  .vi .vw { display:flex; width:100%; align-items:center; gap:10px; min-height:40px; border:0; border-top:1px solid #F1F3F6; background:none; padding:6px 0; font-size:14px; color:inherit; text-align:left; } .vi .vw > span { flex:1; min-width:0; } .vi .vw i { font-style:normal; color:#64748B; } .vi .vw b { font-variant-numeric:tabular-nums; white-space:nowrap; } .vi .vw:not([disabled]) { cursor:pointer; }
+  .vi .ci { max-height:340px; overflow-y:auto; } .vi .cl b.num { white-space:nowrap; }
+  .vi .vr2 { margin-top:12px; background:#FFF7E6; color:#92400E; border-radius:10px; padding:6px 12px; font-size:13.5px; font-weight:700; line-height:2; } .vi .vr2 button { border:1px solid #E9C98A; background:#fff; color:#92400E; border-radius:8px; font-weight:800; font-size:13px; min-height:34px; padding:0 10px; margin:3px 0 3px 6px; }
   .qact { display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:8px; margin-top:10px; } .qact .btn { min-height:46px; font-size:14px; padding:0 6px; }
   @media (max-width:420px) { .qact { grid-template-columns:1fr 1fr; } .qact .btn.dark { grid-column:1 / -1; } }
   .bg ol { margin:8px 0 0; padding-left:20px; font-size:14px; line-height:1.55; color:#334155; } .bg li { margin-bottom:7px; }
@@ -1273,8 +1278,10 @@
     let nop = 0, ck = 0, nNop = 0, nCk = 0;
     for (const k of keys) { const f = pfig(k); nop += f.nop; ck += f.ck; nNop += f.nNop; nCk += f.nCk; }
     const g = { pot: { vao: nop + ck, ra: 0 }, nha: { vao: SB('nha', 'thu'), ra: SB('nha', 'chi') }, ps: { vao: SB('ps', 'thu'), ra: SB('ps', 'chi') } };
-    const vao = g.pot.vao + g.nha.vao + g.ps.vao, ra = g.nha.ra + g.ps.ra;
-    return { R, nop, ck, nNop, nCk, g, vao, ra, con: vao - ra };
+    // ↔ money of this place put into another one (👛 Chuyển tiền): it is "vốn góp" there, so it must leave here or it counts twice
+    const mv = RO || !VI ? 0 : VI.can.reduce((t, m) => t + (keys.includes(m.src) && (J.month === 'all' || m.day.slice(0, 7) === J.month) ? m.amount : 0), 0);
+    const vao = g.pot.vao + g.nha.vao + g.ps.vao, ra = g.nha.ra + g.ps.ra + mv;
+    return { R, mv, nop, ck, nNop, nCk, g, vao, ra, con: vao - ra };
   }
   // ⚠️ Nghi trùng (owner Dec 21: "đừng bao giờ để trường hợp trùng này xảy ra"): pairs that look like the same money, side by
   // side with their receipts → delete one, or "Không trùng" (never asked again). All months, on top of the page.
@@ -1328,12 +1335,74 @@
     $('cSave').onclick = () => (val() ? chotPost({ action: 'chot', amount: val(), expect: due, note: $('cNote').value }, $('cSave')) : alert('Gõ số tiền'));
     $('sh').style.display = 'flex';
   }
+  // 👛 Tiền đang ở đâu (owner Dec 29: "nhìn vào những cái bảng này tôi cũng chả biết là tiền bạc như thế nào"): WHO HOLDS the money
+  // now — me / chị Thảo — and who put money into Hàng Muối. Server p27 vi_state; whole project, never by month. A line = tap for its items.
+  let VI = null, VO = null;
+  const VG = [['nop', '💵 Tiền mặt đã nộp, các căn'], ['gop', '💰 Tiền góp, tiền mượn, khách thuê đưa'], ['chi_hm', '🔨 Chi Hàng Muối'], ['chi_tn', '🏠 Chi Thọ Nhuộm'],
+    ['chi_can', '🏠 Chi Hàng Bạc, Hàng Bè, Hội Vũ'], ['chi_x', '❔ Chi chưa ghi căn nào'], ['rieng', '🔒 Chi riêng'], ['chot', '🤝 Đã chốt cho công ty (A Tí)'], ['thao', '↔ Qua lại với chị Thảo']];
+  const viD = (d) => d.slice(8) + '/' + d.slice(5, 7), viS = (v) => (v < 0 ? '−' : '+') + money(Math.abs(v));
+  const viN = (k) => (k === 'cu' ? '3 căn chung, trước khi mở sổ' : k === 'me' ? 'Tôi' : k === 'thao' ? 'Chị Thảo' : PLN[k] || k);
+  function viRow(key, l, v, L, sign) {
+    const on = VO === key, f = sign ? viS : money;
+    return `<button class="vw${on ? ' on' : ''}"${L ? ` onclick="Chi.viSee('${key}')"` : ' disabled'}><span>${l}${L ? ' <i>' + (on ? '▴' : '▾') + '</i>' : ''}</span><b class="num">${f(v)}</b></button>${on && L ? `<div class="ci">${L.map((x) => `<div class="cl"><span>${x.day ? `<b>${viD(x.day)}</b> · ` : ''}${esc(x.t)}${x.s ? `<small>${esc(x.s)}</small>` : ''}</span>${x.img ? `<button onclick="Chi.show(${x.id})">🧾</button>` : ''}<b class="num">${f(x.amount)}</b></div>`).join('') || '<div class="mut">Chưa có khoản nào.</div>'}</div>` : ''}`;
+  }
+  function viBox() {
+    if (RO || !VI || PL === 'x' || plKeys().length < 2) return '';
+    const T = VI.thao, sum = (w) => VI.von.filter((x) => w.includes(x.w)).reduce((t, x) => t + x.amount, 0), von = (w) => VI.von.filter((x) => w.includes(x.w));
+    const c = VI.count;
+    const noRent = SOT && SOT.data ? ['tn', 'hm', 'hb', 'hbe', 'hv'].filter((k) => SOT.data[k] && !SOT.data[k].rent.this_month) : [];
+    const LG = { chuyen: '↔', can: '↔', dem: '🔢' };
+    return `<div class="cty vi"><div class="ch"><div><b>👛 Tiền đang ở đâu</b> <span class="mut">· cả dự án, từ ${viD(VI.since)}</span></div>
+        <button class="btn" onclick="Chi.viMove()">↔ Chuyển tiền</button><button class="btn dark" onclick="Chi.viCount()">🔢 Đếm lại tiền</button></div>
+      <div class="vg"><div><span class="mut">Tôi phải đang giữ (theo sổ)</span><b class="big${VI.total < 0 ? ' neg' : ''}">${VI.total < 0 ? '−' : ''}${money(Math.abs(VI.total))}</b>
+        ${c ? viRow('dem', `🔢 Đếm ngày ${viD(c.day)} lúc ${c.time}`, c.amount, null) + (c.amount !== c.book ? `<div class="mut">Lần đếm đó ${c.amount < c.book ? 'thiếu' : 'dư'} ${money(Math.abs(c.amount - c.book))} so với sổ.</div>` : '<div class="mut">✓ Lần đếm đó khớp với sổ.</div>') : ''}
+        ${VG.filter(([g]) => VI.groups[g]).map(([g, l]) => viRow(g, l, VI.groups[g], VI.items[g], true)).join('')}
+        ${c ? '' : '<div class="mut eq">Bấm 🔢 Đếm lại tiền một lần, nhập số thật đang có. Từ đó sổ chạy tiếp từ số thật, khoản cũ thiếu không làm sai nữa.</div>'}</div>
+      <div><span class="mut">Chị Thảo ${T.back ? 'còn giữ' : 'đã nhận'} (khách chuyển khoản)</span><b class="big">${money(T.left)}</b>
+        ${T.months.map((m) => viRow('t' + m.m, monLbl(m.m), Object.values(m.v).reduce((a, b) => a + b, 0), PKEYS.filter((k) => m.v[k]).map((k) => ({ t: PLN[k], amount: m.v[k] })))).join('')}${T.back ? viRow('tb', '↔ Đã đưa lại cho tôi', -T.back, VI.items.thao || null, true) : ''}
+        <span class="mut" style="display:block;margin-top:14px">💰 Ai bỏ tiền vào Hàng Muối</span>
+        ${viRow('v1', 'A Tí', sum(['ati']), von(['ati']))}${viRow('v2', 'Tôi', sum(['me', 'can']), von(['can', 'me']).map((x) => ({ ...x, s: x.w === 'can' ? 'Lấy từ các căn khác của tôi' : 'Chưa ghi lấy từ đâu' })))}
+        ${sum(['vay']) ? viRow('v3', 'Gia đình góp / cho mượn', sum(['vay']), von(['vay'])) : ''}${sum(['khach']) ? viRow('v4', 'Khách thuê, tiền cọc', sum(['khach']), von(['khach'])) : ''}</div></div>
+      ${noRent.length ? `<div class="vr2">⚠️ Tháng này chưa ghi tiền nhà: ${noRent.map((k) => `<button onclick="Chi.lai('${k}', 'nha')">${PLN[k]} ＋</button>`).join('')}</div>` : ''}
+      ${VI.log.length ? `<details class="ovd"><summary>Các lần chuyển và đếm tiền (${VI.log.length})</summary>${VI.log.map((x) => `<div class="cl"><span><b>${viD(x.day)}</b> · ${LG[x.kind]} ${x.kind === 'dem' ? 'Đếm lại tiền' : esc(viN(x.src) + ' → ' + viN(x.dst))}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span><b class="num">${money(x.amount)}</b>${x.undo ? `<button onclick="Chi.viDel(${x.id})">↩ Bỏ</button>` : ''}</div>`).join('')}</details>` : ''}</div>`;
+  }
+  async function viPost(body, btn) {
+    if (btn) btn.disabled = true;
+    const j = await post('/api/vi', body);
+    if (!j.success) { if (btn) btn.disabled = false; alert(j.error || 'Chưa lưu được, thử lại.'); if (body.action !== 'dem') return; }
+    $('sh').style.display = 'none'; await load(month);
+  }
+  const viNum = (id, cb) => { const a = $(id); a.oninput = () => { const n = a.value.replace(/\D/g, ''); a.value = n ? Number(n).toLocaleString('vi-VN') : ''; if (cb) cb(); }; return () => a.value.replace(/\D/g, ''); };
+  function viMove() {
+    const own = ['hb', 'hbe', 'hv', 'chung'], W = [['thao>me', 'Chị Thảo đưa lại cho tôi'], ['me>thao', 'Tôi đưa cho chị Thảo'], ...['hm', 'tn'].flatMap((d) => own.map((s) => [s + '>' + d, `Lấy tiền ${PLN[s]} bỏ vào ${PLN[d]}`]))];
+    $('shIn').innerHTML = `<div style="font-size:16px;font-weight:800">↔ Chuyển tiền</div>
+      <label class="fl">Tiền đi từ đâu sang đâu<select id="vW" class="sel"><option value="">Chọn</option>${W.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
+      <label class="fl">Số tiền (đồng)<input id="vA" inputmode="numeric" autocomplete="off" placeholder="vd 5.000.000"></label>
+      <label class="fl">Ngày<input id="vD" type="date" value="${esc(VI.today)}" max="${esc(VI.today)}"></label>
+      <label class="fl">Ghi chú<input id="vN" autocomplete="off" placeholder="Không bắt buộc"></label>
+      <div class="mut" style="margin-top:8px;line-height:1.5">App tự trừ một bên và cộng một bên. Không cần ghi thêm khoản "vốn góp".</div>${shBtns('vS')}`;
+    const val = viNum('vA');
+    $('vS').onclick = () => { const w = $('vW').value.split('>'); if (w.length < 2) return alert('Chọn tiền đi từ đâu sang đâu'); if (!+val()) return alert('Gõ số tiền');
+      viPost({ action: w.includes('me') ? 'chuyen' : 'can', src: w[0], dst: w[1], amount: val(), day: $('vD').value, note: $('vN').value }, $('vS')); };
+    $('sh').style.display = 'flex';
+  }
+  function viCount() {
+    const book = VI.total;
+    $('shIn').innerHTML = `<div style="font-size:16px;font-weight:800">🔢 Đếm lại tiền</div>
+      <div class="mut" style="margin-top:4px;line-height:1.5">Cộng tiền mặt trong tay và tiền trong tài khoản của mình. Không tính tiền chị Thảo giữ. Theo sổ: <b>${book < 0 ? '−' : ''}${money(Math.abs(book))}</b></div>
+      <label class="fl">Số tiền thật đang có (đồng)<input id="vA" inputmode="numeric" autocomplete="off" placeholder="vd 50.000.000"></label><div class="mut" id="vF" style="margin-top:4px"></div>
+      <label class="fl">Ghi chú<input id="vN" autocomplete="off" placeholder="Không bắt buộc"></label>
+      <div class="mut" style="margin-top:8px;line-height:1.5">Từ lúc lưu, sổ chạy tiếp từ số này. Các khoản cũ vẫn giữ nguyên để xem lại.</div>${shBtns('vS')}`;
+    const val = viNum('vA', () => { const v = val(), d = +v - book; $('vF').textContent = v === '' ? '' : !d ? '✓ Khớp với sổ' : (d < 0 ? 'Thiếu ' : 'Dư ') + money(Math.abs(d)) + ' so với sổ'; });
+    $('vS').onclick = () => (val() === '' ? alert('Gõ số tiền') : viPost({ action: 'dem', amount: val(), expect: book, note: $('vN').value }, $('vS')));
+    $('sh').style.display = 'flex';
+  }
   function drawBooks() {
     drawDups();
     const per = J.month === 'all' ? 'cả dự án' : monLbl(J.month).toLowerCase();
     const keys = PL === 'x' ? [] : plKeys(), C = cashOf(keys);
     const fm = innerWidth < 600 ? mshort : money, sg = (v) => (v < 0 ? '−' : '') + fm(Math.abs(v)), sgB = (v) => (v < 0 ? '−' : '') + money(Math.abs(v));
-    let h = `<div class="ovh"><b>${PL === 'x' ? '⚠️ Chưa rõ sổ' : esc(plName())} · ${esc(per)}</b>${!RO && PLN[PL] && $('tLai') ? `<button onclick="Chi.tab('lai')">🤝 Lãi & chia ›</button>` : ''}</div>
+    let h = viBox() + `<div class="ovh"><b>${PL === 'x' ? '⚠️ Chưa rõ sổ' : esc(plName())} · ${esc(per)}</b>${!RO && PLN[PL] && $('tLai') ? `<button onclick="Chi.tab('lai')">🤝 Lãi & chia ›</button>` : ''}</div>
       ${PL === 'x' ? '<div class="mut" style="line-height:1.5;margin-top:6px">Các khoản này chưa thuộc sổ nào. Bấm 🏠 Chọn căn ở từng khoản bên dưới (Thọ Nhuộm / Hàng Muối / Hàng Bạc / Hàng Bè / Hội Vũ).</div>' : ''}
       <div class="ov3"><div><span>⬇️ Tổng tiền vào</span><b class="num">${money(C.vao)}</b><small class="ovx">Doanh thu ${mshort(C.g.pot.vao)}${C.ck ? ' (tiền mặt ' + mshort(C.nop) + ' · CK ' + mshort(C.ck) + ')' : ''}${[['inv', 'Vốn góp'], ['loan', 'Cọc / mượn phải trả'], ['earn', 'Thu khác']].map(([g, l]) => { const v = grpSum(C.R, g); return v ? ` · ${l} ${mshort(v)}` : ''; }).join('')}</small></div><div><span>⬆️ Tổng tiền ra</span><b class="num">${money(C.ra)}</b></div>
         <div class="lai"><span>= Còn lại (vào − ra)</span><b class="num ${C.con < 0 ? 'neg' : ''}">${sgB(C.con)}</b></div></div>
@@ -1380,6 +1449,7 @@
         ${hdr('⬆️ Tiền ra')}
         ${vrow('', '🏠 Trả tiền nhà', 'tiền thuê, cọc nhà, môi giới', (x) => x.g.nha.ra, BOOK === 'nha', "Chi.book('nha')", false, C.ra)}${cats('chi', 'nha', C.ra)}
         ${vrow('', '🔨 Chi đầu tư phát sinh', 'vật tư, thợ, mộc, nội thất…', (x) => x.g.ps.ra, BOOK === 'ps', "Chi.book('ps')", false, C.ra)}${cats('chi', 'ps', C.ra)}
+        ${C.mv ? vrow('', '↔ Đưa sang căn khác', 'đã nằm trong vốn góp của căn nhận', (x) => x.mv, false, '', false, C.ra) : ''}
         ${vrow('sum', 'Cộng tiền ra', '', (x) => x.ra)}
         ${vrow('tot', '= Còn lại (vào − ra)', '', (x) => x.con, false, '', true)}</table></div>
       ${BOOK && BOOK !== 'rieng' ? `<div class="ovf">Đang xem riêng ${esc(bookLbl(BOOK))} · <button onclick="Chi.book(null)">✕ Xem tất cả</button></div>` : ''}`;
@@ -1661,14 +1731,16 @@
     if (m === 'all') dq.delete('month');
     if (m) NCKV = '';
     if (m) NALL = m === 'all';           // the deposit book has no "all months" view → this month
-    const [a, b, c] = await Promise.all([
+    const [a, b, c, v] = await Promise.all([
       fetch('/api/chi/list?' + q, { cache: 'no-store' }).then((r) => r.json()).catch(() => ({})),
       fetch((SHARE ? '/api/chi/nop?' : '/api/moi/deposits?') + dq, { cache: 'no-store' }).then((r) => r.json()).catch(() => ({})),
       RO ? null : fetch('/api/sotien', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
+      RO || CFG.tenant ? null : fetch('/api/vi', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
     ]);
     j = a;
     D = b;
     if (c && c.success) SOT = c;
+    if (v && v.success) VI = v;
     if (!j.success) { $('sum').innerHTML = `<div class="mut">${esc(j.error || 'Chưa tải được — kéo xuống để tải lại.')}</div>`; return; }
     if (j.month !== month) F = { apt: null, payer: null, kind: null, day: null, todo: false, q: '', cat: null };
     month = j.month; J = j;
@@ -2066,6 +2138,7 @@
     psel: (p) => { PSEL = PSEL === p ? null : p; GSEL = null; CSEL = null; drawBooks();
       const el = document.querySelector('.ovR'); if (PSEL !== null && el) { el.scrollTop = 0; if (!WIDE.matches) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
     gsel: (g) => { PSEL = null; GSEL = GSEL === g ? null : g; CSEL = null; if (GSEL) BOOK = null; else DP = null; drawBooks(); },
+    viSee: (k) => { VO = VO === k ? null : k; drawBooks(); }, viMove, viCount, viDel: (id) => { if (confirm('Bỏ lần ghi này?')) viPost({ action: 'del', id }); },
     chotSee: (f, k) => { CT = CT && CT.f === f && CT.k === k ? null : { f, k }; drawBooks(); },
     chot: chotSheet, chotDel: (id) => { if (confirm('Bỏ lần chốt này? Số tiền sẽ quay lại phần cần chốt.')) chotPost({ action: 'chot_del', id }); },
     dp: (k) => { DP = k; drawBooks(); },                    // the panel's căn buttons

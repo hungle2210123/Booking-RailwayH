@@ -202,3 +202,14 @@ Owner's answers (Dec 6): **6/4 for Thọ Nhuộm + Hàng Muối**, 3 căn chung 
   (`chot_items`: saved after the chốt, whatever day they carry; the lists always add up to the row).
 - A chốt is NOT a Thu chi row. The first one (21/12, 49.030.792) had been typed as "vốn góp" of Hàng Muối (`rid` = that row): it
   is in the books twice, so the chốt takes it off; if that row is ever deleted the chốt stops counting by itself (`chot_state`).
+
+### Dec 29 (evening) — 👛 Tiền đang ở đâu (p27, top of /chi-tieu when 2+ places are ticked; owner only)
+- Owner: "nhìn vào những cái bảng này tôi cũng chả biết là tiền bạc như thế nào". "Còn lại (vào − ra)" is not money in hand: it holds
+  the transfers (chị Thảo has them) and what was already settled. The card says WHO HOLDS it: **Tôi** = cash deposits + money put in −
+  every cost (also 🔒 riêng, total only, and "chưa rõ căn") − 🤝 chốt ± Thảo; **Chị Thảo** = all transfers − given back; + who paid into Hàng Muối.
+- `GET/POST /api/vi`, table `so_vi` (file header of `p27_vi_tien.py` = the rules). ↔ Chuyển tiền: Thảo ↔ me, or an own place →
+  Hàng Muối / Thọ Nhuộm (writes the "vốn góp" row there AND takes it off the giving place: row "↔ Đưa sang căn khác").
+  🔢 Đếm lại tiền = the real money; from then only later items count, so missing old rows stop mattering.
+- The two 49.030.792 of 21/12 are DIFFERENT money (owner): vốn row #985 = taken from 3 căn chung into Hàng Muối; so_chot 1 = the
+  revenue of Thọ Nhuộm + Hàng Muối handed to A Tí.
+- The Dec 3 rule "a Thọ Nhuộm transfer is taken off 3 căn chung" is GONE (p15 `_dep_book`): it hid 30.021.256 of real money.

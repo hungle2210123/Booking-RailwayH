@@ -1486,9 +1486,8 @@ def test_deposit_book_transfers(client):
     for p in d['pots']:
         assert p['total'] == sum(r['amount'] for r in d['rows'] if r['pot'] == p['key'])
         assert d['transfer_months']['2026-11'][p['key']] == sum(r['amount'] for r in ck if r['pot'] == p['key'])
-    # Thảo Lê holds only the 3 căn chung money → a Thọ Nhuộm guest's transfer is taken off that pot (owner Dec 3)
-    off = [r for r in d['rows'] if r.get('off')]
-    assert all(r['pot'] == 'chung' for r in off) and -sum(r['amount'] for r in off) == d['transfer_months']['2026-11']['tn']
+    # Dec 29: every transfer counts once, nothing is taken off 3 căn chung any more (30 tr of real money was missing)
+    assert not any(r.get('off') or (r['ck'] and r['amount'] < 0) for r in d['all_rows'])
     # the hand-made "Chuyển sổ T12" pair must not count those 2 guests twice
     assert not any(r['note'].startswith('Chuyển sổ T12') for r in d['all_rows'])
 

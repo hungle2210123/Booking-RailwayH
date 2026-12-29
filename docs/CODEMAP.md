@@ -219,7 +219,7 @@ _p12_sync_crawl_duplicates — sync services, crawl admin bookings, bulk save, d
 - app_parts/p13_misc_railway.py:1087 `extract_meter_data_with_openrouter` — Extract electricity meter data using various free models via OpenRouter API
 - app_parts/p13_misc_railway.py:1198 `extract_meter_data_with_multi_api` — Extract electricity meter data using multiple APIs with automatic fallback
 
-## app_parts/p15_moi.py (1513 lines)
+## app_parts/p15_moi.py (1509 lines)
 _p15_moi — /moi: the new phone-first app (owner, Oct 26), built from the approved mockup. Runs NEXT TO the old pages_
 - app_parts/p15_moi.py:12 `_moi_ensure` — bookings.room_no (room 1..N inside the placed apartment) — added once per process.
 - app_parts/p15_moi.py:62 `_moi_apartments` — Active apartments with short name, colour (index among ALL apartments, like the calendar) and room count.
@@ -271,10 +271,10 @@ _p15_moi — /moi: the new phone-first app (owner, Oct 26), built from the appro
 - app_parts/p15_moi.py:1282 `_dep_ensure`
 - app_parts/p15_moi.py:1309 `moi_deposits` ← `/api/moi/deposits` GET,POST — GET ?month=YYYY-MM → that month's rows + total per pot + the last 6 months' totals.
 - app_parts/p15_moi.py:1440 `_dep_book` — 📒 Every entry of the book, newest first = cash deposits + 💳 guests who paid into Thảo Lê's account (collector
-- app_parts/p15_moi.py:1468 `_dep_ck_rows` — 💳 Guests paid into Thảo Lê's account (collector THAO LE), check-in from `since`, newest first.
-- app_parts/p15_moi.py:1484 `_dep_items_add` — 📦 [{booking_id, amount}] = the ticked guests at the deposit → cash_deposit_items rows (≤ 60, amount > 0).
-- app_parts/p15_moi.py:1499 `_dep_log` — Copy the row as it is NOW into cash_deposit_log before it is changed / deleted (same transaction).
-- app_parts/p15_moi.py:1506 `_dep_log_list`
+- app_parts/p15_moi.py:1464 `_dep_ck_rows` — 💳 Guests paid into Thảo Lê's account (collector THAO LE), check-in from `since`, newest first.
+- app_parts/p15_moi.py:1480 `_dep_items_add` — 📦 [{booking_id, amount}] = the ticked guests at the deposit → cash_deposit_items rows (≤ 60, amount > 0).
+- app_parts/p15_moi.py:1495 `_dep_log` — Copy the row as it is NOW into cash_deposit_log before it is changed / deleted (same transaction).
+- app_parts/p15_moi.py:1502 `_dep_log_list`
 
 ## app_parts/p16_staff.py (1648 lines)
 _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bot (p15_moi zbot_*) in plain words._
@@ -648,6 +648,14 @@ _💰 Tiền (owner Dec 25 2026: "mỗi lần kiểm tra số tiền phải lư�
 - app_parts/p26_tien.py:136 `_nop_reverse` — ↩ Undo deposits made here: their guests go back into the box, the deposit rows are deleted (kept in the edit l
 - app_parts/p26_tien.py:154 `moi_nop` ← `/api/moi/nop` GET,POST — POST {key, lines: [{pot, amount, guests: [booking ids]}]} = one trip to the bank · {undo: key}. GET → {trips}.
 
+## app_parts/p27_vi_tien.py (181 lines)
+_👛 Tiền đang ở đâu (owner Dec 29 2026: "nhìn vào những cái bảng này tôi cũng chả biết là tiền bạc như thế nào … tìm cách để sau_
+- app_parts/p27_vi_tien.py:17 `_vi_ensure`
+- app_parts/p27_vi_tien.py:29 `vi_compute` — Pure. flows = [{g, at, amount (signed), …}] · count = {amount, at} the last 🔢 Đếm lại tiền or None.
+- app_parts/p27_vi_tien.py:43 `vi_flows` — Every đồng in / out of the owner's hands, signed.
+- app_parts/p27_vi_tien.py:73 `vi_state` — Everything the 👛 card shows (owner only).
+- app_parts/p27_vi_tien.py:115 `vi_api` ← `/api/vi` GET,POST — GET → the 👛 Tiền đang ở đâu card. POST {action: chuyen (src, dst: me|thao) | can (src: own place, dst: tn|hm) 
+
 ## core/__init__.py (3 lines)
 
 ## core/ai_duplicate_detector.py (255 lines)
@@ -1006,16 +1014,16 @@ _💰 Tiền (owner Dec 25 2026: "mỗi lần kiểm tra số tiền phải lư�
 
 # Templates (inline JS functions)
 
-## templates/chi.html (2142 lines)
-- templates/chi.html: 688 `desk` · 730 `det` · 753 `catColor` · 758 `sumBy` · 763 `donut` · 775 `legend` · 779 `dayChart` · 821 `groups`
-- templates/chi.html: 831 `drawGroups` · 856 `drawStat` · 895 `tab` · 908 `pfig` · 919 `potView` · 927 `drawPlaces` · 943 `drawLai` · 983 `laiSave`
-- templates/chi.html: 990 `vonList` · 996 `laiSheet` · 1024 `coverSheet` · 1034 `pctSheet` · 1049 `nopCkAll` · 1058 `nopEvery` · 1075 `nopStrip` · 1079 `nopAllView`
-- templates/chi.html: 1118 `drawNop` · 1127 `nopAdd` · 1147 `drawNopIn` · 1242 `view` · 1253 `breakdown` · 1270 `cashOf` · 1281 `drawDups` · 1292 `chotOpen`
-- templates/chi.html: 1300 `chotBox` · 1313 `chotPost` · 1319 `chotSheet` · 1331 `drawBooks` · 1418 `inTree` · 1437 `detailPanel` · 1451 `detailBody` · 1561 `potDetail`
-- templates/chi.html: 1578 `bookPanel` · 1602 `draw` · 1655 `load` · 1689 `photoField` · 1699 `usePhoto` · 1705 `pasteClip` · 1722 `photoWire` · 1730 `shrink`
-- templates/chi.html: 1740 `form` · 1745 `bookField` · 1752 `pinInline` · 1773 `bookWire` · 1782 `kindField` · 1788 `catField` · 1795 `kindWire` · 1809 `add`
-- templates/chi.html: 1851 `nopEdit` · 1877 `edit` · 1916 `pick` · 1933 `save` · 1940 `pinSheet` · 1975 `soRieng` · 1995 `share` · 2009 `copy`
-- templates/chi.html: 2015 `botGuide` · 2040 `drawBot` · 2056 `post`
+## templates/chi.html (2215 lines)
+- templates/chi.html: 693 `desk` · 735 `det` · 758 `catColor` · 763 `sumBy` · 768 `donut` · 780 `legend` · 784 `dayChart` · 826 `groups`
+- templates/chi.html: 836 `drawGroups` · 861 `drawStat` · 900 `tab` · 913 `pfig` · 924 `potView` · 932 `drawPlaces` · 948 `drawLai` · 988 `laiSave`
+- templates/chi.html: 995 `vonList` · 1001 `laiSheet` · 1029 `coverSheet` · 1039 `pctSheet` · 1054 `nopCkAll` · 1063 `nopEvery` · 1080 `nopStrip` · 1084 `nopAllView`
+- templates/chi.html: 1123 `drawNop` · 1132 `nopAdd` · 1152 `drawNopIn` · 1247 `view` · 1258 `breakdown` · 1275 `cashOf` · 1288 `drawDups` · 1299 `chotOpen`
+- templates/chi.html: 1307 `chotBox` · 1320 `chotPost` · 1326 `chotSheet` · 1345 `viRow` · 1349 `viBox` · 1369 `viPost` · 1376 `viMove` · 1389 `viCount`
+- templates/chi.html: 1400 `drawBooks` · 1488 `inTree` · 1507 `detailPanel` · 1521 `detailBody` · 1631 `potDetail` · 1648 `bookPanel` · 1672 `draw` · 1725 `load`
+- templates/chi.html: 1761 `photoField` · 1771 `usePhoto` · 1777 `pasteClip` · 1794 `photoWire` · 1802 `shrink` · 1812 `form` · 1817 `bookField` · 1824 `pinInline`
+- templates/chi.html: 1845 `bookWire` · 1854 `kindField` · 1860 `catField` · 1867 `kindWire` · 1881 `add` · 1923 `nopEdit` · 1949 `edit` · 1988 `pick`
+- templates/chi.html: 2005 `save` · 2012 `pinSheet` · 2047 `soRieng` · 2067 `share` · 2081 `copy` · 2087 `botGuide` · 2112 `drawBot` · 2128 `post`
 
 ## templates/desk.html (1421 lines)
 - templates/desk.html: 257 `shotErr` · 346 `load` · 359 `loadRev` · 372 `needRev` · 390 `D.tab` · 391 `D.set` · 392 `D.q` · 393 `Mai.onDone`

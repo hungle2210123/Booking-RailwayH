@@ -1441,7 +1441,8 @@ def _dep_book(_xdb):
     """📒 Every entry of the book, newest first = cash deposits + 💳 guests who paid into Thảo Lê's account (collector
     THAO LE; owner Dec 3: "phải cộng vào sổ nộp tiền luôn"). A transfer has ck=True, id=None (read-only), the check-in
     date, and the pot of its apartment (877 = Thọ Nhuộm, the rest = 3 căn chung). Counted from the month the book began.
-    A Thọ Nhuộm guest's transfer also takes the same amount off 3 căn chung (off=True row; owner Dec 3, confirmed, from Nov on)."""
+    Until Dec 29 a Thọ Nhuộm guest's transfer also took the same amount off 3 căn chung (owner Dec 3) → 30 tr of real money was
+    missing from every total; the owner: "bấm là chuyển khoản thì chắc chắn chỉ có chuyển vào chị Thảo" → every transfer counts once."""
     out = [{'id': r[0], 'pot': r[1], 'amount': int(r[2]), 'note': r[3] or '', 'ck': False, 'month': r[4].strftime('%Y-%m'),
             'day': r[4].strftime('%Y-%m-%d'), 'at': r[4].strftime('%H:%M %d/%m'), '_s': r[4].strftime('%Y-%m-%d %H:%M:%S')}
            for r in _xdb.session.execute(text("""SELECT id, pot, amount, note, deposited_at FROM cash_deposits
@@ -1454,11 +1455,6 @@ def _dep_book(_xdb):
                     'note': f"💳 {r['guest']} · {r['place']}",
                     'at': f"CK    {r['day'][8:]}/{r['day'][5:7]}",      # same width as 'HH:MM ' — the pages cut it at 5 / 6
                     '_s': r['day']})
-        # Thảo Lê only held the money of the 3 căn chung → a Thọ Nhuộm guest's transfer was taken off that pot — only in the
-        # old shared book (before DEP_SPLIT_DAY); from then every apartment has its own pot and a transfer is just its own
-        if r['pot'] == 'tn' and r['day'] < DEP_SPLIT_DAY:
-            out.append({**out[-1], 'pot': 'chung', 'amount': -r['amount'], 'off': True,
-                        'note': f"➖ Trừ: {r['guest']} (khách Thọ Nhuộm chuyển vào Thảo Lê)"})
     out.sort(key=lambda r: r['_s'], reverse=True)
     for r in out:
         del r['_s']
