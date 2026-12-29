@@ -213,3 +213,8 @@ Owner's answers (Dec 6): **6/4 for Thọ Nhuộm + Hàng Muối**, 3 căn chung 
 - The two 49.030.792 of 21/12 are DIFFERENT money (owner): vốn row #985 = taken from 3 căn chung into Hàng Muối; so_chot 1 = the
   revenue of Thọ Nhuộm + Hàng Muối handed to A Tí.
 - The Dec 3 rule "a Thọ Nhuộm transfer is taken off 3 căn chung" is GONE (p15 `_dep_book`): it hid 30.021.256 of real money.
+- **The 3 căn's money is CHỊ THẢO'S** (owner, Dec 29 night: "3 căn chung này là tính tiền cho chị Thảo … phải tính toán đc số tiền
+  còn lại của chị thảo và cả của tôi"). Card = Tôi phải đang giữ · 👩 Tôi còn phải đưa chị Thảo (`thao.due`, lines in `thao.rows`) ·
+  👩 Chị Thảo đang giữ · 💰 Ai bỏ tiền vào Hàng Muối (3 căn's money = chị Thảo). A cost whose payer is "Chị Thảo" (`VI_THAO`) never
+  leaves my hands: it comes off hers; for Hàng Muối / Thọ Nhuộm it is an advance I owe her (their books already count it as spent,
+  so the chốt amount with A Tí does not change). so_vi kind 'mo' = cash of the 3 căn of Nov 1–21, before the deposit book.

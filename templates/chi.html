@@ -1351,20 +1351,21 @@
     const T = VI.thao, sum = (w) => VI.von.filter((x) => w.includes(x.w)).reduce((t, x) => t + x.amount, 0), von = (w) => VI.von.filter((x) => w.includes(x.w));
     const c = VI.count;
     const noRent = SOT && SOT.data ? ['tn', 'hm', 'hb', 'hbe', 'hv'].filter((k) => SOT.data[k] && !SOT.data[k].rent.this_month) : [];
-    const LG = { chuyen: '↔', can: '↔', dem: '🔢' };
+    const LG = { chuyen: '↔', can: '↔', dem: '🔢', mo: '💵' };
     return `<div class="cty vi"><div class="ch"><div><b>👛 Tiền đang ở đâu</b> <span class="mut">· cả dự án, từ ${viD(VI.since)}</span></div>
         <button class="btn" onclick="Chi.viMove()">↔ Chuyển tiền</button><button class="btn dark" onclick="Chi.viCount()">🔢 Đếm lại tiền</button></div>
       <div class="vg"><div><span class="mut">Tôi phải đang giữ (theo sổ)</span><b class="big${VI.total < 0 ? ' neg' : ''}">${VI.total < 0 ? '−' : ''}${money(Math.abs(VI.total))}</b>
         ${c ? viRow('dem', `🔢 Đếm ngày ${viD(c.day)} lúc ${c.time}`, c.amount, null) + (c.amount !== c.book ? `<div class="mut">Lần đếm đó ${c.amount < c.book ? 'thiếu' : 'dư'} ${money(Math.abs(c.amount - c.book))} so với sổ.</div>` : '<div class="mut">✓ Lần đếm đó khớp với sổ.</div>') : ''}
         ${VG.filter(([g]) => VI.groups[g]).map(([g, l]) => viRow(g, l, VI.groups[g], VI.items[g], true)).join('')}
         ${c ? '' : '<div class="mut eq">Bấm 🔢 Đếm lại tiền một lần, nhập số thật đang có. Từ đó sổ chạy tiếp từ số thật, khoản cũ thiếu không làm sai nữa.</div>'}</div>
-      <div><span class="mut">Chị Thảo ${T.back ? 'còn giữ' : 'đã nhận'} (khách chuyển khoản)</span><b class="big">${money(T.left)}</b>
-        ${T.months.map((m) => viRow('t' + m.m, monLbl(m.m), Object.values(m.v).reduce((a, b) => a + b, 0), PKEYS.filter((k) => m.v[k]).map((k) => ({ t: PLN[k], amount: m.v[k] })))).join('')}${T.back ? viRow('tb', '↔ Đã đưa lại cho tôi', -T.back, VI.items.thao || null, true) : ''}
-        <span class="mut" style="display:block;margin-top:14px">💰 Ai bỏ tiền vào Hàng Muối</span>
-        ${viRow('v1', 'A Tí', sum(['ati']), von(['ati']))}${viRow('v2', 'Tôi', sum(['me', 'can']), von(['can', 'me']).map((x) => ({ ...x, s: x.w === 'can' ? 'Lấy từ các căn khác của tôi' : 'Chưa ghi lấy từ đâu' })))}
-        ${sum(['vay']) ? viRow('v3', 'Gia đình góp / cho mượn', sum(['vay']), von(['vay'])) : ''}${sum(['khach']) ? viRow('v4', 'Khách thuê, tiền cọc', sum(['khach']), von(['khach'])) : ''}</div></div>
+      <div><span class="mut">👩 Tôi còn phải đưa chị Thảo (tiền 3 căn)</span><b class="big${T.due < 0 ? ' neg' : ''}">${T.due < 0 ? '−' : ''}${money(Math.abs(T.due))}</b>
+        ${T.rows.map((x) => viRow('d' + x.k, x.l, x.v, x.items, true)).join('')}</div>
+      <div><span class="mut">👩 Chị Thảo đang giữ</span><b class="big${T.left < 0 ? ' neg' : ''}">${T.left < 0 ? '−' : ''}${money(Math.abs(T.left))}</b>
+        ${T.months.map((m) => viRow('t' + m.m, 'Khách chuyển khoản ' + monLbl(m.m).toLowerCase(), Object.values(m.v).reduce((a, b) => a + b, 0), PKEYS.filter((k) => m.v[k]).map((k) => ({ t: PLN[k], amount: m.v[k] })), true)).join('')}${T.paid ? viRow('tp', '🧾 Chị Thảo đã trả ra', -T.paid, T.paid_items.map((x) => ({ ...x, amount: -x.amount })), true) : ''}${T.back ? viRow('tb', '↔ Qua lại với tôi', -T.back, null, true) : ''}</div>
+      <div><span class="mut">💰 Ai bỏ tiền vào Hàng Muối</span><b class="big">${money(VI.von.reduce((t, x) => t + x.amount, 0))}</b>
+        ${[['thao', 'Chị Thảo (3 căn)'], ['ati', 'A Tí'], ['me', 'Tôi, chưa ghi lấy từ đâu'], ['vay', 'Mẹ, gia đình'], ['khach', 'Khách thuê, tiền cọc']].map(([w, l]) => (sum([w]) ? viRow('v' + w, l, sum([w]), von([w])) : '')).join('')}</div></div>
       ${noRent.length ? `<div class="vr2">⚠️ Tháng này chưa ghi tiền nhà: ${noRent.map((k) => `<button onclick="Chi.lai('${k}', 'nha')">${PLN[k]} ＋</button>`).join('')}</div>` : ''}
-      ${VI.log.length ? `<details class="ovd"><summary>Các lần chuyển và đếm tiền (${VI.log.length})</summary>${VI.log.map((x) => `<div class="cl"><span><b>${viD(x.day)}</b> · ${LG[x.kind]} ${x.kind === 'dem' ? 'Đếm lại tiền' : esc(viN(x.src) + ' → ' + viN(x.dst))}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span><b class="num">${money(x.amount)}</b>${x.undo ? `<button onclick="Chi.viDel(${x.id})">↩ Bỏ</button>` : ''}</div>`).join('')}</details>` : ''}</div>`;
+      ${VI.log.length ? `<details class="ovd"><summary>Các lần chuyển và đếm tiền (${VI.log.length})</summary>${VI.log.map((x) => `<div class="cl"><span><b>${viD(x.day)}</b> · ${LG[x.kind]} ${x.kind === 'dem' ? 'Đếm lại tiền' : x.kind === 'mo' ? 'Tiền mặt 3 căn trước khi mở sổ' : esc(viN(x.src) + ' → ' + viN(x.dst))}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span><b class="num">${money(x.amount)}</b>${x.undo ? `<button onclick="Chi.viDel(${x.id})">↩ Bỏ</button>` : ''}</div>`).join('')}</details>` : ''}</div>`;
   }
   async function viPost(body, btn) {
     if (btn) btn.disabled = true;
