@@ -22,9 +22,11 @@ def test_vi_page_numbers(client):
     for g, L in v['items'].items():
         assert sum(x['amount'] for x in L) == v['groups'][g], g
     assert 'rieng' not in v['items']
-    T = v['thao']                               # 👩 what I owe her = the sum of its lines, every line = the sum of its items
-    assert T['due'] == sum(x['v'] for x in T['rows']) and all(abs(x['v']) == abs(sum(i['amount'] for i in x['items'])) for x in T['rows'])
-    assert T['paid'] == sum(x['amount'] for x in T['paid_items']) and T['left'] == T['got'] - T['paid'] - T['back']
+    # 🙋 mine / 👩 hers: the big number = the sum of its lines, every line = the sum of its items; mine + công ty = in my hands
+    for X in (v['mine'], v['thao']):
+        assert X['left'] == sum(x['v'] for x in X['rows'])
+        assert all(x['v'] == sum(i['amount'] for i in x['items']) for x in X['rows'] if x['items'])
+    assert v['mine']['left'] + v['company'] == v['total']
     ck = [r['amount'] for r in client.get('/api/moi/deposits').get_json()['all_rows'] if r.get('ck')]
     assert v['thao']['got'] == sum(ck) == sum(a for m in v['thao']['months'] for a in m['v'].values())
     for bad in ({'action': 'chuyen', 'src': 'me', 'dst': 'me', 'amount': 5}, {'action': 'can', 'src': 'tn', 'dst': 'hm', 'amount': 5},
@@ -42,13 +44,13 @@ def test_vi_moves(client, db):
         r = client.post('/api/vi', json={'action': 'chuyen', 'src': 'thao', 'dst': 'me', 'amount': '1.111', 'note': 'ZZ TEST'}).get_json()
         ids.append(r['id'])
         b = g()
-        assert b['thao']['due'] == a['thao']['due'] + 1111
+        assert b['mine']['left'] == a['mine']['left'] + 1111
         assert b['total'] == a['total'] + 1111 and b['thao']['left'] == a['thao']['left'] - 1111
         assert client.post('/api/vi', json={'action': 'chuyen', 'src': 'thao', 'dst': 'me', 'amount': 1111}).status_code == 409   # tapped twice
         due = client.get('/api/sotien').get_json()['chot']['rows']['hm']['due']
         ids.append(client.post('/api/vi', json={'action': 'can', 'src': 'hb', 'dst': 'hm', 'amount': 2222, 'note': 'ZZ TEST'}).get_json()['id'])
         c = g()
-        assert c['thao']['due'] == b['thao']['due'] - 2222     # her money went into Hàng Muối
+        assert c['mine']['left'] == b['mine']['left'] - 2222     # my money of the 3 căn went into Hàng Muối
         assert c['total'] == b['total'] and sum(x['amount'] for x in c['can']) == sum(x['amount'] for x in b['can']) + 2222
         assert client.get('/api/sotien').get_json()['chot']['rows']['hm']['due'] == due + 2222
         for i in ids:

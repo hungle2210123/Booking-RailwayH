@@ -2,10 +2,13 @@
 # này nhìn vào phần nộp chi này biết được rõ ràng hơn"). The books say what came IN and went OUT; this card says WHO HOLDS the money:
 #   me   = 💵 cash handed in + money put into the places − every đồng spent (also 🔒 riêng and "chưa rõ căn") − 🤝 chốt ± Thảo ↔ me
 #   thao = 💳 every transfer of a guest (collector THAO LE) − what she paid herself (payer "Chị Thảo") − what was given back to me
-# 👩 The money of Hàng Bạc / Hàng Bè / Hội Vũ (and the old 3 căn chung) is CHỊ THẢO'S (owner Dec 29: "3 căn chung này là tính tiền
-# cho chị Thảo") → thao.due = what I still have to give her = cash of the 3 căn I took − costs I paid for them + what she paid for
-# Hàng Muối / Thọ Nhuộm (their books already count it as spent, so that money is still with me) − her money put into Hàng Muối
-# − transfers of Thọ Nhuộm / Hàng Muối guests she received (I settle those with A Tí from my own hands) ± given / given back.
+# Per PERSON (owner Dec 29: "tính toán đc số tiền còn lại của chị thảo và cả của tôi … khoản đầu tư của tôi 2 bên kia cũng phải trừ
+# qua thành 1 mục riêng để xem tôi còn bao nhiêu"). The 3 căn = Hàng Bạc / Hàng Bè / Hội Vũ (+ the old 3 căn chung):
+#   mine      = cash of the 3 căn I took − what I put into Hàng Muối / Thọ Nhuộm − costs − riêng ∓ cấn với chị Thảo
+#             = the money I hold − what is still to settle with the company (always, tested)
+#   thao.rows = transfers she received − what she paid for Hàng Muối / Thọ Nhuộm / the rest ± Thảo ↔ me
+#   cấn       = she received transfers of Thọ Nhuộm / Hàng Muối guests (I settle those with A Tí from my hands) and paid some of their
+#             costs (their books count it as spent, so that money is still with me)
 # Table so_vi, one row = one thing the owner typed (deleted_at = undone):
 #   kind 'chuyen'  src/dst in (me, thao)             money moved between the two holders
 #   kind 'can'     src = own place, dst = tn | hm    money of Hàng Bạc / Hàng Bè / Hội Vũ put into a partnership place. `rid` = its
@@ -13,7 +16,7 @@
 #                  not change, and the vốn row is not new money. src 'cu' = money from before the deposit book → only a label.
 #   kind 'dem'     the owner counted the real money: amount = counted, book = what the app said. me starts again from it: only what
 #                  HAPPENED after that moment is added, so old rows typed late or missing can never disturb it again.
-#   kind 'mo'      cash of the 3 căn taken before the deposit book opened (Nov 1–21) → only in thao.due
+#   kind 'mo'      cash of the 3 căn taken before the deposit book opened (Nov 1–21)
 # GET /api/vi → vi_state · POST {action: chuyen | can | dem | del}
 VI_READY = False
 VI_THAO = ('chi thao', 'thao', 'thao le', 'le thao')          # _fold of a payer = she paid it from her own account
@@ -50,11 +53,12 @@ def vi_compute(flows, count=None):
 
 def vi_flows(_xdb, moves):
     """Every đồng in / out of the owner's hands, signed."""
-    own = {m['rid'] for m in moves if m['kind'] == 'can' and m['src'] in VI_OWN and m['rid']}
+    own = {m['rid'] for m in moves if m['kind'] == 'can' and m['rid']}
     names = {k: n for k, n, _ in st_units()}
     L = [{'g': 'nop', 'at': at, 'amount': int(a), 't': names.get(p, p), 's': note or 'Tiền mặt nộp'}
          for p, a, note, at in _xdb.session.execute(text("""SELECT pot, amount, note, deposited_at FROM cash_deposits
              WHERE note NOT LIKE :mv"""), {'mv': DEP_MOVED_NOTE + '%'})]
+    L += [{'g': 'nop', 'at': m['at'], 'amount': m['amount'], 't': '3 căn, trước khi mở sổ', 's': m['note']} for m in moves if m['kind'] == 'mo']
     for i, kind, a, apt, at, old, cat, to, note, payer, book, img in _xdb.session.execute(text("""SELECT id, kind, amount, apt,
             COALESCE(at, created_at + INTERVAL '7 hours'), COALESCE(apt, '') = '' AND created_at < :le, cat, to_name, note, payer,
             COALESCE(book, ''), image IS NOT NULL FROM chi_receipts WHERE amount > 0"""), {'le': st_legacy_end()}):
@@ -105,45 +109,62 @@ def vi_state(_xdb):
     back = sum(m['amount'] * (1 if m['dst'] == 'me' else -1) for m in rows if m['kind'] == 'chuyen')
     got = sum(r['amount'] for r in ck)
     can = [{'src': m['src'], 'dst': m['dst'], 'amount': m['amount'], 'day': day(m['at'])} for m in rows if m['kind'] == 'can' and m['src'] in VI_OWN]
-    # 👩 chị Thảo: what I owe her, what she holds
+    # 🙋 mine and 👩 hers, line by line
     srt = lambda L: [keep(f) for f in sorted(L, key=lambda f: f['at'], reverse=True)]
     paid = [{**f, 'amount': -f['amount']} for f in flows if f.get('tho')]
-    due = []
-
-    def line(key, label, sign, L, its=None):
-        if L:
-            due.append({'k': key, 'l': label, 'v': sign * sum(x['amount'] for x in L), 'items': its or srt(L)})
     names = {k: n for k, n, _ in st_units()}
-    line('cash', '💵 Tiền mặt 3 căn tôi đã thu', 1, [{'g': 'nop', 'at': at, 'amount': int(a), 't': names.get(p, p), 's': note or ''}
-         for p, a, note, at in _xdb.session.execute(text("SELECT pot, amount, note, deposited_at FROM cash_deposits WHERE pot = ANY(:p) AND note NOT LIKE :mv"),
-                                                    {'p': list(VI_OWN), 'mv': DEP_MOVED_NOTE + '%'})])
+
+    def line(out, key, label, v, its=None):
+        if v or its:
+            out.append({'k': key, 'l': label, 'v': v, 'items': its})
+    add = lambda out, key, label, sign, L: line(out, key, label, sign * sum(x['amount'] for x in L), srt([{**x, 'amount': sign * x['amount']} for x in L]))
     mv = lambda t, L: [{'at': m['at'], 'amount': m['amount'], 't': t, 's': m['note']} for m in L]
-    line('mo', f'💵 Tiền mặt 3 căn trước {first.day}/{first.month}', 1, mv('Trước khi mở sổ', [m for m in rows if m['kind'] == 'mo']))
-    line('ung', '🧾 Chị Thảo trả giúp Hàng Muối, Thọ Nhuộm', 1, [f for f in paid if f['k'] in CHOT_KEYS])
-    line('bo', '🔨 Tiền 3 căn đã bỏ vào Hàng Muối', -1, mv('Tiền 3 căn bỏ vào', [m for m in rows if m['kind'] == 'can']))
-    co = [r for r in ck if r['pot'] in CHOT_KEYS]
-    line('co', '💳 Khách Thọ Nhuộm, Hàng Muối chuyển vào chị Thảo', -1, co,
-         [{'t': names[p], 's': '', 'amount': sum(r['amount'] for r in co if r['pot'] == p)} for p in CHOT_KEYS if any(r['pot'] == p for r in co)])
-    line('chi', '🏠 Tôi đã chi cho 3 căn', -1, [{**f, 'amount': -f['amount']} for f in flows if f['g'] == 'chi_can' and not f.get('tho')])
-    line('dua', '↔ Tôi đã đưa chị Thảo', -1, mv('Đưa cho chị Thảo', [m for m in rows if m['kind'] == 'chuyen' and m['dst'] == 'thao']))
-    line('lai', '↔ Chị Thảo đưa lại cho tôi', 1, mv('Chị Thảo đưa lại', [m for m in rows if m['kind'] == 'chuyen' and m['dst'] == 'me']))
+    can_to = lambda d: [m for m in rows if m['kind'] == 'can' and m['dst'] == d]
+    mine, hers = [], []
+    add(mine, 'cash', '💵 Tiền mặt 3 căn tôi đã thu', 1, [{'at': at, 'amount': int(a), 't': names.get(p, p), 's': note or ''}
+        for p, a, note, at in _xdb.session.execute(text("SELECT pot, amount, note, deposited_at FROM cash_deposits WHERE pot = ANY(:p) AND note NOT LIKE :mv"),
+                                                   {'p': list(VI_OWN), 'mv': DEP_MOVED_NOTE + '%'})]
+        + mv('3 căn, trước khi mở sổ', [m for m in rows if m['kind'] == 'mo']))
+    for d in ('hm', 'tn'):
+        add(mine, 'bo' + d, f'🔨 Tôi đã đầu tư vào {names[d]}', -1, mv(f'Lấy từ 3 căn bỏ vào {names[d]}', can_to(d)))
+    add(mine, 'chi', '🏠 Chi cho 3 căn', -1, [{**f, 'amount': -f['amount']} for f in flows if f['g'] == 'chi_can' and not f.get('tho')])
+    add(mine, 'x', '❔ Chi chưa ghi căn nào', -1, [{**f, 'amount': -f['amount']} for f in flows if f['g'] == 'chi_x' and not f.get('tho')])
+    line(mine, 'rieng', '🔒 Chi riêng', sum(f['amount'] for f in flows if f['g'] == 'rieng' and not f.get('tho')))
+    co = {p: sum(r['amount'] for r in ck if r['pot'] == p) for p in CHOT_KEYS}
+    ung = {p: sum(f['amount'] for f in paid if f['k'] == p) for p in CHOT_KEYS}
+    line(mine, 'cn', '↔ Cấn với chị Thảo', sum(ung.values()) - sum(co.values()),
+         [{'t': f'Khách {names[p]} chuyển vào chị Thảo, tôi chốt thay với A Tí', 's': '', 'amount': -co[p]} for p in CHOT_KEYS if co[p]]
+         + [{'t': f'Chị Thảo trả giúp {names[p]}', 's': '', 'amount': ung[p]} for p in CHOT_KEYS if ung[p]])
+    line(mine, 'back', '↔ Tiền qua lại với chị Thảo', back, items.get('thao'))
+    company = chot_state(_xdb)['rows']['all']['due']
+    left = W['total'] - company
+    if last:                                    # the real money was counted: whatever the lines can not explain
+        line(mine, 'lech', '🔢 Lệch khi đếm lại tiền', left - sum(x['v'] for x in mine))
+    grp = lambda ps: [{'t': f"{names.get(p, p)} · tháng {int(k[5:])}", 's': '', 'amount': mon[k][p]} for k in sorted(mon, reverse=True) for p in ps if mon[k].get(p)]
+    for key, label, ps in (('ck3', '💳 Khách 3 căn chuyển khoản', VI_OWN), ('ckc', '💳 Khách Thọ Nhuộm, Hàng Muối chuyển khoản', CHOT_KEYS)):
+        L = grp(ps)
+        line(hers, key, label, sum(x['amount'] for x in L), L)
+    for d in ('hm', 'tn'):
+        add(hers, 'p' + d, f'🔨 Chị Thảo đã trả cho {names[d]}', -1, [f for f in paid if f['k'] == d])
+    add(hers, 'px', '🧾 Chị Thảo trả lương, chi khác', -1, [f for f in paid if f['k'] not in CHOT_KEYS])
+    line(hers, 'back', '↔ Tiền qua lại với tôi', -back)
     # 💰 who put the money into Hàng Muối
-    mine = {_fold(r[0]) for r in _xdb.session.execute(text("""SELECT DISTINCT r.payer FROM so_vi v JOIN chi_receipts r ON r.id = v.rid
+    owner = {_fold(r[0]) for r in _xdb.session.execute(text("""SELECT DISTINCT r.payer FROM so_vi v JOIN chi_receipts r ON r.id = v.rid
         WHERE v.kind = 'can' AND COALESCE(r.payer, '') <> ''"""))}     # the owner's own name, never in the code
     moved, von = {m['rid']: m['src'] for m in rows if m['kind'] == 'can'}, []
     for i, a, at, payer, cat, note in _xdb.session.execute(text("""SELECT id, amount, COALESCE(at, created_at), payer, cat, note
             FROM chi_receipts WHERE kind = 'thu' AND amount > 0 AND COALESCE(book, '') <> 'rieng' AND apt = 'Hàng Muối' ORDER BY at DESC""")):
         f = _fold(payer or '')
-        w = 'ati' if f in ('a ti', 'anh ti') else 'thao' if i in moved or f in VI_THAO else 'me' if f in mine and cat in _RC_SKIP_THU - {'Cọc khách thuê'} else \
+        w = 'ati' if f in ('a ti', 'anh ti') else 'thao' if f in VI_THAO else 'me' if i in moved or f in owner and cat in _RC_SKIP_THU - {'Cọc khách thuê'} else \
             'vay' if cat in ('Gia đình góp / cho mượn', 'Tiền mượn (phải trả)') else 'khach'
         von.append({'w': w, 'amount': int(a), 'day': day(at), 't': note or cat or '—', 's': 'Tiền 3 căn' if i in moved else cat or ''})
     von += [{**x, 'w': 'thao', 's': 'Chị Thảo trả thẳng'} for x in srt([f for f in paid if f['k'] == 'hm'])]
     log = [{'id': m['id'], 'kind': m['kind'], 'src': m['src'], 'dst': m['dst'], 'amount': m['amount'], 'book': m['book'], 'note': m['note'],
             'day': day(m['at']), 'undo': m['kind'] != 'dem' or m is last} for m in reversed(rows)]
-    return {'total': W['total'], 'groups': W['groups'], 'items': items, 'since': first.strftime('%Y-%m-%d'),
+    return {'mine': {'left': left, 'rows': mine}, 'company': company, 'total': W['total'], 'groups': W['groups'], 'items': items, 'since': first.strftime('%Y-%m') + '-01',
             'count': last and {'amount': last['amount'], 'book': last['book'], 'day': day(last['at']), 'time': last['at'].strftime('%H:%M')},
             'thao': {'got': got, 'back': back, 'paid': sum(f['amount'] for f in paid), 'paid_items': srt(paid),
-                     'left': got - back - sum(f['amount'] for f in paid), 'due': sum(x['v'] for x in due), 'rows': due, 'months': [{'m': k, 'v': mon[k]} for k in sorted(mon, reverse=True)]},
+                     'left': got - back - sum(f['amount'] for f in paid), 'rows': hers, 'months': [{'m': k, 'v': mon[k]} for k in sorted(mon, reverse=True)]},
             'von': von, 'can': can, 'log': log, 'today': _vn_now().strftime('%Y-%m-%d')}
 
 
