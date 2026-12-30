@@ -1580,6 +1580,10 @@ def test_money_tab_one_way(client):
         assert k in html, k
     assert "!b.apt && 'Chưa xếp căn', !b.confirmed && 'Chưa xác nhận đến'" in html      # status tags on every guest who owes
     assert "Đã ở ${-b.ciO}/${nt(b)} đêm" in html and "'Đến hôm nay', (b) => b.coO > 0 && b.ciO >= 0" in html   # Dec 26: stay so far
+    # Dec 30: the counted amount next to what the app has, before and after the deposit; a count typed by hand is never reset
+    for k in ('Tiền đếm được', 'App ghi ', 'id="tSum"', "gapT(x.amount - tSum(x.guests, 'amount'))"):
+        assert k in html, k
+    assert 'delete T.typed[aid]' not in html
     for k in ('dcCard', 'plBox', 'dueBox', 'collectAll', 'Chốt sổ', 'Đã thu cả', '#7C3AED">☑'):
         assert k not in html, k
     assert "post('/api/moi/paid'" in src and 'D.claim(' not in src and 'D.collect(' not in src

@@ -66,8 +66,8 @@ body:has(#maBar) .hero:has(.tseg){padding-top:calc(60px + env(safe-area-inset-to
 .tmore{display:block;min-height:48px;margin:8px 16px 0;border:0;background:none;padding:0;font-size:14px;font-weight:800}.tcx{margin:14px 16px 0;font-size:13px;font-weight:700;color:#526077}.tcx summary{min-height:44px;display:flex;align-items:center;cursor:pointer}.tcx .tbox{margin:0;color:#0E1525}
 .tap{background:#fff;margin:8px 12px 0;border-radius:16px;overflow:hidden}.off{opacity:.55}.taph{display:grid;grid-template-columns:44px minmax(0,1fr) 140px;gap:4px;align-items:center;padding:8px 12px 6px 4px}.taph input{width:100%;height:46px;border:1.5px solid #C5CCD9;border-radius:12px;text-align:right;padding:0 10px;font:inherit;font-size:17px!important;font-weight:800;background:#fff;color:#0E1525}
 .tck{width:44px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center}.tck span{width:26px;height:26px;border-radius:8px;border:2px solid #9AA5B8;display:grid;place-items:center;color:#fff;font-weight:800}.tck.on span{background:#0E1525;border-color:#0E1525}
-.tgap{font-size:13px;padding:0 12px 9px 52px;color:#526077;font-weight:500}.tgap.w{color:#92400E;font-weight:700}.tgl{border-top:1px solid #EEF0F4;background:#FAFBFC}.tgl>button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px;align-items:center;width:100%;min-height:50px;border:0;background:none;padding:0 14px 0 4px;text-align:left;font-size:15px}
-.tfoot{position:sticky;bottom:0;padding:12px;background:#F4F5F8;z-index:2}.tfoot button{width:100%;min-height:54px;border:0;border-radius:14px;background:#0E1525;color:#fff;font-size:16px;font-weight:800}.tfoot button:disabled{background:#A9B2C2}
+.tgap{font-size:13px;padding:0 12px 9px 52px;color:#526077;font-weight:500}.tgap.w{color:#92400E;font-weight:700}.tgap.ok{color:#15803D}.tcnt small{display:block;font-size:12px;color:#526077;text-align:right;margin:0 2px 3px}.tsum{display:flex;gap:8px;margin:12px 12px 0;padding:0 4px}.tsum span{flex:1;font-size:12.5px;color:#526077}.tsum span:last-child{text-align:right}.tsum b{display:block;font-size:15px;color:#0E1525}.tdep .tl .tlg{grid-column:1/-1;margin-top:-8px}.tlg summary{font-size:13px;color:#526077;padding:6px 0;cursor:pointer}.tlg small{display:flex!important;justify-content:space-between;gap:12px;padding:3px 0}.tgl{border-top:1px solid #EEF0F4;background:#FAFBFC}.tgl>button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px;align-items:center;width:100%;min-height:50px;border:0;background:none;padding:0 14px 0 4px;text-align:left;font-size:15px}
+.tfoot{padding:12px}.tfoot button{width:100%;min-height:54px;border:0;border-radius:14px;background:#0E1525;color:#fff;font-size:16px;font-weight:800}.tfoot button:disabled{background:#A9B2C2}
 .tfind{width:100%;height:50px;border:1.5px solid #C5CCD9;border-radius:14px;padding:0 14px;font:inherit;font-size:16px;background:#fff}.tdep{background:#fff;margin:8px 12px 0;border-radius:16px;padding:12px;font-size:15px}.tdep small{font-size:13px;color:#526077;font-weight:500}.tdep .tt{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.tdep .tt>b{font-size:19px}.tdep .tl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:9px;padding-top:9px;border-top:1px solid #EEF0F4}.tdep .tl small{display:block}mark{background:#FDE68A;color:inherit;border-radius:5px;padding:0 3px}
 .tlink{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:50px;padding:0 14px;border:0;border-top:1px solid #EEF0F4;background:#fff;color:#0E1525;text-decoration:none;font-size:14px;font-weight:700;text-align:left}.tlink:first-child{border-top:0}
 .tline{display:flex;justify-content:space-between;align-items:center;gap:8px;width:calc(100% - 16px);min-height:44px;margin:4px 8px 6px;padding:0 11px;border:0;border-radius:11px;background:#fff;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -991,22 +991,27 @@ button.info.on{border-color:#0E1525;background:#fff}
   const boxPick = (aid) => boxOf(aid).filter((b) => !T.keep[b.id]), boxVal = (aid) => aid in T.typed ? T.typed[aid] : tSum(boxPick(aid), 'box');
   const boxSel = () => APT.filter((a) => APT_POT[a.id] && boxOf(a.id).length && !T.skip[a.id] && boxVal(a.id) > 0);
   // the owner often gives a discount → up to 300.000đ is only a small grey note, never red
-  const boxGap = (aid) => { const n = boxPick(aid).length, d = boxVal(aid) - tSum(boxPick(aid), 'box'), a = Math.abs(d);
-    return a < 1000 ? ['', 0] : a <= 300000 ? [`${n} khách · lệch ${dots(a)} (giảm giá)`, 0] : [`${d < 0 ? 'Thiếu' : 'Dư'} ${dots(a)} so với ${n} khách · vẫn nộp được`, 1]; };
+  const boxApp = (aid) => tSum(boxPick(aid), 'box'), gapT = (d) => Math.abs(d) < 1000 ? 'khớp app' : (d < 0 ? 'thiếu ' : 'dư ') + dots(Math.abs(d));
+  const boxGap = (aid) => { const d = boxVal(aid) - boxApp(aid), a = Math.abs(d);
+    return !(aid in T.typed) && a < 1000 ? ['', 0] : !boxVal(aid) ? ['Chưa nhập số tiền, căn này sẽ không nộp', 1] : a < 1000 ? ['✓ Khớp với app', 2]
+      : a <= 300000 ? [`${d < 0 ? 'Thiếu' : 'Dư'} ${dots(a)} so với app`, 0] : [`${d < 0 ? 'Thiếu' : 'Dư'} ${dots(a)} so với app · vẫn nộp được`, 1]; };
+  const gapC = (w) => 'tgap' + (w === 1 ? ' w' : w ? ' ok' : '');
   M.tSeg = (k) => { T.seg = k; if (k === 'nop') M.nopLoad(); render(); const e = $('#app'); if (e) e.scrollTop = 0; };
   M.tGo = (aid) => { S.papt = aid; T.seg = 'due'; M.tab('pay'); };
   M.tOpen = (aid) => { T.open = T.open === aid ? null : aid; render(); };
   M.tSkip = (aid) => { T.skip[aid] = !T.skip[aid]; render(); };
-  M.tKeep = (id, aid) => { T.keep[id] = !T.keep[id]; delete T.typed[aid]; render(); };
+  M.tKeep = (id, aid) => { T.keep[id] = !T.keep[id]; render(); };      // a counted amount stays as typed
   M.tType = (el, aid) => { const n = digits(el.value); el.value = dots(n); T.typed[aid] = n; const [t, w] = boxGap(aid), g = $('#tg-' + aid);
-    if (g) { g.textContent = t; g.className = 'tgap' + (w ? ' w' : ''); } M.tBtn(); };
+    if (g) { g.textContent = t; g.className = gapC(w); } M.tBtn(); };
   M.tBtn = () => { const e = $('#tNop'); if (!e) return; const l = boxSel(); e.disabled = !l.length || !!T.busy;
+    const s = $('#tSum'), ap = l.reduce((t, a) => t + boxApp(a.id), 0), real = l.reduce((t, a) => t + boxVal(a.id), 0);
+    if (s) s.innerHTML = l.length ? `<span>App ghi<b class="num">${dots(ap)}</b></span><span>Đếm được<b class="num">${dots(real)}</b></span><span>Chênh<b class="num">${Math.abs(real - ap) < 1000 ? '0' : (real < ap ? '−' : '+') + dots(Math.abs(real - ap))}</b></span>` : '';
     e.textContent = T.busy ? 'Đang lưu…' : l.length ? `Nộp ${l.length} căn · ${fmt(l.reduce((t, a) => t + boxVal(a.id), 0))}` : 'Chưa chọn căn nào'; };
   M.nopLoad = async () => { try { const j = await (await fetch('/api/moi/nop', { cache: 'no-store' })).json(); if (j.success) T.trips = j.trips; } catch (e) {}
     if (S.tab === 'pay' && T.seg === 'nop') { const e = $('#tTrips'); if (e) { e.innerHTML = tripList(); const h = $('#tHead'); if (h) h.innerHTML = tHead(); } else render(); } };
   M.nopSave = async () => { const l = boxSel(); if (!l.length || T.busy) return;
     const total = l.reduce((t, a) => t + boxVal(a.id), 0);
-    if (!confirm(`Nộp ${fmt(total)}?\n\n` + l.map((a) => `${tName(a)}: ${fmt(boxVal(a.id))}`).join('\n'))) return;
+    if (!confirm(`Nộp ${fmt(total)}?\n\n` + l.map((a) => `${tName(a)}: ${fmt(boxVal(a.id))} (${gapT(boxVal(a.id) - boxApp(a.id))})`).join('\n'))) return;
     T.busy = true; M.tBtn(); T.key = T.key || Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const r = await post('/api/moi/nop', { key: T.key, lines: l.map((a) => ({ pot: APT_POT[a.id], amount: boxVal(a.id), guests: boxPick(a.id).map((b) => b.id) })) });
     T.busy = false; M.tBtn();
@@ -1744,18 +1749,18 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
     setTimeout(M.tBtn, 0);
     return (l.length ? l.map((a) => { const on = !T.skip[a.id], o = T.open === a.id, g = boxOf(a.id), [t, w] = boxGap(a.id);
       return `<div class="tap${on ? '' : ' off'}"><div class="taph"><button class="tck${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" aria-label="Nộp ${esc(tName(a))}" onclick="M.tSkip(${a.id})"><span>${on ? '✓' : ''}</span></button>
-        <button class="tn" onclick="M.tOpen(${a.id})"><b><i class="dot" style="background:${a.color}"></i> ${esc(tName(a))}</b><small>${o ? 'Ẩn' : 'Xem'} ${g.length} khách</small></button>
-        <input class="num" inputmode="numeric" value="${dots(boxVal(a.id))}" oninput="M.tType(this,${a.id})" aria-label="Tiền đếm được ${esc(tName(a))}"></div><div id="tg-${a.id}" class="tgap${w ? ' w' : ''}">${t}</div>
+        <button class="tn" onclick="M.tOpen(${a.id})"><b><i class="dot" style="background:${a.color}"></i> ${esc(tName(a))}</b><small>App ghi <span class="num">${dots(boxApp(a.id))}</span></small><small>${o ? 'Ẩn' : 'Xem'} ${g.length} khách</small></button>
+        <label class="tcnt"><small>Tiền đếm được</small><input class="num" onfocus="setTimeout(()=>this.select(),0)" inputmode="numeric" value="${dots(boxVal(a.id))}" oninput="M.tType(this,${a.id})" aria-label="Tiền đếm được ${esc(tName(a))}"></label></div><div id="tg-${a.id}" class="${gapC(w)}">${t}</div>
         ${o ? `<div class="tgl">${g.map((b) => { const k = T.keep[b.id]; return `<button class="${k ? 'off' : ''}" onclick="M.tKeep('${b.id}',${a.id})"><span class="tck${k ? '' : ' on'}"><span>${k ? '' : '✓'}</span></span><span class="tn"><b>${esc(b.name)}</b><small>${k ? 'để lại trong hộp' : b.room_no ? esc(rn(a.id, b.room_no)) : ''}</small></span><b class="num">${fmt(b.box)}</b></button>`; }).join('')}</div>` : ''}</div>`; }).join('')
-      + '<div class="tfoot"><button id="tNop" onclick="M.nopSave()"></button></div>' : '<div class="empty">Hộp của tất cả các căn đang trống.</div>')
-      + `<details class="tcx"><summary>Ghi khoản nộp khác (không phải tiền trong hộp)</summary><div class="tchips" style="padding:4px 0 0">${APT.filter((a) => APT_POT[a.id]).map((a) => `<button onclick="M.depOpen('${APT_POT[a.id]}')">${esc(tName(a))}</button>`).join('')}</div></details>`;
+      + '<div id="tSum" class="tsum"></div><div class="tfoot"><button id="tNop" onclick="M.nopSave()"></button></div>' : '<div class="empty">Hộp của tất cả các căn đang trống.</div>')
+      + `<details class="tcx" style="margin-bottom:60px"><summary>Ghi khoản nộp khác (không phải tiền trong hộp)</summary><div class="tchips" style="padding:4px 0 0">${APT.filter((a) => APT_POT[a.id]).map((a) => `<button onclick="M.depOpen('${APT_POT[a.id]}')">${esc(tName(a))}</button>`).join('')}</div></details>`;
   }
   // 3 · every trip to the bank; type the amount of the bank statement → which apartment
   const tripList = () => { const q = digits(T.q), hit = (n) => q > 999 && Math.round(n) === q, hl = (n) => hit(n) ? `<mark>${fmt(n)}</mark>` : fmt(n);
     if (!T.trips) return '<div class="empty">Đang tải…</div>';
     const l = T.trips.filter((t) => q < 1000 || hit(t.total) || t.lines.some((x) => hit(x.amount) || x.guests.some((g) => hit(g.amount))));
     const max = q ? 60 : T.all ? 500 : 15, d = (t) => { const o = offOf(t.day); return o === 0 ? 'Hôm nay' : o === -1 ? 'Hôm qua' : WD[dateOf(o).w] + ' ' + dm(o); };
-    return (l.slice(0, max).map((t) => `<div class="tdep"><div class="tt"><span><b>${d(t)}</b> <small>${t.at}</small></span><b class="num">${hl(t.total)}</b></div>${t.lines.map((x) => `<div class="tl"><span><b><i class="dot" style="background:${(aptById[POT_APT[x.pot]] || {}).color || '#94A3B8'}"></i> ${esc(x.name)}</b>${x.guests.length || x.note ? `<small>${esc(x.guests.map((g) => g.name).join(', ') || x.note)}</small>` : ''}</span><b class="num">${t.lines.length > 1 ? hl(x.amount) : ''}</b></div>`).join('')}${t.key && offOf(t.day) >= -3 ? `<button class="tun" onclick="M.nopUndo('${t.key}')">Hoàn tác lần nộp này</button>` : ''}</div>`).join('')
+    return (l.slice(0, max).map((t) => `<div class="tdep"><div class="tt"><span><b>${d(t)}</b> <small>${t.at}</small></span><b class="num">${hl(t.total)}</b></div>${t.lines.map((x) => `<div class="tl"><span><b><i class="dot" style="background:${(aptById[POT_APT[x.pot]] || {}).color || '#94A3B8'}"></i> ${esc(x.name)}</b>${!x.guests.length && x.note ? `<small>${esc(x.note)}</small>` : ''}</span><b class="num">${t.lines.length > 1 ? hl(x.amount) : ''}</b>${x.guests.length ? `<details class="tlg"${x.guests.some((g) => hit(g.amount)) ? ' open' : ''}><summary>App ghi <span class="num">${dots(tSum(x.guests, 'amount'))}</span> · ${gapT(x.amount - tSum(x.guests, 'amount'))} · ${x.guests.length} khách</summary>${x.guests.map((g) => `<small><span>${esc(g.name)}</span><span class="num">${hl(g.amount)}</span></small>`).join('')}</details>` : ''}</div>`).join('')}${t.key && offOf(t.day) >= -3 ? `<button class="tun" onclick="M.nopUndo('${t.key}')">Hoàn tác lần nộp này</button>` : ''}</div>`).join('')
       || '<div class="empty">Không có lần nộp nào đúng số này.</div>') + (l.length > max ? `<button class="tmore" onclick="M.tAll()">Xem thêm ${l.length - max} lần nộp cũ</button>` : ''); };
   M.tAll = () => { T.all = true; $('#tTrips').innerHTML = tripList(); };
   function nopView() {

@@ -357,7 +357,8 @@ are real cancellations (Hàng Bè had 10).
   - Tab **Tiền** (`viewPay`, `S.tien` = T): segments *Chưa trả* (`dueView`: đã đi / trả hôm nay / đang ở / đến hôm nay — each guest: place, dates + nights, "Đã ở 2/5 đêm · còn 3 đêm" (Dec 26), chips per apartment, green
     "Đã trả" → sheet: Trả đủ / Giảm 50·100·200 → Tiền mặt | Chuyển khoản, 8 s "Hoàn tác" bar `undoBar`; folded "khách đã trả" with
     Sửa, and "Khách báo hủy đã tới ngày ở"; amber tags "Chưa xếp căn" / "Chưa xác nhận đến" on the guest + a "Chưa xếp căn" chip) · *Hộp tiền* (`boxView`: a card per apartment with money, amount prefilled, gap ≤ 300k =
-    grey "giảm giá", more = amber but still allowed; "Xem N khách" → untick = để lại trong hộp; one button "Nộp N căn") · *Đã nộp*
+    grey "giảm giá", more = amber but still allowed; "Xem N khách" → untick = để lại trong hộp; one button "Nộp N căn"; Dec 30: "Tiền đếm được" box beside "App ghi", total App / Đếm được / Chênh above the button,
+    each past deposit shows app vs real + its guests' amounts; a count typed by hand survives unticking a guest) · *Đã nộp*
     (`nopView`: every trip, search by the amount on the bank statement, Hoàn tác for 3 days; other books linked below).
   - Lịch: ONE line per apartment (`dueLine`: "2 chưa trả · … | Hộp … ›") → tab Tiền of that apartment; bars ₫ red / ½ / ✓ green.
   - POST /api/moi/paid {booking_id, amount, how: cash|bank, disc} / {undo, last?}: disc lowers `room_amount` and keeps it in
