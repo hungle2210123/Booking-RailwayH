@@ -815,3 +815,16 @@ name, dropped by the owner. Hidden in Giá & phòng (`bkcal_hidden`) until that 
 - `hpAutoTab` = the tab opened for the run; `autoMorning` starts in that tab only. Signing in by hand in another tab used to send
   that tab to the overview and run in it → now the run gets its own tab / window behind.
 - Test `test_owner_clicks_are_left_alone`.
+
+### 1.94 (owner Dec 30) — 💲 Giảm giá khách này (bkprice.js)
+Owner: guests he gave a discount need 3 manual steps on Booking → "một cái nút để tôi bấm những khách nào mà tôi giảm giá thôi".
+- One button under Booking's "Change reservation dates & prices" on one reservation page: he types the NEW price (filled in with what
+  the app says was paid; empty when the app knows no lower price) → "Đổi thành …" walks the window: open → check availability → price → Next → Save.
+  Only his click; never in runs, never several guests. Dates untouched; one-room reservations only.
+- Checked before saving: one unit ticked, dates equal, price in the box = price on the page, box took the new number. Otherwise
+  Cancel. The LAST window was never seen (screenshots stop at "Next"): one known save word + the new price on it → pressed; else it
+  stays open for the owner and its buttons go to `moi_settings.bk_price_last` → add the word to `SAVE`.
+- After saving: page reloaded, price read back → `/api/ext/price_done` → the app's room_amount follows (history `giam_gia_booking`).
+- The price sent must be the real one (commission is counted on it; a flat 100.000đ for everyone was refused): never under
+  `collected_amount`; more than half off only with a recorded payment. Did not come → Booking's "Mark as a no show" instead.
+- Tests: `tests/test_bk_price.py`, `tests/bkprice_check.js` (jsdom, made-up last window).

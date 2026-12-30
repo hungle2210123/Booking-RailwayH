@@ -28,3 +28,5 @@ paths:
   like a run; a sign-out loop during a run → the extension clears THIS profile's booking.com cookies once a day (owner's fix of Nov 18).
 - 1.38: morning watchdog — `hpMorningGo` (set by content.js when the morning run really begins); background `pendingCheck`
   re-runs the morning (3 tries, ≤ 4 h after its time) before any new-guest fetch.
+- 1.94 (owner Dec 30): `bkprice.js` = the one WRITE on a reservation: 💲 Giảm giá khách này, one guest per owner click, real discounted
+  price only (never under what the app says was paid), read back after saving. Never bulk / scheduled.
