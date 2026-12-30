@@ -35,8 +35,8 @@ def _tien_row(_xdb, bid):
 
 
 def _tien_set(_xdb, bid, by, **vals):
-    """Change booking money columns, with the booking history."""
-    record_booking_history(bid, vals, changed_by=by)
+    """Change booking money columns, with the booking history, in ONE transaction (Dec 30: the history used to commit half a deposit)."""
+    record_booking_history(bid, vals, changed_by=by, commit=False)
     _xdb.session.execute(text("UPDATE bookings SET " + ', '.join(f"{k} = :{k}" for k in vals) +
                               ", updated_at = NOW() WHERE booking_id = :b"), {**vals, 'b': bid})
 
@@ -203,6 +203,7 @@ def moi_nop():
         return jsonify({'success': True, 'dup': True, 'key': key})        # 🛡 tapped twice = once
     now, n = _vn_now().replace(microsecond=0), 0
     for pot, amount, guests in clean:
+        m = 0
         did = _xdb.session.execute(text("INSERT INTO cash_deposits (pot, amount, note, deposited_at, batch) VALUES (:p, :a, '', :t, :k) RETURNING id"),
                                    {'p': pot, 'a': amount, 't': now, 'k': key}).scalar()
         for bid in dict.fromkeys(guests):
@@ -214,6 +215,9 @@ def moi_nop():
             _tien_log(_xdb, bid, box, 'LOC LE', ' · Tiền mặt · nộp')
             _xdb.session.execute(text("UPDATE payment_marks SET claimed_at = NULL, claim_method = NULL, claim_amount = NULL WHERE booking_id = :b"), {'b': bid})
             _dep_items_add(_xdb, did, [{'booking_id': bid, 'amount': box}])
-            n += 1
+            n, m = n + 1, m + 1
+        if not m:      # 🛡 Dec 30: money saved with no guest = the box still shows it (or it was already deposited on another phone)
+            _xdb.session.rollback()
+            return jsonify({'success': False, 'error': f"Tiền trong hộp {names.get(pot, pot)} vừa thay đổi, xem lại rồi bấm nộp"}), 409
     _xdb.session.commit()
     return jsonify({'success': True, 'key': key, 'guests': n, 'total': sum(a for _, a, _ in clean)})

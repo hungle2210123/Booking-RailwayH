@@ -1581,9 +1581,10 @@ def test_money_tab_one_way(client):
     assert "!b.apt && 'Chưa xếp căn', !b.confirmed && 'Chưa xác nhận đến'" in html      # status tags on every guest who owes
     assert "Đã ở ${-b.ciO}/${nt(b)} đêm" in html and "'Đến hôm nay', (b) => b.coO > 0 && b.ciO >= 0" in html   # Dec 26: stay so far
     # Dec 30: the counted amount next to what the app has, before and after the deposit; a count typed by hand is never reset
-    for k in ('Tiền đếm được', 'App ghi ', 'id="tSum"', "gapT(x.amount - tSum(x.guests, 'amount'))"):
+    for k in ('Tiền đếm được', 'App ghi ', "gapT(x.amount - tSum(x.guests, 'amount'))"):
         assert k in html, k
-    assert 'delete T.typed[aid]' not in html
+    # Dec 30 "cần nộp căn nào thì bấm căn đấy": one Nộp button per apartment, nothing ticked beforehand
+    assert 'onclick="M.nopSave(${a.id})"' in html and 'M.tSkip' not in html and 'id="tNop"' not in html
     for k in ('dcCard', 'plBox', 'dueBox', 'collectAll', 'Chốt sổ', 'Đã thu cả', '#7C3AED">☑'):
         assert k not in html, k
     assert "post('/api/moi/paid'" in src and 'D.claim(' not in src and 'D.collect(' not in src
@@ -1633,6 +1634,11 @@ def test_money_deposit_trip(client, db, booking):
     got = lambda: [float(x or 0) for x in db.session.execute(text("SELECT collected_amount FROM bookings WHERE booking_id = ANY(:b) ORDER BY booking_id"), {'b': ids}).scalars()]
     want = lambda *v: [x for _, x in sorted(zip(ids, v))]
     try:
+        # Dec 30 (Hàng Bạc 2.150.000 saved, its guest still in the box): a deposit that takes no guest out of the box is refused, all of it
+        for g in ([], [ids[2]]):
+            assert client.post('/api/moi/nop', json={'key': key, 'lines': [{'pot': 'hv', 'amount': 1, 'guests': [ids[2]]}, {'pot': 'hb', 'amount': 5, 'guests': g}]}).status_code == 409
+        assert not db.session.execute(text("SELECT 1 FROM cash_deposits WHERE batch = :k"), {'k': key}).fetchone()
+        assert got() == [0, 0, 0]
         j = client.post('/api/moi/nop', json=body).get_json()
         assert j['success'] and j['guests'] == 2 and j['total'] == 1_450_000, j        # a guest of another apartment is left alone
         assert client.post('/api/moi/nop', json=body).get_json().get('dup')

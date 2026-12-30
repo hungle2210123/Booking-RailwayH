@@ -3,8 +3,8 @@
 # (see the loader at the end of app.py): every name defined in app.py and earlier parts is available here.
 
 
-def record_booking_history(booking_id, update_data, changed_by='system'):
-    """Record field-level changes to a booking into booking_history table."""
+def record_booking_history(booking_id, update_data, changed_by='system', commit=True):
+    """Record field-level changes to a booking into booking_history table. commit=False = part of the caller's transaction (money: all or nothing)."""
     try:
         from core.models import db, Booking, BookingHistory
         from decimal import Decimal
@@ -16,7 +16,8 @@ def record_booking_history(booking_id, update_data, changed_by='system'):
         except Exception:
             pass
 
-        booking = db.session.query(Booking).filter_by(booking_id=booking_id).first()
+        q = db.session.query(Booking).filter_by(booking_id=booking_id)
+        booking = (q if commit else q.populate_existing()).first()
         if not booking:
             return
 
@@ -79,9 +80,11 @@ def record_booking_history(booking_id, update_data, changed_by='system'):
             added += 1
 
         if added:
-            db.session.commit()
+            db.session.commit() if commit else db.session.flush()
             print(f"[HISTORY] Recorded {added} change(s) for {booking_id} by {changed_by}")
     except Exception as e:
+        if not commit:
+            raise
         print(f"[HISTORY] Failed to record history for {booking_id}: {e}")
         import traceback
         traceback.print_exc()
