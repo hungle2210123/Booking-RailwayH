@@ -34,8 +34,26 @@ def test_price_api(client, db, booking):
         db.session.commit()
         assert done(ok=True, new=300000)['changed'] is False and q() == 400000
         assert client.post('/api/ext/price', json={'booking_id': '9990001299'}).get_json()['rooms'] == 0
+        # owner Dec 31 (Anna Banasik, 1 room on Booking, "Đơn này có nhiều phòng"): a stay split in the app ('-p2') is ONE room
+        db.session.execute(text("""INSERT INTO bookings (booking_id, guest_id, room_id, guest_name, checkin_date, checkout_date, room_amount, collected_amount, booking_status, checkin_status)
+            SELECT booking_id || '-p2', guest_id, room_id, guest_name, checkout_date, checkout_date + 1, 600000, 0, 'confirmed', 'cancelling' FROM bookings WHERE booking_id = :b"""), {'b': BID})
+        db.session.commit()
+        ask = lambda: client.post('/api/ext/price', json={'booking_id': BID}).get_json()
+        j = ask()
+        assert (j['rooms'], j['price'], j['collected'], j['gone']) == (1, 400000, 400000, False)      # the cancelled part is left out
+        p2 = lambda: float(db.session.execute(text("SELECT room_amount FROM bookings WHERE booking_id = :b"), {'b': BID + '-p2'}).scalar())
+        assert done(ok=True, new=400000)['changed'] is False and (q(), p2()) == (400000, 600000)
+        db.session.execute(text("UPDATE bookings SET checkin_status = 'confirmed' WHERE booking_id = :b"), {'b': BID + '-p2'})
+        db.session.commit()
+        assert (ask()['price'], ask()['collected']) == (1000000, 400000)
+        assert done(ok=True, new=700000)['changed'] and (q(), p2()) == (400000, 300000)                # only the unpaid part comes down
+        # '-2' = a real 2nd room: still by hand, the app's prices are not touched
+        db.session.execute(text("UPDATE bookings SET booking_id = :n WHERE booking_id = :b"), {'n': BID + '-2', 'b': BID + '-p2'})
+        db.session.commit()
+        assert ask()['rooms'] == 2 and done(ok=True, new=500000)['changed'] is False and q() == 400000
     finally:
         db.session.rollback()
+        db.session.execute(text("DELETE FROM bookings WHERE booking_id IN (:a, :b)"), {'a': BID + '-p2', 'b': BID + '-2'})
         if keep is None:
             db.session.execute(text("DELETE FROM moi_settings WHERE key = 'bk_price_last'"))
         else:

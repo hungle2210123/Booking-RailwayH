@@ -35,6 +35,7 @@ async function run(o = {}) {
   assert.equal(P.offer(512640, a()), 0); assert.equal(P.offer(512640, a({ price: 512640, collected: 400000 })), 400000); assert.equal(P.offer(512640, a({ price: 450000 })), 450000);
   assert.equal(P.why(512640, 412640, a()), ''); assert(P.why(512640, 0, a())); assert(P.why(512640, 600000, a())); assert(P.why(512640, 100000, a()));
   assert(P.why(512640, 400000, a({ collected: 500000 }))); assert(P.why(512640, 412640, a({ rooms: 2 }))); assert.equal(P.why(512640, 100000, a({ collected: 100000 })), '');
+  assert(/no show/.test(P.why(799200, 100000, a({ gone: true })))); assert(/no show/.test(P.why(799200, 0, a({ gone: true })))); assert.equal(P.why(799200, 400000, a({ gone: true, collected: 400000 })), '');
   // the button: only on a reservation page, once, and our words are not in the page's own text
   P.draw(); P.draw(); assert.equal(d.querySelectorAll('#hp-price').length, 1); assert(!/Giảm giá/.test(d.body.textContent));
   console.log('OK'); process.exit(0);

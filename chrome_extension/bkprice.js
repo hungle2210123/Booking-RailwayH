@@ -108,6 +108,8 @@
   // the price to offer (0 = the app does not know a lower one → he types it), and whether a new price may be sent
   const offer = (old, a) => (a && a.collected > 0 && a.collected < old ? a.collected : a && !(a.collected > 0) && a.price > 0 && a.price < old ? a.price : 0);
   function why(old, neu, a) {
+    // 1.95.1 (owner Dec 31, Anthony Phillips: 'Báo hủy', nothing paid): say the real reason, not "giảm quá nửa giá"
+    if (a && a.gone && !(a.collected > 0)) return 'App ghi khách này hủy / không đến, chưa thu tiền. Bấm "Mark as a no show" ngay bên dưới, không cần đổi giá. Nếu khách có ở thì sửa lại trong app trước.';
     if (!(neu > 0)) return 'Gõ giá mới khách trả.';
     if (neu < 1000) return 'Giá mới quá nhỏ, gõ đủ số, ví dụ 400.000.';
     if (neu >= old) return 'Giá mới phải thấp hơn giá Booking.';
@@ -144,7 +146,6 @@
       if (infoFor !== bid || !info) { info = await api('/api/ext/price', { booking_id: bid }); infoFor = bid; }
       if (!info || !info.success) { const e = info && info.error; info = null; msg(e || 'Chưa kết nối được app, thử lại.', 'e'); return; }
       $('a').hidden = true; $('p').hidden = false; const f = offer(old, info); $('c').value = f ? f.toLocaleString('vi-VN') : ''; paint(); $('c').focus();
-      if (info.gone) msg('App đang ghi khách này là hủy / không đến. Nếu khách không đến thì bấm "Mark as a no show", đừng đổi giá.', 'e');
     };
     $('go').onclick = async () => {
       if (busy || why(old, val(), info)) return;

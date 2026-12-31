@@ -410,6 +410,18 @@ def ext_commissions():
                                                       'commission': float(r[5] or 0)} for r in rows}})
 
 
+def _ext_price_rows(_xdb, bid, lock=False):
+    """One Booking reservation's rows in the app → (rows, how many ROOMS it has on Booking, all cancelled / no-show?).
+    A stay the owner split over two apartments ('<id>-p2') is still ONE room on Booking (owner Dec 31: Anna Banasik, 1 room,
+    was refused as 'nhiều phòng'); only '<id>-2' is a 2nd room. A cancelled part nobody paid is left out while another part is alive."""
+    L = _xdb.session.execute(text("""SELECT booking_id, COALESCE(room_amount, 0), COALESCE(collected_amount, 0),
+            (COALESCE(booking_status, '') IN ('cancelled', 'deleted') OR COALESCE(checkin_status, '') IN ('cancelling', 'no_show'))
+        FROM bookings WHERE split_part(booking_id, '-', 1) = :b ORDER BY booking_id""" + (' FOR UPDATE' if lock else '')), {'b': bid}).fetchall()
+    rooms = len({re.sub(r'-p\d+$', '', r[0]) for r in L})
+    live = [r for r in L if not r[3] or r[2] > 0]
+    return [(r[0], float(r[1]), float(r[2])) for r in (live or L)], rooms, bool(L) and all(r[3] for r in L)
+
+
 @app.route('/api/ext/price', methods=['POST'])
 def ext_price():
     """💲 Giảm giá khách này (ext 1.94 bkprice.js, owner Dec 30): what the app knows of ONE guest — price, what was really paid, rooms."""
@@ -418,10 +430,8 @@ def ext_price():
         return err
     from core.models import db as _xdb
     bid = re.sub(r'\D', '', str((request.get_json(silent=True) or {}).get('booking_id') or ''))
-    r = _xdb.session.execute(text("""SELECT COUNT(*), COALESCE(SUM(room_amount), 0), COALESCE(SUM(collected_amount), 0),
-            BOOL_AND(COALESCE(booking_status, '') IN ('cancelled', 'deleted') OR COALESCE(checkin_status, '') IN ('cancelling', 'no_show'))
-        FROM bookings WHERE split_part(booking_id, '-', 1) = :b"""), {'b': bid}).fetchone()
-    return jsonify({'success': True, 'rooms': int(r[0]), 'price': float(r[1]), 'collected': float(r[2]), 'gone': bool(r[3])})
+    L, rooms, gone = _ext_price_rows(_xdb, bid)
+    return jsonify({'success': True, 'rooms': rooms, 'price': sum(r[1] for r in L), 'collected': sum(r[2] for r in L), 'gone': gone})
 
 
 @app.route('/api/ext/price_done', methods=['POST'])
@@ -438,10 +448,18 @@ def ext_price_done():
         return jsonify({'success': False, 'error': 'Thiếu mã đặt phòng hoặc giá'}), 400
     changed = False
     if d.get('ok') is True:
-        L = _xdb.session.execute(text("SELECT booking_id, room_amount, collected_amount FROM bookings WHERE split_part(booking_id, '-', 1) = :b FOR UPDATE"),
-                                 {'b': bid}).fetchall()
-        if len(L) == 1 and float(L[0][1] or 0) > new and float(L[0][2] or 0) <= new + 1:
-            _tien_set(_xdb, L[0][0], 'giam_gia_booking', room_amount=new)
+        L, rooms, _gone = _ext_price_rows(_xdb, bid, lock=True)
+        old, got = sum(r[1] for r in L), sum(min(r[1], r[2]) for r in L)
+        if rooms == 1 and old > new and sum(r[2] for r in L) <= new + 1:
+            # a split stay: what comes off is shared by the parts in proportion to what is not paid yet — never under a part's
+            # money, and the parts add up to the new price
+            left = new
+            for i, (b, amt, col) in enumerate(L):
+                base = min(amt, col)
+                x = left if i == len(L) - 1 else round(base + (amt - base) * max(new - got, 0) / max(old - got, 1))
+                left -= x
+                if x != amt:
+                    _tien_set(_xdb, b, 'giam_gia_booking', room_amount=x)
             changed = True
     else:
         _xdb.session.execute(text("INSERT INTO moi_settings (key, value) VALUES ('bk_price_last', :v) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"),

@@ -828,6 +828,11 @@ Owner: guests he gave a discount need 3 manual steps on Booking → "một cái 
 - The price sent must be the real one (commission is counted on it; a flat 100.000đ for everyone was refused): never under
   `collected_amount`; more than half off only with a recorded payment. Did not come → Booking's "Mark as a no show" instead.
 - Tests: `tests/test_bk_price.py`, `tests/bkprice_check.js` (jsdom, made-up last window).
+- Dec 31 (owner: "nút này … vẫn không dùng được", Anna Banasik: 1 room on Booking, "Đơn này có nhiều phòng"): `/api/ext/price` counted
+  every row of the reservation; a stay split in the app (`<id>-p2`, ~25 guests) is still ONE room → `_ext_price_rows` counts only
+  `<id>-2` … as rooms and leaves out a cancelled part nobody paid; `price_done` shares the new price over the parts (never under a
+  part's money). 1.95.1: Báo hủy / no-show with nothing paid → the button says "Mark as a no show" (was hidden by "giảm quá nửa giá").
+- Owner asked again (Dec 31) for a fixed 100.000đ whatever the price: declined again, the price sent stays the one really paid.
 
 ### Dec 31 — a guest of today / tomorrow never stays without a picture (server only, no new extension version)
 Owner: "Tại sao rất nhiều khách vẫn không có hình ảnh?" Not cookies: the daily list (7:05) ADDS tomorrow's guests but opens nobody,
