@@ -2014,6 +2014,42 @@ def test_arrival_time_note_and_booking_time(client, db, booking):
         assert 'etaSet = async' in client.get(page).get_data(as_text=True)
 
 
+def test_zalo_before_the_guest_arrives(client, db, booking, monkeypatch):
+    """🔔 Owner Dec 31: a Zalo message shortly before the arrival time, with the apartment and the room; no room yet → 2 h before."""
+    from datetime import datetime, timedelta
+    import app as A
+    said = []
+    monkeypatch.setattr(A, 'mail_notify', lambda _x, m: said.append(m))
+    day = (datetime.utcnow() + timedelta(hours=7)).date() + timedelta(days=400)
+    at = lambda h, m=0, d=0: datetime(day.year, day.month, day.day, h, m) + timedelta(days=d)
+    bid = booking(guest_name='ZZ TEST zalo eta')
+    run = lambda now: (said.clear(), A.eta_remind(now), [m for m in said if 'ZZ TEST zalo eta' in m])[2]
+    put = lambda sql, **k: (db.session.execute(text(sql), {'b': bid, **k}), db.session.commit())
+    try:
+        put("UPDATE bookings SET checkin_date = :a, checkout_date = :z, actual_apartment = NULL, room_no = NULL WHERE booking_id = :b",
+            a=day, z=day + timedelta(days=2))
+        assert run(at(18)) == []                                             # no time known → nothing
+        A.eta_bk_save(db, bid, '19:00-20:00')
+        assert run(at(16, 50)) == []
+        m = run(at(17, 1))
+        assert len(m) == 1 and 'CHƯA XẾP PHÒNG' in m[0] and '19h' in m[0] and 'Booking' in m[0]
+        assert run(at(17, 2)) == [] and run(at(18, 5)) == []                 # once
+        put("UPDATE bookings SET actual_apartment = '2', room_no = 1 WHERE booking_id = :b")
+        m = run(at(18, 6))
+        assert len(m) == 1 and 'Hàng Bè' in m[0] and 'CHƯA' not in m[0] and run(at(18, 7)) == []
+        assert client.post('/api/arrival_times', json={'booking_id': bid, 'estimated_arrival': '01:00'}).get_json()['success']
+        assert run(at(18, 8)) == [] and run(at(23, 30)) == []                # the owner's note wins; 1h = the night after
+        assert len(run(at(0, 5, 1))) == 1
+        assert client.post('/api/arrival_times', json={'booking_id': bid, 'estimated_arrival': '21:00'}).get_json()['success']
+        put("UPDATE bookings SET checkin_status = 'confirmed' WHERE booking_id = :b")
+        assert run(at(20, 30)) == []                                         # already here
+    finally:
+        db.session.rollback()
+        for q in ("DELETE FROM arrival_times WHERE booking_id = :b", "DELETE FROM booking_eta_bk WHERE booking_id = :b",
+                  "DELETE FROM moi_settings WHERE key = 'eta_told:' || :b"):
+            put(q)
+
+
 def test_inline_handlers_can_use_dollar(client):
     """Dec 31: `$` lived only inside the page's script → onclick="…$('#etaT').value" (giờ lẻ) and the split-room select did nothing."""
     import re

@@ -219,7 +219,7 @@ _p12_sync_crawl_duplicates — sync services, crawl admin bookings, bulk save, d
 - app_parts/p13_misc_railway.py:1087 `extract_meter_data_with_openrouter` — Extract electricity meter data using various free models via OpenRouter API
 - app_parts/p13_misc_railway.py:1198 `extract_meter_data_with_multi_api` — Extract electricity meter data using multiple APIs with automatic fallback
 
-## app_parts/p15_moi.py (1623 lines)
+## app_parts/p15_moi.py (1627 lines)
 _p15_moi — /moi: the new phone-first app (owner, Oct 26), built from the approved mockup. Runs NEXT TO the old pages_
 - app_parts/p15_moi.py:12 `_moi_ensure` — bookings.room_no (room 1..N inside the placed apartment) — added once per process.
 - app_parts/p15_moi.py:62 `_moi_apartments` — Active apartments with short name, colour (index among ALL apartments, like the calendar) and room count.
@@ -264,24 +264,24 @@ _p15_moi — /moi: the new phone-first app (owner, Oct 26), built from the appro
 - app_parts/p15_moi.py:1039 `_zbot_secret`
 - app_parts/p15_moi.py:1048 `_zbot_send_clean` — Send the cleaning message of `day` to every chat that is on (or only `only`). Returns [(name, ok, error)].
 - app_parts/p15_moi.py:1085 `zbot_tick` — One check (called every minute by zbot_loop): between 8:00 and 10:00 Vietnam time, the first worker that claim
-- app_parts/p15_moi.py:1136 `zbot_loop`
-- app_parts/p15_moi.py:1151 `zbot_hook` ← `/zalo-bot/hook` POST — Zalo calls this when someone messages the bot: remember the chat (new people are switched on) and answer.
-- app_parts/p15_moi.py:1195 `moi_zbot` ← `/api/moi/zbot` GET,POST — Setup sheet in /moi: status · connect (setWebhook) · switch a person on/off · rename · send a test now.
-- app_parts/p15_moi.py:1260 `_moi_room_label` — The owner's name for room `no` of this apartment, else "Phòng N".
-- app_parts/p15_moi.py:1266 `moi_room_name` ← `/api/moi/room_name` POST — Rename room N of an apartment ({apartment_id, room_no, name}); an empty name goes back to "Phòng N".
-- app_parts/p15_moi.py:1300 `_pay_remind_id` — Id of the reminder template — made the first time (the owner edits it in Mẫu Câu afterwards).
-- app_parts/p15_moi.py:1312 `_pay_left`
-- app_parts/p15_moi.py:1318 `_pay_tien`
-- app_parts/p15_moi.py:1322 `pay_remind_step` — ⏰ Nhắc thanh toán as a step of the send sheet (p03 journey_guest) — shown for guests already marked arrived.
-- app_parts/p15_moi.py:1337 `moi_pay_msg` ← `/api/moi/pay_msg/<booking_id>` GET,POST — GET → {wa, ask, remind} filled in for this guest. POST {kind} → remember that the message was opened (journey 
-- app_parts/p15_moi.py:1384 `dep_pot_of` — The pot of a guest's money: its apartment's own pot; before DEP_SPLIT_DAY Hàng Bạc / Hàng Bè / Hội Vũ (or no
-- app_parts/p15_moi.py:1396 `_dep_ensure`
-- app_parts/p15_moi.py:1423 `moi_deposits` ← `/api/moi/deposits` GET,POST — GET ?month=YYYY-MM → that month's rows + total per pot + the last 6 months' totals.
-- app_parts/p15_moi.py:1554 `_dep_book` — 📒 Every entry of the book, newest first = cash deposits + 💳 guests who paid into Thảo Lê's account (collector
-- app_parts/p15_moi.py:1578 `_dep_ck_rows` — 💳 Guests paid into Thảo Lê's account (collector THAO LE), check-in from `since`, newest first.
-- app_parts/p15_moi.py:1594 `_dep_items_add` — 📦 [{booking_id, amount}] = the ticked guests at the deposit → cash_deposit_items rows (≤ 60, amount > 0).
-- app_parts/p15_moi.py:1609 `_dep_log` — Copy the row as it is NOW into cash_deposit_log before it is changed / deleted (same transaction).
-- app_parts/p15_moi.py:1616 `_dep_log_list`
+- app_parts/p15_moi.py:1140 `zbot_loop`
+- app_parts/p15_moi.py:1155 `zbot_hook` ← `/zalo-bot/hook` POST — Zalo calls this when someone messages the bot: remember the chat (new people are switched on) and answer.
+- app_parts/p15_moi.py:1199 `moi_zbot` ← `/api/moi/zbot` GET,POST — Setup sheet in /moi: status · connect (setWebhook) · switch a person on/off · rename · send a test now.
+- app_parts/p15_moi.py:1264 `_moi_room_label` — The owner's name for room `no` of this apartment, else "Phòng N".
+- app_parts/p15_moi.py:1270 `moi_room_name` ← `/api/moi/room_name` POST — Rename room N of an apartment ({apartment_id, room_no, name}); an empty name goes back to "Phòng N".
+- app_parts/p15_moi.py:1304 `_pay_remind_id` — Id of the reminder template — made the first time (the owner edits it in Mẫu Câu afterwards).
+- app_parts/p15_moi.py:1316 `_pay_left`
+- app_parts/p15_moi.py:1322 `_pay_tien`
+- app_parts/p15_moi.py:1326 `pay_remind_step` — ⏰ Nhắc thanh toán as a step of the send sheet (p03 journey_guest) — shown for guests already marked arrived.
+- app_parts/p15_moi.py:1341 `moi_pay_msg` ← `/api/moi/pay_msg/<booking_id>` GET,POST — GET → {wa, ask, remind} filled in for this guest. POST {kind} → remember that the message was opened (journey 
+- app_parts/p15_moi.py:1388 `dep_pot_of` — The pot of a guest's money: its apartment's own pot; before DEP_SPLIT_DAY Hàng Bạc / Hàng Bè / Hội Vũ (or no
+- app_parts/p15_moi.py:1400 `_dep_ensure`
+- app_parts/p15_moi.py:1427 `moi_deposits` ← `/api/moi/deposits` GET,POST — GET ?month=YYYY-MM → that month's rows + total per pot + the last 6 months' totals.
+- app_parts/p15_moi.py:1558 `_dep_book` — 📒 Every entry of the book, newest first = cash deposits + 💳 guests who paid into Thảo Lê's account (collector
+- app_parts/p15_moi.py:1582 `_dep_ck_rows` — 💳 Guests paid into Thảo Lê's account (collector THAO LE), check-in from `since`, newest first.
+- app_parts/p15_moi.py:1598 `_dep_items_add` — 📦 [{booking_id, amount}] = the ticked guests at the deposit → cash_deposit_items rows (≤ 60, amount > 0).
+- app_parts/p15_moi.py:1613 `_dep_log` — Copy the row as it is NOW into cash_deposit_log before it is changed / deleted (same transaction).
+- app_parts/p15_moi.py:1620 `_dep_log_list`
 
 ## app_parts/p16_staff.py (1648 lines)
 _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bot (p15_moi zbot_*) in plain words._
@@ -666,6 +666,14 @@ _👛 Tiền đang ở đâu (owner Dec 29 2026: "nhìn vào những cái bảng
 - app_parts/p27_vi_tien.py:76 `vi_flows` — Every đồng in / out of the owner's hands, signed.
 - app_parts/p27_vi_tien.py:108 `vi_state` — Everything the 👛 card shows (owner only).
 - app_parts/p27_vi_tien.py:188 `vi_api` ← `/api/vi` GET,POST — GET → the 👛 Tiền đang ở đâu card. POST {action: chuyen (src, dst: me|thao) | can (src: own place, dst: tn|hm) 
+
+## app_parts/p28_gio_den.py (106 lines)
+_⏰ Zalo báo khách sắp đến (owner Dec 31: "gần trước đó một tí sẽ gửi tin nhắn thông báo qua Zalo là khách này ở căn này, phòng này_
+- app_parts/p28_gio_den.py:9 `_eta_h`
+- app_parts/p28_gio_den.py:13 `_eta_claim` — True once per reservation + time + with/without room (every gunicorn worker ticks). A changed time is told aga
+- app_parts/p28_gio_den.py:26 `eta_due` — [(reservation, 'HH:MM', arrival datetime, own note?, rows of its rooms)] arriving within ETA_LEAD_NOROOM.
+- app_parts/p28_gio_den.py:60 `eta_text`
+- app_parts/p28_gio_den.py:87 `eta_remind` — Called every minute by zbot_tick. Returns the messages sent.
 
 ## core/__init__.py (3 lines)
 

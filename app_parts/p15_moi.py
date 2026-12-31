@@ -1088,6 +1088,10 @@ def zbot_tick():
     global ZBOT_BEAT
     now = datetime.utcnow() + timedelta(hours=7)
     ZBOT_BEAT = now.strftime('%H:%M')   # shown in /api/moi/zbot: proof this worker's loop is alive
+    try:
+        eta_remind(now)                 # p28: ⏰ a guest arrives within the hour → Zalo
+    except Exception as e:
+        print(f'⚠️ eta remind: {e}')
     if now.hour == 7 and now.minute >= 20:   # p17: the PC's 7:00 run has not reported → tell the owner (once a day)
         try:
             morning_watch(now)

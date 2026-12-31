@@ -457,4 +457,8 @@ Test `test_staff_new_cleaner_apartments_and_name` (adds / removes only chat 'zz-
   the tap wins over a 45-s reload already on its way (the deleted time came back). All rooms of one reservation (`<id>-2`) get the time. Guests without a room / apartment are sorted by time.
 - `eta_bk`: parser `arrival_window` ("Approximate arrival time" / "Thời gian đến dự kiến"), saved at every parsed page in
   `booking_eta_bk` (p15). Only some guests give one (4 of 22 on Dec 31). It never counts as "đã trả lời".
+- 🔔 **Zalo before the guest arrives** (p28 `eta_remind`, every minute from `zbot_tick`, booking bot): one message per reservation 60 min
+  before (name, people, apartment · room, phone, money not paid); no apartment / room chosen → 2 h before with ⚠️ CHƯA XẾP PHÒNG, then
+  again at 60 min once it is chosen. Owner's note first, else the start of `eta_bk`. Sent once per time (`moi_settings` `eta_told:<id>`);
+  a changed time is told again; confirmed / Báo hủy / no-show / ☀ day use = nothing. Test `test_zalo_before_the_guest_arrives`.
 - /may-tinh: the time on the bar + a select in the guest drawer (`D.etaSet`). Tests `test_arrival_time_*`.

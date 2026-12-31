@@ -2067,7 +2067,7 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
         ${b.eta_bk ? `<button class="big" onclick="M.etaSet('${b.id}','${b.eta_bk.slice(0, 5)}')" style="margin-top:12px;min-height:48px;background:#fff;color:#0E1525;border:1.5px solid #0E1525;font-size:14px">Khách ghi trên Booking: ${etaBk(b)} — lấy giờ này</button>` : ''}
         <div class="lbl">Khách đến lúc mấy giờ? Bấm là lưu</div>
         <div class="tgrid">${T.map((x) => `<button class="tchip num ${cur === x ? 'on' : ''}" onclick="M.etaSet('${b.id}','${x}')">${etaH(x)}</button>`).join('')}</div>
-        <div style="font-size:12px;color:#64748B;font-weight:600;margin-top:6px">0h, 1h, 2h = nửa đêm rạng sáng hôm sau.</div>
+        <div style="font-size:12px;color:#64748B;font-weight:600;margin-top:6px">0h, 1h, 2h = nửa đêm rạng sáng hôm sau. Zalo sẽ báo trước 1 tiếng.</div>
         <div style="display:flex;gap:8px;align-items:center;margin-top:12px"><span style="font-size:13px;font-weight:700;color:#475569">Giờ lẻ</span>
           <input id="etaT" type="time" value="${esc(S.etaT || cur)}" oninput="S_put('etaT',this.value)" onchange="S_put('etaT',this.value)" style="flex:1;min-width:0;min-height:48px;border:1.5px solid #E2E5EB;border-radius:12px;padding:0 10px;font-size:16px;font-weight:800;font-family:inherit;background:#fff">
           <button class="tchip" style="padding:0 18px;background:#0E1525;color:#fff;border-color:#0E1525" onclick="M.etaSet('${b.id}',$('#etaT').value)">Lưu</button></div></div></div>`;
