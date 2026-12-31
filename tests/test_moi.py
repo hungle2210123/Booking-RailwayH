@@ -1986,3 +1986,36 @@ def test_search_shows_facts_and_picture(client, db, booking):
         db.session.execute(text("DELETE FROM booking_screenshots WHERE booking_id = :b"), {'b': bid}); db.session.commit()
     html = client.get('/moi').get_data(as_text=True)
     assert 'M.findInfo = ' in html and 'Xem thông tin + ảnh đặt phòng' in html
+
+
+@pytest.mark.db_write
+def test_arrival_time_note_and_booking_time(client, db, booking):
+    """⏰ Owner Dec 31: note the arrival time, see it on the calendar bar. Own note = eta, the guest's Booking time = eta_bk."""
+    from datetime import datetime, timedelta
+    import app as A
+    day = (datetime.utcnow() + timedelta(hours=7)).date() + timedelta(days=5)
+    bid = booking(guest_name='ZZ TEST eta')
+    try:
+        db.session.execute(text("UPDATE bookings SET checkin_date = :a, checkout_date = :z WHERE booking_id = :b"), {'a': day, 'z': day + timedelta(days=1), 'b': bid})
+        db.session.commit()
+        A.eta_bk_save(db, bid, '19:00-20:00')
+        assert A.eta_bk_of(db, [bid, bid + '-2']) == {bid: '19:00-20:00', bid + '-2': '19:00-20:00'}
+        see = lambda: next(b for b in client.get('/api/moi/data').get_json()['bookings'] if b['id'] == bid)
+        assert (see()['eta'], see()['eta_bk'], see()['replied']) == ('', '19:00-20:00', False)
+        for t in ('19:00', '21:30'):
+            assert client.post('/api/arrival_times', json={'booking_id': bid, 'estimated_arrival': t}).get_json()['success']
+            assert see()['eta'] == t
+        assert client.delete('/api/arrival_times/' + bid).get_json()['success'] and see()['eta'] == ''
+    finally:
+        db.session.rollback()
+        db.session.execute(text("DELETE FROM arrival_times WHERE booking_id = :b"), {'b': bid})
+        db.session.execute(text("DELETE FROM booking_eta_bk WHERE booking_id = :b"), {'b': bid}); db.session.commit()
+    for page in ('/moi', '/may-tinh'):
+        assert 'etaSet = async' in client.get(page).get_data(as_text=True)
+
+
+def test_inline_handlers_can_use_dollar(client):
+    """Dec 31: `$` lived only inside the page's script → onclick="…$('#etaT').value" (giờ lẻ) and the split-room select did nothing."""
+    import re
+    html = client.get('/moi').get_data(as_text=True)
+    assert re.search(r'on(click|change)="[^"]*\$\(', html) and 'const $ = window.$ = ' in html

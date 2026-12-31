@@ -131,6 +131,8 @@ div.gfree{cursor:default}.gfree .gn{color:#64748B}.gfree .g2{color:#94A3B8}
 .capt{scroll-margin-top:64px;margin-top:10px;padding:6px 0;background:#F7F8FA;border-radius:0 10px 10px 0;align-items:center}
 .capt .cst{background:#F7F8FA;display:flex;align-items:center;gap:6px;padding-left:10px;font-size:12px;font-weight:800}
 .fr{text-align:center;font-size:11px;font-weight:800;border-radius:8px;padding:3px 0}
+.etac{display:inline-flex;align-items:center;min-height:26px;padding:0 8px;margin:3px 0 2px;border-radius:8px;font-style:normal;font-size:12px;font-weight:800;line-height:1;white-space:nowrap;border:1.3px dashed currentColor;vertical-align:middle}
+.etac.on{background:#0E1525;color:#fff;border:1.3px solid #fff;font-size:14px}.etac.bk{background:#fff;color:#0E1525;border:1.3px solid #0E1525;font-size:13px}
 .bar small.tot{font-weight:700;opacity:.95}
 .due{position:sticky;left:0;z-index:4;width:calc(100vw - 50px);max-width:420px;margin:6px 0 4px 8px;border:1.5px solid;border-radius:12px;background:#fff;overflow:hidden}
 .due .dh{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;border:none;padding:9px 11px;font-size:12px;font-weight:800;color:#0E1525;text-align:left}
@@ -360,7 +362,7 @@ button.info.on{border-color:#0E1525;background:#fff}
 <script src="{{ asset('js/bkcal.js') }}"></script>
 <script>
 (function () {
-  const $ = (s) => document.querySelector(s);
+  const $ = window.$ = (s) => document.querySelector(s);     // also for onchange="…$('#sRoom')…" in the sheets
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (v) => Math.round(v || 0).toLocaleString('vi-VN') + 'đ';
   const short = (v) => !v ? '—' : v < 1e6 ? Math.round(v / 1000) + 'k' : (v / 1e6).toFixed(2).replace('.', ',') + 'tr';
@@ -493,6 +495,12 @@ button.info.on{border-color:#0E1525;background:#fff}
       <div style="font-size:12px;color:#475569;font-weight:600;line-height:1.5;margin-top:4px">Bấm nút dưới → iPhone hỏi <b>"Đăng ký lịch"</b> → bấm <b>Đăng ký</b> → để <b>"Cảnh báo sự kiện" BẬT</b> (iOS cũ: <b>TẮT "Xoá cảnh báo"</b>) → bấm <b>✓ / Xong</b>. Từ đó mọi lời nhắc và giờ khách hẹn đến tự hiện trong Lịch, kêu kể cả khi tắt web.</div>
       <a class="big" href="${S.feed}" onclick="M.calDone()" style="margin-top:10px;min-height:48px;background:${ok ? '#fff' : '#0E1525'};color:${ok ? '#15803D' : '#fff'};${ok ? 'border:1px solid #BBF7D0;' : ''}font-size:14px">${ok ? 'Kết nối lại' : 'Kết nối Lịch iPhone'}</a></div>`;
   };
+  // ⏰ 19:00 → 19h · 19:30 → 19h30. The chip: dark = noted by the owner, outlined "~" = the guest's own time on Booking, dashed = unknown
+  const etaH = (t) => t ? +t.slice(0, 2) + 'h' + (t.slice(3, 5) === '00' ? '' : t.slice(3, 5)) : '';
+  const etaBk = (b) => (b.eta_bk || '').split('-').map(etaH).join('–').replace(/h–/, '–');
+  const etaOn = (b) => !b.confirmed && !b.du && b.coO > 0 && !/-p\d+$/.test(b.id);
+  const etaKey = (b) => { const t = b.eta || (b.eta_bk || '').slice(0, 5); return !t ? '99' : t < '05:00' ? +t.slice(0, 2) + 24 + t.slice(2) : t; };
+  const etaTag = (b, ask) => !etaOn(b) || !(b.eta || b.eta_bk || ask) ? '' : `<i class="etac ${b.eta ? 'on' : b.eta_bk ? 'bk' : ''}" role="button" aria-label="Giờ đến của ${esc(b.name)}" onclick="event.stopPropagation();M.eta('${b.id}')">${b.eta ? '⏰ ' + etaH(b.eta) : b.eta_bk ? '~' + etaBk(b) : '+ giờ đến'}</i>`;
   const late = (b) => !!b.eta && (b.eta >= '18:00' || b.eta < '05:00');
   const tierOf = (b) => (b.total >= 3e6 || b.nights >= 5 ? 'VIP' : b.total >= 2e6 || b.nights >= 4 ? 'Ưu tiên' : '');
 
@@ -510,7 +518,7 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.set = (k, v) => { S[k] = v; if (k === 'calView') LS.set(k, v); render(); };
   M.day = (d) => { S.day = Math.max(0, Math.min(20, d)); render(); };
   M.open = (id) => { S.sel = id; S.move = false; S.pick = null; S.edit = null; renderSheet(); };
-  M.close = () => { if (S.staffOn || S.cleanSetup) setTimeout(M_staffBadge, 300); S.pm = null; S.depPot = null; S.depBook = false; S.calSheet = false; S.staffOn = false; S.cleanSetup = null; S.sel = null; S.collect = null; S.aptSheet = false; S.etaFor = null; S.adding = false; renderSheet(); renderFloat(); };
+  M.close = () => { if (S.staffOn || S.cleanSetup) setTimeout(M_staffBadge, 300); S.pm = null; S.depPot = null; S.depBook = false; S.calSheet = false; S.staffOn = false; S.cleanSetup = null; S.sel = null; S.collect = null; S.aptSheet = false; S.etaFor = null; S.etaGo = S.etaBack = null; S.adding = false; renderSheet(); renderFloat(); };
   M.add = () => { S.sel = null; S.adding = true; renderSheet(); setTimeout(() => { const i = $('#fName'); if (i) i.focus(); }, 50); };
   // ➕ Khách mới (owner Nov 29): only name + dates + price needed; apartment and room are tapped (rooms already taken on
   // those nights in red); "Loại phòng" is optional (empty = "Khách trực tiếp · <căn>").
@@ -817,9 +825,21 @@ button.info.on{border-color:#0E1525;background:#fff}
     toast('Đã đổi tên: ' + r.j.name); await load(true);
   };
   M.calDone = () => { LS.set('calOk', true); setTimeout(() => { render(); renderSheet(); }, 800); };
-  M.remind = (id, mode) => { const b = byId[id]; S.sel = null; S.etaFor = id; S.etaVal = b.eta || '20:00'; S.etaRem = LS.get('etaRem', 30);
+  M.remind = (id, mode) => { const b = byId[id]; S.sel = null; S.etaFor = id; 
     S.remMode = 'note'; S.remNote = ''; S.remAt = ''; renderSheet(); };
-  M.eta = (id) => M.remind(id, 'late');
+  // ⏰ Giờ đến (owner Dec 31): one tap on a time = saved; the rooms of one reservation come together
+  M.eta = (id) => { S.etaBack = S.sel === id ? id : null; S.sel = null; S.etaT = ''; S.etaGo = id; renderSheet(); };
+  M.etaClose = () => { S.sel = S.etaBack; S.etaGo = S.etaBack = null; renderSheet(); };
+  M.etaSet = async (id, t) => {
+    const b = byId[id], base = (x) => String(x).replace(/^(\d{6,})-\d+$/, '$1'); if (!b) return;
+    if (t && !/^\d{2}:\d{2}$/.test(t)) return toast('Chọn giờ trước');
+    const all = B.filter((x) => x.ci === b.ci && base(x.id) === base(id)), old = all.map((x) => x.eta);
+    all.forEach((x) => { x.eta = t; }); M.etaClose(); render();
+    const rs = await Promise.all(all.map((x) => (t ? fetch('/api/arrival_times', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ booking_id: x.id, estimated_arrival: t }) })
+      : fetch('/api/arrival_times/' + encodeURIComponent(x.id), { method: 'DELETE', keepalive: true })).then((r) => r.json()).then((j) => !!j.success).catch(() => false)));
+    if (rs.every(Boolean)) return toast(t ? `⏰ ${b.name}: đến ${etaH(t)}` : `Đã xoá giờ đến của ${b.name}`);
+    all.forEach((x, i) => { if (!rs[i]) x.eta = old[i]; }); render(); toast('⚠️ CHƯA LƯU được giờ đến — thử lại');
+  };
   M.remPreset = (k) => { const d = new Date();
     if (k > 0) d.setTime(d.getTime() + k * 6e4); else { const [h, mi, add] = { '-1': [19, 0, 0], '-2': [21, 0, 0], '-3': [8, 0, 1], '-4': [12, 0, 1] }[k]; d.setDate(d.getDate() + add); d.setHours(h, mi, 0, 0); }
     S.remAt = localStr(d); renderSheet(); };
@@ -835,15 +855,6 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.remDone = async (rid, del) => { if (!rid) return load(true);
     const r = await post('/api/moi/reminder', del ? { id: rid, delete: true } : { id: rid, done: true });
     if (!r.ok) return toast('Lỗi: không lưu được'); toast(del ? 'Đã xoá lời nhắc' : 'Đã xong ✓'); await load(true); renderSheet(); };
-  M.etaSave = (alarm) => {
-    const b = byId[S.etaFor], t = S.etaVal;
-    if (!b || !/^\d{2}:\d{2}$/.test(t)) return toast('Chọn giờ đến trước');
-    LS.set('etaRem', S.etaRem);
-    fetch('/api/arrival_times', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-      body: JSON.stringify({ booking_id: b.id, estimated_arrival: t }) }).then(() => load(true)).catch(() => toast('Lỗi: không lưu được giờ đến'));
-    b.eta = t; S.etaFor = null; renderSheet(); render();
-    toast('Đã ghi giờ đến ' + t + ' cho ' + b.name + (LS.get('calOk', false) ? ' — Lịch iPhone sẽ báo trước 30 phút' : ''));
-  };
   // iPhone reminder: an .ics event with an alarm, opened by the tap itself (Safari shows "Thêm vào Lịch")
   const icsFor = (b, t, rem) => {
     const [hh, mm] = t.split(':').map(Number);
@@ -1210,7 +1221,7 @@ button.info.on{border-color:#0E1525;background:#fff}
           <div class="g1"><span class="dot" style="background:${kind === 'out' ? '#CBD5E1' : st.c}"></span><span class="gn">${esc(b.name)}</span>${b.tb ? '<span class="tb">2PN</span>' : ''}${gx(b)}${bell(b)}</div>
           <div class="g2 num">${b.nights} đêm · <b>${short(b.per_night)}</b>/đêm${b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : ''}</div>
           <div class="g3">${esc(b.listing)}</div>
-          ${kind === 'in' ? `<div class="g4" style="color:${st.c === '#F59E0B' ? '#B45309' : st.c}">${st.line}</div>` : guestPaid(b)}${remLine(b)}</div>`; };
+          ${kind === 'in' ? `<div class="g4" style="color:${st.c === '#F59E0B' ? '#B45309' : st.c}">${st.line}</div>${b.eta ? '' : etaTag(b)}` : guestPaid(b)}${remLine(b)}</div>`; };
       // 🛏 owner Nov 29: a room EMPTY the night before has no guest leaving → it still gets a line in "Trả"
       // ("Phòng 101 · trống đêm qua") so Trả and Đến can be matched room by room; both columns sorted by room number.
       const byRoom = (p, q) => (p.room_no || 99) - (q.room_no || 99);
@@ -1295,9 +1306,10 @@ button.info.on{border-color:#0E1525;background:#fff}
       const pay = b.paid || b.claimed ? ['✓', '#16A34A'] : b.collected || b.box ? ['½', '#F59E0B'] : (b.ciO < 0 || (b.ciO === 0 && b.confirmed)) ? ['₫', '#DC2626'] : null;
       const payMark = pay ? `<i class="paym" style="background:${pay[1]}${tiny ? ';top:auto;bottom:3px' : ''}" aria-label="${b.paid || b.claimed ? 'Đã trả' : b.collected || b.box ? 'Trả một phần' : 'Chưa trả'}">${pay[0]}</i>` : '';
       // ✕ on a guest without a room number (owner, Nov 17: extra guests → one tap = Báo hủy, undo in the toast)
+      const eta = etaTag(b, (dashedAmber || b.ciO === 0) && N === 3);
       const xBtn = dashedAmber && !b.confirmed ? `<i class="qx${pay ? ' low' : ''}" role="button" aria-label="Hủy ${esc(b.name)}" onclick="event.stopPropagation();M.quickCancel('${b.id}')">✕</i>` : '';
       return `<button class="bar${tiny ? ' tiny' : ''}" onclick="${act}" style="grid-row:${(b._ln || 0) + 1};grid-column:${h0 + 2} / span ${w};${sty}${S.pick === b.id ? ';box-shadow:0 0 0 3px #F59E0B' : ''}" aria-label="${esc(b.name)}">${payMark}${xBtn}
-        <b${(pay || xBtn) && !tiny ? ' style="padding-right:30px"' : ''}>${esc(tiny ? (b.du ? '☀' : (lost ? '📵 ' : '') + b.name.split(' ')[0]) : name)}</b>${tiny ? '' : (() => { const k = roomKind(b.listing, a.id); return `<small class="rk${k ? '' : ' unk'}">${esc(k || 'chưa rõ loại')}</small>`; })()}${pn || b.total ? (N === 3 && !tiny ? `<small class="num">${b.nights} đêm · ${pn}${b.ciO <= 0 && !b.confirmed && b.coO > 0 ? ' · chờ' : ''}</small>${tot}` : `<small class="num">${tiny || w < 4 ? short(b.total || b.per_night) : pn + ' · Σ' + short(b.total)}</small>`) : ''}</button>`;
+        <b${(pay || xBtn) && !tiny ? ' style="padding-right:30px"' : ''}>${esc(tiny ? (b.du ? '☀' : (lost ? '📵 ' : '') + b.name.split(' ')[0]) : name)}</b>${tiny ? '' : (() => { const k = roomKind(b.listing, a.id); return `<small class="rk${k ? '' : ' unk'}">${esc(k || 'chưa rõ loại')}</small>`; })()}${tiny ? (etaOn(b) && (b.eta || b.eta_bk) ? `<small class="num"><b style="display:inline;font-size:11px">⏰${b.eta ? etaH(b.eta) : '~' + etaH(b.eta_bk.slice(0, 5))}</b></small>` : '') : `${slim ? '' : ' '}${eta}`}${pn || b.total ? (N === 3 && !tiny ? `<small class="num">${b.nights} đêm · ${pn}${b.ciO <= 0 && !b.confirmed && b.coO > 0 ? ' · chờ' : ''}</small>${slim && eta && b.nights === 1 ? '' : tot}` : `<small class="num">${tiny || w < 4 ? short(b.total || b.per_night) : pn + ' · Σ' + short(b.total)}</small>`) : ''}</button>`;
     };
     // empty halves: a whole free day says "trống"; a free afternoon after a check-out also says "trống" (free tonight)
     // 🟩 TODAY's cell of an empty room says if the cleaner reported it done (owner Dec 28) — S.data.ready, p16 clean_ready
@@ -1342,7 +1354,7 @@ button.info.on{border-color:#0E1525;background:#fff}
         const noRoom = list.filter((b) => !b.room_no || b.room_no > a.rooms);
         if (noRoom.length) {          // placed in the apartment, no room yet: one lane per overlap
           const ends = [], lane = {};
-          noRoom.sort((p, q) => p.ciO - q.ciO).forEach((b) => { let k = ends.findIndex((e) => e <= b.ciO); if (k < 0) { k = ends.length; ends.push(0); } ends[k] = b.coO; lane[b.id] = k; });
+          noRoom.sort((p, q) => p.ciO - q.ciO || etaKey(p).localeCompare(etaKey(q))).forEach((b) => { let k = ends.findIndex((e) => e <= b.ciO); if (k < 0) { k = ends.length; ends.push(0); } ends[k] = b.coO; lane[b.id] = k; });
           ends.forEach((_, k) => { rows += `<div class="cg croom" style="grid-template-columns:${cols};min-height:${rowH}"><div class="cst" style="grid-row:1;grid-column:1;color:#92400E;font-size:11px">Chưa có số</div>${noRoom.filter((b) => lane[b.id] === k).map((b) => { b._ln = 0; return bar(b, a, true); }).join('')}</div>`; });
         }
       } else {
@@ -1354,7 +1366,7 @@ button.info.on{border-color:#0E1525;background:#fff}
         }
       }
     });
-    const loose = B.filter((b) => !b.apt && b.coO > ws && b.ciO < we && (b.confirmed || b.ciO > 0 || b.coO > 0));
+    const loose = B.filter((b) => !b.apt && b.coO > ws && b.ciO < we && (b.confirmed || b.ciO > 0 || b.coO > 0)).sort((p, q) => p.ciO - q.ciO || etaKey(p).localeCompare(etaKey(q)));
     if (loose.length) {
       rows += `<div class="cg capt" id="capt-none" style="grid-template-columns:${cols}"><div class="cst"><span class="dot" style="width:10px;height:10px;background:#F59E0B"></span>Chưa xếp</div></div>`;
       loose.forEach((b) => { rows += `<div class="cg croom" style="grid-template-columns:${cols};min-height:${rowH}"><div class="cst" style="grid-row:1;grid-column:1;color:#92400E;font-size:11px">Chưa có căn</div>${bar(b, { color: '#F59E0B' }, true)}</div>`; });
@@ -2031,13 +2043,24 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
         <div style="font-size:12px;color:#64748B;margin-top:8px;line-height:1.5">Muốn thử ngay: trong Phím tắt mở mục vừa tạo → bấm ▶ chạy thử.</div></div></div>`}`;
       return;
     }
+    if (S.etaGo && byId[S.etaGo]) {
+      const b = byId[S.etaGo], a = aptById[b.apt], cur = b.eta || '';
+      const T = Array.from({ length: 20 }, (_, k) => String((k + 7) % 24).padStart(2, '0') + ':00');
+      el.innerHTML = `<div class="ov" onclick="if(event.target===this)M.close()"><div class="sh"><div class="handle"></div>
+        <div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><div class="kick" style="color:#64748B">⏰ GIỜ ĐẾN · ${a ? esc(a.short) + (b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : ' · chưa có số') : 'CHƯA XẾP CĂN'} · ngày ${dm(b.ciO)}</div>
+          <div style="font-size:20px;font-weight:800">${esc(b.name)}</div></div><button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>
+        ${b.eta_bk ? `<button class="big" onclick="M.etaSet('${b.id}','${b.eta_bk.slice(0, 5)}')" style="margin-top:12px;min-height:48px;background:#fff;color:#0E1525;border:1.5px solid #0E1525;font-size:14px">Khách ghi trên Booking: ${etaBk(b)} — lấy giờ này</button>` : ''}
+        <div class="lbl">Khách đến lúc mấy giờ? Bấm là lưu</div>
+        <div class="tgrid">${T.map((x) => `<button class="tchip num ${cur === x ? 'on' : ''}" onclick="M.etaSet('${b.id}','${x}')">${etaH(x)}</button>`).join('')}</div>
+        <div style="font-size:12px;color:#64748B;font-weight:600;margin-top:6px">0h, 1h, 2h = nửa đêm rạng sáng hôm sau.</div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:12px"><span style="font-size:13px;font-weight:700;color:#475569">Giờ lẻ</span>
+          <input id="etaT" type="time" value="${esc(S.etaT || cur)}" oninput="S_put('etaT',this.value)" onchange="S_put('etaT',this.value)" style="flex:1;min-width:0;min-height:48px;border:1.5px solid #E2E5EB;border-radius:12px;padding:0 10px;font-size:16px;font-weight:800;font-family:inherit;background:#fff">
+          <button class="tchip" style="padding:0 18px;background:#0E1525;color:#fff;border-color:#0E1525" onclick="M.etaSet('${b.id}',$('#etaT').value)">Lưu</button></div>
+        ${cur ? `<button onclick="M.etaSet('${b.id}','')" style="width:100%;margin-top:10px;min-height:44px;border-radius:12px;border:1px solid #E2E5EB;background:#fff;color:#475569;font-size:13px;font-weight:800">Xoá giờ đã ghi</button>` : ''}</div></div>`;
+      return;
+    }
     if (S.etaFor && byId[S.etaFor]) {
-      const b = byId[S.etaFor], t = S.etaVal || '';
-      const TIMES = ['12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00', '00:00', '01:00'];
-      const rems = [[-1, 'Không nhắc'], [0, 'Đúng giờ'], [30, 'Trước 30 phút'], [60, 'Trước 1 tiếng']];
-      // a plain link to the server's .ics (iPhone ignores data: links): Safari shows the event with "Thêm vào Lịch"
-      const etaAt = /^\d{2}:\d{2}$/.test(t) ? new Date(Date.parse(b.ci + 'T00:00:00Z') + (t < '05:00' ? 864e5 : 0)).toISOString().slice(0, 10) + 'T' + t : '';
-      const ics = S.etaRem >= 0 && etaAt ? '/api/moi/ics?b=' + encodeURIComponent(b.id) + '&at=' + etaAt + '&note=' + encodeURIComponent('Khách đến') + '&before=' + S.etaRem : '';
+      const b = byId[S.etaFor];
       const a = aptById[b.apt], mine = REM().filter((r) => r.booking_id === b.id);
       const head = `<div class="ov" onclick="if(event.target===this)M.close()"><div class="sh"><div class="handle"></div>
         <div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><div class="kick" style="color:#64748B">NHẮC · ${a ? esc(a.short) + (b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : '') : 'CHƯA XẾP CĂN'} · ${dm(b.ciO)} → ${dm(b.coO)}</div><div style="font-size:20px;font-weight:800">${esc(b.name)}</div>
@@ -2063,16 +2086,6 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
           ${calBlock(true)}</div></div>`;
         return;
       }
-      el.innerHTML = head + `
-        <div style="font-size:12px;color:#475569;font-weight:600;margin-top:10px">Khách báo đến muộn? Chọn giờ khách hẹn — sau 0:00 tính là đêm ${dm(b.ciO)}.</div>
-        <div class="lbl">Khách hẹn đến lúc</div>
-        <div class="tgrid">${TIMES.map((x) => `<button class="tchip num ${t === x ? 'on' : ''}" onclick="S_set('etaVal','${x}')">${x}</button>`).join('')}
-          <label style="grid-column:span 2;display:flex;align-items:center;gap:6px;border:1.5px dashed #94A3B8;border-radius:12px;padding:0 8px;min-height:48px"><span style="font-size:12px;font-weight:700;color:#475569">Giờ khác</span>
-            <input type="time" value="${esc(t)}" onchange="S_set('etaVal',this.value)" style="flex:1;min-width:0;border:none;font-size:16px;font-weight:800;font-family:inherit;background:transparent"></label></div>
-
-        <button class="big" onclick="M.etaSave(false)" style="margin-top:16px;background:#0E1525;color:#fff">Lưu giờ đến ${esc(t)}</button>
-        <div style="font-size:11px;color:#64748B;font-weight:600;margin-top:8px">Lịch iPhone báo trước 30 phút khi khách hẹn đến.</div>
-        ${calBlock(true)}</div></div>`;
       return;
     }
     if (S.adding) {
@@ -2207,6 +2220,7 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
         <button class="info ${ed === 'pn' ? 'on' : ''}" onclick="M.edit('${b.id}','pn')"><small>Giá / đêm <i>sửa</i></small><b class="num">${short(b.per_night)} · ${b.nights} đêm</b></button>
         <button class="info ${ed === 'total' ? 'on' : ''}" onclick="M.edit('${b.id}','total')"><small>Tổng tiền <i>sửa</i></small><b class="num">${fmt(b.total)}</b></button>
         <button class="info" onclick="${b.due > 0 ? `M.payOpen('${b.id}')` : `M.undoPay('${b.id}')`}"><small>Thanh toán <i>${b.due > 0 ? 'bấm khi khách trả' : 'sửa'}</i></small><b style="color:${b.paid || b.claimed ? '#15803D' : '#DC2626'}">${b.due > 0 ? (b.collected || b.box ? 'Đã trả ' + short(b.collected + b.box) + ' · còn ' + short(b.due) : 'Chưa trả') : b.box ? '✓ Đã trả · trong hộp' : b.collector === 'THAO LE' ? '✓ Chuyển khoản' : '✓ Đã trả · đã nộp'}</b></button>
+        ${etaOn(b) ? `<button class="info" style="grid-column:1/-1" onclick="M.eta('${b.id}')"><small>⏰ Giờ khách đến <i>${b.eta ? 'sửa' : 'ghi giờ'}</i></small><b class="num">${b.eta ? etaH(b.eta) : b.eta_bk ? '~' + etaBk(b) + ' (khách ghi trên Booking)' : 'Chưa biết'}</b></button>` : ''}
         <button class="info ${ed === 'extend' ? 'on' : ''}" style="grid-column:1/-1;text-align:center" onclick="M.edit('${b.id}','extend')"><b>➕ Gia hạn thêm đêm</b><small>tự tính tiền theo giá đêm — hoặc tự nhập số tiền</small></button>
         ${b.nights >= 2 ? `<button class="info ${ed === 'split' ? 'on' : ''}" style="grid-column:1/-1;text-align:center" onclick="M.edit('${b.id}','split')"><b>✂ Tách phòng — đổi phòng giữa chừng</b><small>vd đêm đầu phòng 101, các đêm sau phòng 102 — lịch và doanh thu tự chia đúng</small></button>` : ''}</div>
       ${editBox}

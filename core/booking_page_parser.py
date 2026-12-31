@@ -166,6 +166,34 @@ def _from_lines(lines, field):
     return None
 
 
+_CLOCK = r'(\d{1,2})(?:[:.h](\d{2}))?\s*(am|pm|sa|ch)?\b'
+
+
+def arrival_window(page, lines):
+    """The guest's own arrival time on the reservation page → '19:00-20:00' (owner Dec 31: late guests on over-full days).
+    'Approximate arrival time' / 'Between 5:00 PM and 6:00 PM' · 'Thời gian đến dự kiến' / 'Từ 7:00 PM đến 8:00 PM'.
+    None when the guest gave no time (most of them)."""
+    names = ('approximate arrival time', 'approximated arrival time', 'estimated arrival time', 'thoi gian den du kien', 'gio den du kien')
+    found = [str(v) for l, v in (page.get('pairs') or []) if v and _fold(l).rstrip(':').strip() in names]
+    for i, line in enumerate(lines):
+        f = _fold(line)
+        n = next((x for x in names if f.startswith(x)), None)
+        if n:
+            found.append(f[len(n):].strip(' :') or (lines[i + 1] if i + 1 < len(lines) else ''))
+    for v in found:
+        out = []
+        for h, m, ap in re.findall(_CLOCK, _fold(v)):
+            if not (m or ap):
+                continue
+            h, m = int(h), int(m or 0)
+            h = h % 12 + (12 if ap in ('pm', 'ch') else 0) if ap else h
+            if h < 24 and m < 60:
+                out.append(f'{h:02d}:{m:02d}')
+        if out:
+            return '-'.join(out[:2])
+    return None
+
+
 _PEOPLE = r'(\d+)\s*(?:adults?|child(?:ren)?|kids?|infants?|bab(?:y|ies)|nguoi lon|tre em|tre nho|em be)\b'
 
 
@@ -373,6 +401,7 @@ def parse_reservation_page(page):
 
     out['nationality'] = (_value(page, lines, 'country') or '')[:60] or None
     out['guests'] = guest_total(_value(page, lines, 'guests'))
+    out['arrival'] = arrival_window(page, lines)
     room = _value(page, lines, 'room')
     out['listing'] = (room if looks_like_room(room) else None) or _room_block(lines) or _room_title_line(lines)
     # Several rooms in one reservation → each is saved as its own booking on the web (<id>, <id>-2, …)

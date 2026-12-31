@@ -445,3 +445,13 @@ Test `test_staff_new_cleaner_apartments_and_name` (adds / removes only chat 'zz-
 (`M.findInfo`, opens inside the card, one at a time; the only result opens by itself) — also for cancelled and old guests, who have no
 "Thẻ khách". `/api/moi/search` gives got / due / nights / property / shot / added. Picture: tap = zoom; none = "Lấy ảnh".
 `_shot_of`: the 2nd room `-2` and a split part `-p2` show the reservation's picture. Test `test_search_shows_facts_and_picture`.
+
+### ⏰ Giờ đến on the calendar (owner Dec 31 — replaces "no arrival-time notes" of Oct 26)
+"những khách chưa được xếp sẽ có một cái số giờ … 19 giờ": over-full days, late guests have to be moved while there is time.
+- Chip on the calendar bar until the guest is confirmed (`etaTag`): dark `⏰ 19h` = owner's note (`eta`, `arrival_times`), outlined
+  `~19–20h` = the guest's own time on Booking (`eta_bk`), dashed `+ giờ đến` = unknown (unplaced guests + today's arrivals, 3-day view).
+- Tap the chip (or "⏰ Giờ khách đến" in the guest card) → `M.eta` sheet: a tap on 7h … 2h saves (`M.etaSet`), "Giờ lẻ" for 21:30,
+  Xoá = DELETE. All rooms of one reservation (`<id>-2`) get the time. Guests without a room / apartment are sorted by time.
+- `eta_bk`: parser `arrival_window` ("Approximate arrival time" / "Thời gian đến dự kiến"), saved at every parsed page in
+  `booking_eta_bk` (p15). Only some guests give one (4 of 22 on Dec 31). It never counts as "đã trả lời".
+- /may-tinh: the time on the bar + a select in the guest drawer (`D.etaSet`). Tests `test_arrival_time_*`.

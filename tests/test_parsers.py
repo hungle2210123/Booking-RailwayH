@@ -516,3 +516,15 @@ def test_run_waits_for_the_picture_being_taken():
       console.log(out.join()); })();"""
     r = subprocess.run(['node', '-e', js], capture_output=True, text=True)
     assert r.stdout.strip() == '4y,2y,2n', r.stdout + r.stderr
+
+
+def test_arrival_time_on_the_reservation_page():
+    """Owner Dec 31: the arrival time the guest gave on Booking shows on the calendar by itself."""
+    from core.booking_page_parser import parse_reservation_page
+    read = lambda *l: parse_reservation_page({'url': 'x?res_id=1234567890', 'text': '\n'.join(l)})['arrival']
+    assert read('Notepad (internal only)', 'Add your note here', 'Approximate arrival time', 'Between 5:00 PM and 6:00 PM') == '17:00-18:00'
+    assert read('Thời gian đến dự kiến', 'Từ 7:00 AM đến 8:00 AM') == '07:00-08:00'
+    assert read('Approximate arrival time', 'Between 11:00 PM and 12:00 AM') == '23:00-00:00'
+    assert read('Approximate arrival time: 14:00 - 15:00') == '14:00-15:00'
+    assert read('Approximate arrival time', "I don't know") is None
+    assert read('Check-in', 'Thu 31 Dec 2026', 'Total guests:', '2 adults') is None

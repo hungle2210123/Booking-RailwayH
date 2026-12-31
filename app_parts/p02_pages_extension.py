@@ -777,6 +777,9 @@ def ext_booking_parse():
                 guestn_note(_gdb, str(parsed['booking_id']), parsed['guests'])
             except Exception as e:
                 print(f"[guestn] not saved: {e}")
+        if parsed.get('booking_id') and parsed.get('arrival'):      # ⏰ p15 (owner Dec 31): the time the guest gave on Booking
+            from core.models import db as _edb
+            eta_bk_save(_edb, str(parsed['booking_id']), parsed['arrival'])
         existing = _ext_existing(parsed['booking_id']) if parsed.get('booking_id') else None
         if not existing and parsed.get('booking_id'):
             tmp = _provisional_match(_ext_fields(parsed))

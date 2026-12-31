@@ -108,6 +108,48 @@ def desk_page():
     return resp
 
 
+# ⏰ Giờ đến (owner Dec 31: "những khách chưa được xếp sẽ có số giờ"). The owner's own note = arrival_times (feed `eta`); the time
+# the guest gave on the Booking page = this small table (feed `eta_bk`, '19:00-20:00'), stored when the page is read (p02) —
+# also before the booking itself exists, so no foreign key.
+_ETA_BK_READY = False
+
+
+def _eta_bk_ready(_xdb):
+    global _ETA_BK_READY
+    if not _ETA_BK_READY:
+        _xdb.session.execute(text("""CREATE TABLE IF NOT EXISTS booking_eta_bk (
+            booking_id VARCHAR(50) PRIMARY KEY, win VARCHAR(20) NOT NULL, updated_at TIMESTAMP NOT NULL DEFAULT NOW())"""))
+        _xdb.session.commit()
+        _ETA_BK_READY = True
+
+
+def eta_bk_save(_xdb, bid, win):
+    try:
+        _eta_bk_ready(_xdb)
+        _xdb.session.execute(text("""INSERT INTO booking_eta_bk (booking_id, win) VALUES (:b, :w)
+            ON CONFLICT (booking_id) DO UPDATE SET win = :w, updated_at = NOW()"""), {'b': bid, 'w': win[:20]})
+        _xdb.session.commit()
+    except Exception as e:
+        _xdb.session.rollback()
+        print(f'⚠️ eta_bk_save: {e}')
+
+
+def eta_bk_of(_xdb, bids):
+    """{booking_id: '19:00-20:00'} — the 2nd room '-2' of a reservation has the same time."""
+    if not bids:
+        return {}
+    try:
+        _eta_bk_ready(_xdb)
+        base = {b: re.sub(r'-\d+$', '', str(b)) for b in bids}
+        got = dict(_xdb.session.execute(text("SELECT booking_id, win FROM booking_eta_bk WHERE booking_id = ANY(:b)"),
+                                        {'b': list(set(base.values()))}).fetchall())
+        return {b: got[x] for b, x in base.items() if x in got}
+    except Exception as e:
+        _xdb.session.rollback()
+        print(f'⚠️ eta_bk_of: {e}')
+        return {}
+
+
 def _shot_of(shots, bid):
     """Its own picture, else that of its reservation (a split part '-p2', the 2nd room '-2' of one Booking reservation)."""
     return shots.get(bid) or shots.get(re.sub(r'-p?\d+$', '', bid)) or 0
@@ -173,6 +215,7 @@ def moi_data():
             {'b': bids}).fetchall()} if bids else {}
     except Exception:
         _xdb.session.rollback()
+    eta_bk = eta_bk_of(_xdb, bids)
     apts = _moi_apartments(_xdb)
     apt_ids = {a['id'] for a in apts}
     dayuse = set(_zbot_get(_xdb, 'dayuse', []) or [])   # ☀ guests who only used the room during the day (owner, Nov 7)
@@ -205,7 +248,7 @@ def moi_data():
             'last': ({'label': last['label'], 'at': last['at']} if last else None),
             'next': J.recommended_step(done, ci, co, today, prefs['hidden']),
             'unreach': bool(J.unreachable_at(done, confirmed)),
-            'replied': MOI_REPLIED_KEY in done, 'eta': etas.get(bid, ''),
+            'replied': MOI_REPLIED_KEY in done, 'eta': etas.get(bid, ''), 'eta_bk': eta_bk.get(bid, ''),
             'no_wa': 'no_whatsapp' in done, 'no_zalo': 'no_zalo' in done,
             'claimed': box > 0 and not due, 'box': box, 'due': due, 'claim_method': (m[2] or '') if m else '', 'note': (m[3] or '') if m else '',
             'skipped': bool(m and m[4]), 'asked': 'payment' in done,
