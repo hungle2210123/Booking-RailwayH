@@ -1,13 +1,12 @@
 // 💲 Giảm giá khách này (1.94, owner Dec 30 2026: "những khách tôi đã giảm giá phòng … bấm tay 3 bước rất lâu … một cái nút để
-// tôi bấm những khách nào mà tôi giảm giá thôi"; he types the NEW price; filled in
-// with what the app says the guest paid).
+// tôi bấm những khách nào mà tôi giảm giá thôi"; he types the NEW price).
 // One button under Booking's own "Change reservation dates & prices" on ONE reservation page. Only the owner's click starts it:
 // never in a run, never several guests, never scheduled. It walks Booking's own window: open → check availability → price → next →
 // save, dates untouched. Every step is checked first (one unit, same dates, the price in the box = the price on the page); anything
 // unexpected BEFORE the last button → Cancel, Booking unchanged. The last screen is not recognised → it stays open for the owner.
 // After saving the page is loaded again and the price READ back → /api/ext/price_done.
-// The price must be the REAL one (Booking's commission is counted on it): never under what the app says the guest paid; more than
-// half off only when the app has the amount the guest paid.
+// 1.95.3 (owner Dec 31: 'không cần phải check với app, đây là một cái phần mà tôi muốn làm riêng'): nothing is asked of the app and no
+// rule from it blocks a price; he decides it. Only Booking's own window is checked (one unit, dates, price in the box).
 (function () {
   if (window.__hpPrice) return;
   const EXT = typeof chrome !== 'undefined' && !!chrome.runtime?.id;
@@ -105,23 +104,14 @@
   const marked = () => { try { const m = JSON.parse(sessionStorage.getItem(KEY) || 'null'); return m && m.bid === resId() && Date.now() - m.t < 10 * 60000 ? m : null; } catch (e) { return null; } };
   const unmark = () => { try { sessionStorage.removeItem(KEY); } catch (e) { /* same */ } };
 
-  // the price to offer (0 = the app does not know a lower one → he types it), and whether a new price may be sent
-  const offer = (old, a) => (a && a.collected > 0 && a.collected < old ? a.collected : a && !(a.collected > 0) && a.price > 0 && a.price < old ? a.price : 0);
-  function why(old, neu, a) {
-    // 1.95.1 (owner Dec 31, Anthony Phillips: 'Báo hủy', nothing paid): say the real reason, not "giảm quá nửa giá"
-    // 1.95.2 (owner Dec 31: 'không thể nhập được giá nữa, bất kể giá nào'): that state no longer locks EVERY price, only the half-price rule stays
-    const gone = a && a.gone && !(a.collected > 0);
-    if (!(neu > 0)) return gone ? 'Khách có ở: gõ giá khách trả. Khách không đến: bấm "Mark as a no show" ngay bên dưới.' : 'Gõ giá mới khách trả.';
+  function why(old, neu) {
+    if (!(neu > 0)) return 'Gõ giá mới khách trả.';
     if (neu < 1000) return 'Giá mới quá nhỏ, gõ đủ số, ví dụ 400.000.';
     if (neu >= old) return 'Giá mới phải thấp hơn giá Booking.';
-    if (a && a.rooms > 1) return 'Đơn này có nhiều phòng, cần sửa tay trên Booking.';
-    if (a && a.collected > 0 && neu < a.collected - 1) return `App đang ghi khách trả ${fmt(a.collected)}. Giá mới không được thấp hơn số này. Nếu app ghi sai thì sửa trong app trước.`;
-    if (gone && neu < old / 2) return 'Giảm quá nửa giá mà chưa ghi khách trả tiền. Khách không đến: bấm "Mark as a no show" ngay bên dưới. Khách có ở: ghi số tiền đã trả vào app trước.';
-    if (neu < old / 2 && !(a && a.collected > 0)) return 'Giảm quá nửa giá: ghi số tiền khách đã trả vào app trước rồi bấm lại.';
     return '';
   }
 
-  let host = null, busy = false, info = null, infoFor = '';
+  let host = null, busy = false;
   function draw() {
     const o = openBtn(), bid = resId();
     if (!bid || !o) { if (host && !busy) { host.remove(); host = null; } return; }
@@ -138,19 +128,16 @@
     const $ = (i) => r.getElementById(i), msg = (t, c) => { $('m').className = 'm ' + (c || ''); $('m').textContent = t || ''; };
     const val = () => +$('c').value.replace(/\D/g, '') || 0;
     let old = 0;
-    const paint = () => { const w = why(old, val(), info); $('o').textContent = fmt(old);
+    const paint = () => { const w = why(old, val()); $('o').textContent = fmt(old);
       $('go').textContent = w ? 'Đổi giá' : `Đổi thành ${fmt(val())}`; $('go').disabled = !!w || busy; msg(w, 'e'); };
     $('c').oninput = () => { const n = val(); $('c').value = n ? n.toLocaleString('vi-VN') : ''; paint(); };
-    $('a').onclick = async () => {
+    $('a').onclick = () => {
       old = pagePrice();
       if (!old) { msg('Không đọc được giá VND trên trang này.', 'e'); return; }
-      msg('Đang xem khách trong app…');
-      if (infoFor !== bid || !info) { info = await api('/api/ext/price', { booking_id: bid }); infoFor = bid; }
-      if (!info || !info.success) { const e = info && info.error; info = null; msg(e || 'Chưa kết nối được app, thử lại.', 'e'); return; }
-      $('a').hidden = true; $('p').hidden = false; const f = offer(old, info); $('c').value = f ? f.toLocaleString('vi-VN') : ''; paint(); $('c').focus();
+      $('a').hidden = true; $('p').hidden = false; $('c').value = ''; paint(); $('c').focus();
     };
     $('go').onclick = async () => {
-      if (busy || why(old, val(), info)) return;
+      if (busy || why(old, val())) return;
       const neu = val();
       busy = true; $('go').disabled = true; $('c').disabled = true;
       let R;
@@ -166,10 +153,10 @@
       unmark();
       if (Math.abs(now - m.neu) > 1) { msg(`⚠️ Giá trên Booking vẫn là ${fmt(now)}, chưa đổi thành ${fmt(m.neu)}.`, 'e'); api('/api/ext/price_done', { booking_id: bid, old: m.old, new: m.neu, ok: false, why: 'Tải lại trang, giá chưa đổi' }); return; }
       const j = await api('/api/ext/price_done', { booking_id: bid, old: m.old, new: m.neu, ok: true });
-      msg(`✅ Đã đổi từ ${fmt(m.old)} thành ${fmt(m.neu)}.` + (j && j.success ? '' : ' App chưa ghi được giá mới.'), 'g'); info = null;
+      msg(`✅ Đã đổi từ ${fmt(m.old)} thành ${fmt(m.neu)}.` + (j && j.success ? '' : ' App chưa ghi được giá mới.'), 'g');
     });
   }
   let api_reload = () => location.reload();
-  window.__hpPrice = { money, pagePrice, change, why, offer, draw, dialog, openBtn, onReload: (f) => { api_reload = f; } };
+  window.__hpPrice = { money, pagePrice, change, why, draw, dialog, openBtn, onReload: (f) => { api_reload = f; } };
   setInterval(draw, 1500); draw();
 })();

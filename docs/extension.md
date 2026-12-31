@@ -835,6 +835,9 @@ Owner: guests he gave a discount need 3 manual steps on Booking → "một cái 
 - Owner asked again (Dec 31) for a fixed 100.000đ whatever the price: declined again, the price sent stays the one really paid.
 - 1.95.2 (Dec 31, owner: "không thể nhập được cái giá nữa, bất kể giá nào"): Báo hủy / no-show with nothing paid locked EVERY price; now
   only more than half off without a recorded payment is locked, whatever the app's state.
+- 1.95.3 (Dec 31, owner: guests cancelled in the app, a cancellation on Booking hurts their account → 100.000đ; "không cần phải check
+  với app, đây là một cái phần mà tôi muốn làm riêng"): the button no longer asks the app anything; every price ≥ 1.000đ and under
+  Booking's goes through (replaces the paid / half-price rules above). Box starts empty. Booking's window checks stay.
 
 ### Dec 31 — a guest of today / tomorrow never stays without a picture (server only, no new extension version)
 Owner: "Tại sao rất nhiều khách vẫn không có hình ảnh?" Not cookies: the daily list (7:05) ADDS tomorrow's guests but opens nobody,

@@ -31,14 +31,14 @@ async function run(o = {}) {
   for (const o of [{ units: 2 }, { moved: true }, { inbox: '700000.00' }]) { const x = await run(o); assert.equal(x.r.ok, false); assert.equal(x.log, 'cancel', JSON.stringify([o, x.r, x.log])); }
   const u = await run({ last: 'Do something new' });                // an unknown last window is left open, never pressed
   assert.deepEqual([u.r.ok, u.r.open, u.log], [false, true, 'next 412640']); assert(/do something new/.test(u.r.dlg));
-  const { P, d, w } = u, a = (x) => ({ rooms: 1, price: 0, collected: 0, ...x });
-  assert.equal(P.offer(512640, a()), 0); assert.equal(P.offer(512640, a({ price: 512640, collected: 400000 })), 400000); assert.equal(P.offer(512640, a({ price: 450000 })), 450000);
-  assert.equal(P.why(512640, 412640, a()), ''); assert(P.why(512640, 0, a())); assert(P.why(512640, 600000, a())); assert(P.why(512640, 100000, a()));
-  assert(P.why(512640, 400000, a({ collected: 500000 }))); assert(P.why(512640, 412640, a({ rooms: 2 }))); assert.equal(P.why(512640, 100000, a({ collected: 100000 })), '');
-  assert(/no show/.test(P.why(799200, 100000, a({ gone: true })))); assert(/no show/.test(P.why(799200, 0, a({ gone: true })))); assert.equal(P.why(799200, 400000, a({ gone: true, collected: 400000 })), '');
-  // 1.95.2: 'không đến' in the app no longer locks every price — only more than half off
-  assert.equal(P.why(799200, 699200, a({ gone: true })), ''); assert.equal(P.why(799200, 399600, a({ gone: true })), ''); assert(P.why(799200, 399599, a({ gone: true })));
+  const { P, d, w } = u;
+  // 1.95.3: the owner decides the price, nothing from the app blocks it
+  for (const n of [100000, 399600, 699200]) assert.equal(P.why(799200, n), '');
+  for (const n of [0, 100, 799200, 900000]) assert(P.why(799200, n));
   // the button: only on a reservation page, once, and our words are not in the page's own text
   P.draw(); P.draw(); assert.equal(d.querySelectorAll('#hp-price').length, 1); assert(!/Giảm giá/.test(d.body.textContent));
+  const r = d.querySelector('#hp-price').shadowRoot, q = (i) => r.getElementById(i);
+  q('a').onclick(); assert.equal(q('p').hidden, false); assert.equal(q('go').disabled, true);
+  q('c').value = '100000'; q('c').oninput(); assert.equal(q('go').disabled, false); assert.equal(q('go').textContent, 'Đổi thành 100.000đ');
   console.log('OK'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
