@@ -547,8 +547,8 @@ button.info.on{border-color:#0E1525;background:#fff}
     const num = mul > 1 ? parseFloat(s.replace(/[^\d.,]/g, '').replace(',', '.')) : Number(s.replace(/[^\d]/g, ''));
     return isFinite(num) ? Math.round(num * mul) : NaN; };
   D.etaSet = async (id, t) => { const b = byId[id], base = (x) => String(x).replace(/^(\d{6,})-\d+$/, '$1'), all = B.filter((x) => x.ci === b.ci && base(x.id) === base(id));
-    const rs = await Promise.all(all.map((x) => (t ? fetch('/api/arrival_times', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking_id: x.id, estimated_arrival: t }) })
-      : fetch('/api/arrival_times/' + encodeURIComponent(x.id), { method: 'DELETE' })).then((r) => r.json()).then((j) => !!j.success).catch(() => false)));
+    const rs = await Promise.all(all.map((x) => fetch('/api/arrival_times', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(t ? { booking_id: x.id, estimated_arrival: t } : { booking_id: x.id, clear: true }) }).then((r) => r.json()).then((j) => !!j.success).catch(() => false)));
     toast(rs.every(Boolean) ? (t ? `⏰ ${b.name}: đến ${etaH(t)}` : `Đã xoá giờ đến của ${b.name}`) : '⚠️ CHƯA LƯU được giờ đến — thử lại'); await load(true); };
   D.edit = (id, what) => { S.editFor = id; S.edit = S.edit === what ? null : what; S.extAddEdited = false; renderDrawer();
     if (S.edit) setTimeout(() => { D.editCalc(id); if (S.edit === 'split') return D.splitApt(id); const i = $(S.edit === 'dates' ? '#eCo' : S.edit === 'extend' ? '#ePn' : '#eVal'); if (i) { i.focus(); if (i.select) i.select(); } }, 30); };

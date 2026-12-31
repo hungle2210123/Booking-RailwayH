@@ -2005,7 +2005,7 @@ def test_arrival_time_note_and_booking_time(client, db, booking):
         for t in ('19:00', '21:30'):
             assert client.post('/api/arrival_times', json={'booking_id': bid, 'estimated_arrival': t}).get_json()['success']
             assert see()['eta'] == t
-        assert client.delete('/api/arrival_times/' + bid).get_json()['success'] and see()['eta'] == ''
+        assert client.post('/api/arrival_times', json={'booking_id': bid, 'clear': True}).get_json()['success'] and see()['eta'] == ''
     finally:
         db.session.rollback()
         db.session.execute(text("DELETE FROM arrival_times WHERE booking_id = :b"), {'b': bid})

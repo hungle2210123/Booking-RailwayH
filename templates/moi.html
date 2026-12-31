@@ -424,13 +424,14 @@ button.info.on{border-color:#0E1525;background:#fff}
     fetch('/api/moi/zbot', { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j.success) { S.zbot = j; if (!$('.ov')) render(); } }).catch(() => {});
   }
   async function load(quiet) {
+    const t0 = Date.now();
     try {
       const r = await fetch('/api/moi/data?ahead=45', { cache: 'no-store' });   // 📅 month list (owner Nov 25) → look further
       const d = await r.json();
       if (!d.success) throw new Error('data');
       S.data = d; TODAY = d.today; S.loadedAt = new Date(); APT = d.apartments; aptById = {}; APT.forEach((a) => { aptById[a.id] = a; });
       B = d.bookings.map((b) => ({ ...b, ciO: offOf(b.ci), coO: offOf(b.co) }));
-      byId = {}; B.forEach((b) => { byId[b.id] = b; });
+      byId = {}; B.forEach((b) => { byId[b.id] = b; const w = (S.etaW || {})[b.id]; if (w && (w.busy || w.at > t0)) b.eta = w.t; });
       if (d.clean && S.zbot) S.zbot.clean = d.clean;   // the cleaning board follows every reload (gia hạn, đổi phòng…)
       render();
       if (S.depPot && !S.depBusy) { const sh = $('.sh'), y = sh ? sh.scrollTop : 0; renderSheet(); const n = $('.sh'); if (n) n.scrollTop = y; if (M.depTyped) M.depTyped(); }
@@ -842,12 +843,15 @@ button.info.on{border-color:#0E1525;background:#fff}
   M.etaSet = async (id, t) => {
     const b = byId[id], base = (x) => String(x).replace(/^(\d{6,})-\d+$/, '$1'); if (!b) return;
     if (t && !/^\d{2}:\d{2}$/.test(t)) return toast('Chọn giờ trước');
-    const all = B.filter((x) => x.ci === b.ci && base(x.id) === base(id)), old = all.map((x) => x.eta);
-    all.forEach((x) => { x.eta = t; }); M.etaClose(); render();
-    const rs = await Promise.all(all.map((x) => (t ? fetch('/api/arrival_times', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ booking_id: x.id, estimated_arrival: t }) })
-      : fetch('/api/arrival_times/' + encodeURIComponent(x.id), { method: 'DELETE', keepalive: true })).then((r) => r.json()).then((j) => !!j.success).catch(() => false)));
-    if (rs.every(Boolean)) return toast(t ? `⏰ ${b.name}: đến ${etaH(t)}` : `Đã xoá giờ đến của ${b.name}`);
-    all.forEach((x, i) => { if (!rs[i]) x.eta = old[i]; }); render(); toast('⚠️ CHƯA LƯU được giờ đến — thử lại');
+    // S.etaW: what was just tapped wins over a reload that was already on its way with the old time (owner: "xóa rồi mà không cập nhật")
+    const W = S.etaW = S.etaW || {}, all = B.filter((x) => x.ci === b.ci && base(x.id) === base(id)).map((x) => ({ id: x.id, old: x.eta }));
+    const put = (x, v) => { if (byId[x.id]) byId[x.id].eta = v; };
+    all.forEach((x) => { W[x.id] = { t, busy: true }; put(x, t); }); M.etaClose(); render();
+    toast(t ? `⏰ ${b.name}: đến ${etaH(t)}` : `✕ Đã xoá giờ đến của ${b.name}`);
+    const rs = await Promise.all(all.map((x) => fetch('/api/arrival_times', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+      body: JSON.stringify(t ? { booking_id: x.id, estimated_arrival: t } : { booking_id: x.id, clear: true }) }).then((r) => r.json()).then((j) => !!j.success).catch(() => false)));
+    all.forEach((x, i) => { if (rs[i]) W[x.id] = { t, at: Date.now() }; else { delete W[x.id]; put(x, x.old); } });
+    if (!rs.every(Boolean)) { render(); toast('⚠️ CHƯA LƯU được giờ đến — thử lại'); }
   };
   M.remPreset = (k) => { const d = new Date();
     if (k > 0) d.setTime(d.getTime() + k * 6e4); else { const [h, mi, add] = { '-1': [19, 0, 0], '-2': [21, 0, 0], '-3': [8, 0, 1], '-4': [12, 0, 1] }[k]; d.setDate(d.getDate() + add); d.setHours(h, mi, 0, 0); }
@@ -2058,14 +2062,15 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
       el.innerHTML = `<div class="ov" onclick="if(event.target===this)M.close()"><div class="sh"><div class="handle"></div>
         <div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><div class="kick" style="color:#64748B">⏰ GIỜ ĐẾN · ${a ? esc(a.short) + (b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : ' · chưa có số') : 'CHƯA XẾP CĂN'} · ngày ${dm(b.ciO)}</div>
           <div style="font-size:20px;font-weight:800">${esc(b.name)}</div></div><button class="x" onclick="M.close()" aria-label="Đóng">${svg('x', 18, 2.4)}</button></div>
+        ${cur ? `<div style="display:flex;align-items:center;gap:10px;margin-top:12px;background:#F4F5F8;border-radius:12px;padding:8px 8px 8px 14px"><span style="flex:1;font-size:14px;font-weight:700">Đang ghi: <b class="num" style="font-size:19px">${etaH(cur)}</b></span>
+          <button onclick="M.etaSet('${b.id}','')" style="min-height:44px;padding:0 16px;border-radius:11px;border:1.5px solid #FCA5A5;background:#fff;color:#B91C1C;font-size:14px;font-weight:800">✕ Xoá giờ</button></div>` : ''}
         ${b.eta_bk ? `<button class="big" onclick="M.etaSet('${b.id}','${b.eta_bk.slice(0, 5)}')" style="margin-top:12px;min-height:48px;background:#fff;color:#0E1525;border:1.5px solid #0E1525;font-size:14px">Khách ghi trên Booking: ${etaBk(b)} — lấy giờ này</button>` : ''}
         <div class="lbl">Khách đến lúc mấy giờ? Bấm là lưu</div>
         <div class="tgrid">${T.map((x) => `<button class="tchip num ${cur === x ? 'on' : ''}" onclick="M.etaSet('${b.id}','${x}')">${etaH(x)}</button>`).join('')}</div>
         <div style="font-size:12px;color:#64748B;font-weight:600;margin-top:6px">0h, 1h, 2h = nửa đêm rạng sáng hôm sau.</div>
         <div style="display:flex;gap:8px;align-items:center;margin-top:12px"><span style="font-size:13px;font-weight:700;color:#475569">Giờ lẻ</span>
           <input id="etaT" type="time" value="${esc(S.etaT || cur)}" oninput="S_put('etaT',this.value)" onchange="S_put('etaT',this.value)" style="flex:1;min-width:0;min-height:48px;border:1.5px solid #E2E5EB;border-radius:12px;padding:0 10px;font-size:16px;font-weight:800;font-family:inherit;background:#fff">
-          <button class="tchip" style="padding:0 18px;background:#0E1525;color:#fff;border-color:#0E1525" onclick="M.etaSet('${b.id}',$('#etaT').value)">Lưu</button></div>
-        ${cur ? `<button onclick="M.etaSet('${b.id}','')" style="width:100%;margin-top:10px;min-height:44px;border-radius:12px;border:1px solid #E2E5EB;background:#fff;color:#475569;font-size:13px;font-weight:800">Xoá giờ đã ghi</button>` : ''}</div></div>`;
+          <button class="tchip" style="padding:0 18px;background:#0E1525;color:#fff;border-color:#0E1525" onclick="M.etaSet('${b.id}',$('#etaT').value)">Lưu</button></div></div></div>`;
       return;
     }
     if (S.etaFor && byId[S.etaFor]) {

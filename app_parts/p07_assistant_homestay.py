@@ -96,6 +96,8 @@ def arrival_times():
             
             if not booking_id:
                 return jsonify({'success': False, 'error': 'booking_id is required'}), 400
+            if data.get('clear'):            # ✕ Xoá giờ (owner Dec 31: a wrong tap) — same POST as saving
+                return delete_arrival_time(booking_id)
             
             try:
                 arrival_time = db_service.upsert_arrival_time(

@@ -453,7 +453,8 @@ Test `test_staff_new_cleaner_apartments_and_name` (adds / removes only chat 'zz-
   Colour (`etaLv`, owner: "phải làm cho chú ý hơn"): dark · amber from 3 h before · red from 1 h before and past the time; "còn 2h30" /
   "quá giờ" beside it, refreshed every minute. No extra box / list of arrivals (owner: "không cần thêm cái khung").
 - Tap the chip (or "⏰ Giờ khách đến" in the guest card) → `M.eta` sheet: a tap on 7h … 2h saves (`M.etaSet`), "Giờ lẻ" for 21:30,
-  Xoá = DELETE. All rooms of one reservation (`<id>-2`) get the time. Guests without a room / apartment are sorted by time.
+  "✕ Xoá giờ" on top beside "Đang ghi: 19h" (owner: it was below the fold) = POST `clear`. `S.etaW`:
+  the tap wins over a 45-s reload already on its way (the deleted time came back). All rooms of one reservation (`<id>-2`) get the time. Guests without a room / apartment are sorted by time.
 - `eta_bk`: parser `arrival_window` ("Approximate arrival time" / "Thời gian đến dự kiến"), saved at every parsed page in
   `booking_eta_bk` (p15). Only some guests give one (4 of 22 on Dec 31). It never counts as "đã trả lời".
 - /may-tinh: the time on the bar + a select in the guest drawer (`D.etaSet`). Tests `test_arrival_time_*`.
