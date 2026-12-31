@@ -361,7 +361,7 @@ _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bo
 - app_parts/p16_staff.py:1539 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
 - app_parts/p16_staff.py:1637 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
 
-## app_parts/p17_mail.py (1580 lines)
+## app_parts/p17_mail.py (1627 lines)
 _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận được mail thì hệ thống tự cập nhật trên app là đang có_
 - app_parts/p17_mail.py:21 `_mail_ensure`
 - app_parts/p17_mail.py:37 `_mail_token`
@@ -389,39 +389,41 @@ _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận �
 - app_parts/p17_mail.py:616 `mail_fetched` — The extension saved this booking from its Booking page → it is no longer waiting to be fetched.
 - app_parts/p17_mail.py:632 `_property_from_mail` — Owner Dec 5 (Guia Gill 6083139863, 'Hỏi WhatsApp qua Booking' → "Chưa biết chỗ nghỉ Booking"): a guest saved
 - app_parts/p17_mail.py:648 `ext_pending` ← `/api/ext/pending` POST
-- app_parts/p17_mail.py:729 `_chat_ensure`
-- app_parts/p17_mail.py:751 `_chat_label`
-- app_parts/p17_mail.py:755 `_hotel_by_room` — Last resort (Dec 11): the room type ("Studio with Terrace (101 - 103 TN)") belongs to one Booking property → t
-- app_parts/p17_mail.py:769 `_huy_template` — The last-minute cancellation template: by its name, else any template whose name says 'PHÚT CHÓT'.
-- app_parts/p17_mail.py:778 `_ask_wa_text` — (job fields, error) for the Booking-chat message of this booking: 'wa' = ask for a number, 'huy' = last-minute
-- app_parts/p17_mail.py:836 `_chat_job_info`
-- app_parts/p17_mail.py:842 `moi_ask_wa` ← `/api/moi/ask_wa` GET,POST — GET ?booking_id=&kind= → the last job of this guest. POST {booking_id, kind?, again?} → queue the message (the
-- app_parts/p17_mail.py:884 `ext_chat_jobs` ← `/api/ext/chat_jobs` POST — The extension asks for ONE waiting job of its Booking account's properties (and takes it).
-- app_parts/p17_mail.py:920 `ext_chat_text` ← `/api/ext/chat_text` POST — {job, text} — the reservation page is open, just before typing: a guest saved without a country code whose pag
-- app_parts/p17_mail.py:944 `ext_chat_done` ← `/api/ext/chat_done` POST — {job, ok, clicked, final, why} — the extension finished one job → status + one Zalo line.
-- app_parts/p17_mail.py:969 `_claim_today` — True for the first caller of the day only (several gunicorn workers tick at the same minute).
-- app_parts/p17_mail.py:979 `morning_watch` — 7:20–7:59 VN: no run started today → one warning; a run started > 30 min ago and not finished → one warning.
-- app_parts/p17_mail.py:1016 `moi_mail_bot` ← `/api/moi/mail_bot` POST — Setup of the booking bot: token (checked with getMe, then setWebhook) · test · remove a receiver · off (back t
-- app_parts/p17_mail.py:1053 `_mail_setup_info`
-- app_parts/p17_mail.py:1095 `moi_mail_setup` ← `/api/moi/mail_setup` — 📧 setup sheet: the script to paste into Google Apps Script (with this app's private address) + the last mail r
-- app_parts/p17_mail.py:1113 `_month_range_ok`
-- app_parts/p17_mail.py:1119 `ext_month_sync` ← `/api/ext/month_sync` POST
-- app_parts/p17_mail.py:1187 `ext_month_report` ← `/api/ext/month_report` POST — One Zalo line after the whole month run (all properties of this profile) — only when something is new / gone.
-- app_parts/p17_mail.py:1229 `_mai_acc` — Which Booking account a Chrome profile has: its properties include Thọ Nhuộm's (hotel 17144562) or not.
-- app_parts/p17_mail.py:1235 `_mai_min` — Minutes since 'YYYY-MM-DD HH:MM:SS'.
-- app_parts/p17_mail.py:1243 `_mai_offer` — The waiting request for this Chrome profile (today's first), or None (asked > 3 h ago / this account has it al
-- app_parts/p17_mail.py:1255 `_mai_missing` — Bookings for TODAY whose mail came > 5 min ago but that are not in the app (the automatic fetch did not get th
-- app_parts/p17_mail.py:1269 `moi_mai` ← `/api/moi/mai` GET,POST — POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is.
-- app_parts/p17_mail.py:1295 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
-- app_parts/p17_mail.py:1347 `_clean_list`
-- app_parts/p17_mail.py:1376 `moi_clean` ← `/api/moi/clean` GET,POST — POST {pid} = the owner asked to clear that Chrome profile · GET = the profiles and how far each one is.
-- app_parts/p17_mail.py:1391 `ext_clean` ← `/api/ext/clean` POST — The extension: {pid, hotels, account} = anything to clear? → {id} once · {st: done | fail | in, id, error} = t
-- app_parts/p17_mail.py:1441 `redo_numbers` — Booking numbers in a text (OCR of a Zalo screenshot / typed): 'Mã 6373767596' first, else any 9–11 digit numbe
-- app_parts/p17_mail.py:1457 `_redo_info` — What the app knows of one booking number: guest, stay, place, whether it is complete, its Booking property (ho
-- app_parts/p17_mail.py:1493 `redo_queue` — Put ONE booking on the list the PC opens again on Booking (3 fresh tries). True = queued; None = its Booking p
-- app_parts/p17_mail.py:1517 `_redo_candidates` — Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, 
-- app_parts/p17_mail.py:1536 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
-- app_parts/p17_mail.py:1564 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
+- app_parts/p17_mail.py:738 `_chat_ensure`
+- app_parts/p17_mail.py:760 `_chat_label`
+- app_parts/p17_mail.py:764 `_hotel_by_room` — Last resort (Dec 11): the room type ("Studio with Terrace (101 - 103 TN)") belongs to one Booking property → t
+- app_parts/p17_mail.py:778 `_huy_template` — The last-minute cancellation template: by its name, else any template whose name says 'PHÚT CHÓT'.
+- app_parts/p17_mail.py:787 `_ask_wa_text` — (job fields, error) for the Booking-chat message of this booking: 'wa' = ask for a number, 'huy' = last-minute
+- app_parts/p17_mail.py:845 `_chat_job_info`
+- app_parts/p17_mail.py:851 `moi_ask_wa` ← `/api/moi/ask_wa` GET,POST — GET ?booking_id=&kind= → the last job of this guest. POST {booking_id, kind?, again?} → queue the message (the
+- app_parts/p17_mail.py:893 `ext_chat_jobs` ← `/api/ext/chat_jobs` POST — The extension asks for ONE waiting job of its Booking account's properties (and takes it).
+- app_parts/p17_mail.py:929 `ext_chat_text` ← `/api/ext/chat_text` POST — {job, text} — the reservation page is open, just before typing: a guest saved without a country code whose pag
+- app_parts/p17_mail.py:953 `ext_chat_done` ← `/api/ext/chat_done` POST — {job, ok, clicked, final, why} — the extension finished one job → status + one Zalo line.
+- app_parts/p17_mail.py:978 `_claim_today` — True for the first caller of the day only (several gunicorn workers tick at the same minute).
+- app_parts/p17_mail.py:988 `morning_watch` — 7:20–7:59 VN: no run started today → one warning; a run started > 30 min ago and not finished → one warning.
+- app_parts/p17_mail.py:1025 `moi_mail_bot` ← `/api/moi/mail_bot` POST — Setup of the booking bot: token (checked with getMe, then setWebhook) · test · remove a receiver · off (back t
+- app_parts/p17_mail.py:1062 `_mail_setup_info`
+- app_parts/p17_mail.py:1104 `moi_mail_setup` ← `/api/moi/mail_setup` — 📧 setup sheet: the script to paste into Google Apps Script (with this app's private address) + the last mail r
+- app_parts/p17_mail.py:1122 `_month_range_ok`
+- app_parts/p17_mail.py:1128 `ext_month_sync` ← `/api/ext/month_sync` POST
+- app_parts/p17_mail.py:1196 `ext_month_report` ← `/api/ext/month_report` POST — One Zalo line after the whole month run (all properties of this profile) — only when something is new / gone.
+- app_parts/p17_mail.py:1238 `_mai_acc` — Which Booking account a Chrome profile has: its properties include Thọ Nhuộm's (hotel 17144562) or not.
+- app_parts/p17_mail.py:1244 `_mai_min` — Minutes since 'YYYY-MM-DD HH:MM:SS'.
+- app_parts/p17_mail.py:1252 `_mai_offer` — The waiting request for this Chrome profile (today's first), or None (asked > 3 h ago / this account has it al
+- app_parts/p17_mail.py:1264 `_mai_missing` — Bookings for TODAY whose mail came > 5 min ago but that are not in the app (the automatic fetch did not get th
+- app_parts/p17_mail.py:1278 `moi_mai` ← `/api/moi/mai` GET,POST — POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is.
+- app_parts/p17_mail.py:1304 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
+- app_parts/p17_mail.py:1356 `_clean_list`
+- app_parts/p17_mail.py:1385 `moi_clean` ← `/api/moi/clean` GET,POST — POST {pid} = the owner asked to clear that Chrome profile · GET = the profiles and how far each one is.
+- app_parts/p17_mail.py:1400 `ext_clean` ← `/api/ext/clean` POST — The extension: {pid, hotels, account} = anything to clear? → {id} once · {st: done | fail | in, id, error} = t
+- app_parts/p17_mail.py:1451 `pic_candidates` — Guests arriving today / tomorrow, not cancelled, whose Booking picture is missing or wrong. Not one opened in 
+- app_parts/p17_mail.py:1468 `pic_queue` — Owner Dec 31 ("tại sao rất nhiều khách vẫn không có hình ảnh … phải luôn luôn có hình ảnh"): the daily list ad
+- app_parts/p17_mail.py:1488 `redo_numbers` — Booking numbers in a text (OCR of a Zalo screenshot / typed): 'Mã 6373767596' first, else any 9–11 digit numbe
+- app_parts/p17_mail.py:1504 `_redo_info` — What the app knows of one booking number: guest, stay, place, whether it is complete, its Booking property (ho
+- app_parts/p17_mail.py:1540 `redo_queue` — Put ONE booking on the list the PC opens again on Booking (3 fresh tries). True = queued; None = its Booking p
+- app_parts/p17_mail.py:1564 `_redo_candidates` — Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, 
+- app_parts/p17_mail.py:1583 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
+- app_parts/p17_mail.py:1611 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
 
 ## app_parts/p18_chi.py (1287 lines)
 _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zalo "Chi tiêu" (owner, Nov 22 2026:_

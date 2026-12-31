@@ -828,3 +828,10 @@ Owner: guests he gave a discount need 3 manual steps on Booking → "một cái 
 - The price sent must be the real one (commission is counted on it; a flat 100.000đ for everyone was refused): never under
   `collected_amount`; more than half off only with a recorded payment. Did not come → Booking's "Mark as a no show" instead.
 - Tests: `tests/test_bk_price.py`, `tests/bkprice_check.js` (jsdom, made-up last window).
+
+### Dec 31 — a guest of today / tomorrow never stays without a picture (server only, no new extension version)
+Owner: "Tại sao rất nhiều khách vẫn không có hình ảnh?" Not cookies: the daily list (7:05) ADDS tomorrow's guests but opens nobody,
+so they had no picture until their own arrival morning (25HV profile: about 8:00). Now `/api/ext/pending` (take, on Railway only) first calls
+`pic_queue` (p17): guests arriving today / tomorrow, not cancelled, picture missing or 'bad' → a 'redo' row with subject `PIC_WHY`,
+8 per round, only the profile that has the property, 3 tries, a new round after 6 h. Opened for the picture and it is there → no
+Zalo line, no second opening for a missing phone. Test: `test_missing_picture_is_fetched_by_itself`.

@@ -1004,3 +1004,42 @@ def test_clean_cookie_from_the_phone(client, db):
         q("DELETE FROM moi_settings WHERE key LIKE 'ext%zztest0%'")
         db.session.commit()
     assert q("SELECT value FROM moi_settings WHERE key = 'ext_pause_until'").scalar() == pause
+
+
+def test_missing_picture_is_fetched_by_itself(client, db, app_module, booking, monkeypatch):
+    """Owner Dec 31: "Tại sao rất nhiều khách vẫn không có hình ảnh? … phải luôn luôn có hình ảnh của khách" — the daily list
+    adds tomorrow's guests without opening them. A guest of today / tomorrow without a picture is queued by itself."""
+    from datetime import timedelta
+    A = app_module
+    hdr = {'X-Hotel-Token': os.getenv('EXTENSION_TOKEN', '')}
+    hid = db.session.execute(text("SELECT hotel_id, name FROM booking_properties WHERE length(name) >= 12 ORDER BY hotel_id LIMIT 1")).fetchone()
+    A._mail_ensure(db)
+    d = A._vn_now().date()
+    b1 = booking(guest_name='Zed Pic', checkin_date=str(d + timedelta(days=1)), checkout_date=str(d + timedelta(days=2)))
+    far = booking(guest_name='Zed Far')                                 # 2030 → not yet
+    said = []
+    monkeypatch.setattr(A, 'mail_notify', lambda *a, **k: said.append(a[1]))
+    state = lambda: db.session.execute(text("SELECT subject, fetched_at IS NOT NULL FROM mail_alerts WHERE kind = 'redo' AND booking_id = :b"), {'b': b1}).fetchall()
+    report = lambda: client.post('/api/ext/pending', headers=hdr, json={'action': 'report', 'ok': [b1], 'bad': [], 'account': 'ZZ'})
+    try:
+        A._set_property(b1, hid[1], hid[0])
+        c = A.pic_candidates(db)
+        assert b1 in c and far not in c
+        monkeypatch.setattr(A, 'pic_candidates', lambda _x: [b1])       # never queue the real guests from a test
+        assert A.pic_queue(db, {'1'}) == 0 and not state()              # another Booking account
+        assert A.pic_queue(db, {hid[0]}) == 1 and state() == [(A.PIC_WHY, False)]
+        assert A.pic_queue(db, {hid[0]}) == 0 and len(state()) == 1     # not again while its tries are running
+        assert b1 in {r[0] for r in A._pending_query(db)}
+        A.mail_fetched(b1); report()
+        assert state() == [(A.PIC_WHY, False)] and not said             # saved without a picture → again
+        db.session.execute(text("INSERT INTO booking_screenshots (booking_id, full_img, guest_img, mime, method) VALUES (:b, :i, :i, 'image/jpeg', 'cdp')"),
+                           {'b': b1, 'i': b'zz'}); db.session.commit()
+        A.mail_fetched(b1); report()
+        assert state() == [(A.PIC_WHY, True)] and not said              # picture in, no phone yet → done, no Zalo
+        monkeypatch.undo()
+        assert b1 not in A.pic_candidates(db)
+    finally:
+        db.session.rollback()
+        for t in ('booking_screenshots', 'mail_alerts'):
+            db.session.execute(text(f"DELETE FROM {t} WHERE booking_id = ANY(:b)"), {'b': [b1, far]})
+        db.session.commit()

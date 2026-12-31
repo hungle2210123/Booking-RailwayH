@@ -661,6 +661,9 @@ def ext_pending():
                 EXISTS (SELECT 1 FROM booking_screenshots s WHERE s.booking_id = b.booking_id AND COALESCE(s.method, '') <> 'bad')
                 FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id WHERE b.booking_id = :b"""), {'b': bid}).fetchone()
             no_phone, no_pic = not (r and (r[1] or r[2])), not (r and r[3])
+            if not no_pic and _xdb.session.execute(text("SELECT 1 FROM mail_alerts WHERE kind = 'redo' AND booking_id = :b AND subject = :s AND at > :t"),
+                                                   {'b': bid, 's': PIC_WHY, 't': now - timedelta(hours=REDO_HOURS)}).fetchone():
+                continue      # opened only for its picture and it is there → no Zalo line, no 2nd opening for the phone
             if no_phone or no_pic:           # Dec 26: a missing / wrong picture counts too
                 # saved but no phone (Nov 19: hidden tab) → try again in 10 min in a VISIBLE window; Zalo only at the last try
                 tries = _xdb.session.execute(text("SELECT MIN(COALESCE(fetch_tries, 0)) FROM mail_alerts WHERE booking_id = :b AND kind IN ('last', 'new', 'msg', 'redo')"),
@@ -707,6 +710,12 @@ def ext_pending():
     pause = str(_zbot_get(_xdb, 'ext_pause_until') or '')
     if pause and _vn_now().strftime('%Y-%m-%d %H:%M') < pause:
         return jsonify({'success': True, 'items': [], 'paused_until': pause})   # Booking block → do not open guests
+    if is_railway and d.get('take'):                      # never from the tests (real DB, real guests)
+        try:
+            pic_queue(_xdb, hotels)
+        except Exception as e:
+            _xdb.session.rollback()
+            print(f'⚠️ pic_queue: {e}')
     items = [{'bid': r[0], 'prop': r[1] or '', 'hotel_id': r[3], 'retry': bool(r[2])} for r in _pending_rows(_xdb, pid, hotels)]
     if items and d.get('take'):
         _xdb.session.execute(text("""UPDATE mail_alerts SET fetch_tries = COALESCE(fetch_tries, 0) + 1, fetch_at = :now,
@@ -1435,6 +1444,44 @@ def ext_clean():
 # whose Booking account has that property, ANY arrival day, for REDO_HOURS, 3 tries → the extension opens + saves it like a
 # new guest (no extension change) → mail_fetched marks it done → the usual "✅ … khách mới" Zalo line.
 REDO_HOURS = 24
+PIC_WHY = 'Thiếu ảnh (tự lấy)'
+PIC_MAX = 8            # guests per round: the extension gives one round 12 minutes
+
+
+def pic_candidates(_xdb):
+    """Guests arriving today / tomorrow, not cancelled, whose Booking picture is missing or wrong. Not one opened in the last
+    30 minutes (a run may still be on it)."""
+    _mail_ensure(_xdb); _ensure_shot_table()
+    now = _vn_now()
+    return [r[0] for r in _xdb.session.execute(text("""
+        SELECT b.booking_id FROM bookings b
+        WHERE b.checkin_date BETWEEN :d AND :d2 AND b.booking_id ~ '^[0-9]{8,12}$'
+          AND (b.booking_id NOT LIKE '9990%' OR NOT :live)
+          AND COALESCE(b.booking_status, '') NOT IN ('cancelled', 'deleted')
+          AND COALESCE(b.checkin_status, '') NOT IN ('cancelling', 'no_show')
+          AND NOT EXISTS (SELECT 1 FROM booking_screenshots s WHERE s.booking_id = b.booking_id AND COALESCE(s.method, '') <> 'bad')
+          AND NOT EXISTS (SELECT 1 FROM mail_alerts m WHERE m.booking_id = b.booking_id AND (m.kind = 'cancel' OR m.fetch_at > :t))
+        ORDER BY b.checkin_date, b.booking_id"""),
+        {'d': now.date(), 'd2': now.date() + timedelta(days=1), 'live': is_railway, 't': now - timedelta(minutes=30)}).fetchall()]
+
+
+def pic_queue(_xdb, hotels):
+    """Owner Dec 31 ("tại sao rất nhiều khách vẫn không có hình ảnh … phải luôn luôn có hình ảnh"): the daily list adds
+    TOMORROW's guests without opening them, so they had no picture until their own arrival morning. Now every such guest of
+    this profile's properties goes on the 'Lấy lại' list by itself: 3 tries, a new round after 6 hours, until the picture is in."""
+    n = 0
+    for bid in pic_candidates(_xdb):
+        if n >= PIC_MAX:
+            break
+        if _xdb.session.execute(text("SELECT 1 FROM mail_alerts WHERE kind = 'redo' AND booking_id = :b AND at > :t"),
+                                {'b': bid, 't': _vn_now() - timedelta(hours=6)}).fetchone():
+            continue                                         # already asked (by hand or by this) → its 3 tries first
+        hid = _redo_info(_xdb, bid)['hotel_id']
+        if hid and str(hid) in hotels and redo_queue(_xdb, bid, PIC_WHY, hotel_id=hid):
+            n += 1
+    return n
+
+
 _REDO_ID = re.compile(r'^\d{8,12}$')
 
 
