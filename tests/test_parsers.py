@@ -315,15 +315,16 @@ def test_signed_out_extension_tries_again_by_itself():
     js = """
     let T = new Date(2026, 11, 4, 15, 33).getTime(); const R = Date, off = T + 8 * 3600000, opened = [];
     Date = class extends R { constructor(...a) { a.length ? super(...a) : super(T); } static now() { return T; } };
-    const S = {}, today = () => 'd', GROUP_URL = 'g', stayAwake = () => {}, isSignIn = () => true;
+    const S = {}, today = () => 'd', GROUP_URL = 'g', stayAwake = () => {}, isSignIn = () => true, SIGN_RE = /x/; let clears = 0;
+    const cleanAllowed = async () => !clears, cleanCount = async () => {}, clearWeb = async () => { clears++; }, cleanReport = async () => {};
     const openTab = async () => { opened.push(Math.round((T - off) / 60000) + 480); return { id: 1 }; };
     const chrome = { storage: { local: { get: async () => ({ ...S }), set: async (o) => Object.assign(S, o), remove: async (k) => { delete S[k]; } } },
-      tabs: { get: async () => { throw 1; } }, alarms: { create() {} } };
+      tabs: { get: async () => { throw 1; }, query: async () => [] }, alarms: { create() {} } };
     """ + fn + """
     (async () => { for (let i = 0; i < 600; i++) { T += 60000; if (i === 40) S.hpCodeAskAt = T; await loginRetry(off); }
-      console.log(opened.join()); })();"""
+      console.log(opened.join() + ' ' + clears); })();"""
     r = subprocess.run(['node', '-e', js], capture_output=True, text=True)
-    assert r.stdout.strip() == '15,51,111,231', r.stdout + r.stderr
+    assert r.stdout.strip() == '15,51,111,231 1', r.stdout + r.stderr      # 1.95: cookies cleared at the 2nd try
 
 
 _VERIFY_HARNESS = r"""
@@ -463,3 +464,55 @@ def test_owner_clicks_are_left_alone():
     (async () => console.log([await go(5, ''), await go(5, 'login'), await go(9, 'admin')].join(' ')))();"""
     r = subprocess.run(['node', '-e', js], capture_output=True, text=True, encoding='utf-8')
     assert r.stdout.strip() == 'open:77 update9:9 update9:9', r.stdout + r.stderr
+
+
+def test_bad_cookies_are_cleared_by_themselves():
+    """Owner Dec 31: "nếu mà bị lỗi cookie thì phải xử lý được" — thrown out on every guest: full clear, again 5 h later
+    (3 a day at most), a 6 h stop in between; also for a run of ONE guest, but never when Booking did not sign out."""
+    import os, subprocess
+    rd = lambda n: open(os.path.join(os.path.dirname(__file__), '..', 'chrome_extension', n), encoding='utf-8').read()
+    b, c = rd('background.js'), rd('content.js')
+    fn = b[b.index('async function cleanAllowed()'):b.index('// when Booking last threw')] + b[b.index('async function logoutLoop(tab)'):b.index('async function clearWeb()')]
+    js = """
+    let T = 1e12; Date.now = () => T; const S = {}, out = [];
+    const chrome = { storage: { local: { get: async () => ({ ...S }), set: async o => Object.assign(S, o), remove: async k => { delete S[k]; } } },
+      tabs: { remove: async () => {} }, alarms: { create() {} } };
+    """ + fn + """
+    (async () => { for (const h of [0, 1, 6, 1, 6, 6, 6]) { T += h * 3600000; const r = await logoutLoop({ id: 1 }); out.push(r.reset ? 'clear' : 'stop'); }
+      console.log(out.join()); })();"""
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True)
+    assert r.stdout.strip() == 'clear,stop,clear,stop,clear,stop,clear', r.stdout + r.stderr      # hours 0 1 7 8 14 20 26
+    step = c[c.index('  async function runStep()'):c.index('  // ⏰ 7:00 every morning')]
+    js = """
+    const setTimeout = f => { f(); return 1; }, wait = async () => {}, refreshRunBtn = () => {}, toast = () => {}, withSes = u => u;
+    let q, loops, done, saw, resId = () => '', location = {};
+    const runGet = () => q, runSet = x => { q = x; }, logoutLoop = () => { loops++; }, finishRun = () => { done++; };
+    const chrome = { storage: { local: { set: async () => {}, get: async () => ({ hpSawSignIn: saw }) } } };
+    """ + step + """
+    (async () => { const out = [];
+      for (const [n, s, log] of [[1, 1, []], [1, 0, []], [3, 1, [{ ok: true }]]]) {
+        loops = done = 0; saw = s ? Date.now() : 0; q = { i: 0, log, items: Array.from({ length: n }, (_, i) => ({ bid: '' + i, url: 'u' })) };
+        await runStep(); await runStep(); out.push(loops + '/' + done);
+      }
+      console.log(out.join(' ')); })();"""
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True)
+    assert r.stdout.strip() == '1/0 0/1 0/0', r.stdout + r.stderr
+
+
+def test_run_waits_for_the_picture_being_taken():
+    """Dec 31: 2 of 10 guests left without a picture, error 'busy' — the first picture was still being taken."""
+    import os, subprocess
+    c = open(os.path.join(os.path.dirname(__file__), '..', 'chrome_extension', 'content.js'), encoding='utf-8').read()
+    part = c[c.index("          let r2 = null;\n".replace('\n', '\r\n' if '\r\n' in c else '\n')):c.index("          if (shotSavedFor !== p.booking_id || phoneSaved.bid")]
+    js = """
+    (async () => { const out = [];
+      for (const seq of [['busy', 'busy', 'busy', 'ok'], ['busy', 'saved'], ['x', 'x', 'ok']]) {
+        let T = 0, shotSavedFor = '', calls = 0; const Date = { now: () => T }, p = { booking_id: '1' }, runGet = () => 1, resId = () => '1';
+        const wait = ms => { T += ms === 35000 ? 0 : ms; return ms === 35000 ? new Promise(() => {}) : Promise.resolve(); };
+        const autoShot = async () => { const s = seq[calls++]; if (s === 'saved') { shotSavedFor = '1'; return null; } return s === 'ok' ? { success: true } : { error: s }; };
+        """ + part + """
+        out.push(calls + (shotSavedFor ? 'y' : 'n'));
+      }
+      console.log(out.join()); })();"""
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True)
+    assert r.stdout.strip() == '4y,2y,2n', r.stdout + r.stderr

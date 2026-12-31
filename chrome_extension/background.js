@@ -361,7 +361,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.94.0';
+const BG_VER = '1.95.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -395,11 +395,25 @@ async function loginRetry(waitUntil) {
   await chrome.storage.local.set({ hpLoginTry: { day: today(), n: n + 1, at: Date.now() } });
   await chrome.storage.local.remove('hpFetch');                              // the run after the sign-in fetches every guest
   stayAwake(10);
+  if (n >= 1) await loginClean();
   let tab = null;
   try { if (isSignIn((await chrome.tabs.get(hpSignTab)).url)) tab = await chrome.tabs.update(hpSignTab, { url: GROUP_URL }); } catch (e) {}
   if (!tab) tab = await openTab(GROUP_URL, false);
   await chrome.storage.local.set({ hpSignTab: tab.id });
   chrome.alarms.create('hp-signout', { when: Date.now() + 120000 });         // still signed out → tell the owner again
+}
+// 1.95 (owner Dec 31: "nếu mà bị lỗi cookie thì phải xử lý được"): still signed out at the 2nd fresh try (~50 min) = the
+// sign-in itself may be stuck on a bad cookie → the full clear before Booking is opened again. Never while the owner is
+// on Booking's sign-in page, never twice in 5 hours.
+async function loginClean() {
+  try {
+    if (!(await cleanAllowed())) return;
+    const [cur] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (cur && SIGN_RE.test(cur.url || '') && (await chrome.windows.get(cur.windowId)).focused) return;
+    await cleanCount();
+    await clearWeb();
+    await cleanReport('done');
+  } catch (e) {}
 }
 async function pendingCheck() {
   const st = await chrome.storage.local.get(['hpLastMorning', 'hpAutoRunUntil', 'hpRunBusy', 'hpFetch', 'hpHotels', 'hpAccount',
@@ -593,19 +607,35 @@ async function monthCheck(hotels) {
 ensureAlarm('hp-pending', 1);
 ensureAlarm('hp-cal', 0.5);                            // 1.78 🏷️ Giá & phòng Booking: every 30 s (Chrome's shortest)
 // Booking signs out each time a reservation opens (content.js logoutLoop): clear Booking's cookies of this profile
-// (= what fixed it by hand on Nov 18), sign in again (Tampermonkey; SMS code via Zalo) and run again. Once a day.
+// (= what fixed it by hand on Nov 18), sign in again (Tampermonkey; SMS code via Zalo) and run again.
+// 1.95: 3 times a day at most, 5 hours apart (was once a day: broken again in the evening = no guest until the next day).
+const SIGN_RE = /^https:\/\/(account|auth)\.booking\.com\/|^https:\/\/[\w.-]*booking\.com\/.*[?&]logout=1/i;
+async function cleanAllowed() {
+  const { hpCleanLog } = await chrome.storage.local.get('hpCleanLog');
+  const log = (hpCleanLog || []).filter(t => Date.now() - t < 24 * 3600000);
+  return log.length < 3 && !log.some(t => Date.now() - t < 5 * 3600000);
+}
+async function cleanCount() {
+  const { hpCleanLog } = await chrome.storage.local.get('hpCleanLog');
+  await chrome.storage.local.set({ hpCleanLog: [...(hpCleanLog || []), Date.now()].slice(-10) });
+}
+// when Booking last threw a page of this profile out to its sign-in (content.js runStep: a real sign-out, not another page)
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.url && SIGN_RE.test(info.url)) chrome.storage.local.set({ hpSawSignIn: Date.now() });
+});
 async function logoutLoop(tab) {
-  const { hpCookieReset, hpFetch } = await chrome.storage.local.get(['hpCookieReset', 'hpFetch']);
+  const { hpFetch } = await chrome.storage.local.get('hpFetch');
   // 1.53 (Nov 24: from 7:00 EVERY reservation page → ?logout=1 even after the cookies were cleared — Booking's own
-  // block, not cookies; the 10-min retries kept signing in + out all day): a 2nd loop the same day → no automatic
+  // block, not cookies; the 10-min retries kept signing in + out all day): a loop soon after a clear → no automatic
   // reservation opening for 6 hours (then one try; loops again → 6 more hours). The owner's own clicks are not touched.
-  if (hpCookieReset === today()) {
+  if (!(await cleanAllowed())) {
     await chrome.storage.local.set({ hpBlockUntil: Date.now() + 6 * 3600000 });
     try { await chrome.tabs.remove(tab?.id); } catch (e) {}
     await chrome.storage.local.remove('hpFetch');
     return { reset: false, paused: true };
   }
-  await chrome.storage.local.set({ hpCookieReset: today(), hpResetJob: { tabId: tab?.id, fetch: hpFetch?.tabId === tab?.id } });
+  await cleanCount();
+  await chrome.storage.local.set({ hpResetJob: { tabId: tab?.id, fetch: hpFetch?.tabId === tab?.id } });
   chrome.alarms.create('hp-cookie-reset', { when: Date.now() + 30000 });   // let the tab send its Zalo report first
   return { reset: true };
 }
@@ -652,7 +682,8 @@ async function cleanNow(req) {
   try { await clearWeb(); } catch (e) { error = String(e?.message || e); }
   if (!error) {
     const g = st.hpLastGuest, back = !req && g && Date.now() - g.at < 2 * 3600000 ? g.url : '';
-    await chrome.storage.local.set({ hpCookieReset: today(), hpCleanBack: { tabId: tab.id, url: back, at: Date.now(), req: req || '' } });
+    await cleanCount();
+    await chrome.storage.local.set({ hpCleanBack: { tabId: tab.id, url: back, at: Date.now(), req: req || '' } });
     await cleanReport('done', req);
   }
   await chrome.tabs.update(tab.id, { url: GROUP_URL });
@@ -685,6 +716,7 @@ async function cookieReset() {
     // 1.69 (owner Dec 6: the web is PIN-locked since Dec 5, "mỗi lần vào đều phải nhập pin à bất tiện"): the hotel web's
     // own data (its 'hp_key' device cookie) is kept — clearing it asked this PC for the PIN again after every reset.
     await clearWeb();
+    await cleanReport('done');                        // 1.95: this account's guests get another try (as with the 🧹 button)
   } catch (e) {}
   if (hpResetJob.fetch) return;                       // new guests: the 1-minute check opens them again
   stayAwake();

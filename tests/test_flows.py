@@ -1043,3 +1043,32 @@ def test_missing_picture_is_fetched_by_itself(client, db, app_module, booking, m
         for t in ('booking_screenshots', 'mail_alerts'):
             db.session.execute(text(f"DELETE FROM {t} WHERE booking_id = ANY(:b)"), {'b': [b1, far]})
         db.session.commit()
+
+
+def test_signed_out_profile_never_stops_the_others(client, db, app_module, throwaway, monkeypatch):
+    """Owner Dec 31 (cookie errors must be handled): one Booking account signed out → only that Chrome profile waits, the
+    guest's try is given back, and its next cookie clear ends the wait."""
+    A = app_module
+    hdr = {'X-Hotel-Token': os.getenv('EXTENSION_TOKEN', '')}
+    b1, pid = throwaway(), 'zzpause1-aaaa'
+    monkeypatch.setattr(A, 'mail_notify', lambda *a, **k: None)          # the report's Zalo line never reaches the owner
+    q = lambda s, **k: db.session.execute(text(s), k)
+    A._mail_ensure(db)
+    before = A._zbot_get(db, 'ext_pause_until')
+    post = lambda u, **k: client.post(u, json=k, headers=hdr).get_json()
+    try:
+        post('/api/ext/clean', pid=pid, hotels=['99900001'])
+        q("INSERT INTO mail_alerts (at, kind, booking_id, prop, subject, seen, fetch_tries) VALUES (:t, 'redo', :b, 'ZZ TEST', 'ZZ', TRUE, 1)", t=A._vn_now(), b=b1)
+        db.session.commit()
+        post('/api/ext/pending', action='report', ok=[], bad=[{'bid': b1, 'why': 'Booking đăng xuất'}], pid=pid, account='ZZ TEST',
+             note='⛔ Booking vẫn tự đăng xuất mỗi lần mở chi tiết khách')
+        assert q("SELECT fetch_tries FROM mail_alerts WHERE booking_id = :b", b=b1).scalar() == 0
+        assert A._zbot_get(db, 'ext_pause_until') == before
+        assert post('/api/ext/pending', hotels=['99900001'], pid=pid).get('paused_until')
+        if not before or before < A._vn_now().strftime('%Y-%m-%d %H:%M'):
+            assert not post('/api/ext/pending', hotels=['99900002'], pid='zzpause2-aaaa').get('paused_until')
+            assert A._ext_paused(db, {'99900001'}) and not A._ext_paused(db, {'99900002'})
+    finally:
+        db.session.rollback()
+        q("DELETE FROM moi_settings WHERE key LIKE 'ext%zzpause%'"); q("DELETE FROM mail_alerts WHERE booking_id = :b", b=b1)
+        db.session.commit()

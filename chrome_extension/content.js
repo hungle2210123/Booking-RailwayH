@@ -1918,8 +1918,8 @@
     const note = r?.reset
       ? '⚠️ Booking tự đăng xuất mỗi lần mở chi tiết khách → máy đã tự xóa TOÀN BỘ cookie + dữ liệu web của hồ sơ Chrome này, đăng nhập lại và chạy lại (Booking có thể hỏi mã SMS qua Zalo).'
       : r?.paused
-        ? '⛔ Booking vẫn tự đăng xuất mỗi lần mở chi tiết khách (đã tự xóa toàn bộ dữ liệu mà không hết) → máy TẠM DỪNG tự mở khách 6 tiếng. Thử tay: chrome://settings/clearBrowserData → Mọi lúc → xóa → đăng nhập lại.'
-        : '⚠️ Booking tự đăng xuất mỗi lần mở chi tiết khách (hôm nay đã tự sửa 1 lần). Cần anh: chrome://settings/clearBrowserData → Mọi lúc → xóa → đăng nhập lại.';
+        ? '⛔ Booking vẫn tự đăng xuất mỗi lần mở chi tiết khách (đã tự xóa toàn bộ dữ liệu mà không hết) → máy TẠM DỪNG tự mở khách 6 tiếng rồi tự xóa cookie thử lại. Muốn thử ngay: bấm "Xóa sạch cookie" trên app.'
+        : '⚠️ Booking tự đăng xuất mỗi lần mở chi tiết khách mà máy chưa tự xóa cookie được. Bấm "Xóa sạch cookie" trên app giúp máy.';
     if (q) q.items.slice(q.i).forEach(x => q.log.push({ bid: x.bid, ok: false, why: 'Booking đăng xuất' }));
     const g = groupGet();
     if (g && q) {
@@ -1939,7 +1939,8 @@
     try { res = JSON.parse(sessionStorage.getItem('hp_fetch_result') || 'null'); } catch (e) {}
     if (res) {
       try { sessionStorage.removeItem('hp_fetch_result'); } catch (e) {}
-      await Promise.race([api('/api/ext/pending', { action: 'report', ok: res.ok, bad: res.bad, note: res.note, account: await hpAccount() })
+      await Promise.race([api('/api/ext/pending', { action: 'report', ok: res.ok, bad: res.bad, note: res.note, account: await hpAccount(),
+        pid: (await chrome.storage.local.get('hpPid')).hpPid || '' })
         .catch(() => {}), wait(8000)]);
       chrome.runtime.sendMessage({ type: 'fetch-done' }).catch(() => {});
       return;
@@ -2066,7 +2067,10 @@
       if (!q1 || resId()) return;
       const cur = q1.items[q1.i];
       cur.bounce = (cur.bounce || 0) + 1; q1.bounce = (q1.bounce || 0) + 1;
-      if (q1.bounce >= 3) { runSet(q1); logoutLoop(); return; }
+      // 1.95: a run of 1–2 guests never reached 3 → the cookies were never cleared. Thrown out to the sign-in page twice for
+      // this guest and nobody saved in this run = the same trouble
+      const saw = (await chrome.storage.local.get('hpSawSignIn')).hpSawSignIn || 0;
+      if (q1.bounce >= 3 || (cur.bounce >= 2 && !q1.log.some(l => l.ok) && Date.now() - saw < 5 * 60000)) { runSet(q1); logoutLoop(); return; }
       if (cur.bounce >= 2) { q1.log.push({ bid: cur.bid, ok: false, why: 'Booking đăng xuất khi mở khách này' }); q1.i += 1; }
       runSet(q1);
       const nx = q1.items[q1.i];
@@ -2124,12 +2128,16 @@
         }
         // 1.48: no picture yet (the number did not show, or the capture failed) → draw it from the page now
         if (runGet() && resId() === p.booking_id && shotSavedFor !== p.booking_id) {
-          let r2 = await Promise.race([autoShot('run'), wait(35000)]);
-          if (!r2?.success && shotSavedFor !== p.booking_id && runGet()) {      // 1.85: once more
+          // 1.95 (Dec 31: 2 of 10 guests left with 'busy'): the picture begun when the number showed was still being taken →
+          // wait for it (45 s at most) instead of leaving the page; 2 real failures → give up as before
+          let r2 = null;
+          for (let fails = 0, t0 = Date.now(); fails < 2 && Date.now() - t0 < 45000 && runGet() && resId() === p.booking_id && shotSavedFor !== p.booking_id;) {
+            const r = await Promise.race([autoShot('run'), wait(35000)]);
+            if (r) r2 = r;
+            if (r?.success) { shotSavedFor = p.booking_id; break; }
+            if (r && r.error !== 'busy') fails++;
             await wait(1500);
-            r2 = (await Promise.race([autoShot('run'), wait(35000)])) || r2;
           }
-          if (r2?.success) shotSavedFor = p.booking_id;
           if (shotSavedFor !== p.booking_id || phoneSaved.bid !== p.booking_id) {
             shotNote(p.booking_id, shotSavedFor === p.booking_id ? 'không thấy số' : (r2 ? r2.error || r2.reason : 'quá 35 giây'));
             await wait(800);

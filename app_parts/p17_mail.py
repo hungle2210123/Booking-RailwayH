@@ -656,6 +656,12 @@ def ext_pending():
     if d.get('action') == 'report':
         now = _vn_now()
         lines, bad = [], [b for b in (d.get('bad') or []) if isinstance(b, dict)][:8]
+        if 'đăng xuất' in str(d.get('note') or '') and bad:
+            # Dec 31: signed out by Booking (bad cookies) is not the guest's fault → the try is given back. No loop: the
+            # extension clears its cookies or stops for 6 h whenever it sends this note
+            _xdb.session.execute(text("UPDATE mail_alerts SET fetch_tries = GREATEST(COALESCE(fetch_tries, 0) - 1, 0) WHERE booking_id = ANY(:b)"),
+                                 {'b': [str(b.get('bid') or '')[:20] for b in bad]})
+            _xdb.session.commit()
         for bid in [str(x)[:20] for x in (d.get('ok') or [])][:8]:
             r = _xdb.session.execute(text("""SELECT b.guest_name, COALESCE(g.phone, ''), b.via_partner IS TRUE,
                 EXISTS (SELECT 1 FROM booking_screenshots s WHERE s.booking_id = b.booking_id AND COALESCE(s.method, '') <> 'bad')
@@ -688,7 +694,9 @@ def ext_pending():
         note = str(d.get('note') or '').strip()[:220]
         if 'đăng xuất' in note and 'đã tự xóa TOÀN BỘ' not in note:   # Dec 26: just cleaned → that profile tries again
             # Nov 24: Booking logs out on every reservation page (its own block) → no new-guest opening for 6 h
-            _zbot_put(_xdb, 'ext_pause_until', (now + timedelta(hours=6)).strftime('%Y-%m-%d %H:%M'))
+            # Dec 31: only THAT Chrome profile (Booking account) — it used to stop the other accounts too
+            p8 = re.sub(r'[^\w]', '', str(d.get('pid') or ''))[:8]
+            _zbot_put(_xdb, 'ext_pause_' + (p8 if len(p8) == 8 else 'until'), (now + timedelta(hours=6)).strftime('%Y-%m-%d %H:%M'))
         if note and not note.startswith('✅'):
             lines.append(note)
         if not lines:
@@ -707,7 +715,7 @@ def ext_pending():
         if (vs.get(pid) or {}).get('ver') != ver or (vs.get(pid) or {}).get('at', '')[:5] != stamp[:5]:
             vs[pid] = {'ver': ver, 'acc': acc, 'at': stamp}
             _zbot_put(_xdb, 'ext_versions', vs)
-    pause = str(_zbot_get(_xdb, 'ext_pause_until') or '')
+    pause = max(str(_zbot_get(_xdb, 'ext_pause_until') or ''), str(_zbot_get(_xdb, 'ext_pause_' + re.sub(r'[^\w]', '', pid)[:8]) or '') if pid else '')
     if pause and _vn_now().strftime('%Y-%m-%d %H:%M') < pause:
         return jsonify({'success': True, 'items': [], 'paused_until': pause})   # Booking block → do not open guests
     if is_railway and d.get('take'):                      # never from the tests (real DB, real guests)
@@ -1418,11 +1426,14 @@ def ext_clean():
         if st == 'done':
             # clean again → the 6 h pause ends, and today's guests of this account that used up their 3 tries get ONE more
             _zbot_put(_xdb, 'ext_pause_until', '')
+            if _zbot_get(_xdb, 'ext_pause_' + pid):
+                _zbot_put(_xdb, 'ext_pause_' + pid, '')
             _mail_ensure(_xdb)
             _xdb.session.execute(text("""UPDATE mail_alerts m SET fetch_tries = 2
-                WHERE m.kind IN ('last', 'new', 'msg') AND m.day = :d AND COALESCE(m.fetch_tries, 0) >= 3
+                WHERE ((m.kind IN ('last', 'new', 'msg') AND m.day = :d) OR (m.kind = 'redo' AND m.fetched_at IS NULL AND m.at > :since))
+                  AND COALESCE(m.fetch_tries, 0) >= 3
                   AND EXISTS (SELECT 1 FROM booking_properties p WHERE """ + _prop_eq('p.name', 'm.prop') + """ AND p.hotel_id = ANY(:h))"""),
-                                 {'d': now.date(), 'h': hotels})
+                                 {'d': now.date(), 'h': hotels, 'since': now - timedelta(hours=REDO_HOURS)})
             _xdb.session.commit()
         return jsonify({'success': True})
     s = _zbot_get(_xdb, 'ext_seen_' + pid) or {}
@@ -1561,6 +1572,17 @@ def redo_queue(_xdb, bid, why='Lấy lại (bấm tay)', hotel_id=None, once_hou
     return True
 
 
+def _ext_paused(_xdb, hotels):
+    """'YYYY-MM-DD HH:MM' until which the computer opens no guest of these properties ('' = it does): the whole-app pause, or
+    that of a Chrome profile having one of them."""
+    out = str(_zbot_get(_xdb, 'ext_pause_until') or '')
+    for k, v in _xdb.session.execute(text("SELECT key, value FROM moi_settings WHERE key LIKE 'ext\\_pause\\_%' AND key <> 'ext_pause_until'")).fetchall():
+        seen = _zbot_get(_xdb, 'ext_seen_' + k[len('ext_pause_'):]) or {}
+        if hotels & {str(h) for h in seen.get('hotels') or []}:
+            out = max(out, str(json.loads(v) or ''))
+    return out if out and _vn_now().strftime('%Y-%m-%d %H:%M') < out else ''
+
+
 def _redo_candidates(_xdb):
     """Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, arrival
     TODAY only — owner Dec 12: "chỉ lấy trong ngày thôi, không lấy của những ngày hôm sau" — not cancelled) that are NOT in the app — owner Dec 12: "đã có trên web app rồi thì không cần liệt kê
@@ -1602,9 +1624,8 @@ def moi_redo():
         bids = _redo_candidates(_xdb)
     props = [{'hotel_id': r[0], 'name': r[1]} for r in _xdb.session.execute(text(
         "SELECT hotel_id, name FROM booking_properties ORDER BY name")).fetchall() if not _prop_bad(r[1])]
-    pause = str(_zbot_get(_xdb, 'ext_pause_until') or '')
-    return jsonify({'success': True, 'items': [_redo_info(_xdb, b) for b in bids], 'props': props,
-                    'paused': pause if pause and _vn_now().strftime('%Y-%m-%d %H:%M') < pause else ''})
+    items = [_redo_info(_xdb, b) for b in bids]
+    return jsonify({'success': True, 'items': items, 'props': props, 'paused': _ext_paused(_xdb, {str(i['hotel_id']) for i in items if i['hotel_id']})})
 
 
 @app.route('/api/moi/redo/read', methods=['POST'])

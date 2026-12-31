@@ -835,3 +835,13 @@ so they had no picture until their own arrival morning (25HV profile: about 8:00
 `pic_queue` (p17): guests arriving today / tomorrow, not cancelled, picture missing or 'bad' → a 'redo' row with subject `PIC_WHY`,
 8 per round, only the profile that has the property, 3 tries, a new round after 6 h. Opened for the picture and it is there → no
 Zalo line, no second opening for a missing phone. Test: `test_missing_picture_is_fetched_by_itself`.
+
+### 1.95 (owner Dec 31) — "nếu mà bị lỗi cookie thì phải xử lý được"
+- Full clear (`clearWeb`) by itself: 3 times a day at most, 5 h apart (`hpCleanLog`, was once a day); a sign-out loop sooner than that →
+  this profile stops 6 h (`hpBlockUntil`), then clears again. Every automatic clear reports 'done' (used-up tries get one more).
+- A run of 1–2 guests never reached 3 bounces → never cleared. Now 2 bounces of one guest, nobody saved, and Booking's sign-in page /
+  `logout=1` really seen in the last 5 min (`hpSawSignIn`) → `logoutLoop`.
+- Stuck on the sign-in: the 2nd fresh try of `loginRetry` (~50 min) clears first (`loginClean`), not while the owner is on that page.
+- Server: the 6 h pause is per Chrome profile (`ext_pause_<pid8>`; `ext_pause_until` = old extensions only) — one account signed out no
+  longer stops the others; a try lost to a sign-out is given back.
+- Picture 'busy' (2 of 10 guests): the run now waits for the picture already being taken (≤ 45 s) instead of leaving the page.
