@@ -109,12 +109,14 @@
   const offer = (old, a) => (a && a.collected > 0 && a.collected < old ? a.collected : a && !(a.collected > 0) && a.price > 0 && a.price < old ? a.price : 0);
   function why(old, neu, a) {
     // 1.95.1 (owner Dec 31, Anthony Phillips: 'Báo hủy', nothing paid): say the real reason, not "giảm quá nửa giá"
-    if (a && a.gone && !(a.collected > 0)) return 'App ghi khách này hủy / không đến, chưa thu tiền. Bấm "Mark as a no show" ngay bên dưới, không cần đổi giá. Nếu khách có ở thì sửa lại trong app trước.';
-    if (!(neu > 0)) return 'Gõ giá mới khách trả.';
+    // 1.95.2 (owner Dec 31: 'không thể nhập được giá nữa, bất kể giá nào'): that state no longer locks EVERY price, only the half-price rule stays
+    const gone = a && a.gone && !(a.collected > 0);
+    if (!(neu > 0)) return gone ? 'Khách có ở: gõ giá khách trả. Khách không đến: bấm "Mark as a no show" ngay bên dưới.' : 'Gõ giá mới khách trả.';
     if (neu < 1000) return 'Giá mới quá nhỏ, gõ đủ số, ví dụ 400.000.';
     if (neu >= old) return 'Giá mới phải thấp hơn giá Booking.';
     if (a && a.rooms > 1) return 'Đơn này có nhiều phòng, cần sửa tay trên Booking.';
     if (a && a.collected > 0 && neu < a.collected - 1) return `App đang ghi khách trả ${fmt(a.collected)}. Giá mới không được thấp hơn số này. Nếu app ghi sai thì sửa trong app trước.`;
+    if (gone && neu < old / 2) return 'Giảm quá nửa giá mà chưa ghi khách trả tiền. Khách không đến: bấm "Mark as a no show" ngay bên dưới. Khách có ở: ghi số tiền đã trả vào app trước.';
     if (neu < old / 2 && !(a && a.collected > 0)) return 'Giảm quá nửa giá: ghi số tiền khách đã trả vào app trước rồi bấm lại.';
     return '';
   }

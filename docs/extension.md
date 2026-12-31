@@ -833,6 +833,8 @@ Owner: guests he gave a discount need 3 manual steps on Booking → "một cái 
   `<id>-2` … as rooms and leaves out a cancelled part nobody paid; `price_done` shares the new price over the parts (never under a
   part's money). 1.95.1: Báo hủy / no-show with nothing paid → the button says "Mark as a no show" (was hidden by "giảm quá nửa giá").
 - Owner asked again (Dec 31) for a fixed 100.000đ whatever the price: declined again, the price sent stays the one really paid.
+- 1.95.2 (Dec 31, owner: "không thể nhập được cái giá nữa, bất kể giá nào"): Báo hủy / no-show with nothing paid locked EVERY price; now
+  only more than half off without a recorded payment is locked, whatever the app's state.
 
 ### Dec 31 — a guest of today / tomorrow never stays without a picture (server only, no new extension version)
 Owner: "Tại sao rất nhiều khách vẫn không có hình ảnh?" Not cookies: the daily list (7:05) ADDS tomorrow's guests but opens nobody,

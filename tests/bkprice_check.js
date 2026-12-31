@@ -36,6 +36,8 @@ async function run(o = {}) {
   assert.equal(P.why(512640, 412640, a()), ''); assert(P.why(512640, 0, a())); assert(P.why(512640, 600000, a())); assert(P.why(512640, 100000, a()));
   assert(P.why(512640, 400000, a({ collected: 500000 }))); assert(P.why(512640, 412640, a({ rooms: 2 }))); assert.equal(P.why(512640, 100000, a({ collected: 100000 })), '');
   assert(/no show/.test(P.why(799200, 100000, a({ gone: true })))); assert(/no show/.test(P.why(799200, 0, a({ gone: true })))); assert.equal(P.why(799200, 400000, a({ gone: true, collected: 400000 })), '');
+  // 1.95.2: 'không đến' in the app no longer locks every price — only more than half off
+  assert.equal(P.why(799200, 699200, a({ gone: true })), ''); assert.equal(P.why(799200, 399600, a({ gone: true })), ''); assert(P.why(799200, 399599, a({ gone: true })));
   // the button: only on a reservation page, once, and our words are not in the page's own text
   P.draw(); P.draw(); assert.equal(d.querySelectorAll('#hp-price').length, 1); assert(!/Giảm giá/.test(d.body.textContent));
   console.log('OK'); process.exit(0);
