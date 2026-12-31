@@ -38,7 +38,8 @@ async function run(o = {}) {
   // the button: only on a reservation page, once, and our words are not in the page's own text
   P.draw(); P.draw(); assert.equal(d.querySelectorAll('#hp-price').length, 1); assert(!/Giảm giá/.test(d.body.textContent));
   const r = d.querySelector('#hp-price').shadowRoot, q = (i) => r.getElementById(i);
-  q('a').onclick(); assert.equal(q('p').hidden, false); assert.equal(q('go').disabled, true);
-  q('c').value = '100000'; q('c').oninput(); assert.equal(q('go').disabled, false); assert.equal(q('go').textContent, 'Đổi thành 100.000đ');
+  q('a').onclick(); assert.equal(q('p').hidden, false); assert.equal(q('c').value, '100.000');
+  assert.equal(q('go').disabled, false); assert.equal(q('go').textContent, 'Đổi thành 100.000đ');   // 1.95.4: ready to press
+  q('c').value = '400000'; q('c').oninput(); assert.equal(q('go').textContent, 'Đổi thành 400.000đ');
   console.log('OK'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

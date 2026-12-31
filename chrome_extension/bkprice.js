@@ -104,6 +104,7 @@
   const marked = () => { try { const m = JSON.parse(sessionStorage.getItem(KEY) || 'null'); return m && m.bid === resId() && Date.now() - m.t < 10 * 60000 ? m : null; } catch (e) { return null; } };
   const unmark = () => { try { sessionStorage.removeItem(KEY); } catch (e) { /* same */ } };
 
+  const FIRST = 100000;                                            // 1.95.4 (owner Dec 31): filled in, selected → typing replaces it
   function why(old, neu) {
     if (!(neu > 0)) return 'Gõ giá mới khách trả.';
     if (neu < 1000) return 'Giá mới quá nhỏ, gõ đủ số, ví dụ 400.000.';
@@ -134,7 +135,7 @@
     $('a').onclick = () => {
       old = pagePrice();
       if (!old) { msg('Không đọc được giá VND trên trang này.', 'e'); return; }
-      $('a').hidden = true; $('p').hidden = false; $('c').value = ''; paint(); $('c').focus();
+      $('a').hidden = true; $('p').hidden = false; $('c').value = old > FIRST ? FIRST.toLocaleString('vi-VN') : ''; paint(); $('c').focus(); $('c').select();
     };
     $('go').onclick = async () => {
       if (busy || why(old, val())) return;
