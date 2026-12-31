@@ -91,6 +91,17 @@ async function shoot(tab, auto = false) {
 // once (Chrome shows its "đang gỡ lỗi" bar only while attached). Only this command — nothing is read or run on the page.
 // (the reservation box itself: cdpBox above)
 let cdpBusy = false;
+// 1.96 💲 (owner Dec 31: "bấm xong rồi qua một cái tab khác luôn mà vẫn chạy"): Chrome draws nothing in a tab behind another one, so
+// Booking's price window never opens there. While bkprice.js works, its own tab is told it is still in front; nothing is clicked here.
+const priceTabs = new Map();                                  // tab id → safety timer
+async function priceAwake(tabId, on) {
+  const t = { tabId };
+  clearTimeout(priceTabs.get(tabId));
+  if (!on) { if (priceTabs.delete(tabId) && tabId !== calDbgTab) { try { await chrome.debugger.detach(t); } catch (e) {} } return { ok: true }; }
+  try { await chrome.debugger.attach(t, '1.3'); } catch (e) { if (!/already attached/i.test(e.message || '')) { priceTabs.delete(tabId); return { ok: false }; } }
+  priceTabs.set(tabId, setTimeout(() => priceAwake(tabId, false), 4 * 60000));
+  try { await chrome.debugger.sendCommand(t, 'Emulation.setFocusEmulationEnabled', { enabled: true }); return { ok: true }; } catch (e) { await priceAwake(tabId, false); return { ok: false }; }
+}
 // 1.92 (owner Dec 28: the room type was below the window's edge): the reservation box in one real picture whatever the
 // window's size. The tab is drawn as if it were high enough (Emulation: same width, height = the box, 2x pixels; a clip
 // beyond the window made Chrome drop the scroll bar → the page got 15 px wider → refused), the box measured again,
@@ -98,7 +109,7 @@ let cdpBusy = false;
 async function cdpBox(tabId, prep, tell, auto, method) {
   if (cdpBusy) return null;
   cdpBusy = true;
-  const t = { tabId }, mine = tabId === calDbgTab;
+  const t = { tabId }, mine = tabId === calDbgTab || priceTabs.has(tabId);
   const cmd = (name, args) => Promise.race([chrome.debugger.sendCommand(t, name, args).catch(() => null), new Promise(res => setTimeout(() => res(null), 4000))]);
   const cap = async () => { const r = await cmd('Page.captureScreenshot', { format: 'png' }); return r?.data ? 'data:image/png;base64,' + r.data : null; };
   const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -133,7 +144,7 @@ async function cdpBox(tabId, prep, tell, auto, method) {
 async function cdpShot(tabId) {
   if (cdpBusy) return null;
   cdpBusy = true;
-  const t = { tabId }, mine = tabId === calDbgTab;        // 1.79: a calendar job holds DevTools → never detach it here
+  const t = { tabId }, mine = tabId === calDbgTab || priceTabs.has(tabId);        // 1.79: a calendar job holds DevTools → never detach it here
   const cap = async () => {
     const r = await Promise.race([chrome.debugger.sendCommand(t, 'Page.captureScreenshot', { format: 'png' }).catch(() => null),
                                   new Promise(res => setTimeout(() => res(null), 4000))]);
@@ -216,7 +227,7 @@ async function calDbg(msg, tabId) {
   }
   return { ok: false };
 }
-chrome.debugger.onDetach.addListener((src) => { if (src.tabId === calDbgTab) calDbgTab = null; });
+chrome.debugger.onDetach.addListener((src) => { if (src.tabId === calDbgTab) calDbgTab = null; clearTimeout(priceTabs.get(src.tabId)); priceTabs.delete(src.tabId); });
 
 // ── ⏰ Every morning (owner, 17/11/2026): open Booking's home page at 7:00 and let "▶ Mở từng khách"
 // run by itself on the "Khách đến" list. PC off at 7:00 → it runs as soon as Chrome starts that day.
@@ -361,7 +372,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.95.4';
+const BG_VER = '1.96';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -744,6 +755,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await autoTab(tab.id);
       setTimeout(() => checkSignedOut(tab.id), 25000);
     })().then(() => sendResponse({ success: true }));
+    return true;
+  }
+  if (msg?.type === 'price-awake') {                  // 1.96: bkprice.js, its own tab only
+    if (!sender.tab || !/^https:\/\/admin\.booking\.com\//.test(sender.tab.url || sender.url || '')) { sendResponse({ ok: false }); return false; }
+    priceAwake(sender.tab.id, !!msg.on).then(sendResponse);
     return true;
   }
   if (msg?.type === 'tab-id') { sendResponse({ id: sender.tab?.id ?? null }); return false; }   // 1.47: copied-tab check

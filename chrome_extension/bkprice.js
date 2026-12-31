@@ -17,6 +17,9 @@
   // "VND 512,640" · "512.640 ₫" · "512640.00" → 512640
   const money = (t) => { const m = String(t || '').match(/\d[\d.,]*/); return m ? +m[0].replace(/[.,]\d{1,2}$/, '').replace(/\D/g, '') || 0 : 0; };
   const api = async (path, body) => { try { return EXT ? await chrome.runtime.sendMessage({ type: 'api', path, body }) : { success: false }; } catch (e) { return { success: false, error: 'Bấm F5 tải lại trang rồi thử lại.' }; } };
+  // 1.96: keep this tab working while the owner is in another one (background.js priceAwake); the result is also in the tab's title
+  const awake = async (on) => { try { return !!(EXT && (await chrome.runtime.sendMessage({ type: 'price-awake', on }))?.ok); } catch (e) { return false; } };
+  const title = (t) => { document.title = t + ' · ' + document.title.replace(/^(⏳|✅|⚠️)[^·]*· /u, ''); };
   const resId = () => { const q = new URL(location.href).searchParams; return (q.get('res_id') || q.get('reservation_id') || '').replace(/\D/g, ''); };
   const btns = (root) => [...root.querySelectorAll('button, a, [role="button"], input[type="submit"]')].filter(shown);
   const lbl = (e) => fold(e.textContent || e.value || e.getAttribute('aria-label'));
@@ -100,7 +103,7 @@
   }
   // what is being changed, kept over the page reload that checks it
   const KEY = 'hpPrice';
-  const mark = (old, neu) => { try { sessionStorage.setItem(KEY, JSON.stringify({ bid: resId(), old, neu, t: Date.now() })); } catch (e) { /* private window */ } };
+  const mark = (old, neu, more) => { try { sessionStorage.setItem(KEY, JSON.stringify({ bid: resId(), old, neu, t: Date.now(), ...more })); } catch (e) { /* private window */ } };
   const marked = () => { try { const m = JSON.parse(sessionStorage.getItem(KEY) || 'null'); return m && m.bid === resId() && Date.now() - m.t < 10 * 60000 ? m : null; } catch (e) { return null; } };
   const unmark = () => { try { sessionStorage.removeItem(KEY); } catch (e) { /* same */ } };
 
@@ -141,18 +144,32 @@
       if (busy || why(old, val())) return;
       const neu = val();
       busy = true; $('go').disabled = true; $('c').disabled = true;
+      const free = await awake(true) ? ' Sang tab khác được.' : ' Giữ tab này mở.';
+      title('⏳ Đổi giá');
       let R;
-      try { R = await change(old, neu, (t) => msg('⏳ ' + t)); } catch (e) { R = { ok: false, why: 'Lỗi: ' + e.message }; }
+      try { R = await change(old, neu, (t) => msg('⏳ ' + t + free)); } catch (e) { R = { ok: false, why: 'Lỗi: ' + e.message }; }
       busy = false;
-      if (R.ok || (!R.open && marked())) { msg('⏳ Đã bấm lưu, đang tải lại để kiểm tra giá…'); await until(() => !dialog(), 15000); await wait(2500); api_reload(); return; }
+      if (R.ok || (!R.open && marked())) { 
+        msg('⏳ Đã bấm lưu, đang chờ Booking…' + free);
+        // what Booking's window says while it saves (a refusal stays there) is kept for the report; no reload in the middle of a save
+        let said = '';
+        await until(() => { const x = dialog(); if (x) said = x.textContent.replace(/\s+/g, ' ').trim().slice(0, 600); return !x; }, 30000);
+        if (marked()) mark(old, neu, { said: dialog() ? said : '' });
+        await wait(4000); api_reload(); return;
+      }
+      awake(false); title('⚠️ Chưa đổi giá');
       $('c').disabled = false; $('go').disabled = false; msg('⚠️ ' + R.why, 'e');
       api('/api/ext/price_done', { booking_id: bid, old, new: neu, ok: false, why: R.why, dlg: R.dlg || '' });
     };
     const m = marked();                                            // the page after saving: is the new price really there?
     if (m) until(pagePrice, 8000).then(async (now) => {
       if (!now) return;                                            // not readable yet: stays marked, checked on the next load
-      unmark();
-      if (Math.abs(now - m.neu) > 1) { msg(`⚠️ Giá trên Booking vẫn là ${fmt(now)}, chưa đổi thành ${fmt(m.neu)}.`, 'e'); api('/api/ext/price_done', { booking_id: bid, old: m.old, new: m.neu, ok: false, why: 'Tải lại trang, giá chưa đổi' }); return; }
+      if (Math.abs(now - m.neu) > 1 && !m.again) {                 // Booking may show the old price for a moment: look once more
+        msg('⏳ Booking chưa hiện giá mới, đang xem lại…'); title('⏳ Đổi giá'); await wait(6000); mark(m.old, m.neu, { said: m.said, again: 1 }); api_reload(); return;
+      }
+      unmark(); awake(false);
+      title(Math.abs(now - m.neu) > 1 ? '⚠️ Chưa đổi giá' : '✅ ' + fmt(m.neu));
+      if (Math.abs(now - m.neu) > 1) { msg(`⚠️ Giá trên Booking vẫn là ${fmt(now)}, chưa đổi thành ${fmt(m.neu)}.` + (m.said ? ` Khung của Booking ghi: ${m.said.slice(0, 200)}` : ''), 'e'); api('/api/ext/price_done', { booking_id: bid, old: m.old, new: m.neu, ok: false, why: 'Tải lại trang, giá chưa đổi', dlg: m.said || '' }); return; }
       const j = await api('/api/ext/price_done', { booking_id: bid, old: m.old, new: m.neu, ok: true });
       msg(`✅ Đã đổi từ ${fmt(m.old)} thành ${fmt(m.neu)}.` + (j && j.success ? '' : ' App chưa ghi được giá mới.'), 'g');
     });

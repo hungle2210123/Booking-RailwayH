@@ -1008,11 +1008,11 @@ _👛 Tiền đang ở đâu (owner Dec 29 2026: "nhìn vào những cái bảng
 - chrome_extension/content.js: 1964 `chatBoxStrict` · 1971 `chatOpenSection` · 1977 `chatSendBtn` · 1988 `chatJob` · 2040 `learnHotels` · 2053 `runStep` · 2162 `autoMorning` · 2240 `startTab`
 
 ## chrome_extension/background.js
-- chrome_extension/background.js: 6 `settings` · 30 `shoot` · 98 `cdpBox` · 133 `cdpShot` · 157 `calDbg` · 230 `morningTime` · 235 `scheduleMorning` · 244 `stayAwake`
-- chrome_extension/background.js: 253 `openTab` · 262 `morningRun` · 279 `checkSignedOut` · 290 `signedOutAlert` · 341 `selfUpdate` · 357 `ensureAlarm` · 376 `apiCall` · 389 `loginRetry`
-- chrome_extension/background.js: 408 `loginClean` · 418 `pendingCheck` · 470 `chatCheck` · 499 `calCheck` · 504 `calCheck2` · 536 `pubUrl` · 544 `calTick` · 555 `monthRange`
-- chrome_extension/background.js: 564 `maiCheck` · 582 `maiListed` · 589 `monthCheck` · 613 `cleanAllowed` · 618 `cleanCount` · 626 `logoutLoop` · 642 `clearWeb` · 656 `cleanReport`
-- chrome_extension/background.js: 660 `cleanTick` · 672 `cleanNow` · 707 `cookieReset`
+- chrome_extension/background.js: 6 `settings` · 30 `shoot` · 97 `priceAwake` · 109 `cdpBox` · 144 `cdpShot` · 168 `calDbg` · 241 `morningTime` · 246 `scheduleMorning`
+- chrome_extension/background.js: 255 `stayAwake` · 264 `openTab` · 273 `morningRun` · 290 `checkSignedOut` · 301 `signedOutAlert` · 352 `selfUpdate` · 368 `ensureAlarm` · 387 `apiCall`
+- chrome_extension/background.js: 400 `loginRetry` · 419 `loginClean` · 429 `pendingCheck` · 481 `chatCheck` · 510 `calCheck` · 515 `calCheck2` · 547 `pubUrl` · 555 `calTick`
+- chrome_extension/background.js: 566 `monthRange` · 575 `maiCheck` · 593 `maiListed` · 600 `monthCheck` · 624 `cleanAllowed` · 629 `cleanCount` · 637 `logoutLoop` · 653 `clearWeb`
+- chrome_extension/background.js: 667 `cleanReport` · 671 `cleanTick` · 683 `cleanNow` · 718 `cookieReset`
 
 ## chrome_extension/bkcal.js
 - chrome_extension/bkcal.js: 42 `boxes` · 59 `columns` · 86 `roomHeads` · 107 `bar` · 116 `readGeo` · 168 `readTest` · 226 `readGrid` · 236 `waitGrid`
