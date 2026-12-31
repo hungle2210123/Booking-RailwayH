@@ -315,7 +315,10 @@ button.info.on{border-color:#0E1525;background:#fff}
   const etaBk = (b) => (b.eta_bk || '').split('-').map(etaH).join('–').replace(/h–/, '–');
   const etaOn = (b) => !b.confirmed && !b.du && b.coO > 0 && !/-p\d+$/.test(b.id);
   const etaKey = (b) => { const t = b.eta || (b.eta_bk || '').slice(0, 5); return !t ? '99' : t < '05:00' ? +t.slice(0, 2) + 24 + t.slice(2) : t; };
-  const etaTxt = (b) => !etaOn(b) ? '' : b.eta ? '⏰ ' + etaH(b.eta) : b.eta_bk ? '⏰ ~' + etaBk(b) : '';
+  // dark → amber (3 h before) → red (1 h before / past the time)
+  const etaPill = (b) => { const t = b.eta || (b.eta_bk || '').slice(0, 5); if (!etaOn(b) || !t) return '';
+    const m = (new Date(b.ci + 'T' + t + ':00') - new Date()) / 6e4 + (t < '05:00' ? 1440 : 0), c = m <= 60 ? '#DC2626;color:#fff' : m <= 180 ? '#F59E0B;color:#1F1300' : '#0E1525;color:#fff';
+    return `<b style="display:inline-block;font-size:13px;font-weight:900;line-height:1.2;padding:1px 6px;border-radius:6px;background:${c}">${b.eta ? etaH(b.eta) : '~' + etaBk(b)}${m < -15 ? ' quá giờ' : ''}</b> `; };
   const late = (b) => !!b.eta && (b.eta >= '18:00' || b.eta < '05:00');
   const match = (b) => !S.q || b.name.toLowerCase().includes(S.q.toLowerCase()) || String(b.id).includes(S.q) || String(b.phone || '').includes(S.q);
   // a room fits when nobody else has it from TONIGHT on — past nights are history (owner, Oct 30)
@@ -934,8 +937,8 @@ button.info.on{border-color:#0E1525;background:#fff}
       const xMark = x ? `<i class="bx" style="right:${pay ? (narrow ? 22 : 25) : 4}px" title="Báo hủy khách này (hoàn tác được)" onclick="event.stopPropagation();D.cancel('${esc(b.id)}')" ondblclick="event.stopPropagation()">×</i>` : '';
       return `<button class="bar" style="${s}${narrow ? 'padding:3px 5px;' : ''}${pr ? 'padding-right:' + pr + 'px;' : ''}" onclick="D.pickG('${esc(b.id)}')" ondblclick="D.open('${esc(b.id)}')" title="${tip}">
         ${b.du && (sp[1] - sp[0]) * hc < 60 ? '<b style="font-size:14px">☀</b>'
-          : narrow ? `<span class="t"><b style="font-size:11px">${b.du ? '☀ ' : lo(b) ? '📋 ' : ''}${esc(b.name)}</b><small>${etaTxt(b) ? `<b style="font-size:inherit;font-weight:900">${etaTxt(b)}</b> · ` : ''}${b.du ? 'trong ngày' : b.nights + 'đ'}${b.total ? ' · Σ' + short(b.total) : b.per_night ? ' · ' + short(b.per_night) : ''}${b.tb ? ' · 2PN' : ''}</small></span>`
-          : `<span class="dot" style="background:${st.c};box-shadow:0 0 0 2px #fff"></span><span class="t"><b>${lo(b) ? '📋 ' : ''}${esc(b.name)}</b><small>${etaTxt(b) ? `<b style="font-size:inherit;font-weight:900">${etaTxt(b)}</b> · ` : ''}${b.nights} đêm · ${short(b.per_night)}/đêm · Tổng <b style="font-size:inherit;font-weight:900">${short(b.total)}</b> · ${payW}</small></span>${b.tb ? '<span class="tb">2PN</span>' : ''}`}${xMark}${payMark}</button>`; };
+          : narrow ? `<span class="t"><b style="font-size:11px">${b.du ? '☀ ' : lo(b) ? '📋 ' : ''}${esc(b.name)}</b><small>${etaPill(b)}${b.du ? 'trong ngày' : b.nights + 'đ'}${b.total ? ' · Σ' + short(b.total) : b.per_night ? ' · ' + short(b.per_night) : ''}${b.tb ? ' · 2PN' : ''}</small></span>`
+          : `<span class="dot" style="background:${st.c};box-shadow:0 0 0 2px #fff"></span><span class="t"><b>${lo(b) ? '📋 ' : ''}${esc(b.name)}</b><small>${etaPill(b)}${b.nights} đêm · ${short(b.per_night)}/đêm · Tổng <b style="font-size:inherit;font-weight:900">${short(b.total)}</b> · ${payW}</small></span>${b.tb ? '<span class="tb">2PN</span>' : ''}`}${xMark}${payMark}</button>`; };
     const lanes = (list) => { const L = []; list.slice().sort((p, q) => p.ciO - q.ciO || etaKey(p).localeCompare(etaKey(q))).forEach((b) => { const l = L.find((x) => x.end <= b.ciO); if (l) { l.bs.push(b); l.end = b.coO; } else L.push({ end: b.coO, bs: [b] }); }); return L; };
     const vis = (b) => (b.du ? b.ciO >= ws : b.coO > ws) && b.ciO < we && match(b);   // left before the first night shown = not drawn
     const rowSt = tpl + ';min-height:50px;border-top:1px solid #EEF0F4;';

@@ -131,8 +131,11 @@ div.gfree{cursor:default}.gfree .gn{color:#64748B}.gfree .g2{color:#94A3B8}
 .capt{scroll-margin-top:64px;margin-top:10px;padding:6px 0;background:#F7F8FA;border-radius:0 10px 10px 0;align-items:center}
 .capt .cst{background:#F7F8FA;display:flex;align-items:center;gap:6px;padding-left:10px;font-size:12px;font-weight:800}
 .fr{text-align:center;font-size:11px;font-weight:800;border-radius:8px;padding:3px 0}
-.etac{display:inline-flex;align-items:center;min-height:26px;padding:0 8px;margin:3px 0 2px;border-radius:8px;font-style:normal;font-size:12px;font-weight:800;line-height:1;white-space:nowrap;border:1.3px dashed currentColor;vertical-align:middle}
-.etac.on{background:#0E1525;color:#fff;border:1.3px solid #fff;font-size:14px}.etac.bk{background:#fff;color:#0E1525;border:1.3px solid #0E1525;font-size:13px}
+.etac{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 7px;min-height:28px;padding:3px 6px;margin:4px 0 3px;border-radius:9px;font-style:normal;font-size:12px;font-weight:800;line-height:1.15;white-space:nowrap;border:1.3px dashed currentColor}
+.etac em{font-style:normal;font-size:17px;font-weight:900;letter-spacing:-.2px}.etac s{text-decoration:none;font-size:11.5px;font-weight:800}
+.etac.far,.etp.far{background:#0E1525;color:#fff;border:none}.etac.soon,.etp.soon{background:#F59E0B;color:#1F1300;border:none}.etac.now,.etp.now{background:#DC2626;color:#fff;border:none}
+.etac.far,.etac.soon,.etac.now{min-height:32px;box-shadow:0 0 0 1.5px #fff}
+.etp{display:inline-block;padding:1px 5px;border-radius:6px;font-weight:900}
 .bar small.tot{font-weight:700;opacity:.95}
 .due{position:sticky;left:0;z-index:4;width:calc(100vw - 50px);max-width:420px;margin:6px 0 4px 8px;border:1.5px solid;border-radius:12px;background:#fff;overflow:hidden}
 .due .dh{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;border:none;padding:9px 11px;font-size:12px;font-weight:800;color:#0E1525;text-align:left}
@@ -500,7 +503,13 @@ button.info.on{border-color:#0E1525;background:#fff}
   const etaBk = (b) => (b.eta_bk || '').split('-').map(etaH).join('–').replace(/h–/, '–');
   const etaOn = (b) => !b.confirmed && !b.du && b.coO > 0 && !/-p\d+$/.test(b.id);
   const etaKey = (b) => { const t = b.eta || (b.eta_bk || '').slice(0, 5); return !t ? '99' : t < '05:00' ? +t.slice(0, 2) + 24 + t.slice(2) : t; };
-  const etaTag = (b, ask) => !etaOn(b) || !(b.eta || b.eta_bk || ask) ? '' : `<i class="etac ${b.eta ? 'on' : b.eta_bk ? 'bk' : ''}" role="button" aria-label="Giờ đến của ${esc(b.name)}" onclick="event.stopPropagation();M.eta('${b.id}')">${b.eta ? '⏰ ' + etaH(b.eta) : b.eta_bk ? '~' + etaBk(b) : '+ giờ đến'}</i>`;
+  // owner Dec 31 "phải làm cho chú ý hơn … nhắn khách kịp thời": big band, dark → amber (3 h before) → red (1 h before / past the time)
+  const etaLeft = (b) => { const t = b.eta || (b.eta_bk || '').slice(0, 5); return t ? Math.round((parseLocal(b.ci + 'T' + t) - new Date()) / 6e4) + (t < '05:00' ? 1440 : 0) : null; };
+  const etaLv = (b) => { const m = etaLeft(b); return m === null ? '' : m <= 60 ? 'now' : m <= 180 ? 'soon' : 'far'; };
+  const etaIn = (b) => { const m = etaLeft(b); return m === null || m > 720 ? '' : m < -15 ? 'quá giờ' : m <= 0 ? 'đến giờ' : 'còn ' + (m >= 60 ? Math.floor(m / 60) + 'h' : '') + (m % 60 ? (m >= 60 ? pad(m % 60) : m + ' phút') : ''); };
+  const etaTxt = (b) => b.eta ? etaH(b.eta) : '~' + etaBk(b);
+  const etaTag = (b, ask, short) => !etaOn(b) || !(b.eta || b.eta_bk || ask) ? '' : `<i class="etac ${etaLv(b)}" data-b="${b.id}"${ask ? ' data-ask="1"' : ''}${short ? ' data-short="1"' : ''} role="button" aria-label="Giờ đến của ${esc(b.name)}" onclick="event.stopPropagation();M.eta('${b.id}')">${b.eta || b.eta_bk ? `<em class="num"${b.eta ? '' : ' style="font-size:15px"'}>${etaTxt(b)}</em>${etaIn(b) && !short ? `<s>${etaIn(b)}</s>` : ''}` : '+ giờ đến'}</i>`;
+  setInterval(() => document.querySelectorAll('.etac[data-b]').forEach((e) => { const b = byId[e.dataset.b]; if (b) e.outerHTML = etaTag(b, e.dataset.ask, e.dataset.short); }), 60000);     // the countdown keeps running
   const late = (b) => !!b.eta && (b.eta >= '18:00' || b.eta < '05:00');
   const tierOf = (b) => (b.total >= 3e6 || b.nights >= 5 ? 'VIP' : b.total >= 2e6 || b.nights >= 4 ? 'Ưu tiên' : '');
 
@@ -1221,7 +1230,7 @@ button.info.on{border-color:#0E1525;background:#fff}
           <div class="g1"><span class="dot" style="background:${kind === 'out' ? '#CBD5E1' : st.c}"></span><span class="gn">${esc(b.name)}</span>${b.tb ? '<span class="tb">2PN</span>' : ''}${gx(b)}${bell(b)}</div>
           <div class="g2 num">${b.nights} đêm · <b>${short(b.per_night)}</b>/đêm${b.room_no ? ' · ' + esc(rn(b.apt, b.room_no)) : ''}</div>
           <div class="g3">${esc(b.listing)}</div>
-          ${kind === 'in' ? `<div class="g4" style="color:${st.c === '#F59E0B' ? '#B45309' : st.c}">${st.line}</div>${b.eta ? '' : etaTag(b)}` : guestPaid(b)}${remLine(b)}</div>`; };
+          ${kind === 'in' ? `<div class="g4" style="color:${st.c === '#F59E0B' ? '#B45309' : st.c}">${st.line}</div>${etaTag(b)}` : guestPaid(b)}${remLine(b)}</div>`; };
       // 🛏 owner Nov 29: a room EMPTY the night before has no guest leaving → it still gets a line in "Trả"
       // ("Phòng 101 · trống đêm qua") so Trả and Đến can be matched room by room; both columns sorted by room number.
       const byRoom = (p, q) => (p.room_no || 99) - (q.room_no || 99);
@@ -1306,10 +1315,10 @@ button.info.on{border-color:#0E1525;background:#fff}
       const pay = b.paid || b.claimed ? ['✓', '#16A34A'] : b.collected || b.box ? ['½', '#F59E0B'] : (b.ciO < 0 || (b.ciO === 0 && b.confirmed)) ? ['₫', '#DC2626'] : null;
       const payMark = pay ? `<i class="paym" style="background:${pay[1]}${tiny ? ';top:auto;bottom:3px' : ''}" aria-label="${b.paid || b.claimed ? 'Đã trả' : b.collected || b.box ? 'Trả một phần' : 'Chưa trả'}">${pay[0]}</i>` : '';
       // ✕ on a guest without a room number (owner, Nov 17: extra guests → one tap = Báo hủy, undo in the toast)
-      const eta = etaTag(b, (dashedAmber || b.ciO === 0) && N === 3);
+      const eta = etaTag(b, (dashedAmber || b.ciO === 0) && N === 3, N !== 3);
       const xBtn = dashedAmber && !b.confirmed ? `<i class="qx${pay ? ' low' : ''}" role="button" aria-label="Hủy ${esc(b.name)}" onclick="event.stopPropagation();M.quickCancel('${b.id}')">✕</i>` : '';
       return `<button class="bar${tiny ? ' tiny' : ''}" onclick="${act}" style="grid-row:${(b._ln || 0) + 1};grid-column:${h0 + 2} / span ${w};${sty}${S.pick === b.id ? ';box-shadow:0 0 0 3px #F59E0B' : ''}" aria-label="${esc(b.name)}">${payMark}${xBtn}
-        <b${(pay || xBtn) && !tiny ? ' style="padding-right:30px"' : ''}>${esc(tiny ? (b.du ? '☀' : (lost ? '📵 ' : '') + b.name.split(' ')[0]) : name)}</b>${tiny ? '' : (() => { const k = roomKind(b.listing, a.id); return `<small class="rk${k ? '' : ' unk'}">${esc(k || 'chưa rõ loại')}</small>`; })()}${tiny ? (etaOn(b) && (b.eta || b.eta_bk) ? `<small class="num"><b style="display:inline;font-size:11px">⏰${b.eta ? etaH(b.eta) : '~' + etaH(b.eta_bk.slice(0, 5))}</b></small>` : '') : `${slim ? '' : ' '}${eta}`}${pn || b.total ? (N === 3 && !tiny ? `<small class="num">${b.nights} đêm · ${pn}${b.ciO <= 0 && !b.confirmed && b.coO > 0 ? ' · chờ' : ''}</small>${slim && eta && b.nights === 1 ? '' : tot}` : `<small class="num">${tiny || w < 4 ? short(b.total || b.per_night) : pn + ' · Σ' + short(b.total)}</small>`) : ''}</button>`;
+        <b${(pay || xBtn) && !tiny ? ' style="padding-right:30px"' : ''}>${esc(tiny ? (b.du ? '☀' : (lost ? '📵 ' : '') + b.name.split(' ')[0]) : name)}</b>${tiny ? '' : (() => { const k = roomKind(b.listing, a.id); return `<small class="rk${k ? '' : ' unk'}">${esc(k || 'chưa rõ loại')}</small>`; })()}${tiny ? (etaOn(b) && (b.eta || b.eta_bk) ? `<small class="num"><span class="etp ${etaLv(b)}">${b.eta ? etaH(b.eta) : '~' + etaH(b.eta_bk.slice(0, 5))}</span></small>` : '') : `${slim ? '' : ' '}${eta}`}${pn || b.total ? (N === 3 && !tiny ? `<small class="num">${b.nights} đêm · ${pn}${b.ciO <= 0 && !b.confirmed && b.coO > 0 ? ' · chờ' : ''}</small>${slim && eta && b.nights === 1 ? '' : tot}` : `<small class="num">${tiny || w < 4 ? short(b.total || b.per_night) : pn + ' · Σ' + short(b.total)}</small>`) : ''}</button>`;
     };
     // empty halves: a whole free day says "trống"; a free afternoon after a check-out also says "trống" (free tonight)
     // 🟩 TODAY's cell of an empty room says if the cleaner reported it done (owner Dec 28) — S.data.ready, p16 clean_ready
@@ -2220,7 +2229,7 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
         <button class="info ${ed === 'pn' ? 'on' : ''}" onclick="M.edit('${b.id}','pn')"><small>Giá / đêm <i>sửa</i></small><b class="num">${short(b.per_night)} · ${b.nights} đêm</b></button>
         <button class="info ${ed === 'total' ? 'on' : ''}" onclick="M.edit('${b.id}','total')"><small>Tổng tiền <i>sửa</i></small><b class="num">${fmt(b.total)}</b></button>
         <button class="info" onclick="${b.due > 0 ? `M.payOpen('${b.id}')` : `M.undoPay('${b.id}')`}"><small>Thanh toán <i>${b.due > 0 ? 'bấm khi khách trả' : 'sửa'}</i></small><b style="color:${b.paid || b.claimed ? '#15803D' : '#DC2626'}">${b.due > 0 ? (b.collected || b.box ? 'Đã trả ' + short(b.collected + b.box) + ' · còn ' + short(b.due) : 'Chưa trả') : b.box ? '✓ Đã trả · trong hộp' : b.collector === 'THAO LE' ? '✓ Chuyển khoản' : '✓ Đã trả · đã nộp'}</b></button>
-        ${etaOn(b) ? `<button class="info" style="grid-column:1/-1" onclick="M.eta('${b.id}')"><small>⏰ Giờ khách đến <i>${b.eta ? 'sửa' : 'ghi giờ'}</i></small><b class="num">${b.eta ? etaH(b.eta) : b.eta_bk ? '~' + etaBk(b) + ' (khách ghi trên Booking)' : 'Chưa biết'}</b></button>` : ''}
+        ${etaOn(b) ? `<button class="info" style="grid-column:1/-1" onclick="M.eta('${b.id}')"><small>⏰ Giờ khách đến <i>${b.eta ? 'sửa' : 'ghi giờ'}</i></small>${b.eta || b.eta_bk ? `<b class="num"><span class="etp ${etaLv(b)}" style="font-size:19px;padding:3px 10px">${etaTxt(b)}</span> ${etaIn(b)}${b.eta ? '' : ' · khách ghi trên Booking'}</b>` : '<b>Chưa biết</b>'}</button>` : ''}
         <button class="info ${ed === 'extend' ? 'on' : ''}" style="grid-column:1/-1;text-align:center" onclick="M.edit('${b.id}','extend')"><b>➕ Gia hạn thêm đêm</b><small>tự tính tiền theo giá đêm — hoặc tự nhập số tiền</small></button>
         ${b.nights >= 2 ? `<button class="info ${ed === 'split' ? 'on' : ''}" style="grid-column:1/-1;text-align:center" onclick="M.edit('${b.id}','split')"><b>✂ Tách phòng — đổi phòng giữa chừng</b><small>vd đêm đầu phòng 101, các đêm sau phòng 102 — lịch và doanh thu tự chia đúng</small></button>` : ''}</div>
       ${editBox}
