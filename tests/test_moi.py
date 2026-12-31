@@ -1966,3 +1966,23 @@ def test_calendar_shows_cleaned_rooms(app_module, db, booking, monkeypatch):
     monkeypatch.setattr(A, '_vn_now', lambda: datetime(2030, 1, 13, 9, 0))
     A.clean_mark(db, '877:3', True, 'app')                      # the owner ticks it the next day
     assert see(13)['s'] == 'ok'
+
+
+@pytest.mark.db_write
+def test_search_shows_facts_and_picture(client, db, booking):
+    """Owner Dec 31: Tìm khách "ngoài nhắn mẫu ra thì cũng xem lại được thông tin của khách và cả hình đặt phòng" — also for a
+    cancelled guest; the 2nd room of a reservation shows the reservation's picture."""
+    bid = booking(guest_name='Zed Infosearch')
+    try:
+        db.session.execute(text("INSERT INTO booking_screenshots (booking_id, full_img, guest_img, mime, method) VALUES (:b, :i, :i, 'image/jpeg', 'cdp')"), {'b': bid, 'i': b'zz'})
+        db.session.execute(text("UPDATE bookings SET checkin_status = 'cancelling', property_name = 'ZZ TEST place' WHERE booking_id = :b"), {'b': bid})
+        db.session.commit()
+        g = next(g for g in client.get('/api/moi/search?q=infosearch').get_json()['guests'] if g['id'] == bid)
+        assert g['shot'] and g['state'] == 'Báo hủy' and g['nights'] == 2 and g['property'] == 'ZZ TEST place' and g['added']
+        assert (g['total'], g['got'], g['due']) == (1_000_000, 0, 1_000_000)
+        assert client.get(f'/api/booking_screenshot/{bid}-2?v=full').data == b'zz'
+    finally:
+        db.session.rollback()
+        db.session.execute(text("DELETE FROM booking_screenshots WHERE booking_id = :b"), {'b': bid}); db.session.commit()
+    html = client.get('/moi').get_data(as_text=True)
+    assert 'M.findInfo = ' in html and 'Xem thông tin + ảnh đặt phòng' in html

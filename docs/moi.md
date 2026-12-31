@@ -439,3 +439,9 @@ Test `test_staff_new_cleaner_apartments_and_name` (adds / removes only chat 'zz-
   bot's every answer now adds "Nhân viên dọn phòng: hãy tìm và nhắn bot <name>". NB anyone writing to bot 2 becomes a
   booking-alert receiver (Nov 12 rule).
 
+
+### 🔍 Tìm khách — the guest's facts + booking picture (owner Dec 31)
+"ngoài nhắn mẫu ra thì cũng xem lại được thông tin của khách và cả hình đặt phòng": every result has "📄 Xem thông tin + ảnh đặt phòng"
+(`M.findInfo`, opens inside the card, one at a time; the only result opens by itself) — also for cancelled and old guests, who have no
+"Thẻ khách". `/api/moi/search` gives got / due / nights / property / shot / added. Picture: tap = zoom; none = "Lấy ảnh".
+`_shot_of`: the 2nd room `-2` and a split part `-p2` show the reservation's picture. Test `test_search_shows_facts_and_picture`.

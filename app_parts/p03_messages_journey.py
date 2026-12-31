@@ -673,9 +673,9 @@ def booking_screenshot(booking_id):
     # method 'bad' (Dec 26) = a picture found wrong: kept in the table, never shown, taken again
     pic = f"SELECT {col}, mime FROM booking_screenshots WHERE booking_id = :b AND COALESCE(method, '') <> 'bad'"
     row = _xdb.session.execute(text(pic), {'b': booking_id}).fetchone()
-    if not row and re.search(r'-p\d+$', booking_id):      # a split part shows its stay's picture
+    if not row and re.search(r'-p?\d+$', booking_id):     # a split part / 2nd room shows its reservation's picture
         row = _xdb.session.execute(text(pic),
-                                   {'b': re.sub(r'-p\d+$', '', booking_id)}).fetchone()
+                                   {'b': re.sub(r'-p?\d+$', '', booking_id)}).fetchone()
     if not row:
         return jsonify({'success': False, 'error': 'Chưa có ảnh chụp'}), 404
     resp = app.response_class(bytes(row[0]), mimetype=row[1] or 'image/jpeg')

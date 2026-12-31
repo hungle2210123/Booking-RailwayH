@@ -108,6 +108,11 @@ def desk_page():
     return resp
 
 
+def _shot_of(shots, bid):
+    """Its own picture, else that of its reservation (a split part '-p2', the 2nd room '-2' of one Booking reservation)."""
+    return shots.get(bid) or shots.get(re.sub(r'-p?\d+$', '', bid)) or 0
+
+
 def moi_shot_times(_xdb, bids):
     """{booking_id: seconds of the saved Booking picture} — owner Dec 7 (Doanh Ly 6939686583: "lại xảy ra lỗi không lấy được
     ảnh đặt phòng"): the guest row came 2 s before its picture; the phone asked for the picture in between, got 404 and
@@ -117,7 +122,7 @@ def moi_shot_times(_xdb, bids):
         return {}
     try:
         _ensure_shot_table()
-        ids = sorted({str(b) for b in bids} | {re.sub(r'-p\d+$', '', str(b)) for b in bids})
+        ids = sorted({str(b) for b in bids} | {re.sub(r'-p?\d+$', '', str(b)) for b in bids})
         return {r[0]: int(r[1]) for r in _xdb.session.execute(text("""SELECT booking_id,
             EXTRACT(EPOCH FROM COALESCE(updated_at, created_at))::bigint FROM booking_screenshots
             WHERE booking_id = ANY(:ids) AND COALESCE(method, '') <> 'bad'"""), {'ids': ids})}
@@ -205,7 +210,7 @@ def moi_data():
             'claimed': box > 0 and not due, 'box': box, 'due': due, 'claim_method': (m[2] or '') if m else '', 'note': (m[3] or '') if m else '',
             'skipped': bool(m and m[4]), 'asked': 'payment' in done,
             'du': bid in dayuse, 'guests': gnum.get(bid) or 0,
-            'shot': shots.get(bid) or shots.get(re.sub(r'-p\d+$', '', bid)) or 0,
+            'shot': _shot_of(shots, bid),
             # owner Dec 13: when the guest came into the web app (created_at is UTC → Vietnam time)
             'added': (r[15] + timedelta(hours=7)).strftime('%H:%M %d/%m') if r[15] else '',
         })
@@ -282,23 +287,27 @@ def moi_search():
     from core import journey as J
     _moi_ensure()
     _ensure_partner_column()
+    _ensure_pay_table()
     q = (request.args.get('q') or '').strip()
     digits = re.sub(r'\D', '', q)
     if len(q) < 2:
         return jsonify({'success': True, 'guests': []})
     rows = _xdb.session.execute(text("""
         SELECT b.booking_id, COALESCE(g.full_name, b.guest_name), b.checkin_date, b.checkout_date, b.accommodation_name,
-               g.phone, b.via_partner, b.actual_apartment, b.room_no, b.booking_status, b.checkin_status, b.room_amount
-        FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id
+               g.phone, b.via_partner, b.actual_apartment, b.room_no, b.booking_status, b.checkin_status, b.room_amount,
+               b.collected_amount, b.property_name, b.created_at, m.claimed_at, m.claim_amount
+        FROM bookings b LEFT JOIN guests g ON g.guest_id = b.guest_id LEFT JOIN payment_marks m ON m.booking_id = b.booking_id
         WHERE b.checkin_date IS NOT NULL AND COALESCE(b.booking_status, '') <> 'deleted'
           AND (b.guest_name ILIKE :p OR g.full_name ILIKE :p
                OR (:d <> '' AND (b.booking_id LIKE :dp OR regexp_replace(COALESCE(g.phone, ''), '\\D', '', 'g') LIKE :dp)))
         ORDER BY b.checkin_date DESC LIMIT 30"""),
         {'p': f'%{q}%', 'd': digits if len(digits) >= 3 else '', 'dp': f'%{digits}%'}).fetchall()
     apt_ids = {a['id'] for a in _moi_apartments(_xdb)}
+    shots = moi_shot_times(_xdb, [r[0] for r in rows])         # owner Dec 31: the search also shows the guest's facts + picture
     out = []
     for r in rows:
         apt = J.apt_id_of(r[7])
+        box, due = tien_box(float(r[11] or 0), float(r[12] or 0), r[15], r[16])
         phone = _real_guest_phone(r[5], bool(r[6]))
         links = _msg_phone_links(phone) if phone else None
         state = ('Đã hủy' if r[9] == 'cancelled' else 'Báo hủy' if r[10] == 'cancelling'
@@ -307,6 +316,9 @@ def moi_search():
                     'co': r[3].isoformat() if r[3] else '', 'apt': apt if apt in apt_ids else None, 'room_no': r[8],
                     'listing': _room_label(r[4], keep_note=True) or '', 'phone': phone,
                     'wa': links['wa'] if links else '', 'state': state, 'total': float(r[11] or 0),
+                    'got': float(r[12] or 0) + box, 'due': due, 'nights': max((r[3] - r[2]).days, 1) if r[3] else 1,
+                    'property': r[13] or '', 'partner': bool(r[6]) and not phone, 'shot': _shot_of(shots, r[0]),
+                    'added': (r[14] + timedelta(hours=7)).strftime('%H:%M %d/%m/%y') if r[14] else '',
                     'vn': _vn_guest_name(r[1]), 'zh': _zh_guest(r[1], r[5])})
     return jsonify({'success': True, 'guests': out})
 

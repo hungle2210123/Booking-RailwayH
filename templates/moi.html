@@ -1513,15 +1513,17 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
     const btn = 'min-height:40px;border-radius:10px;font-size:13px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:0 12px';
     S.findQ = q; S.findG = {}; j.guests.forEach((g) => { S.findG[g.id] = g; });
     box.innerHTML = j.guests.map((g) => { const a = aptById[g.apt];
-      return `<div class="card" style="padding:12px;margin-bottom:8px;${g.state ? 'opacity:.6' : ''}"><div style="display:flex;align-items:center;gap:8px"><i style="width:10px;height:10px;border-radius:50%;flex-shrink:0;background:${a ? a.color : '#CBD5E1'}"></i>
+      return `<div class="card" id="fg_${g.id}" style="padding:12px;margin-bottom:8px"><div style="${g.state ? 'opacity:.6' : ''}" onclick="M.findInfo('${g.id}')"><div style="display:flex;align-items:center;gap:8px"><i style="width:10px;height:10px;border-radius:50%;flex-shrink:0;background:${a ? a.color : '#CBD5E1'}"></i>
           <b style="flex:1;min-width:0;font-size:15px">${esc(g.name)}</b>${g.state ? `<span style="font-size:11px;font-weight:800;color:#B91C1C">${g.state}</span>` : ''}</div>
-        <div class="num" style="font-size:12px;color:#64748B;font-weight:600;margin-top:3px">${dmIso(g.ci)}${g.co ? ' → ' + dmIso(g.co) + '/' + g.co.slice(2, 4) : ''} · ${a ? esc(a.short) + (g.room_no ? ' · ' + esc(rn(g.apt, g.room_no)) : '') : 'chưa xếp căn'}${g.phone ? ' · ' + esc(g.phone) : ''}</div>
+        <div class="num" style="font-size:12px;color:#64748B;font-weight:600;margin-top:3px">${dmIso(g.ci)}${g.co ? ' → ' + dmIso(g.co) + '/' + g.co.slice(2, 4) : ''} · ${a ? esc(a.short) + (g.room_no ? ' · ' + esc(rn(g.apt, g.room_no)) : '') : 'chưa xếp căn'}${g.phone ? ' · ' + esc(g.phone) : ''}</div></div>
+        <button class="fgi" onclick="M.findInfo('${g.id}')" style="width:100%;margin-top:8px;min-height:44px;border-radius:10px;border:1px solid #CBD5E1;background:#F7F8FA;color:#0E1525;font-size:13.5px;font-weight:800">📄 Xem thông tin + ảnh đặt phòng</button><div class="fgx"></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
           ${byId[g.id] ? `<button onclick="M.open('${g.id}')" style="${btn};border:none;background:#0E1525;color:#fff">Thẻ khách</button>` : ''}
           <button onclick="M.close();M.send('${g.id}','__more')" style="${btn};border:1px solid #E2E5EB;background:#fff;color:#0E1525">💬 Nhắn mẫu</button>
           ${!g.wa && !g.state ? askWaBtns(g, btn) : ''}
           ${g.wa ? `<a id="fwa_${g.id}" href="https://wa.me/${g.wa}" target="_blank" rel="noopener" onclick="return M.findWaOne(event,'${g.id}')" style="${btn};border:none;background:#16A34A;color:#fff">🟢 WhatsApp</a><a href="tel:${esc(g.phone)}" style="${btn};border:1px solid #E2E5EB;background:#fff;color:#0E1525">📞</a>` : ''}</div></div>`; }).join('')
       || '<div class="empty" style="padding:20px 0">Không thấy khách nào.</div>';
+    if (j.guests.length === 1) M.findInfo(j.guests[0].id);
     const ft = await M.findTplGet();
     if (j.guests.some((g) => g.wa)) box.insertAdjacentHTML('afterbegin', `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px;color:#64748B;font-weight:700"><span style="flex:1;min-width:0">🟢 WhatsApp gửi mẫu: <b style="color:#0E1525">${ft ? esc(ft.name) : 'chưa chọn'}</b></span><button onclick="M.findWa(null)" style="min-height:34px;border-radius:10px;border:1px solid #E2E5EB;background:#fff;font-size:12px;font-weight:800;padding:0 10px">Đổi mẫu</button></div>`);
     // fill each WhatsApp link with the ready text now, so ONE tap opens WhatsApp with the message (iPhone needs the link ready before the tap)
@@ -1533,6 +1535,23 @@ Máy tính ở nhà sẽ tự gõ mẫu "Room Unavailable - HỦY PHÒNG PHÚT C
       const a = document.getElementById('fwa_' + g.id); if (a) a.href = 'https://wa.me/' + g.wa + '?text=' + encodeURIComponent(t);
     });
   }, 300); };
+  // 📄 owner Dec 31: "ngoài nhắn mẫu ra thì cũng xem lại được thông tin của khách và cả hình đặt phòng" — opens inside the
+  // search result, for every guest found (also cancelled / long gone); one open at a time
+  M.findInfo = (id) => {
+    const g = (S.findG || {})[id], card = document.getElementById('fg_' + id); if (!g || !card) return;
+    const x = card.querySelector('.fgx'), was = !!x.innerHTML, A = aptById[g.apt];
+    document.querySelectorAll('.fgx').forEach((e) => { e.innerHTML = ''; });
+    document.querySelectorAll('.fgi').forEach((e) => { e.textContent = '📄 Xem thông tin + ảnh đặt phòng'; });
+    if (was) return;
+    card.querySelector('.fgi').textContent = 'Thu gọn ▲';
+    const row = (l, v) => v ? `<div style="display:flex;gap:10px;padding:7px 0;border-top:1px solid #EEF0F4;font-size:13.5px"><span style="flex:0 0 84px;color:#64748B;font-weight:600">${l}</span><b style="flex:1;min-width:0;overflow-wrap:anywhere">${v}</b></div>` : '';
+    const pay = g.due > 0 ? `<span style="color:#B91C1C">${g.got ? `Đã trả ${fmt(g.got)} · còn ${fmt(g.due)}` : g.state ? 'Chưa thu tiền' : 'Chưa trả'}</span>` : g.total ? `<span style="color:#15803D">Đã trả ${fmt(g.got)}</span>` : '';
+    x.innerHTML = `<div style="margin-top:8px">${row('Ngày ở', dmIso(g.ci) + (g.co ? ` → ${dmIso(g.co)}/${g.co.slice(0, 4)} · ${g.nights} đêm` : ''))}${row('Loại phòng', esc(g.listing))}${row('Chỗ nghỉ', esc(g.property))}
+      ${row('Căn', A ? esc(A.name) + (g.room_no ? ' · ' + esc(rn(g.apt, g.room_no)) : '') : 'Chưa xếp căn')}${row('Giá', g.total ? `${fmt(g.total)}${g.nights > 1 ? ` (${fmt(Math.round(g.total / g.nights))}/đêm)` : ''}` : '')}${row('Thanh toán', pay)}
+      ${row('Điện thoại', g.phone ? '' : g.partner ? 'Đặt qua đối tác, chưa có số khách' : 'Chưa có')}${row('Mã đặt', esc(g.id))}${row('Vào app', esc(g.added))}
+      <div style="border-top:1px solid #EEF0F4;padding-top:10px;display:flex;justify-content:center">${shotImg(g, 'full', '', 'width:100%;border-radius:10px;border:1px solid #E2E5EB;background:#fff')}</div>${g.shot ? '<div style="font-size:12px;color:#64748B;font-weight:600;text-align:center;margin-top:4px">Chạm ảnh để xem lớn</div>' : ''}</div>`;
+    card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
   // fixed template for the one-tap WhatsApp button: the one the owner picked last ("Đổi mẫu"), else "payment … HỦY"
   M.findTplGet = async () => {
     if (!S.tpls) { const j = await fetch('/api/journey/templates').then((r) => r.json()).catch(() => null); S.tpls = (j && j.templates) || []; }
