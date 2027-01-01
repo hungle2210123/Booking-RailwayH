@@ -1847,7 +1847,7 @@ def test_cover_letter_a(app_module, db, monkeypatch):
     """Owner, Dec 28: a cleaner who cleans for another one answers that cleaner's number + the letter a (before, the same
     room was 9 for Hường and 5 for Tuyết)."""
     A = app_module
-    W = _cover_world(A, monkeypatch, off={'zz-a'})
+    W = _cover_world(A, monkeypatch, off={'zz-a'}, helps=[('zz-b', 'zz-a', True), ('zz-c', 'zz-a', True)])     # the owner named both
     c, D = W['chats'], W['day']
     say = lambda who, m: A.staff_clean_reply(db, c[who], m)
     done = lambda: set(W['box']['clean_state']['done'])
@@ -1911,10 +1911,79 @@ def test_cover_without_day_off_and_named(app_module, db, monkeypatch):
     W['off'], W['helps'] = {'zz-a'}, [('zz-b', 'zz-a', True)]           # the owner named Hường
     assert [x['c'] for x in A.clean_view(db, D, c['zz-c'])] == ['1'] and '6a' in [x['c'] for x in A.clean_view(db, D, c['zz-b'])]
     W['off'], W['helps'] = {'zz-a', 'zz-c'}, []                         # two off → a and b
-    assert [x['c'] for x in A.clean_view(db, D, c['zz-b'])] == ['1', '6', '1a', '3a', '6a', '1b']
+    assert [x['c'] for x in A.clean_view(db, D, c['zz-b'])] == ['1', '6', '1a', '3a', '6a', '1b']      # the only one left covers both
     W['box']['clean_state']['done'] = {}
     say('zz-b', '1b 6a')
     assert done() == {'878:1', '2:2'}
+
+
+def test_cover_one_nearest_and_early_clean(app_module, db, monkeypatch):
+    """Owner, Jan 1 2027: "một cô nghỉ thì chỉ chọn một cô để làm thôi, ưu tiên cái cô ở gần" + the "dọn sớm" goes to the one
+    who covers, not to the one who is off."""
+    A = app_module
+    W = _cover_world(A, monkeypatch, off={'zz-c'})
+    c, D, P = W['chats'], W['day'], A._staff_people(db)
+    view = lambda who: [x['c'] for x in A.clean_view(db, D, c[who])]
+    assert view('zz-a') == ['1', '3', '6', '1a'] and view('zz-b') == ['1', '6']                       # Hàng Muối → Dung, never Hường
+    A.clean_prio(db, '878:1', True)
+    to = lambda k: [t for i, t in W['sent'] if i == k]
+    assert 'ƯU TIÊN dọn sớm: 1a. Hàng Muối' in to('zz-a')[-1] and not to('zz-b') and not to('zz-c') and 'Đã báo Dung dọn sớm' in to('zz-o')[-1]
+    assert 'Tuyết nghỉ → Dung dọn giùm' in A.clean_status(db, D)
+    assert A.cover_main(P, {'zz-b'}, 'zz-b') == 'zz-a' and A.cover_main(P, {'zz-a'}, 'zz-a') == 'zz-c'
+    assert A.cover_main(P, {'zz-a', 'zz-c'}, 'zz-c') == 'zz-b' and A.cover_main(P, set(P), 'zz-c') is None
+    W['off'], before = {'zz-c', 'zz-a'}, {D: A.cover_map(db, D)}                                        # now Dung is off too → all on Hường
+    A.cover_tell(db, before, 'zz-a')
+    assert sum('nhờ dọn giùm phòng của' in t for t in to('zz-b')) == 2 and len(to('zz-a')) == 1
+
+
+def test_leave_days_all_of_them(app_module):
+    """Owner, Jan 1 2027: cô Tuyết "xin nghỉ 3 ngày mùng 1 2 3 tháng 1" was booked for 3/1 only → on 1/1 the rooms still went to her."""
+    from datetime import date, timedelta
+    A, T = app_module, date(2026, 12, 31)
+    d = lambda *x: [date(2027, 1, v) for v in x]
+    for s, want in [('Cô xin nghỉ 3 ngày mùng 1 2 3 tháng 1', d(1, 2, 3)), ('nghỉ 1, 2 và 3/1', d(1, 2, 3)), ('em nghỉ 1/1, 2/1', d(1, 2)),
+                    ('xin nghỉ từ mùng 1 đến mùng 3 tháng 1', d(1, 2, 3)), ('nghỉ 1-3/1', d(1, 2, 3)), ('nghỉ mùng một mùng hai tháng một', d(1, 2)),
+                    ('em xin nghỉ 3 ngày từ mai', d(1, 2, 3)), ('xin nghỉ 2 ngày 5 tháng 1', d(5, 6)), ('nghỉ thứ 7 và chủ nhật', d(2, 3)),
+                    ('em nghỉ mai với mốt', d(1, 2)), ('Mai xin nghỉ 1 ngày', d(1)), ('em nghỉ một ngày mùng 5 tháng 1', d(5)),
+                    ('Chủ nhật ngày 3/1 nghỉ', d(3)), ('mai em xin nghỉ ạ', d(1)), ('nghỉ thứ 7', d(2)), ('mốt em nghỉ', d(2)),
+                    ('em xin nghỉ một ngày', []), ('hôm nay em xin phép mai nghỉ', d(1))]:
+        assert A.staff_leave_days(s, T) == want, s
+    for s in ('Chị Hường xin nghỉ 6/11 nhé', 'em nghỉ 20/11'):
+        assert A.staff_leave_days(s, date(2026, 11, 1)) == A.staff_parse_days(s, date(2026, 11, 1)), s
+
+
+@pytest.mark.db_write
+def test_three_days_off_one_approval(app_module, db, monkeypatch):
+    """One message = three waiting days → one "duyệt" approves them all, each person gets ONE message, one cleaner covers and
+    gets the +150k; the owner may name another one → the first is told she is free."""
+    from sqlalchemy import text
+    A = app_module
+    real_off, real_helps = A.staff_off_on, A.staff_helps
+    W = _cover_world(A, monkeypatch)
+    monkeypatch.setattr(A, 'staff_off_on', real_off); monkeypatch.setattr(A, 'staff_helps', real_helps)
+    c = W['chats']
+    to = lambda k: [t for i, t in W['sent'] if i == k]
+    left = "SELECT COUNT(*) FROM staff_log WHERE chat_id = 'zz-c' AND kind = 'leave' AND status = 'pending'"
+    try:
+        if db.session.execute(text("SELECT COUNT(*) FROM staff_log WHERE status = 'pending' AND chat_id NOT LIKE 'zz-%'")).scalar():
+            pytest.skip('a real request is waiting')
+        r = A.staff_handle_text(db, 'zz-c', c['zz-c'], 'Cô xin nghỉ 3 ngày mùng 13 14 15 tháng 1')
+        assert '13/1' in r and '14/1' in r and '15/1' in r and 'chỉ hiểu' not in r
+        r = A.staff_handle_text(db, 'zz-o', c['zz-o'], 'duyệt')
+        assert all(x in r for x in ('13/1', '14/1', '15/1')) and not db.session.execute(text(left)).scalar()
+        assert len(to('zz-c')) == 1 and len(to('zz-a')) == 1 and not to('zz-b') and '15/1' in to('zz-a')[0]
+        m = {p['id']: p for p in A.staff_month(db, '2030-01')}
+        assert len(m['zz-a']['covers']) == 3 and not m['zz-b']['covers'] and m['zz-c']['minus'] == 450000
+        A.staff_handle_text(db, 'zz-o', c['zz-o'], 'mai cô Hường dọn giùm cô Tuyết')
+        assert 'nhờ dọn giùm' in to('zz-b')[-1] and 'Hường dọn giùm Tuyết rồi' in to('zz-a')[-1]
+        A.staff_handle_text(db, 'zz-c', c['zz-c'], 'em xin nghỉ 20, 21/1')
+        assert 'Đã hủy' in A.staff_handle_text(db, 'zz-c', c['zz-c'], 'hủy') and not db.session.execute(text(left)).scalar()
+        W['sent'].clear()
+        r = A.staff_handle_text(db, 'zz-o', c['zz-o'], 'hôm nay cô Tuyết nghỉ, cô Dung dọn giùm')
+        assert 'Tuyết nghỉ, Dung dọn giùm' in r and 'nhờ dọn giùm phòng của Tuyết' in to('zz-a')[-1]
+    finally:
+        db.session.rollback()
+        db.session.execute(text("DELETE FROM staff_log WHERE chat_id LIKE 'zz-%'")); db.session.commit()
 
 
 @pytest.mark.db_write

@@ -211,8 +211,12 @@ Owner: "hôm nào mà cô này làm giùm cho cô khác thì cũng cần hướn
 cần nhập thêm chữ A". Before, covered rooms were numbered after her own (the same room was 9 for Hường, 5 for Tuyết).
 - `clean_scope(day, chat)` = the ONE rule of who covers whom (never re-compute "covered" elsewhere); `clean_codes` = what she
   answers ('3' / '3a'), `clean_view` items carry c / g / who / off. Two sides covered at once → a and b (days off first).
-- Who covers: a cleaner on an approved day off → every cleaner working, or ONLY the one the owner named in Zalo ("mai cô Hường
-  dọn giùm cô Dung", "cô Dung nghỉ mai, cô Hường dọn giùm" = leave + cover; the others are told they are free). A cleaner says
+- Who covers (owner Jan 1 2027: "chỉ chọn một cô, ưu tiên cô ở gần"): a cleaner on an approved day off → ONE cleaner: the one the
+  owner named in Zalo ("mai cô Hường dọn giùm cô Dung", "cô Dung nghỉ mai, cô Hường dọn giùm" = leave + cover; the other is told
+  she is free), else `cover_main` = nearest by `COVER_NEAR` (Hàng Muối ↔ Hàng Bè / Hàng Bạc · Thợ Nhuộm ↔ Hội Vũ). "Dọn sớm", 8:00
+  list and reminders follow `clean_scope`, so they go to her. +150k only to her from `COVER_ONE_FROM`. Changes → `cover_tell`.
+- Days off: `staff_leave_days` reads ALL days ("3 ngày mùng 1 2 3 tháng 1", "1, 2 và 3/1", "3 ngày từ mai"); count ≠ days → the bot
+  says so. One message = one "duyệt" / "hủy" for all its days (`staff_decide_many`), one message per person. A cleaner says
   it herself on any day: "em dọn giùm cô Dung". Undo: "cô Hường không dọn giùm cô Dung nữa". Kept as `staff_log` kind 'help'
   (note = chat id of the one helped); `staff_month` skips the kind, and gives the +150k only to the named one when there is one.
 - Answers (`_clean_words`): 1a · 1A · 1 A · a1 · "một a"; "1 ạ" is only polite; "1 a" with both rooms open → the bot asks. "xong

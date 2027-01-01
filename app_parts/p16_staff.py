@@ -163,6 +163,45 @@ def staff_parse_days(text_, today):
     return []
 
 
+_STAFF_W = r'(?:\d{1,2}|muoi mot|muoi hai|mot|hai|ba|bon|tu|nam|sau|bay|tam|chin|muoi)'
+
+
+def staff_leave_count(text_):
+    """'xin nghỉ 3 ngày …' → 3; None = no count said."""
+    m = _re.search(r'\bnghi(?:\s+(?:phep|lien|luon|them|khoang))*\s+(' + _STAFF_W + r')\s+ngay\b', _fold(text_))
+    return None if not m else int(m.group(1)) if m.group(1).isdigit() else _STAFF_NUM[m.group(1)]
+
+
+def staff_leave_days(text_, today):
+    """ALL the days off of a message. Owner Jan 1 2027: cô Tuyết "xin nghỉ 3 ngày mùng 1 2 3 tháng 1" was booked for 3/1 only,
+    so on 1/1 she still got the rooms and the "dọn sớm". Also "1, 2 và 3/1", "từ mùng 1 đến mùng 3 tháng 1", "3 ngày từ mai",
+    "thứ 7 và chủ nhật", "mai với mốt"."""
+    days, n, t = staff_parse_days(text_, today), staff_leave_count(text_), _fold(text_)
+    t = _re.sub(r'(\bnghi(?:\s+(?:phep|lien|luon|them|khoang))*)\s+' + _STAFF_W + r'\s+ngay\b', r'\1', t)
+    t = _staff_dates_norm(_re.sub(r'\b(?:ngay|mung|mong)\s+(?=' + _STAFF_W + r'\b)', '', t))
+    sep = r'(?:\s*[,+&]\s*|\s+(?:va\s+|voi\s+)?)'
+    got = []
+    for m in _re.finditer(r'(?<![\d/])\b(' + _STAFF_W + '(?:' + sep + _STAFF_W + r')+)/(\d{1,2})\b', t):
+        nums = [int(x) if x.isdigit() else _STAFF_NUM[x] for x in _re.findall(r'\b' + _STAFF_W + r'\b', m.group(1))]
+        if nums == sorted(set(nums)) and nums[-1] - nums[0] <= 14:
+            got += [d for v in nums for d in staff_parse_days(f'{v}/{m.group(2)}', today)]
+    if got:
+        return sorted(set(got + days))
+    if len(days) < 2 and '/' in t:
+        more = staff_parse_days(t, today)
+        days = more if len(more) > len(days) else days
+    if len(days) == 1 and not _re.search(r'\d/\d', t):
+        wd = _re.findall(r'\b(?:thu\s*(?:2|3|4|5|6|7|hai|ba|tu|nam|sau|bay)|chu nhat|cn)\b', t)
+        low = _ud.normalize('NFC', str(text_ or '')).lower()
+        if len(wd) > 1:
+            days = sorted({d for w in wd for d in staff_parse_days(w, today)})
+        elif _re.search(r'\bmai\s*(?:,|và|với)?\s*(?:ngày\s+)?(?:mốt|kia)\b', low):
+            days = [today + timedelta(days=1), today + timedelta(days=2)]
+    if len(days) == 1 and n and 1 < n <= 14 and not _re.search(r'\b(den|toi|het)\b', t):
+        days = [days[0] + timedelta(days=i) for i in range(n)]          # "3 ngày từ mai" → that day and the next ones
+    return days
+
+
 def staff_parse_money(text_):
     """'thêm 150' / '150k' / '150.000' / '150 nghìn' → 150000; None if no amount."""
     t = _staff_dates_norm(_fold(text_))
@@ -276,9 +315,54 @@ def staff_clean_note(_xdb, day, cid):
 #    tin khi dọn phòng xong. Chỉ cần nhập thêm chữ A"). A room keeps the number of the cleaner whose side it is; whoever
 #    covers answers that number + the letter a (1a, 3a; small, owner Dec 28, capitals work too). Before, the numbers went on after her own ones: the same room was
 #    9 for one cleaner and 5 for the other. Two sides covered at once → A and B.
-#    Who covers: a cleaner on an approved day off → every cleaner working that day, or ONLY the one the owner named
-#    ("mai cô Hường dọn giùm cô Dung"). A cleaner may also say it herself on any day ("em dọn giùm cô Dung").
+#    Who covers: a cleaner on an approved day off → ONE cleaner: the one the owner named ("mai cô Hường dọn giùm cô Dung"),
+#    else the working one whose apartments are nearest (owner Jan 1 2027: "chỉ chọn một cô để làm thôi, ưu tiên cô ở gần").
+#    A cleaner may also say it herself on any day ("em dọn giùm cô Dung").
 #    Stored as staff_log kind 'help': chat_id = who helps, note = chat id of the one helped, source 'owner' | 'bot'.
+COVER_NEAR = {1: [2, 878, 506, 877], 2: [1, 878, 506, 877], 878: [2, 1, 506, 877], 506: [877, 1, 2, 878], 877: [506, 1, 2, 878]}   # apartment → the others, nearest first
+COVER_ONE_FROM = date(2027, 1, 1)     # before that day every working cleaner covered and got the +150k: old months keep their sums
+
+
+def cover_main(people, off, target):
+    """Chat id of the ONE cleaner who covers `target` when the owner named nobody: works that day, nearest apartments, then
+    the fewest apartments of her own. None = nobody is left."""
+    ids = clean_side(people.get(target))
+    near = lambda a, b: COVER_NEAR[a].index(b) if b in COVER_NEAR.get(a, []) else 9
+    free = [(not c.get('on'), min(near(a, b) for a in ids for b in clean_side(c)), len(clean_side(c)), k) for k, c in people.items()
+            if ids and k != target and k not in off and clean_side(c)]
+    return min(free)[-1] if free else None
+
+
+def cover_map(_xdb, day):
+    """{cleaner: [the cleaners she covers that day]}."""
+    return {k: [g['cid'] for g in clean_scope(_xdb, day, c) if g['cid']] for k, c in _staff_people(_xdb).items()}
+
+
+def cover_tell(_xdb, before, target=None):
+    """Who covers whom may have changed → only the cleaners concerned are told, one message for all the days.
+    before = {day: cover_map before the change}; the one who covers `target` is told even if nothing changed for her."""
+    people, plus, less = _staff_people(_xdb), {}, {}
+    for day in sorted(before):
+        now, off = cover_map(_xdb, day), staff_off_on(_xdb, day)
+        for k in people:
+            if k in off:
+                continue
+            for t in now[k]:
+                if t == target or t not in before[day].get(k, []):
+                    plus.setdefault((k, t), []).append(day)
+            for t in before[day].get(k, []):
+                if t not in now[k]:
+                    by = ' + '.join(_staff_name(people[x]) for x in people if x not in off and t in now[x]) if t in off else ''
+                    less.setdefault((k, t, by), []).append(day)
+    lab = lambda ds: ', '.join(_staff_day_label(d) for d in ds)
+    for (k, t), ds in plus.items():
+        who = _staff_name(people[t])
+        _staff_say(k, staff_cover_text(_xdb, ds[0], people[k], f"📢 {lab(ds)} {who} nghỉ — nhờ dọn giùm phòng của {who} nhé."))
+    for (k, t, by), ds in less.items():
+        who = _staff_name(people[t])
+        _staff_say(k, f"↩️ {lab(ds)}: " + (f"{by} dọn giùm {who} rồi" if by else f"{who} vẫn đi làm") + " — mình không cần dọn giùm nữa nhé.", copy=False)
+
+
 def staff_helps(_xdb, day):
     """[(helper, helped, by_owner)] of that day."""
     _staff_ensure(_xdb)
@@ -307,12 +391,12 @@ def clean_scope(_xdb, day, chat):
             continue
         mine = any(h == cid and t == o for h, t, _ in helps)
         named = {h for h, t, own in helps if t == o and own and h not in off}   # the owner named who does it → only her
-        if mine or (o in off and not named):
-            out.append({'who': _staff_name(c), 'off': o in off, 'chat': c, 'apts': apts})
+        if mine or (o in off and not named and cover_main(people, off, o) == cid):
+            out.append({'who': _staff_name(c), 'off': o in off, 'chat': c, 'cid': o, 'apts': apts})
     owned = {i for c in people.values() for i in clean_side(c)} | set(side)
     loose = [a['id'] for a in _moi_apartments(_xdb) if a['id'] not in owned]
     if loose:
-        out.append({'who': '', 'off': False, 'chat': None, 'apts': loose})
+        out.append({'who': '', 'off': False, 'chat': None, 'cid': None, 'apts': loose})
     for g, letter in zip(out, 'abcdefgh'):
         g['l'] = letter
     return out
@@ -370,7 +454,7 @@ def staff_help_set(_xdb, helper, target, day, by_owner, on=True, tell=True):
                                     "AND note = :t AND day = :d"), {'h': helper, 't': target, 'd': day}).fetchall()
     people = _staff_people(_xdb)
     who, d = _staff_name(people.get(target)), _staff_day_label(day)
-    covering = lambda: {k for k, c in people.items() if any(g['chat'] == people.get(target) for g in clean_scope(_xdb, day, c))}
+    covering = lambda: {k for k, v in cover_map(_xdb, day).items() if target in v}
     if on:
         before = covering() if by_owner else set()
         if had and by_owner:
@@ -383,10 +467,13 @@ def staff_help_set(_xdb, helper, target, day, by_owner, on=True, tell=True):
         for k in (before - covering() - {helper} if by_owner else ()):      # were asked before the owner named one → freed
             _staff_say(k, f"↩️ {d}: {_staff_name(people.get(helper))} dọn giùm {who} rồi — mình không cần dọn giùm nữa nhé.", copy=False)
     elif had:
+        before = covering()
         _xdb.session.execute(text("UPDATE staff_log SET status = 'deleted' WHERE id = ANY(:i)"), {'i': [r[0] for r in had]})
         _xdb.session.commit()
-        if tell:
+        if tell and helper not in covering():
             _staff_say(helper, f"↩️ {d}: không cần dọn giùm {who} nữa nhé.", copy=False)
+        for k in covering() - before:          # the day off is back on the nearest cleaner
+            _staff_say(k, staff_cover_text(_xdb, day, people[k], f"📢 {d} {who} nghỉ — nhờ dọn giùm phòng của {who} nhé."))
     return bool(had)
 
 
@@ -447,8 +534,9 @@ def _staff_extra_text(r):
     return ' — '.join(bits)
 
 
-def staff_leave(_xdb, cid, d, by_owner, note=''):
+def staff_leave(_xdb, cid, d, by_owner, note='', hold=None):
     """ONE day off per cleaner per day, whoever writes it (owner, Nov 6: "nếu cả hai cùng nhắn thì cũng phải lọc").
+    hold = a list: the owner's rows are put there and the caller approves them together (one message for several days).
     Returns 'new' (waiting) · 'waiting' (already asked) · 'done' (already approved) · 'approved' (owner approved now)."""
     _staff_ensure(_xdb)
     ex = _xdb.session.execute(text(
@@ -458,43 +546,53 @@ def staff_leave(_xdb, cid, d, by_owner, note=''):
         return 'done'
     if ex:                                   # she asked already → the owner's message approves that request
         if by_owner:
-            staff_decide(_xdb, ex[0], True)
+            hold.append(ex[0]) if hold is not None else staff_decide(_xdb, ex[0], True)
             return 'approved'
         return 'waiting'
     rid = _staff_add(_xdb, cid, 'leave', d, 'pending', 'owner' if by_owner else 'bot', note=note)
     if by_owner:
-        staff_decide(_xdb, rid, True)
+        hold.append(rid) if hold is not None else staff_decide(_xdb, rid, True)
         return 'approved'
     return 'new'
 
 
 def staff_decide(_xdb, rid, ok):
-    """Owner approves / refuses a waiting leave or extra → the cleaner is told; an approved day off today/tomorrow is
-    told to the ones who cover her too, with how to answer (1a, 3a…)."""
-    r = _staff_row(_xdb, rid)
-    if not r or r['status'] != 'pending':
-        return None
+    """Owner approves / refuses a waiting leave or extra → the cleaner is told; a day off is told to the one who covers her
+    too, with how to answer (1a, 3a…)."""
+    return next(iter(staff_decide_many(_xdb, [rid], ok)), None)
+
+
+def staff_decide_many(_xdb, rids, ok):
+    """Several days of one request → everybody gets ONE message with all the days. Returns the rows that were waiting."""
+    rows = [r for r in (_staff_row(_xdb, i) for i in rids) if r and r['status'] == 'pending']
+    today = _vn_now().date()
+    before = {r['day']: cover_map(_xdb, r['day']) for r in rows if ok and r['kind'] == 'leave' and r['day'] >= today}
+    told = [r for r in rows if _staff_decide_row(_xdb, r, ok)]
+    people = _staff_people(_xdb)
+    for cid in dict.fromkeys(r['chat_id'] for r in told if r['kind'] == 'leave'):
+        ds = sorted(r['day'] for r in told if r['kind'] == 'leave' and r['chat_id'] == cid)
+        _staff_say(cid, f"{'✅ Đã duyệt' if ok else '❌ Chưa duyệt được'}: nghỉ {', '.join(_staff_day_label(d) for d in ds)}.")
+        if cid in people:
+            cover_tell(_xdb, {d: before[d] for d in ds if d in before}, cid)
+    for r in told:
+        if r['kind'] != 'leave':
+            _staff_say(r['chat_id'], f"{'✅ Đã ghi' if ok else '❌ Không ghi'}: làm thêm {_staff_day_label(r['day'])} — {_staff_extra_text(r)}.")
+    return rows
+
+
+def _staff_decide_row(_xdb, r, ok):
+    """Write the decision. False = the same day off was approved already (this row goes away, nobody is told again)."""
+    rid = r['id']
     if ok and r['kind'] == 'leave' and _xdb.session.execute(text(
             "SELECT 1 FROM staff_log WHERE kind = 'leave' AND chat_id = :c AND day = :d AND status = 'approved' AND id <> :i"),
             {'c': r['chat_id'], 'd': r['day'], 'i': rid}).fetchone():
         _xdb.session.execute(text("UPDATE staff_log SET status = 'deleted' WHERE id = :i"), {'i': rid})   # same day twice
         _xdb.session.commit()
-        return r
+        return False
     _xdb.session.execute(text("UPDATE staff_log SET status = :s, decided_at = NOW() WHERE id = :i"),
                          {'s': 'approved' if ok else 'rejected', 'i': rid})
     _xdb.session.commit()
-    people = _staff_people(_xdb)
-    who = _staff_name(people.get(r['chat_id']))
-    d = _staff_day_label(r['day'])
-    if r['kind'] == 'leave':
-        _staff_say(r['chat_id'], f"{'✅ Đã duyệt' if ok else '❌ Chưa duyệt được'}: nghỉ {d}.")
-        if ok and r['day'] >= _vn_now().date():
-            for cid, c in people.items():
-                if any(g['chat'] == people.get(r['chat_id']) for g in clean_scope(_xdb, r['day'], c)):
-                    _staff_say(cid, staff_cover_text(_xdb, r['day'], c, f"📢 {d} {who} nghỉ — nhờ dọn giùm phòng của {who} nhé."))
-    else:
-        _staff_say(r['chat_id'], f"{'✅ Đã ghi' if ok else '❌ Không ghi'}: làm thêm {d} — {_staff_extra_text(r)}.")
-    return r
+    return True
 
 
 def staff_recall_text(r):
@@ -543,7 +641,8 @@ def staff_month(_xdb, ym):
             if r['status'] == 'approved':
                 p['extra_total'] += r['amount'] or 0
     # money rule (owner, Nov 6): every approved day off = −150.000đ for her, +150.000đ for the cleaner who covers
-    # (each other cleaner not off that day); bồi dưỡng (extras) are added on top
+    # (from COVER_ONE_FROM only ONE: the named one, else cover_main; before, each other cleaner not off that day);
+    # bồi dưỡng (extras) are added on top
     rate = STAFF_DAY_RATE
     off_by_day = {}
     for p in out.values():
@@ -555,7 +654,9 @@ def staff_month(_xdb, ym):
         for d, offs in sorted(off_by_day.items()):
             if p['id'] in offs or p['id'] not in people:
                 continue
-            hers = [o for o in offs if not (named.get((d, o), set()) - offs) or p['id'] in named[(d, o)]]
+            one = date.fromisoformat(d) >= COVER_ONE_FROM
+            hers = [o for o in offs if (p['id'] in named[(d, o)] if named.get((d, o), set()) - offs else
+                                        not one or cover_main(people, offs, o) == p['id'])]
             if hers:
                 p['covers'].append({'day': d, 'label': _staff_day_label(date.fromisoformat(d)),
                                     'who': ', '.join(out[o]['name'] for o in hers if o in out)})
@@ -1425,27 +1526,38 @@ def staff_handle_text(_xdb, cid, chat, msg):
             rid = _xdb.session.execute(text("SELECT id FROM staff_log WHERE status = 'pending' ORDER BY id DESC LIMIT 1")).scalar()
             if not rid:
                 return 'Không có yêu cầu nào đang chờ duyệt.'
-            r = staff_decide(_xdb, rid, ok)
-            who = _staff_name(_staff_chats(_xdb).get(r['chat_id']))
-            return f"{'✅ Đã duyệt' if ok else '❌ Đã từ chối'}: {who} — {'nghỉ' if r['kind'] == 'leave' else 'làm thêm'} {_staff_day_label(r['day'])}."
+            # one message asking for 3 days = 3 waiting rows → one "duyệt" answers them all
+            rids = [x[0] for x in _xdb.session.execute(text(
+                "SELECT a.id FROM staff_log a JOIN staff_log b ON b.id = :i AND a.chat_id = b.chat_id AND a.kind = b.kind "
+                "WHERE a.id = b.id OR (a.kind = 'leave' AND a.status = 'pending' AND a.note = b.note AND a.note <> '') ORDER BY a.day"),
+                {'i': rid}).fetchall()]
+            rs = staff_decide_many(_xdb, rids, ok)
+            who, r = _staff_name(_staff_chats(_xdb).get(rs[0]['chat_id'])), rs[0]
+            return (f"{'✅ Đã duyệt' if ok else '❌ Đã từ chối'}: {who} — {'nghỉ' if r['kind'] == 'leave' else 'làm thêm'} "
+                    + ', '.join(_staff_day_label(x['day']) for x in rs) + '.')
         cid2, c2 = _staff_find(_xdb, msg)
         days = staff_parse_days(msg, today)
         hp = staff_help_parse(_xdb, msg) or staff_leave_cover(_xdb, msg)
         if hp:                                 # 🤝 "mai cô Hường dọn giùm cô Dung" · "cô Dung nghỉ mai, cô Hường dọn giùm"
             helper, target, on = hp
-            ppl, ds = _staff_people(_xdb), [d for d in (days or [today]) if d >= today]
+            if _re.search(r'\bnghi\b', t):
+                days = staff_leave_days(msg, today)
+            ppl, ds, hold = _staff_people(_xdb), [d for d in (days or [today]) if d >= today], []
             if not ds or len(ds) > 14:
                 return 'Chưa rõ ngày nào — ghi vd "mai cô Hường dọn giùm cô Dung".'
             leave = on and bool(_re.search(r'\bnghi\b', t))
             for d in ds:
-                if leave:                      # first who covers, then the day off → only she is told
+                if leave and target not in staff_off_on(_xdb, d):     # first who covers, then the day off → only she is told
                     staff_help_set(_xdb, helper, target, d, True, tell=False)
-                    if staff_leave(_xdb, target, d, True, msg) == 'approved':
-                        continue
-                staff_help_set(_xdb, helper, target, d, True, on)
+                    staff_leave(_xdb, target, d, True, msg, hold)
+                else:
+                    staff_help_set(_xdb, helper, target, d, True, on)
+            staff_decide_many(_xdb, hold, True)
             hn, tn, dl = _staff_name(ppl[helper]), _staff_name(ppl[target]), ', '.join(_staff_day_label(d) for d in ds)
             out = (f"✅ Đã ghi: {dl} — {tn} nghỉ, {hn} dọn giùm." if leave else f"🤝 Đã báo {hn} dọn giùm {tn}: {dl}." if on
                    else f"↩️ Đã báo {hn} không cần dọn giùm {tn} nữa: {dl}.")
+            if not on and any(target in cover_map(_xdb, d).get(helper, []) for d in ds):
+                out = f"ℹ️ {tn} nghỉ, {hn} ở gần nhất nên vẫn dọn giùm ({dl}). Muốn cô khác thì nhắn vd: \"{_staff_day_label(ds[0])} cô ... dọn giùm cô {tn.split()[-1]}\"."
             money = staff_parse_money(msg) if on else None
             if money:
                 rid = _staff_add(_xdb, helper, 'extra', ds[0], 'approved', 'owner', rooms=staff_parse_rooms(msg), amount=money, note=msg)
@@ -1456,8 +1568,9 @@ def staff_handle_text(_xdb, cid, chat, msg):
         if _re.search(r'\bnghi\b', t) and not _re.search(r'\bthem\b', t):
             if not cid2:
                 return 'Chưa rõ cô nào — ghi tên, vd "cô Dung nghỉ mai".'
-            days = days or [today]
-            res = {d: staff_leave(_xdb, cid2, d, True, msg) for d in days}
+            days, hold = staff_leave_days(msg, today) or [today], []
+            res = {d: staff_leave(_xdb, cid2, d, True, msg, hold) for d in days}
+            staff_decide_many(_xdb, hold, True)
             new = [d for d in days if res[d] != 'done']
             old = [d for d in days if res[d] == 'done']
             out = []
@@ -1483,7 +1596,8 @@ def staff_handle_text(_xdb, cid, chat, msg):
         rid = _xdb.session.execute(text("SELECT id FROM staff_log WHERE chat_id = :c AND status = 'pending' AND source = 'bot' ORDER BY id DESC LIMIT 1"), {'c': cid}).scalar()
         if not rid:
             return 'Không có tin nào đang chờ để hủy.'
-        _xdb.session.execute(text("UPDATE staff_log SET status = 'deleted' WHERE id = :i"), {'i': rid}); _xdb.session.commit()
+        _xdb.session.execute(text("UPDATE staff_log a SET status = 'deleted' FROM staff_log b WHERE b.id = :i AND (a.id = b.id OR (a.chat_id = b.chat_id "
+                                  "AND a.kind = 'leave' AND b.kind = 'leave' AND a.status = 'pending' AND a.note = b.note AND a.note <> ''))"), {'i': rid}); _xdb.session.commit()
         return '🗑 Đã hủy tin vừa gửi.'
     if _re.search(r'\b(xem thang|tong ket|thang nay)\b', t):
         ym = today.strftime('%Y-%m')
@@ -1507,6 +1621,7 @@ def staff_handle_text(_xdb, cid, chat, msg):
                 out += f"\n\n📝 Làm thêm: {_staff_extra_text(_staff_row(_xdb, rid))} — chờ duyệt."
             return out
     if _re.search(r'\bnghi\b', t) and not _re.search(r'\blam them\b', t):
+        days = staff_leave_days(msg, today)
         if not days:
             return 'Em nghỉ ngày nào ạ? Nhắn vd "nghỉ mai", "nghỉ thứ 7" hoặc "nghỉ 10/11".'
         if len(days) > 14:
@@ -1520,6 +1635,9 @@ def staff_handle_text(_xdb, cid, chat, msg):
             out.append(f"⏳ Nghỉ {lab(('waiting',))} đã gửi rồi, đang chờ duyệt.")
         if lab(('done',)):
             out.append(f"✅ Nghỉ {lab(('done',))} đã được duyệt rồi ạ.")
+        n = staff_leave_count(msg)
+        if n and n != len(days):
+            out.append(f"⚠️ Tin ghi {n} ngày nhưng bot chỉ hiểu {len(days)} ngày — nhắn lại đủ ngày giúp em, vd \"nghỉ 1/1, 2/1, 3/1\".")
         return '\n'.join(out)
     if _re.search(r'\b(lam them|them)\b', t) or staff_parse_rooms(msg):
         d = (days or [today])[0]
@@ -1572,16 +1690,17 @@ def moi_staff():
                                + (f" — {note}" if note else '') + f" ({_staff_day_label(day)})." + ('' if fine else ' Cảm ơn chị!'))
         elif act == 'delete':
             r = _staff_row(_xdb, int(d.get('id') or 0))
-            cover = []
-            if r and r['kind'] == 'leave' and r['status'] == 'approved' and r['day'] >= today:
-                her = _staff_people(_xdb).get(r['chat_id'])
-                cover = [k for k, c in _staff_people(_xdb).items() if any(g['off'] and g['chat'] == her for g in clean_scope(_xdb, r['day'], c))]
+            back = r and r['kind'] == 'leave' and r['status'] == 'approved' and r['day'] >= today
+            before = {r['day']: cover_map(_xdb, r['day'])} if back else {}
             _xdb.session.execute(text("UPDATE staff_log SET status = 'deleted' WHERE id = :i"), {'i': int(d.get('id') or 0)})
             _xdb.session.commit()
             if r and r['status'] == 'approved':      # she was told → take it back (owner, Nov 11: "bấm nhầm người")
                 _staff_say(r['chat_id'], staff_recall_text(r))
-                for k in cover:
-                    _staff_say(k, f"↩️ {_staff_day_label(r['day'])}: {_staff_name(_staff_people(_xdb).get(r['chat_id']))} vẫn đi làm — không cần dọn giùm nữa nhé.", copy=False)
+                if back:                             # the one who was to cover is told she need not
+                    _xdb.session.execute(text("UPDATE staff_log SET status = 'deleted' WHERE kind = 'help' AND status = 'approved' AND note = :t AND day = :d"),
+                                         {'t': r['chat_id'], 'd': r['day']})
+                    _xdb.session.commit()
+                    cover_tell(_xdb, before)
         elif act == 'role':
             chats = _staff_chats(_xdb)
             if d.get('id') in chats and d.get('role') in ('staff', 'owner', ''):
@@ -1628,6 +1747,7 @@ def moi_staff():
                     'bot_name': staff_bot_name(_xdb), 'wrong_bot': staff_wrong_bot(_xdb),
                     'apartments': [{'id': a['id'], 'abbr': a.get('short') or a.get('name') or str(a['id'])} for a in _moi_apartments(_xdb)],
                     'off_today': [_staff_name(people.get(o)) for o in off if o in people],
+                    'off_by': ' + '.join(dict.fromkeys(_staff_name(people[k]) for k, v in cover_map(_xdb, today).items() if set(v) & off)) if off else '',
                     'pending': [{'id': r['id'], 'who': _staff_name(people.get(r['chat_id'])), 'kind': r['kind'],
                                  'label': _staff_day_label(r['day']), 'rooms': r['rooms'], 'amount': r['amount'],
                                  'note': r['note']} for r in pend],
