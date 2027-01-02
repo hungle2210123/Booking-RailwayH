@@ -9,7 +9,7 @@
   const R = (d) => J && J.reqs && J.reqs[d];
   const live = (r) => !!r && r.age < 25;
   const busy = (r) => live(r) && r.accs.some((a) => a.st !== 'done');
-  const one = (a) => `${esc(a.name)}: ${a.st === 'wait' ? 'chờ máy tính' : a.st === 'run' ? 'đang đọc…' : a.rows + ' khách' + (a.new ? ` (${a.new} mới)` : '') + (a.st === 'done' ? ' ✓' : ', đang lấy SĐT')}`;
+  const one = (a) => `${esc(a.name)}: ${a.st === 'wait' ? 'chờ máy tính' : a.st === 'run' ? 'đang đọc…' : a.rows + ' khách' + (a.new ? ` (${a.new} mới)` : a.rows ? ' (đã có sẵn trong app)' : '') + (a.st === 'done' ? ' ✓' : ', đang lấy SĐT')}`;
   function inner() {
     const btn = (d, t) => `<button type="button" onclick="Mai.go(${d})" ${busy(R(d)) ? 'disabled' : ''} style="min-height:54px;line-height:1.3;padding:6px 8px;border-radius:12px;border:1px solid ${d ? '#D5DAE1' : '#0E1525'};background:${d ? '#fff' : '#0E1525'};color:${d ? '#0E1525' : '#fff'};font:inherit;font-size:14px;font-weight:800;cursor:pointer;${busy(R(d)) ? 'opacity:.55' : ''}">${busy(R(d)) ? '⏳' : '📥'} Lấy khách<br>${t} ${dm(d)}</button>`;
     const line = (d, t) => { const r = R(d); if (!live(r)) return '';

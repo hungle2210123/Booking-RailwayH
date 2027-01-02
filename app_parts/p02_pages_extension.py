@@ -483,7 +483,8 @@ def _auto_place_by_property(_xdb, booking_id):
     """🏠 Owner Dec 15 (new apartment Hàng Muối = Booking 17866134: "làm sao để cho nó tự lấy tự động"): a Booking
     property that is ONE apartment of the app (moi_settings 'bkcal_apt' {hotel_id: apartment id}, set by the owner) →
     its new guests are placed there by themselves. Only guests not placed yet; never moves a placed one; every room
-    of the reservation (<id>, <id>-2 …)."""
+    of the reservation (<id>, <id>-2 …). Owner Jan 2 2027 ("khách lấy từ căn nào thì gán vào căn đó luôn, mặc định … còn số
+    phòng là để tôi xếp"): ALL his properties are in the map now. A guest he took out by hand ("Bỏ xếp căn") stays out."""
     fixed = _zbot_get(_xdb, 'bkcal_apt', {}) or {}
     if not isinstance(fixed, dict) or not fixed:
         return 0
@@ -491,7 +492,9 @@ def _auto_place_by_property(_xdb, booking_id):
     rows = _xdb.session.execute(text("""SELECT b.booking_id, COALESCE(b.hotel_id, (SELECT MIN(p.hotel_id)
             FROM booking_properties p WHERE COALESCE(b.property_name, '') <> '' AND """ + _prop_eq('p.name', 'b.property_name') + """))
         FROM bookings b WHERE (b.booking_id = :b OR b.booking_id LIKE :b || '-%')
-          AND COALESCE(b.actual_apartment, '') = ''"""), {'b': str(booking_id).split('-')[0]}).fetchall()
+          AND COALESCE(b.actual_apartment, '') = ''
+          AND NOT EXISTS (SELECT 1 FROM booking_history h WHERE h.booking_id = b.booking_id AND h.changed_by = 'set_apartment'
+                          AND h.new_value = '(xóa)')"""), {'b': str(booking_id).split('-')[0]}).fetchall()
     n = 0
     for bid, hid in rows:
         apt = str(fixed.get(str(hid)) or '')

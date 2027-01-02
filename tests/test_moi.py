@@ -1531,6 +1531,15 @@ def test_new_property_guests_placed_by_themselves(client, db, booking, app_modul
     b3 = booking(guest_name='Zed Name Only', property_name='The Bridgeview Loft - HaNoi Old Quarter')
     A._set_property(b3, 'The Bridgeview Loft - HaNoi Old Quarter')
     assert db.session.execute(text("SELECT actual_apartment FROM bookings WHERE booking_id = :b"), {'b': b3}).scalar() == '878'
+    # Jan 2 2027 (Symons Dean of Hàng Bè stayed "Chưa xếp", at the bottom of the calendar): every property of the owner
+    assert {h: str(m.get(h)) for h in ('16496275', '16332093', '16980252', '17144562')} == {
+        '16496275': '1', '16332093': '2', '16980252': '506', '17144562': '877'}
+    b4 = booking(guest_name='Zed Be', hotel_id='16332093')
+    apt_of = lambda b: db.session.execute(text("SELECT COALESCE(actual_apartment, ''), room_no FROM bookings WHERE booking_id = :b"), {'b': b}).first()
+    assert tuple(apt_of(b4)) == ('2', None)                 # the apartment only, the room is the owner's
+    client.post('/api/set_actual_apartment', json={'booking_id': b4, 'actual_apartment': ''})
+    A._set_property(b4, None, '16332093')
+    assert apt_of(b4)[0] == ''                              # taken out by hand → stays out
     d = client.get('/api/moi/data').get_json()
     hm = [a for a in d['apartments'] if a['id'] == 878]
     assert hm and hm[0]['rooms'] == 4 and hm[0]['short'] == 'HM'
@@ -1555,6 +1564,7 @@ def test_calendar_jump_to_apartment(client):
     a floating "Chọn căn" button on the calendar opens the apartments (with what is left to collect) and scrolls there."""
     html = client.get('/moi').get_data(as_text=True)
     assert 'onclick="M.aptJump()"' in html and 'id="capt-${a.id}"' in html and "M.aptGo('top')" in html
+    assert 'rows = `<div class="cg capt cnone" id="capt-none"' in html      # Jan 2: guests without an apartment come first
     assert '.capt{scroll-margin-top:64px' in html          # lands under the red "đặt phòng mới" banner, not behind it
 
 

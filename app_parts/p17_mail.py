@@ -1372,7 +1372,9 @@ def ext_mai():
                 items.append({'bid': bid, 'prop': r[1], 'hotel_id': r[2]})
         if not items:
             a['st'] = 'done'
-        mail_notify(_xdb, f"📥 Khách {'ngày mai' if rd else 'hôm nay'} {q['day'][8:]}/{q['day'][5:7]} · {MAI_ACC[k]}: {a['rows']} khách, {len(new)} khách mới thêm"
+        mail_notify(_xdb, f"📥 Khách {'ngày mai' if rd else 'hôm nay'} {q['day'][8:]}/{q['day'][5:7]} · {MAI_ACC[k]}: {a['rows']} khách, "
+                    + (f'{len(new)} khách mới thêm' + (', còn lại đã có sẵn trong app' if a['rows'] > len(new) else '') if new
+                       else 'đã có sẵn trong app' if a['rows'] else 'không có ai đến')
                     + ''.join(f"\n  · {x.get('name')}" for x in new[:15]))
     _zbot_put(_xdb, f'mai_acc{rd}_{k}', a)
     return jsonify({'success': True, 'items': items})

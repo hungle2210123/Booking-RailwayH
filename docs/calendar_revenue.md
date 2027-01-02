@@ -163,6 +163,10 @@ word ("Suite 104", "Studio 101–103"), rate plans (" + …") cut. No listing (p
 - Owner: new apartment "The Bridgeview Loft - HaNoi Old Quarter" (Booking 17866134, 10/2 Hàng Muối), "làm sao để cho nó
   tự lấy tự động". Created through POST /api/apartments: 878 "Hàng Muối", 4 rooms (short HM, next palette colour).
 - Intake was already automatic: the extension's Booking account has the property (calendar read Dec 15 07:54).
+- **Jan 2 2027 (owner: "khách lấy từ căn nào thì gán vào căn đó luôn … còn số phòng là để tôi xếp")**: `bkcal_apt` now holds
+  EVERY property of the owner (also 16496275 → 1, 16332093 → 2, 16980252 → 506, 17144562 → 877), so each new guest lands in
+  the apartment of its listing, without a room number. A guest taken out by hand (history 'set_apartment' → '(xóa)') is not put
+  back. Phone calendar: the "Chưa xếp" group is the FIRST one (was the last). "Lấy khách" with 0 new says "đã có sẵn trong app".
 - NEW `_auto_place_by_property` (p02, called from `_set_property` on every save): moi_settings `bkcal_apt`
   {hotel_id: apartment id} (owner-set; now {"17866134": 878}) → a guest of that property with no apartment yet is placed
   there (all rooms of the reservation; never moves a placed guest; history 'auto_place'). Same map feeds Giá & phòng.

@@ -25,7 +25,7 @@ _p01_health_cancellations — health, cancellations centre, OK status, auto-sync
 - app_parts/p01_health_cancellations.py:112 `_t_header`
 - app_parts/p01_health_cancellations.py:127 `healthcheck` ← `/health` — Railway healthcheck endpoint - returns 200 OK without database access
 
-## app_parts/p02_pages_extension.py (1080 lines)
+## app_parts/p02_pages_extension.py (1083 lines)
 - app_parts/p02_pages_extension.py:6 `index` ← `/` — Opening the app: computer → /may-tinh, phone → /moi. The old pages were removed (owner, Nov 11: "xóa toàn bộ
 - app_parts/p02_pages_extension.py:20 `extension_zip` ← `/extension.zip` — The Chrome extension as a zip, built from chrome_extension/ at request time (owner, Oct 30: download it from t
 - app_parts/p02_pages_extension.py:50 `_tool_files` — [(full path, path inside HotelPro/)] of every file of the bundle, sorted (same order → same version).
@@ -53,26 +53,26 @@ _p01_health_cancellations — health, cancellations centre, OK status, auto-sync
 - app_parts/p02_pages_extension.py:459 `_prop_eq` — SQL: listing name p (booking_properties.name) is the one written x — same, or one is the start of the other
 - app_parts/p02_pages_extension.py:466 `_property_for` — Learn / recall the listing name of a Booking property id.
 - app_parts/p02_pages_extension.py:482 `_auto_place_by_property` — 🏠 Owner Dec 15 (new apartment Hàng Muối = Booking 17866134: "làm sao để cho nó tự lấy tự động"): a Booking
-- app_parts/p02_pages_extension.py:510 `_set_property`
-- app_parts/p02_pages_extension.py:538 `_provisional_id`
-- app_parts/p02_pages_extension.py:543 `_provisional_match` — The one provisional booking for the same stay (dates, and price ±1,000đ or same guest name), else None.
-- app_parts/p02_pages_extension.py:563 `_rename_booking` — Give a booking its real number everywhere it is referenced (one transaction).
-- app_parts/p02_pages_extension.py:591 `_room_ids` — Booking ids for the rooms of one reservation: the 1st room keeps the number, the others get -2, -3 …
-- app_parts/p02_pages_extension.py:596 `_ext_save_rooms` — A reservation of several rooms (owner, Oct 21): every room is its own booking on the web — <id> for room 1,
-- app_parts/p02_pages_extension.py:643 `_ext_save_one` — Create or update one booking (+ its Booking listing name). Returns (result dict, http status).
-- app_parts/p02_pages_extension.py:670 `_ext_save_one_core` — Create or update one booking. Returns (result dict, http status).
-- app_parts/p02_pages_extension.py:756 `_ext_known_listings`
-- app_parts/p02_pages_extension.py:762 `_ext_listings`
-- app_parts/p02_pages_extension.py:772 `ext_booking_parse` ← `/api/ext/booking/parse` POST — Turn a captured page into fields + what is already in the system.
-- app_parts/p02_pages_extension.py:832 `ext_booking_save` ← `/api/ext/booking/save` POST — Save one booking checked by the user in the extension panel.
-- app_parts/p02_pages_extension.py:855 `ext_booking_save_many` ← `/api/ext/booking/save_many` POST — Save the rows ticked on the reservation list page — each one independently.
-- app_parts/p02_pages_extension.py:877 `booking_from_photo_parse` ← `/api/booking_from_photo/parse` POST — /messages "📷 Thêm từ ảnh": text OCR'd on the phone from Booking app screenshots → fields to check.
-- app_parts/p02_pages_extension.py:926 `_name_starts` — Every word OCR'd from the app ("Maheshwaran S") starts a word of the web name ("Maheshwaran Subramanian in").
-- app_parts/p02_pages_extension.py:935 `_name_shares` — False only when both names are readable and no word of one starts like a word of the other (3 letters).
-- app_parts/p02_pages_extension.py:943 `_photo_booking_by_name` — The one not-yet-finished booking whose guest has this name (any case / accents / word order), else None.
-- app_parts/p02_pages_extension.py:962 `booking_from_photo_save` ← `/api/booking_from_photo/save` POST — Save the checked fields — same rules as the Chrome extension (only Booking facts; collected money,
-- app_parts/p02_pages_extension.py:985 `ext_booking_phone` ← `/api/ext/booking/phone` POST — A reservation page now shows the guest phone (the owner clicked Booking's own
-- app_parts/p02_pages_extension.py:1067 `_typed_phone` — A number the owner typed / pasted ("0905 123 456", "+33 6 12 34 56 78", "0033…") → '+<digits>' or ''.
+- app_parts/p02_pages_extension.py:513 `_set_property`
+- app_parts/p02_pages_extension.py:541 `_provisional_id`
+- app_parts/p02_pages_extension.py:546 `_provisional_match` — The one provisional booking for the same stay (dates, and price ±1,000đ or same guest name), else None.
+- app_parts/p02_pages_extension.py:566 `_rename_booking` — Give a booking its real number everywhere it is referenced (one transaction).
+- app_parts/p02_pages_extension.py:594 `_room_ids` — Booking ids for the rooms of one reservation: the 1st room keeps the number, the others get -2, -3 …
+- app_parts/p02_pages_extension.py:599 `_ext_save_rooms` — A reservation of several rooms (owner, Oct 21): every room is its own booking on the web — <id> for room 1,
+- app_parts/p02_pages_extension.py:646 `_ext_save_one` — Create or update one booking (+ its Booking listing name). Returns (result dict, http status).
+- app_parts/p02_pages_extension.py:673 `_ext_save_one_core` — Create or update one booking. Returns (result dict, http status).
+- app_parts/p02_pages_extension.py:759 `_ext_known_listings`
+- app_parts/p02_pages_extension.py:765 `_ext_listings`
+- app_parts/p02_pages_extension.py:775 `ext_booking_parse` ← `/api/ext/booking/parse` POST — Turn a captured page into fields + what is already in the system.
+- app_parts/p02_pages_extension.py:835 `ext_booking_save` ← `/api/ext/booking/save` POST — Save one booking checked by the user in the extension panel.
+- app_parts/p02_pages_extension.py:858 `ext_booking_save_many` ← `/api/ext/booking/save_many` POST — Save the rows ticked on the reservation list page — each one independently.
+- app_parts/p02_pages_extension.py:880 `booking_from_photo_parse` ← `/api/booking_from_photo/parse` POST — /messages "📷 Thêm từ ảnh": text OCR'd on the phone from Booking app screenshots → fields to check.
+- app_parts/p02_pages_extension.py:929 `_name_starts` — Every word OCR'd from the app ("Maheshwaran S") starts a word of the web name ("Maheshwaran Subramanian in").
+- app_parts/p02_pages_extension.py:938 `_name_shares` — False only when both names are readable and no word of one starts like a word of the other (3 letters).
+- app_parts/p02_pages_extension.py:946 `_photo_booking_by_name` — The one not-yet-finished booking whose guest has this name (any case / accents / word order), else None.
+- app_parts/p02_pages_extension.py:965 `booking_from_photo_save` ← `/api/booking_from_photo/save` POST — Save the checked fields — same rules as the Chrome extension (only Booking facts; collected money,
+- app_parts/p02_pages_extension.py:988 `ext_booking_phone` ← `/api/ext/booking/phone` POST — A reservation page now shows the guest phone (the owner clicked Booking's own
+- app_parts/p02_pages_extension.py:1070 `_typed_phone` — A number the owner typed / pasted ("0905 123 456", "+33 6 12 34 56 78", "0033…") → '+<digits>' or ''.
 
 ## app_parts/p03_messages_journey.py (1440 lines)
 _p03_messages_journey — phone from chat screenshots, /api/messages/phone, auto messages, AI reply, Booking screenshots, journey, Thu tiền (pay), /tin-nhanh, /messages_
@@ -374,7 +374,7 @@ _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bo
 - app_parts/p16_staff.py:1657 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
 - app_parts/p16_staff.py:1757 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
 
-## app_parts/p17_mail.py (1672 lines)
+## app_parts/p17_mail.py (1674 lines)
 _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận được mail thì hệ thống tự cập nhật trên app là đang có_
 - app_parts/p17_mail.py:21 `_mail_ensure`
 - app_parts/p17_mail.py:37 `_mail_token`
@@ -427,18 +427,18 @@ _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận �
 - app_parts/p17_mail.py:1296 `_mai_missing` — Bookings for TODAY whose mail came > 5 min ago but that are not in the app (the automatic fetch did not get th
 - app_parts/p17_mail.py:1310 `moi_mai` ← `/api/moi/mai` GET,POST — POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is.
 - app_parts/p17_mail.py:1336 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
-- app_parts/p17_mail.py:1388 `_clean_list`
-- app_parts/p17_mail.py:1417 `moi_clean` ← `/api/moi/clean` GET,POST — POST {pid} = the owner asked to clear that Chrome profile · GET = the profiles and how far each one is.
-- app_parts/p17_mail.py:1432 `ext_clean` ← `/api/ext/clean` POST — The extension: {pid, hotels, account} = anything to clear? → {id} once · {st: done | fail | in, id, error} = t
-- app_parts/p17_mail.py:1486 `pic_candidates` — Guests arriving today / tomorrow, not cancelled, whose Booking picture is missing or wrong. Not one opened in 
-- app_parts/p17_mail.py:1503 `pic_queue` — Owner Dec 31 ("tại sao rất nhiều khách vẫn không có hình ảnh … phải luôn luôn có hình ảnh"): the daily list ad
-- app_parts/p17_mail.py:1523 `redo_numbers` — Booking numbers in a text (OCR of a Zalo screenshot / typed): 'Mã 6373767596' first, else any 9–11 digit numbe
-- app_parts/p17_mail.py:1539 `_redo_info` — What the app knows of one booking number: guest, stay, place, whether it is complete, its Booking property (ho
-- app_parts/p17_mail.py:1575 `redo_queue` — Put ONE booking on the list the PC opens again on Booking (3 fresh tries). True = queued; None = its Booking p
-- app_parts/p17_mail.py:1599 `_ext_paused` — 'YYYY-MM-DD HH:MM' until which the computer opens no guest of these properties ('' = it does): the whole-app p
-- app_parts/p17_mail.py:1610 `_redo_candidates` — Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, 
-- app_parts/p17_mail.py:1629 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
-- app_parts/p17_mail.py:1656 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
+- app_parts/p17_mail.py:1390 `_clean_list`
+- app_parts/p17_mail.py:1419 `moi_clean` ← `/api/moi/clean` GET,POST — POST {pid} = the owner asked to clear that Chrome profile · GET = the profiles and how far each one is.
+- app_parts/p17_mail.py:1434 `ext_clean` ← `/api/ext/clean` POST — The extension: {pid, hotels, account} = anything to clear? → {id} once · {st: done | fail | in, id, error} = t
+- app_parts/p17_mail.py:1488 `pic_candidates` — Guests arriving today / tomorrow, not cancelled, whose Booking picture is missing or wrong. Not one opened in 
+- app_parts/p17_mail.py:1505 `pic_queue` — Owner Dec 31 ("tại sao rất nhiều khách vẫn không có hình ảnh … phải luôn luôn có hình ảnh"): the daily list ad
+- app_parts/p17_mail.py:1525 `redo_numbers` — Booking numbers in a text (OCR of a Zalo screenshot / typed): 'Mã 6373767596' first, else any 9–11 digit numbe
+- app_parts/p17_mail.py:1541 `_redo_info` — What the app knows of one booking number: guest, stay, place, whether it is complete, its Booking property (ho
+- app_parts/p17_mail.py:1577 `redo_queue` — Put ONE booking on the list the PC opens again on Booking (3 fresh tries). True = queued; None = its Booking p
+- app_parts/p17_mail.py:1601 `_ext_paused` — 'YYYY-MM-DD HH:MM' until which the computer opens no guest of these properties ('' = it does): the whole-app p
+- app_parts/p17_mail.py:1612 `_redo_candidates` — Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, 
+- app_parts/p17_mail.py:1631 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
+- app_parts/p17_mail.py:1658 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
 
 ## app_parts/p18_chi.py (1287 lines)
 _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zalo "Chi tiêu" (owner, Nov 22 2026:_
@@ -1079,28 +1079,28 @@ _⏰ Zalo báo khách sắp đến (owner Dec 31: "gần trước đó một tí
 ## templates/journey_settings.html (231 lines)
 - templates/journey_settings.html: 79 `load` · 88 `renderButtons` · 141 `options` · 151 `rowHtml` · 165 `render` · 178 `bind` · 210 `shrink`
 
-## templates/moi.html (2281 lines)
-- templates/moi.html: 396 `roomKind` · 422 `M_staffBadge` · 426 `load` · 525 `Mai.onDone` · 526 `M.reload` · 527 `M.tab` · 528 `M.set` · 529 `M.day`
-- templates/moi.html: 530 `M.open` · 531 `M.close` · 532 `M.add` · 535 `M.addDates` · 536 `M.addPick` · 542 `M.addRooms` · 555 `M.addSave` · 575 `M.place`
-- templates/moi.html: 580 `M.unplace` · 586 `M.room` · 593 `M.confirm` · 627 `M.cleanLink` · 630 `M.staffLoad` · 632 `M.staffOpen` · 634 `M.logOpen` · 636 `M.logSet`
-- templates/moi.html: 637 `M.staffRe` · 639 `M.staffApt` · 642 `M.staffRename` · 645 `M.calOpen` · 646 `M.stfSet` · 649 `M.st` · 666 `M.cleanSetup` · 668 `M.zbotLoad`
-- templates/moi.html: 670 `M.zbTokSet` · 671 `M.zbotSave` · 672 `M.zbot` · 683 `M.zbotResend` · 690 `M.cleanDone` · 696 `M.readyTap` · 697 `M.cleanPrio` · 705 `M.stayClean`
-- templates/moi.html: 722 `M.stayClose` · 723 `M.stayAsk` · 731 `M.cleanCopy` · 732 `M.cancel` · 740 `M.quickCancel` · 750 `M.undoCancel` · 759 `M.cxList` · 777 `M.dueRestore`
-- templates/moi.html: 785 `M.cxClose` · 786 `M.cxRestore` · 792 `M.mark` · 796 `M.status` · 798 `M.dayuse` · 806 `M.payMsgLoad` · 814 `M.payMsgTap` · 817 `M.payMsgCopy`
-- templates/moi.html: 821 `M.payImgs` · 827 `M.copyPhone` · 828 `M.unreach` · 829 `M.renameRoom` · 837 `M.calDone` · 838 `M.remind` · 841 `M.eta` · 842 `M.etaClose`
-- templates/moi.html: 843 `M.etaSet` · 856 `M.remPreset` · 859 `M.remSave` · 868 `M.remDone` · 885 `M.phone` · 892 `M.send` · 893 `M.pickApt` · 894 `M.quick`
-- templates/moi.html: 896 `M.photo` · 897 `M.chatPhone` · 904 `M.edit` · 906 `M.extN` · 910 `M.splitApt` · 916 `M.extTyped` · 917 `M.editCalc` · 945 `M.editSave`
-- templates/moi.html: 982 `M.depLoad` · 986 `M.depOpen` · 989 `M.depBookOpen` · 990 `M.depF` · 991 `M.depAll` · 992 `M.depGo` · 993 `M.depAF` · 994 `M.depChip`
-- templates/moi.html: 996 `M.depTyped` · 998 `M.depSave` · 1022 `M.tSeg` · 1023 `M.tGo` · 1024 `M.tOpen` · 1025 `M.tKeep` · 1026 `M.tType` · 1029 `M.tBtn`
-- templates/moi.html: 1030 `M.nopLoad` · 1033 `M.nopSave` · 1040 `M.nopUndo` · 1043 `M.tFind` · 1045 `undoBar` · 1049 `M.payOpen` · 1050 `M.pDisc` · 1051 `M.pType`
-- templates/moi.html: 1052 `M.pOwe` · 1055 `M.paid` · 1061 `M.undoPay` · 1065 `M.depDel` · 1067 `M.depMonth` · 1069 `M.pickG` · 1070 `M.auto` · 1085 `render`
-- templates/moi.html: 1100 `renderNav` · 1109 `M.aptJump` · 1118 `M.aptGo` · 1120 `renderFloat` · 1139 `viewDay` · 1285 `viewCal` · 1408 `M.cal` · 1412 `msgCard`
-- templates/moi.html: 1453 `M.outLoad` · 1469 `M.outGo` · 1473 `M.outSrc` · 1477 `M.outFind` · 1480 `M.outWa` · 1484 `M.outCopy` · 1485 `M.outSent` · 1491 `M.outPhone`
-- templates/moi.html: 1503 `M.askWa` · 1512 `isBk` · 1513 `M.askHuy` · 1526 `M.findOpen` · 1532 `M.findRun` · 1565 `M.findInfo` · 1581 `M.findTplGet` · 1586 `M.findWaOne`
-- templates/moi.html: 1593 `M.findWa` · 1602 `M.findWaDraw` · 1612 `M.findWaPick` · 1624 `M.findWaGo` · 1625 `M.findBack` · 1627 `M.outPick` · 1634 `M.outPickDraw` · 1643 `M.outChoose`
-- templates/moi.html: 1644 `outRow` · 1661 `viewOut` · 1698 `viewMsg` · 1735 `M.aptSheetOpen` · 1756 `viewPay` · 1762 `dueView` · 1786 `boxView` · 1803 `M.tAll`
-- templates/moi.html: 1804 `nopView` · 1813 `shotErr` · 1825 `depAllView` · 1861 `depCkAll` · 1872 `depEvery` · 1894 `depLedger` · 1908 `depBars` · 1920 `payMsgBox`
-- templates/moi.html: 1939 `renderSheet` · 2265 `S_set` · 2266 `renderSheetPub` · 2267 `S_put`
+## templates/moi.html (2283 lines)
+- templates/moi.html: 397 `roomKind` · 423 `M_staffBadge` · 427 `load` · 526 `Mai.onDone` · 527 `M.reload` · 528 `M.tab` · 529 `M.set` · 530 `M.day`
+- templates/moi.html: 531 `M.open` · 532 `M.close` · 533 `M.add` · 536 `M.addDates` · 537 `M.addPick` · 543 `M.addRooms` · 556 `M.addSave` · 576 `M.place`
+- templates/moi.html: 581 `M.unplace` · 587 `M.room` · 594 `M.confirm` · 628 `M.cleanLink` · 631 `M.staffLoad` · 633 `M.staffOpen` · 635 `M.logOpen` · 637 `M.logSet`
+- templates/moi.html: 638 `M.staffRe` · 640 `M.staffApt` · 643 `M.staffRename` · 646 `M.calOpen` · 647 `M.stfSet` · 650 `M.st` · 667 `M.cleanSetup` · 669 `M.zbotLoad`
+- templates/moi.html: 671 `M.zbTokSet` · 672 `M.zbotSave` · 673 `M.zbot` · 684 `M.zbotResend` · 691 `M.cleanDone` · 697 `M.readyTap` · 698 `M.cleanPrio` · 706 `M.stayClean`
+- templates/moi.html: 723 `M.stayClose` · 724 `M.stayAsk` · 732 `M.cleanCopy` · 733 `M.cancel` · 741 `M.quickCancel` · 751 `M.undoCancel` · 760 `M.cxList` · 778 `M.dueRestore`
+- templates/moi.html: 786 `M.cxClose` · 787 `M.cxRestore` · 793 `M.mark` · 797 `M.status` · 799 `M.dayuse` · 807 `M.payMsgLoad` · 815 `M.payMsgTap` · 818 `M.payMsgCopy`
+- templates/moi.html: 822 `M.payImgs` · 828 `M.copyPhone` · 829 `M.unreach` · 830 `M.renameRoom` · 838 `M.calDone` · 839 `M.remind` · 842 `M.eta` · 843 `M.etaClose`
+- templates/moi.html: 844 `M.etaSet` · 857 `M.remPreset` · 860 `M.remSave` · 869 `M.remDone` · 886 `M.phone` · 893 `M.send` · 894 `M.pickApt` · 895 `M.quick`
+- templates/moi.html: 897 `M.photo` · 898 `M.chatPhone` · 905 `M.edit` · 907 `M.extN` · 911 `M.splitApt` · 917 `M.extTyped` · 918 `M.editCalc` · 946 `M.editSave`
+- templates/moi.html: 983 `M.depLoad` · 987 `M.depOpen` · 990 `M.depBookOpen` · 991 `M.depF` · 992 `M.depAll` · 993 `M.depGo` · 994 `M.depAF` · 995 `M.depChip`
+- templates/moi.html: 997 `M.depTyped` · 999 `M.depSave` · 1023 `M.tSeg` · 1024 `M.tGo` · 1025 `M.tOpen` · 1026 `M.tKeep` · 1027 `M.tType` · 1030 `M.tBtn`
+- templates/moi.html: 1031 `M.nopLoad` · 1034 `M.nopSave` · 1041 `M.nopUndo` · 1044 `M.tFind` · 1046 `undoBar` · 1050 `M.payOpen` · 1051 `M.pDisc` · 1052 `M.pType`
+- templates/moi.html: 1053 `M.pOwe` · 1056 `M.paid` · 1062 `M.undoPay` · 1066 `M.depDel` · 1068 `M.depMonth` · 1070 `M.pickG` · 1071 `M.auto` · 1086 `render`
+- templates/moi.html: 1101 `renderNav` · 1110 `M.aptJump` · 1119 `M.aptGo` · 1121 `renderFloat` · 1140 `viewDay` · 1286 `viewCal` · 1410 `M.cal` · 1414 `msgCard`
+- templates/moi.html: 1455 `M.outLoad` · 1471 `M.outGo` · 1475 `M.outSrc` · 1479 `M.outFind` · 1482 `M.outWa` · 1486 `M.outCopy` · 1487 `M.outSent` · 1493 `M.outPhone`
+- templates/moi.html: 1505 `M.askWa` · 1514 `isBk` · 1515 `M.askHuy` · 1528 `M.findOpen` · 1534 `M.findRun` · 1567 `M.findInfo` · 1583 `M.findTplGet` · 1588 `M.findWaOne`
+- templates/moi.html: 1595 `M.findWa` · 1604 `M.findWaDraw` · 1614 `M.findWaPick` · 1626 `M.findWaGo` · 1627 `M.findBack` · 1629 `M.outPick` · 1636 `M.outPickDraw` · 1645 `M.outChoose`
+- templates/moi.html: 1646 `outRow` · 1663 `viewOut` · 1700 `viewMsg` · 1737 `M.aptSheetOpen` · 1758 `viewPay` · 1764 `dueView` · 1788 `boxView` · 1805 `M.tAll`
+- templates/moi.html: 1806 `nopView` · 1815 `shotErr` · 1827 `depAllView` · 1863 `depCkAll` · 1874 `depEvery` · 1896 `depLedger` · 1910 `depBars` · 1922 `payMsgBox`
+- templates/moi.html: 1941 `renderSheet` · 2267 `S_set` · 2268 `renderSheetPub` · 2269 `S_put`
 
 ## templates/nop_bai.html (19 lines)
 - (no named functions)
