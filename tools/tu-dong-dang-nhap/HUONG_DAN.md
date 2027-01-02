@@ -22,7 +22,9 @@ Dùng được cho trang khác (báo...): dán link trang đó, mỗi trang mộ
 - Chỉ điền trên **trang đăng nhập** (địa chỉ có login / sign-in / auth / account / sso / dang-nhap). Trên
   `admin.booking.com` (nơi tiện ích Hotel Pro chạy) script không làm gì.
 - Khớp theo tên miền gốc: account. / auth. / admin.booking.com = `booking.com`.
-- Mỗi bước (email / mật khẩu) tối đa 4 lần trong 5 phút → dừng + nhãn đỏ, tránh bị khoá tài khoản khi sai mật khẩu.
+- Bước email tối đa 4 lần / 5 phút. Bước **mật khẩu tối đa 3 lần / 24 giờ** (2.9, 2/1/2027: Booking khoá tài khoản vì sai
+  nhiều lần); vào được trang quản lý thì đếm lại. Booking báo sai mật khẩu / khoá tài khoản / hết 3 lần → **dừng hẳn**
+  (nhãn đỏ, `hold:<trang>` trong Tampermonkey của hồ sơ đó) tới khi bấm "🔑 Đổi tài khoản" hoặc "▶ Cho chạy lại".
 - Không bấm: quên mật khẩu, gặp trở ngại, tạo tài khoản, đăng nhập Google/Facebook/Apple.
 - CAPTCHA / mã xác minh email-SMS / passkey: chủ nhà tự làm.
 - Nhãn xanh góc dưới phải `🔑 Tự đăng nhập (booking.com): …` = script đang chạy.

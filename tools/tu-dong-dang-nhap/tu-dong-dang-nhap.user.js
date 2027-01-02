@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tự động đăng nhập (nhiều trang)
 // @namespace    tu-dong-dang-nhap
-// @version      2.8
+// @version      2.9
 // @description  Dán link trang vào danh sách -> trang đó tự đăng nhập lại khi hết phiên. Mỗi trang một tài khoản riêng.
 // @match        *://*/*
 // @grant        GM_getValue
@@ -20,6 +20,9 @@
 // 2.8 (chủ nhà 20/11/2026): Chrome điền sẵn email của TÀI KHOẢN KHÁC vào ô tên đăng nhập -> đăng nhập mãi không được.
 //   Tài khoản lưu trong Tampermonkey của hồ sơ Chrome này là CHUẨN: đợi Chrome điền xong rồi gõ đè, kiểm lại ngay trước
 //   khi bấm Kế tiếp; tới bước mật khẩu mà trang đang hiện email khác -> bấm "chỉnh sửa" quay lại bước email để sửa.
+// 2.9 (chủ nhà 2/1/2027: Booking khoá tài khoản vì đăng nhập sai nhiều lần): mật khẩu chỉ được bấm tối đa 3 lần / 24 giờ
+//   (đăng nhập được thì đếm lại từ đầu). Booking báo sai mật khẩu hoặc báo khoá -> DỪNG HẲN ở hồ sơ Chrome này cho tới
+//   khi chủ nhà bấm "🔑 Đổi tài khoản" (mật khẩu mới) hoặc "▶ Cho chạy lại".
 // Script chạy trên mọi trang nhưng chỉ làm việc với trang có trong danh sách.
 
 (function () {
@@ -30,8 +33,8 @@
     passInput: 'input[type=password]',
     nextText: /kế tiếp|tiếp tục|tiếp theo|next|continue/i,
     loginText: /đăng nhập|tiếp theo|kế tiếp|tiếp tục|sign in|log in|login|next|continue/i,
-    maxTries: 4,          // mỗi BƯỚC (email / mật khẩu) tối đa 4 lần trong 5 phút
-    windowMs: 5 * 60e3,
+    // bước email: 4 lần / 5 phút · bước mật khẩu: 3 lần / 24 giờ (Booking có khi hỏi mật khẩu thêm 1 lần)
+    limit: { user: { max: 4, ms: 5 * 60e3 }, pass: { max: 3, ms: 24 * 3600e3 } },
   };
 
   // ---------- Danh sách trang ----------
@@ -72,15 +75,21 @@
     const n = prompt('Các trang đang tự đăng nhập:\n' + msg + '\n\nGõ số thứ tự để xoá (để trống = đóng):');
     const i = parseInt(n, 10) - 1;
     if (list[i]) {
-      GM_deleteValue('acc:' + list[i]); ['user', 'pass'].forEach(s => GM_deleteValue('tries:' + list[i] + ':' + s));
+      GM_deleteValue('acc:' + list[i]); resetTries(list[i]);
       list.splice(i, 1); setSites(list); alert('Đã xoá.');
     }
   });
+  function resetTries(s) { ['tries:' + s + ':user', 'tries:' + s + ':pass', 'hold:' + s].forEach(k => GM_deleteValue(k)); }
   if (site) GM_registerMenuCommand('🔑 Đổi tài khoản của ' + site, () => {
-    GM_deleteValue('acc:' + site); ['user', 'pass'].forEach(s => GM_deleteValue('tries:' + site + ':' + s)); location.reload();
+    GM_deleteValue('acc:' + site); resetTries(site); location.reload();
   });
+  if (site) GM_registerMenuCommand('▶ Cho chạy lại ' + site + ' (mật khẩu đã lưu vẫn đúng)', () => { resetTries(site); location.reload(); });
 
   if (!site) return;   // trang không có trong danh sách -> không làm gì
+
+  // 2.9: đang ở trong trang quản lý Booking = đăng nhập được rồi -> đếm lại từ đầu (không gỡ "hold": chỉ chủ nhà gỡ)
+  if (location.hostname === 'admin.booking.com' && /\/hoteladmin\//.test(location.pathname) && /[?&]ses=/.test(location.search) &&
+      GM_getValue('tries:' + site + ':pass')) GM_deleteValue('tries:' + site + ':pass');
 
   // Chỉ làm việc trên TRANG ĐĂNG NHẬP (account./auth.booking.com/sign-in, /login, /dang-nhap…).
   // Nhờ vậy trên admin.booking.com (nơi tiện ích Hotel Pro chạy) script không bao giờ điền vào
@@ -156,12 +165,17 @@
     return acc;
   }
 
-  function allowTry(step) {
-    const now = Date.now(), key = 'tries:' + site + ':' + step;
-    const tries = (GM_getValue(key, []) || []).filter(t => now - t < CFG.windowMs);
-    if (tries.length >= CFG.maxTries) return false;
-    tries.push(now); GM_setValue(key, tries);
-    return true;
+  const triesOf = step => (GM_getValue('tries:' + site + ':' + step, []) || []).filter(t => Date.now() - t < CFG.limit[step].ms);
+  const canTry = step => triesOf(step).length < CFG.limit[step].max;
+  const noteTry = step => GM_setValue('tries:' + site + ':' + step, triesOf(step).concat(Date.now()));
+  const HELP = ' Mật khẩu đổi rồi: menu Tampermonkey > "Đổi tài khoản". Mật khẩu vẫn đúng: "Cho chạy lại".';
+  function red(msg) { stopped = true; status(msg); badge.style.background = '#c00'; }
+  // dừng hẳn, nhớ qua các lần mở trang; hộp thông báo chỉ hiện 1 lần
+  function hold(why) {
+    const had = GM_getValue('hold:' + site);
+    GM_setValue('hold:' + site, { why, at: Date.now() });
+    red(why + ' — đã dừng hẳn');
+    if (!had) alert('[Tự động đăng nhập] ' + site + ': ' + why + '. Script đã dừng hẳn để không bị khoá thêm.' + HELP);
   }
 
   // Nhãn nhỏ góc dưới phải: thấy nhãn = script đang chạy trên trang này
@@ -177,16 +191,16 @@
     console.log('[Tự động đăng nhập]', site, msg);
   }
 
-  const WRONG = /mật khẩu (không đúng|không chính xác|sai)|sai mật khẩu|incorrect password|wrong password|password is incorrect|không khớp/i;
-  // a new version of the script starts with a clean count (the old one may have stopped on its own mistake)
-  const VER = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '';
-  if (GM_getValue('ver:' + site) !== VER) {
-    ['user', 'pass'].forEach(s => GM_deleteValue('tries:' + site + ':' + s));
-    GM_setValue('ver:' + site, VER);
-  }
+  const WRONG = /mật khẩu (không đúng|không chính xác|sai)|sai mật khẩu|incorrect password|wrong password|password is incorrect|không khớp|combination|(doesn.?t|don.?t|not) match|(isn.?t|not) (right|correct|valid)/i;
+  const LOCKED = /account is locked|locked your account|account (has been|was) locked|tài khoản[^.\n]{0,40}(bị|đã|tạm) (tạm )?(thời )?kh(óa|oá)|kh(óa|oá) tài khoản[^.\n]{0,30}(tạm thời|bảo mật)/i;
+  // (2.9: a new version no longer clears the password count — that gave a wrong password new tries)
   let lastStep = '', lastAt = 0, stopped = false, seenAt = 0;
   function tick() {
     if (stopped) return;
+    const txt = document.body.innerText || '';
+    if (LOCKED.test(txt)) { hold('Booking đang KHOÁ tài khoản này'); return; }
+    const held = GM_getValue('hold:' + site);
+    if (held) { if (find(CFG.passInput) || find(CFG.userInput)) red('đang dừng: ' + held.why + '.' + HELP); return; }
     const pass = find(CFG.passInput);
     const user = find(CFG.userInput);
     if (!pass && !user) return;
@@ -196,22 +210,18 @@
     if (!seenAt) { seenAt = Date.now(); return; }
     if (Date.now() - seenAt < 1500) return;
     // Booking says the password is wrong → stop at once (more tries could lock the account)
-    if (step === 'pass' && lastStep === 'pass' && WRONG.test(document.body.innerText || '')) {
-      stopped = true;
-      status('Booking báo sai mật khẩu — đã dừng'); badge.style.background = '#c00';
-      alert('[Tự động đăng nhập] ' + site + ': Booking báo SAI MẬT KHẨU, đã dừng. Menu Tampermonkey > Đổi tài khoản để nhập lại.');
-      return;
-    }
+    // (2.9: also when the page was loaded again after the press)
+    if (triesOf('pass').some(t => Date.now() - t < 3 * 60e3) && WRONG.test(txt)) { hold('Booking báo SAI MẬT KHẨU'); return; }
 
     const c = creds();
     if (!c) { stopped = true; return; }
-    if (!allowTry(step)) {
-      stopped = true;
-      status('đã dừng vì thử quá nhiều lần'); badge.style.background = '#c00';
-      alert('[Tự động đăng nhập] ' + site + ': thử nhiều lần không được, đã dừng. Kiểm tra lại mật khẩu (menu Tampermonkey > Đổi tài khoản).');
+    if (!canTry(step)) {
+      if (step === 'pass') hold('đã bấm mật khẩu ' + CFG.limit.pass.max + ' lần mà không vào được');
+      else red('đã dừng vì thử quá nhiều lần ở bước tên đăng nhập');
       return;
     }
     if (step === 'user') {
+      noteTry('user');
       fill(user, c.user);
       press(user, CFG.nextText, () => same(user.value, c.user) || (fill(user, c.user), same(user.value, c.user)));
     } else {
@@ -226,6 +236,7 @@
       }
       if (user && !user.value) fill(user, c.user);
       fill(pass, c.pass);
+      noteTry('pass');
       press(pass, CFG.loginText);
     }
     lastStep = step; lastAt = Date.now();
