@@ -135,6 +135,8 @@
     const paint = () => { const w = why(old, val()); $('o').textContent = fmt(old);
       $('go').textContent = w ? 'Đổi giá' : `Đổi thành ${fmt(val())}`; $('go').disabled = !!w || busy; msg(w, 'e'); };
     $('c').oninput = () => { const n = val(); $('c').value = n ? n.toLocaleString('vi-VN') : ''; paint(); };
+    // 1.96.1 (owner Jan 2): Enter in the box = the button (a held key counts once, a locked button stays locked)
+    $('c').onkeydown = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); if (!e.repeat && !e.isComposing) $('go').click(); };
     $('a').onclick = () => {
       old = pagePrice();
       if (!old) { msg('Không đọc được giá VND trên trang này.', 'e'); return; }

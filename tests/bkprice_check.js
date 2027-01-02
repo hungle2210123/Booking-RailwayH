@@ -41,5 +41,10 @@ async function run(o = {}) {
   q('a').onclick(); assert.equal(q('p').hidden, false); assert.equal(q('c').value, '100.000');
   assert.equal(q('go').disabled, false); assert.equal(q('go').textContent, 'Đổi thành 100.000đ');   // 1.95.4: ready to press
   q('c').value = '400000'; q('c').oninput(); assert.equal(q('go').textContent, 'Đổi thành 400.000đ');
+  // 1.96.1: Enter = the button; a held key or a wrong price does nothing
+  let hits = 0; const key = (o) => q('c').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...o }));
+  q('go').onclick = () => { hits++; };
+  key({ repeat: true }); key({ key: 'a' }); assert.equal(hits, 0); key({}); assert.equal(hits, 1);
+  q('c').value = '900000'; q('c').oninput(); key({}); assert.equal(hits, 1);
   console.log('OK'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -842,7 +842,7 @@ Owner: guests he gave a discount need 3 manual steps on Booking → "một cái 
 - 1.96 (Dec 31, owner: "bấm xong rồi qua một cái tab khác luôn mà vẫn chạy"): Chrome draws no frame in a tab behind another → Booking's
   window never opened. `price-awake` → background `priceAwake`: DevTools focus emulation on that tab only while it works (≤ 4 min, yellow
   "đang gỡ lỗi" bar), result in the tab's title (⏳ / ✅ / ⚠️). After Save: up to 30 s for the window to close, its text kept (`said`), an
-  unchanged price is looked at twice before it is called unchanged.
+  unchanged price is looked at twice before it is called unchanged. 1.96.1 (Jan 2): Enter in the price box = the button.
 
 ### Dec 31 — a guest of today / tomorrow never stays without a picture (server only, no new extension version)
 Owner: "Tại sao rất nhiều khách vẫn không có hình ảnh?" Not cookies: the daily list (7:05) ADDS tomorrow's guests but opens nobody,
