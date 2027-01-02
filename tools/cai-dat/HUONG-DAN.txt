@@ -44,7 +44,7 @@ HAI TÀI KHOẢN BOOKING (hoặc nhiều hơn)
   • Bấm biểu tượng Hotel Pro ở MỖI hồ sơ → "Tài khoản Booking của hồ sơ Chrome này": đặt Tên (vd 18 Hàng Bè / 19 Thọ Nhuộm)
     và Giờ tự chạy LỆCH nhau (07:00 và 07:30) → chạy lần lượt, tin Zalo ghi rõ tài khoản nào.
   • Lịch đánh thức mở cả 2 hồ sơ:  ... mo-may-buoi-sang.ps1 -CaiDat -ChromeProfile "Default,Profile 27"
-    (tên THƯ MỤC hồ sơ; máy này 19/11/2026: Default = Lộc = Thọ Nhuộm, Profile 27 = NgoTri = 3 căn kia)
+    (tên THƯ MỤC hồ sơ; máy này 2/1/2027: Default = Lộc = Thọ Nhuộm, Profile 57 = Bao = 3 căn kia + Hàng Muối, Profile 30 = 25HV)
   • Mở trang tổng quan Booking một lần trong mỗi hồ sơ → tiện ích tự nhận các căn của tài khoản đó.
 
 ĐỔI TÀI KHOẢN TỰ ĐĂNG NHẬP

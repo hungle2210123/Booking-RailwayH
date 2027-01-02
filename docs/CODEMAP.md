@@ -25,7 +25,7 @@ _p01_health_cancellations — health, cancellations centre, OK status, auto-sync
 - app_parts/p01_health_cancellations.py:112 `_t_header`
 - app_parts/p01_health_cancellations.py:127 `healthcheck` ← `/health` — Railway healthcheck endpoint - returns 200 OK without database access
 
-## app_parts/p02_pages_extension.py (1043 lines)
+## app_parts/p02_pages_extension.py (1080 lines)
 - app_parts/p02_pages_extension.py:6 `index` ← `/` — Opening the app: computer → /may-tinh, phone → /moi. The old pages were removed (owner, Nov 11: "xóa toàn bộ
 - app_parts/p02_pages_extension.py:20 `extension_zip` ← `/extension.zip` — The Chrome extension as a zip, built from chrome_extension/ at request time (owner, Oct 30: download it from t
 - app_parts/p02_pages_extension.py:50 `_tool_files` — [(full path, path inside HotelPro/)] of every file of the bundle, sorted (same order → same version).
@@ -41,37 +41,38 @@ _p01_health_cancellations — health, cancellations centre, OK status, auto-sync
 - app_parts/p02_pages_extension.py:213 `_ext_disc` — The discount the owner gave when the guest paid (p26) — Booking's price must not bring it back as money owed.
 - app_parts/p02_pages_extension.py:219 `_ext_existing`
 - app_parts/p02_pages_extension.py:246 `ext_ping` ← `/api/ext/ping`
-- app_parts/p02_pages_extension.py:254 `ext_login_needed` ← `/api/ext/login_needed` POST — The 7:00 run found Booking's sign-in page (owner, 17/11/2026) → the Zalo bot tells the owner(s) to sign in on
-- app_parts/p02_pages_extension.py:273 `ext_reveal_miss` ← `/api/ext/reveal_miss` POST — Ext 1.62 (owner Dec 1: no guest number on an English Booking page): the extension saw the "Show phone number"
-- app_parts/p02_pages_extension.py:294 `ext_shot_note` ← `/api/ext/shot_note` POST — Ext 1.85 (owner Dec 26): why a guest opened by the PC has no number / no picture (digits + e-mails masked by t
-- app_parts/p02_pages_extension.py:319 `_ext_listing_text` — Room name as sent — '' when it is a picture label ("photo"), so it never overwrites the real name.
-- app_parts/p02_pages_extension.py:326 `_ext_fields` — Normalise fields coming from the extension.
-- app_parts/p02_pages_extension.py:358 `_ext_diff` — Booking-fact changes (column → value) + readable list. Never touches what the app manages.
-- app_parts/p02_pages_extension.py:394 `_ensure_property_column`
-- app_parts/p02_pages_extension.py:412 `_prop_bad` — Owner Dec 11 (a guest with 2 rooms, 'Hỏi WhatsApp qua Booking' → "Chưa biết chỗ nghỉ Booking"):
-- app_parts/p02_pages_extension.py:422 `_prop_eq` — SQL: listing name p (booking_properties.name) is the one written x — same, or one is the start of the other
-- app_parts/p02_pages_extension.py:429 `_property_for` — Learn / recall the listing name of a Booking property id.
-- app_parts/p02_pages_extension.py:445 `_auto_place_by_property` — 🏠 Owner Dec 15 (new apartment Hàng Muối = Booking 17866134: "làm sao để cho nó tự lấy tự động"): a Booking
-- app_parts/p02_pages_extension.py:473 `_set_property`
-- app_parts/p02_pages_extension.py:501 `_provisional_id`
-- app_parts/p02_pages_extension.py:506 `_provisional_match` — The one provisional booking for the same stay (dates, and price ±1,000đ or same guest name), else None.
-- app_parts/p02_pages_extension.py:526 `_rename_booking` — Give a booking its real number everywhere it is referenced (one transaction).
-- app_parts/p02_pages_extension.py:554 `_room_ids` — Booking ids for the rooms of one reservation: the 1st room keeps the number, the others get -2, -3 …
-- app_parts/p02_pages_extension.py:559 `_ext_save_rooms` — A reservation of several rooms (owner, Oct 21): every room is its own booking on the web — <id> for room 1,
-- app_parts/p02_pages_extension.py:606 `_ext_save_one` — Create or update one booking (+ its Booking listing name). Returns (result dict, http status).
-- app_parts/p02_pages_extension.py:633 `_ext_save_one_core` — Create or update one booking. Returns (result dict, http status).
-- app_parts/p02_pages_extension.py:719 `_ext_known_listings`
-- app_parts/p02_pages_extension.py:725 `_ext_listings`
-- app_parts/p02_pages_extension.py:735 `ext_booking_parse` ← `/api/ext/booking/parse` POST — Turn a captured page into fields + what is already in the system.
-- app_parts/p02_pages_extension.py:795 `ext_booking_save` ← `/api/ext/booking/save` POST — Save one booking checked by the user in the extension panel.
-- app_parts/p02_pages_extension.py:818 `ext_booking_save_many` ← `/api/ext/booking/save_many` POST — Save the rows ticked on the reservation list page — each one independently.
-- app_parts/p02_pages_extension.py:840 `booking_from_photo_parse` ← `/api/booking_from_photo/parse` POST — /messages "📷 Thêm từ ảnh": text OCR'd on the phone from Booking app screenshots → fields to check.
-- app_parts/p02_pages_extension.py:889 `_name_starts` — Every word OCR'd from the app ("Maheshwaran S") starts a word of the web name ("Maheshwaran Subramanian in").
-- app_parts/p02_pages_extension.py:898 `_name_shares` — False only when both names are readable and no word of one starts like a word of the other (3 letters).
-- app_parts/p02_pages_extension.py:906 `_photo_booking_by_name` — The one not-yet-finished booking whose guest has this name (any case / accents / word order), else None.
-- app_parts/p02_pages_extension.py:925 `booking_from_photo_save` ← `/api/booking_from_photo/save` POST — Save the checked fields — same rules as the Chrome extension (only Booking facts; collected money,
-- app_parts/p02_pages_extension.py:948 `ext_booking_phone` ← `/api/ext/booking/phone` POST — A reservation page now shows the guest phone (the owner clicked Booking's own
-- app_parts/p02_pages_extension.py:1030 `_typed_phone` — A number the owner typed / pasted ("0905 123 456", "+33 6 12 34 56 78", "0033…") → '+<digits>' or ''.
+- app_parts/p02_pages_extension.py:264 `login_acc_name` — Which Booking account: the profile's own name + its apartments ("Hàng Bạc, Hàng Bè, Hội Vũ").
+- app_parts/p02_pages_extension.py:276 `ext_login_needed` ← `/api/ext/login_needed` POST — The 7:00 run found Booking's sign-in page (owner, 17/11/2026) → the Zalo bot tells the owner(s) to sign in on
+- app_parts/p02_pages_extension.py:310 `ext_reveal_miss` ← `/api/ext/reveal_miss` POST — Ext 1.62 (owner Dec 1: no guest number on an English Booking page): the extension saw the "Show phone number"
+- app_parts/p02_pages_extension.py:331 `ext_shot_note` ← `/api/ext/shot_note` POST — Ext 1.85 (owner Dec 26): why a guest opened by the PC has no number / no picture (digits + e-mails masked by t
+- app_parts/p02_pages_extension.py:356 `_ext_listing_text` — Room name as sent — '' when it is a picture label ("photo"), so it never overwrites the real name.
+- app_parts/p02_pages_extension.py:363 `_ext_fields` — Normalise fields coming from the extension.
+- app_parts/p02_pages_extension.py:395 `_ext_diff` — Booking-fact changes (column → value) + readable list. Never touches what the app manages.
+- app_parts/p02_pages_extension.py:431 `_ensure_property_column`
+- app_parts/p02_pages_extension.py:449 `_prop_bad` — Owner Dec 11 (a guest with 2 rooms, 'Hỏi WhatsApp qua Booking' → "Chưa biết chỗ nghỉ Booking"):
+- app_parts/p02_pages_extension.py:459 `_prop_eq` — SQL: listing name p (booking_properties.name) is the one written x — same, or one is the start of the other
+- app_parts/p02_pages_extension.py:466 `_property_for` — Learn / recall the listing name of a Booking property id.
+- app_parts/p02_pages_extension.py:482 `_auto_place_by_property` — 🏠 Owner Dec 15 (new apartment Hàng Muối = Booking 17866134: "làm sao để cho nó tự lấy tự động"): a Booking
+- app_parts/p02_pages_extension.py:510 `_set_property`
+- app_parts/p02_pages_extension.py:538 `_provisional_id`
+- app_parts/p02_pages_extension.py:543 `_provisional_match` — The one provisional booking for the same stay (dates, and price ±1,000đ or same guest name), else None.
+- app_parts/p02_pages_extension.py:563 `_rename_booking` — Give a booking its real number everywhere it is referenced (one transaction).
+- app_parts/p02_pages_extension.py:591 `_room_ids` — Booking ids for the rooms of one reservation: the 1st room keeps the number, the others get -2, -3 …
+- app_parts/p02_pages_extension.py:596 `_ext_save_rooms` — A reservation of several rooms (owner, Oct 21): every room is its own booking on the web — <id> for room 1,
+- app_parts/p02_pages_extension.py:643 `_ext_save_one` — Create or update one booking (+ its Booking listing name). Returns (result dict, http status).
+- app_parts/p02_pages_extension.py:670 `_ext_save_one_core` — Create or update one booking. Returns (result dict, http status).
+- app_parts/p02_pages_extension.py:756 `_ext_known_listings`
+- app_parts/p02_pages_extension.py:762 `_ext_listings`
+- app_parts/p02_pages_extension.py:772 `ext_booking_parse` ← `/api/ext/booking/parse` POST — Turn a captured page into fields + what is already in the system.
+- app_parts/p02_pages_extension.py:832 `ext_booking_save` ← `/api/ext/booking/save` POST — Save one booking checked by the user in the extension panel.
+- app_parts/p02_pages_extension.py:855 `ext_booking_save_many` ← `/api/ext/booking/save_many` POST — Save the rows ticked on the reservation list page — each one independently.
+- app_parts/p02_pages_extension.py:877 `booking_from_photo_parse` ← `/api/booking_from_photo/parse` POST — /messages "📷 Thêm từ ảnh": text OCR'd on the phone from Booking app screenshots → fields to check.
+- app_parts/p02_pages_extension.py:926 `_name_starts` — Every word OCR'd from the app ("Maheshwaran S") starts a word of the web name ("Maheshwaran Subramanian in").
+- app_parts/p02_pages_extension.py:935 `_name_shares` — False only when both names are readable and no word of one starts like a word of the other (3 letters).
+- app_parts/p02_pages_extension.py:943 `_photo_booking_by_name` — The one not-yet-finished booking whose guest has this name (any case / accents / word order), else None.
+- app_parts/p02_pages_extension.py:962 `booking_from_photo_save` ← `/api/booking_from_photo/save` POST — Save the checked fields — same rules as the Chrome extension (only Booking facts; collected money,
+- app_parts/p02_pages_extension.py:985 `ext_booking_phone` ← `/api/ext/booking/phone` POST — A reservation page now shows the guest phone (the owner clicked Booking's own
+- app_parts/p02_pages_extension.py:1067 `_typed_phone` — A number the owner typed / pasted ("0905 123 456", "+33 6 12 34 56 78", "0033…") → '+<digits>' or ''.
 
 ## app_parts/p03_messages_journey.py (1440 lines)
 _p03_messages_journey — phone from chat screenshots, /api/messages/phone, auto messages, AI reply, Booking screenshots, journey, Thu tiền (pay), /tin-nhanh, /messages_
@@ -373,7 +374,7 @@ _p16_staff — 👥 Nhân viên (owner, Nov 6): the cleaners talk to the Zalo bo
 - app_parts/p16_staff.py:1657 `moi_staff` ← `/api/moi/staff` GET,POST — 👥 Nhân viên sheet in /moi: waiting requests, who is off today, month list; actions: decide, add (leave/extra),
 - app_parts/p16_staff.py:1757 `staff_copy_owner` — Copy of a cleaner's message to the bot + the bot's answer → the owner(s).
 
-## app_parts/p17_mail.py (1648 lines)
+## app_parts/p17_mail.py (1672 lines)
 _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận được mail thì hệ thống tự cập nhật trên app là đang có_
 - app_parts/p17_mail.py:21 `_mail_ensure`
 - app_parts/p17_mail.py:37 `_mail_token`
@@ -392,51 +393,52 @@ _p17_mail — 📧 Booking.com e-mails → the app (owner, Nov 12: "khi nhận �
 - app_parts/p17_mail.py:382 `_zbot2_call`
 - app_parts/p17_mail.py:397 `mail_notify` — Booking alert → the booking bot's receivers; the cleaning bot's owner chats only while the booking bot is not 
 - app_parts/p17_mail.py:409 `zbot2_hook` ← `/zalo-bot2/hook` POST — Zalo calls this when someone writes to the BOOKING bot: that person becomes a receiver of the booking alerts.
-- app_parts/p17_mail.py:442 `login_code_take` — A Zalo message that is just a 4–8 digit code while a code is awaited → kept for the extension; returns the rep
-- app_parts/p17_mail.py:462 `ext_login_code` ← `/api/ext/login_code` POST — {action:'ask', nonce} → the bot asks the owner for the code · {action:'get', nonce} → {code} once ('' = not ye
-- app_parts/p17_mail.py:501 `_vn_today`
-- app_parts/p17_mail.py:506 `ext_morning` ← `/api/ext/morning` POST
-- app_parts/p17_mail.py:563 `_pending_rows` — Guests this Chrome profile should fetch now. 1st try: a profile whose Booking account has the hotel. A RETRY
-- app_parts/p17_mail.py:583 `_pending_query`
-- app_parts/p17_mail.py:616 `mail_fetched` — The extension saved this booking from its Booking page → it is no longer waiting to be fetched.
-- app_parts/p17_mail.py:632 `_property_from_mail` — Owner Dec 5 (Guia Gill 6083139863, 'Hỏi WhatsApp qua Booking' → "Chưa biết chỗ nghỉ Booking"): a guest saved
-- app_parts/p17_mail.py:648 `ext_pending` ← `/api/ext/pending` POST
-- app_parts/p17_mail.py:746 `_chat_ensure`
-- app_parts/p17_mail.py:768 `_chat_label`
-- app_parts/p17_mail.py:772 `_hotel_by_room` — Last resort (Dec 11): the room type ("Studio with Terrace (101 - 103 TN)") belongs to one Booking property → t
-- app_parts/p17_mail.py:786 `_huy_template` — The last-minute cancellation template: by its name, else any template whose name says 'PHÚT CHÓT'.
-- app_parts/p17_mail.py:795 `_ask_wa_text` — (job fields, error) for the Booking-chat message of this booking: 'wa' = ask for a number, 'huy' = last-minute
-- app_parts/p17_mail.py:853 `_chat_job_info`
-- app_parts/p17_mail.py:859 `moi_ask_wa` ← `/api/moi/ask_wa` GET,POST — GET ?booking_id=&kind= → the last job of this guest. POST {booking_id, kind?, again?} → queue the message (the
-- app_parts/p17_mail.py:901 `ext_chat_jobs` ← `/api/ext/chat_jobs` POST — The extension asks for ONE waiting job of its Booking account's properties (and takes it).
-- app_parts/p17_mail.py:937 `ext_chat_text` ← `/api/ext/chat_text` POST — {job, text} — the reservation page is open, just before typing: a guest saved without a country code whose pag
-- app_parts/p17_mail.py:961 `ext_chat_done` ← `/api/ext/chat_done` POST — {job, ok, clicked, final, why} — the extension finished one job → status + one Zalo line.
-- app_parts/p17_mail.py:986 `_claim_today` — True for the first caller of the day only (several gunicorn workers tick at the same minute).
-- app_parts/p17_mail.py:996 `morning_watch` — 7:20–7:59 VN: no run started today → one warning; a run started > 30 min ago and not finished → one warning.
-- app_parts/p17_mail.py:1033 `moi_mail_bot` ← `/api/moi/mail_bot` POST — Setup of the booking bot: token (checked with getMe, then setWebhook) · test · remove a receiver · off (back t
-- app_parts/p17_mail.py:1070 `_mail_setup_info`
-- app_parts/p17_mail.py:1112 `moi_mail_setup` ← `/api/moi/mail_setup` — 📧 setup sheet: the script to paste into Google Apps Script (with this app's private address) + the last mail r
-- app_parts/p17_mail.py:1130 `_month_range_ok`
-- app_parts/p17_mail.py:1136 `ext_month_sync` ← `/api/ext/month_sync` POST
-- app_parts/p17_mail.py:1204 `ext_month_report` ← `/api/ext/month_report` POST — One Zalo line after the whole month run (all properties of this profile) — only when something is new / gone.
-- app_parts/p17_mail.py:1246 `_mai_acc` — Which Booking account a Chrome profile has: its properties include Thọ Nhuộm's (hotel 17144562) or not.
-- app_parts/p17_mail.py:1252 `_mai_min` — Minutes since 'YYYY-MM-DD HH:MM:SS'.
-- app_parts/p17_mail.py:1260 `_mai_offer` — The waiting request for this Chrome profile (today's first), or None (asked > 3 h ago / this account has it al
-- app_parts/p17_mail.py:1272 `_mai_missing` — Bookings for TODAY whose mail came > 5 min ago but that are not in the app (the automatic fetch did not get th
-- app_parts/p17_mail.py:1286 `moi_mai` ← `/api/moi/mai` GET,POST — POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is.
-- app_parts/p17_mail.py:1312 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
-- app_parts/p17_mail.py:1364 `_clean_list`
-- app_parts/p17_mail.py:1393 `moi_clean` ← `/api/moi/clean` GET,POST — POST {pid} = the owner asked to clear that Chrome profile · GET = the profiles and how far each one is.
-- app_parts/p17_mail.py:1408 `ext_clean` ← `/api/ext/clean` POST — The extension: {pid, hotels, account} = anything to clear? → {id} once · {st: done | fail | in, id, error} = t
-- app_parts/p17_mail.py:1462 `pic_candidates` — Guests arriving today / tomorrow, not cancelled, whose Booking picture is missing or wrong. Not one opened in 
-- app_parts/p17_mail.py:1479 `pic_queue` — Owner Dec 31 ("tại sao rất nhiều khách vẫn không có hình ảnh … phải luôn luôn có hình ảnh"): the daily list ad
-- app_parts/p17_mail.py:1499 `redo_numbers` — Booking numbers in a text (OCR of a Zalo screenshot / typed): 'Mã 6373767596' first, else any 9–11 digit numbe
-- app_parts/p17_mail.py:1515 `_redo_info` — What the app knows of one booking number: guest, stay, place, whether it is complete, its Booking property (ho
-- app_parts/p17_mail.py:1551 `redo_queue` — Put ONE booking on the list the PC opens again on Booking (3 fresh tries). True = queued; None = its Booking p
-- app_parts/p17_mail.py:1575 `_ext_paused` — 'YYYY-MM-DD HH:MM' until which the computer opens no guest of these properties ('' = it does): the whole-app p
-- app_parts/p17_mail.py:1586 `_redo_candidates` — Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, 
-- app_parts/p17_mail.py:1605 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
-- app_parts/p17_mail.py:1632 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
+- app_parts/p17_mail.py:443 `_login_code_busy` — Another Chrome profile is waiting for ITS code → one SMS and one question at a time (Jan 2 2027: with two prof
+- app_parts/p17_mail.py:450 `login_code_take` — A Zalo message that is just a 4–8 digit code while a code is awaited → kept for the extension; returns the rep
+- app_parts/p17_mail.py:470 `ext_login_code` ← `/api/ext/login_code` POST — {action:'hold', nonce} → may this page ask for an SMS now? ({busy} = another profile is at it) · {action:'ask'
+- app_parts/p17_mail.py:525 `_vn_today`
+- app_parts/p17_mail.py:530 `ext_morning` ← `/api/ext/morning` POST
+- app_parts/p17_mail.py:587 `_pending_rows` — Guests this Chrome profile should fetch now. 1st try: a profile whose Booking account has the hotel. A RETRY
+- app_parts/p17_mail.py:607 `_pending_query`
+- app_parts/p17_mail.py:640 `mail_fetched` — The extension saved this booking from its Booking page → it is no longer waiting to be fetched.
+- app_parts/p17_mail.py:656 `_property_from_mail` — Owner Dec 5 (Guia Gill 6083139863, 'Hỏi WhatsApp qua Booking' → "Chưa biết chỗ nghỉ Booking"): a guest saved
+- app_parts/p17_mail.py:672 `ext_pending` ← `/api/ext/pending` POST
+- app_parts/p17_mail.py:770 `_chat_ensure`
+- app_parts/p17_mail.py:792 `_chat_label`
+- app_parts/p17_mail.py:796 `_hotel_by_room` — Last resort (Dec 11): the room type ("Studio with Terrace (101 - 103 TN)") belongs to one Booking property → t
+- app_parts/p17_mail.py:810 `_huy_template` — The last-minute cancellation template: by its name, else any template whose name says 'PHÚT CHÓT'.
+- app_parts/p17_mail.py:819 `_ask_wa_text` — (job fields, error) for the Booking-chat message of this booking: 'wa' = ask for a number, 'huy' = last-minute
+- app_parts/p17_mail.py:877 `_chat_job_info`
+- app_parts/p17_mail.py:883 `moi_ask_wa` ← `/api/moi/ask_wa` GET,POST — GET ?booking_id=&kind= → the last job of this guest. POST {booking_id, kind?, again?} → queue the message (the
+- app_parts/p17_mail.py:925 `ext_chat_jobs` ← `/api/ext/chat_jobs` POST — The extension asks for ONE waiting job of its Booking account's properties (and takes it).
+- app_parts/p17_mail.py:961 `ext_chat_text` ← `/api/ext/chat_text` POST — {job, text} — the reservation page is open, just before typing: a guest saved without a country code whose pag
+- app_parts/p17_mail.py:985 `ext_chat_done` ← `/api/ext/chat_done` POST — {job, ok, clicked, final, why} — the extension finished one job → status + one Zalo line.
+- app_parts/p17_mail.py:1010 `_claim_today` — True for the first caller of the day only (several gunicorn workers tick at the same minute).
+- app_parts/p17_mail.py:1020 `morning_watch` — 7:20–7:59 VN: no run started today → one warning; a run started > 30 min ago and not finished → one warning.
+- app_parts/p17_mail.py:1057 `moi_mail_bot` ← `/api/moi/mail_bot` POST — Setup of the booking bot: token (checked with getMe, then setWebhook) · test · remove a receiver · off (back t
+- app_parts/p17_mail.py:1094 `_mail_setup_info`
+- app_parts/p17_mail.py:1136 `moi_mail_setup` ← `/api/moi/mail_setup` — 📧 setup sheet: the script to paste into Google Apps Script (with this app's private address) + the last mail r
+- app_parts/p17_mail.py:1154 `_month_range_ok`
+- app_parts/p17_mail.py:1160 `ext_month_sync` ← `/api/ext/month_sync` POST
+- app_parts/p17_mail.py:1228 `ext_month_report` ← `/api/ext/month_report` POST — One Zalo line after the whole month run (all properties of this profile) — only when something is new / gone.
+- app_parts/p17_mail.py:1270 `_mai_acc` — Which Booking account a Chrome profile has: its properties include Thọ Nhuộm's (hotel 17144562) or not.
+- app_parts/p17_mail.py:1276 `_mai_min` — Minutes since 'YYYY-MM-DD HH:MM:SS'.
+- app_parts/p17_mail.py:1284 `_mai_offer` — The waiting request for this Chrome profile (today's first), or None (asked > 3 h ago / this account has it al
+- app_parts/p17_mail.py:1296 `_mai_missing` — Bookings for TODAY whose mail came > 5 min ago but that are not in the app (the automatic fetch did not get th
+- app_parts/p17_mail.py:1310 `moi_mai` ← `/api/moi/mai` GET,POST — POST {d: 0 today | 1 tomorrow} = the owner tapped the button · GET = how far each Booking account is.
+- app_parts/p17_mail.py:1336 `ext_mai` ← `/api/ext/mai` POST — The extension: {id, hotels, st: 'run' | 'list' | 'done', rows, created, day}. 'list' → the guests of that day 
+- app_parts/p17_mail.py:1388 `_clean_list`
+- app_parts/p17_mail.py:1417 `moi_clean` ← `/api/moi/clean` GET,POST — POST {pid} = the owner asked to clear that Chrome profile · GET = the profiles and how far each one is.
+- app_parts/p17_mail.py:1432 `ext_clean` ← `/api/ext/clean` POST — The extension: {pid, hotels, account} = anything to clear? → {id} once · {st: done | fail | in, id, error} = t
+- app_parts/p17_mail.py:1486 `pic_candidates` — Guests arriving today / tomorrow, not cancelled, whose Booking picture is missing or wrong. Not one opened in 
+- app_parts/p17_mail.py:1503 `pic_queue` — Owner Dec 31 ("tại sao rất nhiều khách vẫn không có hình ảnh … phải luôn luôn có hình ảnh"): the daily list ad
+- app_parts/p17_mail.py:1523 `redo_numbers` — Booking numbers in a text (OCR of a Zalo screenshot / typed): 'Mã 6373767596' first, else any 9–11 digit numbe
+- app_parts/p17_mail.py:1539 `_redo_info` — What the app knows of one booking number: guest, stay, place, whether it is complete, its Booking property (ho
+- app_parts/p17_mail.py:1575 `redo_queue` — Put ONE booking on the list the PC opens again on Booking (3 fresh tries). True = queued; None = its Booking p
+- app_parts/p17_mail.py:1599 `_ext_paused` — 'YYYY-MM-DD HH:MM' until which the computer opens no guest of these properties ('' = it does): the whole-app p
+- app_parts/p17_mail.py:1610 `_redo_candidates` — Booking numbers the Zalo bot announced (mails of the last 3 days: new / last-minute / change / guest message, 
+- app_parts/p17_mail.py:1629 `moi_redo` ← `/api/moi/redo` GET,POST — GET → {items: candidates + today's requests, props: Booking properties, paused} · GET ?bids=1,2 → those number
+- app_parts/p17_mail.py:1656 `moi_redo_read` ← `/api/moi/redo/read` POST — Screenshots of the Zalo bot's booking messages (files 'img') → the booking numbers in them (+ what the app kno
 
 ## app_parts/p18_chi.py (1287 lines)
 _p18_chi — 💸 Chi tiêu = ảnh biên lai chuyển khoản gửi cho bot Zalo "Chi tiêu" (owner, Nov 22 2026:_
@@ -1024,10 +1026,10 @@ _⏰ Zalo báo khách sắp đến (owner Dec 31: "gần trước đó một tí
 
 ## chrome_extension/background.js
 - chrome_extension/background.js: 6 `settings` · 30 `shoot` · 97 `priceAwake` · 109 `cdpBox` · 144 `cdpShot` · 168 `calDbg` · 241 `morningTime` · 246 `scheduleMorning`
-- chrome_extension/background.js: 255 `stayAwake` · 264 `openTab` · 273 `morningRun` · 290 `checkSignedOut` · 301 `signedOutAlert` · 352 `selfUpdate` · 368 `ensureAlarm` · 387 `apiCall`
-- chrome_extension/background.js: 400 `loginRetry` · 419 `loginClean` · 429 `pendingCheck` · 481 `chatCheck` · 510 `calCheck` · 515 `calCheck2` · 547 `pubUrl` · 555 `calTick`
-- chrome_extension/background.js: 566 `monthRange` · 575 `maiCheck` · 593 `maiListed` · 600 `monthCheck` · 624 `cleanAllowed` · 629 `cleanCount` · 637 `logoutLoop` · 653 `clearWeb`
-- chrome_extension/background.js: 667 `cleanReport` · 671 `cleanTick` · 683 `cleanNow` · 718 `cookieReset`
+- chrome_extension/background.js: 255 `stayAwake` · 264 `openTab` · 273 `morningRun` · 290 `checkSignedOut` · 301 `signedOutAlert` · 310 `loginSay` · 318 `loginBad` · 368 `selfUpdate`
+- chrome_extension/background.js: 384 `ensureAlarm` · 403 `apiCall` · 416 `loginRetry` · 437 `loginClean` · 447 `pendingCheck` · 499 `chatCheck` · 528 `calCheck` · 533 `calCheck2`
+- chrome_extension/background.js: 565 `pubUrl` · 573 `calTick` · 584 `monthRange` · 593 `maiCheck` · 611 `maiListed` · 618 `monthCheck` · 642 `cleanAllowed` · 647 `cleanCount`
+- chrome_extension/background.js: 655 `logoutLoop` · 671 `clearWeb` · 685 `cleanReport` · 689 `cleanTick` · 701 `cleanNow` · 736 `cookieReset`
 
 ## chrome_extension/bkcal.js
 - chrome_extension/bkcal.js: 42 `boxes` · 59 `columns` · 86 `roomHeads` · 107 `bar` · 116 `readGeo` · 168 `readTest` · 226 `readGrid` · 236 `waitGrid`

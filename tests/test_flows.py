@@ -114,6 +114,36 @@ def test_photo_call_dialog_updates_existing_booking(client, db, booking):
     assert n == 1
 
 
+def test_login_needed_says_it_once(client, db, app_module, monkeypatch):
+    """Owner, Jan 2 2027: "Booking đã đăng xuất" came again and again with no account named, and the account got locked →
+    the apartments are named, the same thing once per 3 h, wrong password / lock say what to do, 'signed in again' once."""
+    sent = []
+    monkeypatch.setattr(app_module, 'mail_notify', lambda _db, msg: sent.append(msg) or 'bot2')
+    hdr, key = {'X-Hotel-Token': os.getenv('EXTENSION_TOKEN', '')}, 'ext_login_zztest01'
+    say = lambda why: client.post('/api/ext/login_needed', json={'why': why, 'pid': 'zztest01-x', 'hotels': ['17144562'], 'account': ''}, headers=hdr).get_json()
+    try:
+        assert say('in')['success'] and not sent                          # never told "out" → nothing to say
+        assert say('out')['success'] and len(sent) == 1 and 'Thọ Nhuộm' in sent[0]
+        assert say('out')['quiet'] and len(sent) == 1
+        assert say('locked')['success'] and len(sent) == 2 and 'KHÓA' in sent[1]
+        assert say('out')['quiet'] and len(sent) == 2                     # the lock was told → "signed out" adds nothing
+        assert say('in')['success'] and len(sent) == 3 and '✅' in sent[2]
+        assert say('in')['success'] and len(sent) == 3
+    finally:
+        db.session.execute(text("DELETE FROM moi_settings WHERE key = :k"), {'k': key})
+        db.session.commit()
+
+
+def test_extension_stops_after_a_wrong_password():
+    """Ext 1.97: see tests/login_check.js."""
+    import shutil
+    import subprocess
+    if not shutil.which('node'):
+        pytest.skip('no node')
+    r = subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'login_check.js')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    assert r.returncode == 0 and 'LOGIN OK' in r.stdout, r.stdout + r.stderr
+
+
 # ── 🔐 Booking verification code via Zalo (owner, Nov 17) ──────────────────────────────────────────────────────────
 def test_login_code_relay(client, db, app_module, monkeypatch):
     """ask (bot asks the owner) → owner's Zalo answer '123 456' is kept → get with the SAME nonce returns it once;
@@ -121,7 +151,8 @@ def test_login_code_relay(client, db, app_module, monkeypatch):
     sent = []
     monkeypatch.setattr(app_module, 'mail_notify', lambda _db, msg: sent.append(msg) or 'bot2')
     hdr = {'X-Hotel-Token': os.getenv('EXTENSION_TOKEN', '')}
-    key = app_module.LOGIN_CODE_KEY
+    key = 'zz_login_code'                                     # its own row: a real page may be waiting for a code right now
+    monkeypatch.setattr(app_module, 'LOGIN_CODE_KEY', key)
     old = db.session.execute(text("SELECT value FROM moi_settings WHERE key = :k"), {'k': key}).scalar()
     try:
         n1, n2 = 'a' * 32, 'b' * 32
@@ -134,6 +165,12 @@ def test_login_code_relay(client, db, app_module, monkeypatch):
         assert client.post('/api/ext/login_code', json={'action': 'get', 'nonce': n1}, headers=hdr).get_json()['code'] == '123456'
         assert client.post('/api/ext/login_code', json={'action': 'get', 'nonce': n1}, headers=hdr).get_json()['code'] == ''
         assert app_module.login_code_take(db, '654321') is None          # nothing awaited any more
+        # Jan 2 2027: two Chrome profiles at once → one SMS / one question at a time; the Pulse app's code is not called an SMS
+        ask = lambda act, n, **k: client.post('/api/ext/login_code', json={'action': act, 'nonce': n, **k}, headers=hdr).get_json()
+        assert not ask('hold', n1).get('busy') and ask('hold', n2).get('busy') and ask('ask', n2).get('busy')
+        assert len(sent) == 1
+        assert not ask('ask', n1, kind='app').get('busy') and len(sent) == 2 and 'Pulse' in sent[1] and 'KHÔNG gửi SMS' in sent[1]
+        assert ask('ask', n1)['success'] and len(sent) == 2               # a reload of the same page asks nobody twice
         assert client.post('/api/ext/login_code', json={'action': 'get', 'nonce': 'zz'}, headers=hdr).status_code == 400
     finally:
         db.session.execute(text("DELETE FROM moi_settings WHERE key = :k"), {'k': key})

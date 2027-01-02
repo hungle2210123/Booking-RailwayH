@@ -137,6 +137,16 @@ keeps it (not logged) → verify.js polls 'get' every 4 s with the SAME nonce, g
 (never over a code the owner typed), clicks "Gửi". Valid 10 min (`LOGIN_CODE_TTL`). background.js: the 2-min
 "still signed out" Zalo alert is now an alarm (`hp-signout`) and is skipped while a code was asked < 10 min ago
 (`hpCodeAskAt`). Test: tests/test_flows.py `test_login_code_relay`; mock page tested (SMS click → ask → fill → submit).
+**⛔ Sign-in made safe (1.97 + sign-in script 3.0, owner Jan 2 2027: the account got locked, "đảm bảo không bao giờ xảy ra nữa"):**
+Before: the script pressed the password 4 times per 5 min without end, per profile; the extension reopened Booking up to 4× a day on
+top; the two profiles had swapped accounts. Now verify.js reads "wrong password" (45 s on the page) / "account is locked" → background
+`loginBad` → `hpLoginStop` (24 h or until an extranet page with `ses=` loads) → `loginRetry` stays still. `/api/ext/login_needed`
+{pid, hotels, why: out | wrong | locked | in} (p02 `LOGIN_SAY`, `login_acc_name`, `ext_login_<pid8>`): names the apartments, same thing
+once per 3 h, 'in' = one ✅ line. Code page: "code from your authenticator or Pulse app" → "Try another way" → "Use phone number" →
+"Text me" (25 s first when the owner is on the page; back on the same page within 3 min → the bot asks for the Pulse code instead,
+`kind: 'app'`); button "Submit and sign in"; a refused code is asked again once; 5 SMS a day at most; two profiles at once → `hold` /
+`{busy}`, one question at a time. `hpMfaAt` < 6 h → no cookie clearing (it makes the PC a stranger → code again).
+Tests: tests/login_check.js, `test_login_code_relay`, `test_login_needed_says_it_once`; mock pages of the 5 screens were run by hand.
 **Signed out at 7:00 (1.24):** background.js `checkSignedOut` (25 s after opening) sees the sign-in page → POST
 `/api/ext/login_needed` → Zalo bot tells the owner(s) (`_staff_tell_owners`); `hpWaitLogin` (8 h) → the first
 admin.booking.com page that loads after the owner signs in starts the run. The extension NEVER types the password. Never on partner bookings (`isPartnerBooking`). Popup switch

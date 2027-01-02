@@ -304,15 +304,31 @@ async function signedOutAlert() {
   try { tab = await chrome.tabs.get(hpSignTab); } catch (e) { return; }
   if (!hpWaitLogin || !isSignIn(tab.url)) return;          // signed in meanwhile → the run has started
   if (hpCodeAskAt && Date.now() - hpCodeAskAt < 600000) return;   // verify.js is already asking for the SMS code
-  try {
-    const { server, token } = await settings();
-    await fetch(server + '/api/ext/login_needed', {
-      method: 'POST', signal: AbortSignal.timeout(35000),
-      headers: { 'Content-Type': 'application/json', 'X-Hotel-Token': token },
-      body: JSON.stringify({ account: (await chrome.storage.local.get('hpAccount')).hpAccount || '' }),
-    });
-  } catch (e) {}
+  await loginSay('out');
 }
+// 1.97 (owner Jan 2 2027): which account + why ('out' | 'wrong' | 'locked' | 'in'); the server says each thing once per 3 h
+async function loginSay(why) {
+  const { hpAccount, hpPid, hpHotels } = await chrome.storage.local.get(['hpAccount', 'hpPid', 'hpHotels']);
+  if (why !== 'in') await chrome.storage.local.set({ hpSaidOut: Date.now() });
+  await apiCall('/api/ext/login_needed', { why, account: hpAccount || '', pid: hpPid || '', hotels: hpHotels || [] }).catch(() => {});
+}
+// 1.97: Booking said "wrong password" / "account locked" (verify.js read it) → Booking is not reopened by itself any more until
+// somebody is signed in again (an extranet page with its session number), one day at most.
+const LOGIN_STOP_MS = 24 * 3600000;
+async function loginBad(why) {
+  const { hpLoginStop: s, hpWaitLogin } = await chrome.storage.local.get(['hpLoginStop', 'hpWaitLogin']);
+  await chrome.storage.local.set({ hpLoginStop: { why, at: Date.now() }, ...(hpWaitLogin ? {} : { hpWaitLogin: Date.now() + 8 * 3600000 }) });
+  if (!s || s.why !== why || Date.now() - s.at > 3 * 3600000) await loginSay(why);
+}
+chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+  if (info.status !== 'complete' || isSignIn(tab.url) || !/[?&]ses=\w/.test(tab.url || '') || /[?&]logout=1/.test(tab.url)) return;
+  const { hpLoginStop, hpSaidOut } = await chrome.storage.local.get(['hpLoginStop', 'hpSaidOut']);
+  if (!hpLoginStop && !hpSaidOut) return;
+  await new Promise(r => setTimeout(r, 4000));                             // signed out → this page moves on to the sign-in page
+  try { const t = await chrome.tabs.get(tabId); if (isSignIn(t.url) || /[?&]logout=1/.test(t.url)) return; } catch (e) { return; }
+  await chrome.storage.local.remove(['hpLoginStop', 'hpSaidOut', 'hpMfaAt']);
+  await loginSay('in');
+});
 // The owner signed in after the bot's message → start the morning run on the first Booking page that loads
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (info.status !== 'complete' || isSignIn(tab.url)) return;
@@ -372,7 +388,7 @@ function ensureAlarm(name, periodInMinutes) {
 ensureAlarm('hp-selfupdate', 5);
 // written in THIS script (getManifest() would give the new manifest even when the script is an old cached copy);
 // tests/test_parsers.py checks it equals manifest.json
-const BG_VER = '1.96.1';
+const BG_VER = '1.97.0';
 // 1.51: the popup / options page asks which version the BACKGROUND runs (Nov 22: after a Chrome restart the manifest
 // was new but Chrome kept the cached 1.47 background script — only a reload replaces it)
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -398,7 +414,8 @@ async function apiCall(path, body) {
 // sign-out, then 30 min, 1 h, 2 h later (4 a day at most, 6:00–23:00). Signed in → onUpdated above starts the run.
 const LOGIN_WAITS = [15, 30, 60, 120];
 async function loginRetry(waitUntil) {
-  const { hpLoginTry, hpCodeAskAt, hpSignTab } = await chrome.storage.local.get(['hpLoginTry', 'hpCodeAskAt', 'hpSignTab']);
+  const { hpLoginTry, hpCodeAskAt, hpSignTab, hpLoginStop, hpMfaAt } = await chrome.storage.local.get(['hpLoginTry', 'hpCodeAskAt', 'hpSignTab', 'hpLoginStop', 'hpMfaAt']);
+  if (hpLoginStop && Date.now() - hpLoginStop.at < LOGIN_STOP_MS) return;    // 1.97: wrong password / locked → never try again by itself
   const n = hpLoginTry?.day === today() ? hpLoginTry.n : 0, h = new Date().getHours();
   const last = Math.max(waitUntil - 8 * 3600000, hpLoginTry?.at || 0);       // hpWaitLogin = the sign-out + 8 h
   if (n >= LOGIN_WAITS.length || h < 6 || h >= 23 || Date.now() - last < LOGIN_WAITS[n] * 60000) return;
@@ -406,7 +423,8 @@ async function loginRetry(waitUntil) {
   await chrome.storage.local.set({ hpLoginTry: { day: today(), n: n + 1, at: Date.now() } });
   await chrome.storage.local.remove('hpFetch');                              // the run after the sign-in fetches every guest
   stayAwake(10);
-  if (n >= 1) await loginClean();
+  // 1.97: stuck at the verification code = not a bad cookie; clearing would make this PC a stranger to Booking again
+  if (n >= 1 && !(hpMfaAt && Date.now() - hpMfaAt < 6 * 3600000)) await loginClean();
   let tab = null;
   try { if (isSignIn((await chrome.tabs.get(hpSignTab)).url)) tab = await chrome.tabs.update(hpSignTab, { url: GROUP_URL }); } catch (e) {}
   if (!tab) tab = await openTab(GROUP_URL, false);
@@ -762,6 +780,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     priceAwake(sender.tab.id, !!msg.on).then(sendResponse);
     return true;
   }
+  if (msg?.type === 'login-bad') { loginBad(msg.why === 'locked' ? 'locked' : 'wrong'); return false; }   // 1.97
   if (msg?.type === 'tab-id') { sendResponse({ id: sender.tab?.id ?? null }); return false; }   // 1.47: copied-tab check
   if (msg?.type === 'fetch-job') {                    // 1.36: is this tab the new-guest tab?
     chrome.storage.local.get('hpFetch').then(({ hpFetch }) =>

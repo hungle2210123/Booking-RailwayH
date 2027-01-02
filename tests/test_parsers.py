@@ -337,7 +337,7 @@ const BUTTONS = P.buttons.map(t => el(t));
 const INPUTS = P.inputs.map(i => el('', Object.assign({ type: 'text', value: '', placeholder: '', disabled: false, readOnly: false,
   maxLength: -1, autocomplete: '', inputMode: '' }, i)));
 global.window = global;
-global.document = { body: { innerText: P.text }, documentElement: { lang: 'en', appendChild() {} }, createElement: () => ({ style: {} }),
+global.document = { addEventListener() {}, hasFocus: () => false, querySelector: () => null, body: { innerText: P.text }, documentElement: { lang: 'en', appendChild() {} }, createElement: () => ({ style: {} }),
   querySelectorAll: sel => sel === 'input' ? INPUTS : BUTTONS };
 global.chrome = { runtime: { id: 'x', sendMessage: async m => { sent.push((m.body && m.body.action) || m.path); return { success: true }; } },
   storage: { local: { get: async () => ({}), set: async () => {} } } };
@@ -374,6 +374,19 @@ def test_verify_code_page_is_not_taken_for_the_pick_page():
                        'inputs': [{'maxLength': 6, 'inputMode': 'numeric'}],
                        'text': 'Further verification required\nEnter the verification code we sent to XXXXXXXX7322'})
     assert out.get('clicks') == [] and out.get('sent', [])[:1] == ['ask'], out
+
+
+def test_verify_pulse_code_page_goes_to_sms():
+    """Owner Jan 2 2027 (screenshots): "code from your authenticator or Pulse app" has a code box but no SMS was sent → the
+    bot asked for an SMS that never came. Now: "Try another way", then "Use phone number" — never the Pulse choice."""
+    out = _run_verify({'path': '/u/mfa-otp-challenge', 'buttons': ['Submit and sign in', 'Try another way'],
+                       'inputs': [{'maxLength': 6, 'inputMode': 'numeric'}],
+                       'text': "Further verification required\nVerify it’s you using the code from your authenticator or Pulse app\n"
+                               "Enter the six-digit code\nSubmit and sign in\nTry another way"})
+    assert (out.get('clicks') or [''])[0] == 'Try another way' and 'ask' not in out.get('sent', []), out
+    out = _run_verify({'path': '/u/login-actions', 'buttons': ['Use authenticator or Pulse app', 'Use phone number'], 'inputs': [],
+                       'text': "Let's sign you in\nChoose how you’d like to verify that it’s you.\nUse authenticator or Pulse app\nUse phone number"})
+    assert out.get('clicks') == ['Use phone number'] and 'ask' not in out.get('sent', []), out
 
 
 def test_reveal_signout_never_clicked_twice():

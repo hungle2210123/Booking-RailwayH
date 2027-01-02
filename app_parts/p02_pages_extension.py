@@ -250,20 +250,57 @@ def ext_ping():
     return jsonify({'success': True, 'app': 'Hotel Pro'})
 
 
+LOGIN_SAY = {
+    'out': "🔐 Booking đã đăng xuất trên máy tính\n🏠 {a}\nKhách mới của tài khoản này CHƯA tự lấy được. Mở máy tính, đăng nhập lại; "
+           "đăng nhập xong máy tự lấy các khách còn thiếu.",
+    'wrong': "❌ Booking báo SAI MẬT KHẨU trên máy tính\n🏠 {a}\nMáy đã dừng, không thử nữa (thử tiếp sẽ bị khóa tài khoản).\n"
+             "👉 Mở đúng hồ sơ Chrome đó, tự gõ tài khoản + mật khẩu đúng, vào được rồi bấm \"💾 Lưu\" ở khung hiện ra.",
+    'locked': "⛔ Booking đang KHÓA tài khoản này trên máy tính\n🏠 {a}\nMáy đã dừng, không thử nữa. Đừng nhập mật khẩu thêm.\n"
+              "👉 Nghỉ ít nhất 30 phút, bấm Reset password 1 lần, rồi tự đăng nhập 1 lần bằng mật khẩu mới.",
+    'in': "✅ Booking đã đăng nhập lại trên máy tính\n🏠 {a}\nMáy tự lấy khách tiếp.",
+}
+
+
+def login_acc_name(_xdb, d):
+    """Which Booking account: the profile's own name + its apartments ("Hàng Bạc, Hàng Bè, Hội Vũ")."""
+    acc = str(d.get('account') or '').strip()[:40]
+    apts = []
+    for h in (d.get('hotels') or [])[:30]:
+        n = CLEAN_APT.get(str(_bkcal_apt_of(_xdb, str(h)) or '')) if str(h).isdigit() else None
+        if n and n not in apts:
+            apts.append(n)
+    return ' · '.join(x for x in ['' if acc == 'Booking' else acc, ', '.join(apts)] if x) or 'Tài khoản Booking'
+
+
 @app.route('/api/ext/login_needed', methods=['POST'])
 def ext_login_needed():
     """The 7:00 run found Booking's sign-in page (owner, 17/11/2026) → the Zalo bot tells the owner(s) to sign in on
-    the computer. The extension never signs in; once the owner has, it carries on by itself."""
+    the computer. The extension never signs in; once the owner has, it carries on by itself.
+    Jan 2 2027 (owner: the same line again and again, no account named, the account got locked): {pid, hotels, why: out |
+    wrong | locked | in}. Names the apartments; the same thing once per 3 h; 'wrong' / 'locked' = what to do; 'in' = signed
+    in again (one line, only when an alert was sent). Kept in moi_settings `ext_login_<pid8>`."""
     err = _ext_auth_error()
     if err:
         return err
     from core.models import db as _xdb
-    acc = str((request.get_json(silent=True) or {}).get('account') or '').strip()[:40]
+    _moi_ensure()
+    d = request.get_json(silent=True) or {}
+    why = d.get('why') if d.get('why') in LOGIN_SAY else 'out'
+    key = 'ext_login_' + (re.sub(r'[^\w]', '', str(d.get('pid') or ''))[:8] or 'cu')
     try:
+        old = _zbot_get(_xdb, key) or {}
+        if why == 'in':
+            if old.get('why'):
+                _zbot_put(_xdb, key, {})
+                mail_notify(_xdb, LOGIN_SAY['in'].format(a=login_acc_name(_xdb, d)))
+            return jsonify({'success': True})
+        # a wrong password / a lock was told → "signed out" adds nothing for the next 12 h
+        age = _mai_min(old.get('at'))
+        if (old.get('why') == why and age < 180) or (why == 'out' and old.get('why') in ('wrong', 'locked') and age < 720):
+            return jsonify({'success': True, 'quiet': True})
+        _zbot_put(_xdb, key, {'why': why, 'at': _vn_now().strftime('%Y-%m-%d %H:%M:%S')})
         # the booking bot (where new bookings are announced), like the SMS-code question
-        mail_notify(_xdb, (f'[{acc}] ' if acc else '') +
-                    "🔐 Booking đã đăng xuất trên máy tính → khách mới CHƯA tự lấy được.\n"
-                    "Mở máy tính, đăng nhập Booking. Đăng nhập xong máy tự lấy các khách còn thiếu.")
+        mail_notify(_xdb, LOGIN_SAY[why].format(a=login_acc_name(_xdb, d)))
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)})
     return jsonify({'success': True})

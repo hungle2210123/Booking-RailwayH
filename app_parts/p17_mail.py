@@ -437,6 +437,14 @@ def zbot2_hook():
 # polls 'get' with the SAME nonce, gets the code once (then it is deleted) and types it. Valid 10 minutes.
 LOGIN_CODE_KEY = 'booking_login_code'
 LOGIN_CODE_TTL = 600
+LOGIN_CODE_ALIVE = 75          # a page that waits for a code asks every few seconds; silent longer = it is gone
+
+
+def _login_code_busy(p, nonce):
+    """Another Chrome profile is waiting for ITS code → one SMS and one question at a time (Jan 2 2027: with two profiles
+    at once the owner's answer went to the last one that asked, and the other never got its code)."""
+    import time as _t
+    return bool(p.get('nonce')) and p.get('nonce') != nonce and _t.time() - float(p.get('alive') or p.get('asked_at') or 0) < LOGIN_CODE_ALIVE
 
 
 def login_code_take(_xdb, text_in):
@@ -455,12 +463,13 @@ def login_code_take(_xdb, text_in):
         return None
     p.update({'code': digits, 'got_at': _t.time()})
     _zbot_put(_xdb, LOGIN_CODE_KEY, p)
-    return f'✅ Đã nhận mã {digits}. Máy tính đang điền vào Booking…'
+    return f'✅ Đã nhận mã {digits}' + (f' cho {p["name"]}' if p.get('name') else '') + '. Máy tính đang điền vào Booking…'
 
 
 @app.route('/api/ext/login_code', methods=['POST'])
 def ext_login_code():
-    """{action:'ask', nonce} → the bot asks the owner for the code · {action:'get', nonce} → {code} once ('' = not yet)."""
+    """{action:'hold', nonce} → may this page ask for an SMS now? ({busy} = another profile is at it) · {action:'ask', nonce, kind:
+    sms | app} → the bot asks the owner for the code · {action:'get', nonce} → {code} once ('' = not yet)."""
     import re as _re
     import time as _t
     err = _ext_auth_error()
@@ -476,12 +485,24 @@ def ext_login_code():
     if not isinstance(p, dict):
         p = {}
     if d.get('action') == 'ask':
-        if p.get('nonce') == nonce:              # asked already for this page
+        if p.get('nonce') == nonce and p.get('sent'):              # asked already for this page
             return jsonify({'success': True})
-        _zbot_put(_xdb, LOGIN_CODE_KEY, {'nonce': nonce, 'asked_at': _t.time(), 'code': ''})
-        acc = str(d.get('account') or '').strip()[:40]
-        mail_notify(_xdb, (f'[{acc}] ' if acc else '') + '🔐 Booking cần MÃ XÁC MINH để đăng nhập.\nMã 6 số vừa được nhắn tới điện thoại '
-                          'chủ nhà (SMS từ Booking). Trả lời tin này bằng đúng mã đó (vd 123456) trong 10 phút — máy tính sẽ tự điền.')
+        if _login_code_busy(p, nonce):
+            return jsonify({'success': True, 'busy': True})
+        name = login_acc_name(_xdb, d)
+        _zbot_put(_xdb, LOGIN_CODE_KEY, {'nonce': nonce, 'asked_at': _t.time(), 'alive': _t.time(), 'sent': 1, 'name': name,
+                                         'code': (p.get('code') or '') if p.get('nonce') == nonce else ''})
+        # Jan 2 2027: the page wanted the code of the Pulse app while the bot spoke of an SMS that never came
+        how = ('Lần này Booking KHÔNG gửi SMS: mở app Pulse (hoặc app tạo mã) trên điện thoại, lấy mã 6 số đang hiện rồi trả lời tin này '
+               'ngay (mã đổi rất nhanh) — máy tính sẽ tự điền.' if d.get('kind') == 'app' else
+               'Mã 6 số vừa được nhắn tới điện thoại chủ nhà (SMS từ Booking). Trả lời tin này bằng đúng mã MỚI NHẤT (vd 123456) '
+               'trong 10 phút — máy tính sẽ tự điền.')
+        mail_notify(_xdb, f'🔐 Booking cần MÃ XÁC MINH để đăng nhập.\n🏠 {name}\n{how}')
+        return jsonify({'success': True})
+    if d.get('action') == 'hold':
+        if _login_code_busy(p, nonce):
+            return jsonify({'success': True, 'busy': True})
+        _zbot_put(_xdb, LOGIN_CODE_KEY, {'nonce': nonce, 'asked_at': _t.time(), 'alive': _t.time(), 'code': ''})
         return jsonify({'success': True})
     if d.get('action') == 'get':
         if p.get('nonce') != nonce or _t.time() - float(p.get('asked_at') or 0) > LOGIN_CODE_TTL:
@@ -490,6 +511,9 @@ def ext_login_code():
         if code:                                  # one use only
             _xdb.session.execute(text("DELETE FROM moi_settings WHERE key = :k"), {'k': LOGIN_CODE_KEY})
             _xdb.session.commit()
+        elif _t.time() - float(p.get('alive') or 0) > 25:          # still waiting (written every 25 s at most)
+            p['alive'] = _t.time()
+            _zbot_put(_xdb, LOGIN_CODE_KEY, p)
         return jsonify({'success': True, 'code': code})
     return jsonify({'success': False, 'error': 'Không rõ thao tác'}), 400
 
