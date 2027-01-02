@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tự động đăng nhập (nhiều trang)
 // @namespace    tu-dong-dang-nhap
-// @version      3.0
+// @version      3.1
 // @description  Dán link trang vào danh sách -> trang đó tự đăng nhập lại khi hết phiên. Mỗi trang một tài khoản riêng.
 // @match        *://*/*
 // @grant        GM_getValue
@@ -26,6 +26,8 @@
 // 3.0 (chủ nhà 2/1/2027: "phải nhập thật là chính xác"): khung nhập tài khoản thấy rõ mật khẩu + kiểm lỗi gõ; tự gõ tay mà vào
 //   được thì script hỏi "💾 Lưu" đúng mật khẩu vừa vào được; đang tự gõ thì script không chen vào; nhiều tab mở cùng lúc chỉ
 //   1 tab được bấm; tài khoản mới nhập chưa vào được lần nào chỉ thử 2 lần; qua tới bước hỏi mã = mật khẩu đúng, đếm lại.
+// 3.1 (chủ nhà 2/1/2027: "làm sao biết mật khẩu lưu là chính xác"): menu "👁 Kiểm tra mật khẩu đang lưu" = ✅ đã vào được lúc nào /
+//   ⚠️ chưa vào được lần nào / ❌ Booking báo sai, và nút Hiện để nhìn lại từng chữ.
 // Script chạy trên mọi trang nhưng chỉ làm việc với trang có trong danh sách.
 
 (function () {
@@ -88,6 +90,7 @@
   function resetTries(s) { ['tries:' + s + ':user', 'tries:' + s + ':pass', 'hold:' + s, 'busy:' + s].forEach(k => GM_deleteValue(k)); }
   // (tài khoản cũ chỉ bị thay khi bấm Lưu — bấm nhầm menu không làm mất gì)
   if (site) GM_registerMenuCommand('🔑 Đổi tài khoản của ' + site + (saved ? ' (đang lưu: ' + mask(saved.user) + ')' : ''), () => askAcc(GM_getValue('acc:' + site), () => location.reload()));
+  if (site) GM_registerMenuCommand('👁 Kiểm tra mật khẩu đang lưu', showAcc);
   if (site) GM_registerMenuCommand('▶ Cho chạy lại ' + site + ' (mật khẩu đã lưu vẫn đúng)', () => { resetTries(site); location.reload(); });
 
   // ---------- Khung nhập tài khoản (3.0, thay cho 2 ô hỏi của trình duyệt: gõ không thấy gì nên hay sai) ----------
@@ -105,6 +108,23 @@
       'button{padding:10px 16px;border-radius:8px;border:1px solid #bbb;background:#fff;font:600 15px Segoe UI,Arial,sans-serif;cursor:pointer}.ok{background:#111;color:#fff;border-color:#111}</style><div class="b">' + html + '</div>';
     document.documentElement.appendChild(host);
     return { host, $: s => root.querySelector(s), close: () => host.remove() };
+  }
+  function showAcc() {
+    const a = GM_getValue('acc:' + site), h = GM_getValue('hold:' + site);
+    const when = t => new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+    const st = !a ? ['#b45309', 'Hồ sơ Chrome này CHƯA lưu tài khoản nào. Tự gõ tay đăng nhập, vào được rồi bấm 💾 Lưu.']
+      : h ? ['#b91c1c', '❌ Đang dừng: ' + h.why + (h.at > 1e12 ? ' (' + when(h.at) + ')' : '') + '. Tự gõ tay đăng nhập cho được rồi bấm 💾 Lưu.']
+      : a.ok ? ['#15803d', '✅ ĐÚNG: đã đăng nhập được bằng mật khẩu này' + (a.ok > 1e12 ? ', lần gần nhất ' + when(a.ok) : '') + '.']
+      : ['#b45309', '⚠️ CHƯA CHẮC: mật khẩu này chưa đăng nhập được lần nào (hoặc lưu từ bản cũ).'];
+    const b = box('<h3>👁 Mật khẩu đang lưu – ' + site + '</h3><p class="s" style="font-weight:600"></p>' +
+      (a ? '<label>Tên đăng nhập / email</label><input class="u" readonly><label>Mật khẩu</label><input class="p" type="password" readonly autocomplete="off"><p class="n" style="margin-top:6px"></p>' : '') +
+      '<div class="r">' + (a ? '<button class="v">Hiện</button>' : '') + '<button class="ok">Đóng</button></div>');
+    b.$('.s').textContent = st[1]; b.$('.s').style.color = st[0];
+    b.$('.ok').onclick = b.close;
+    if (!a) return;
+    b.$('.u').value = a.user; b.$('.p').value = a.pass;
+    b.$('.n').textContent = a.pass.length + ' ký tự' + (a.pass !== a.pass.trim() ? ' — có DẤU CÁCH ở đầu hoặc cuối' : '') + (/[à-ỹđ]/i.test(a.pass) ? ' — có CHỮ CÓ DẤU' : '');
+    b.$('.v').onclick = () => { const p = b.$('.p'), s = p.type === 'password'; p.type = s ? 'text' : 'password'; b.$('.v').textContent = s ? 'Ẩn' : 'Hiện'; };
   }
   function askAcc(old, done) {
     const b = box('<h3>🔑 Tài khoản ' + site + '</h3><p>Chỉ dùng cho hồ sơ Chrome này. Mật khẩu hiện rõ để nhìn lại từng chữ trước khi lưu.</p>' +
@@ -138,7 +158,7 @@
     const forget = () => ['typed:', 'typedu:'].forEach(k => GM_deleteValue(k + site));
     if (auto) GM_deleteValue('auto:' + site);
     if (t && Date.now() - t.at < 15 * 60e3) {
-      if (acc && same(acc.user, t.user) && acc.pass === t.pass) { forget(); resetTries(site); if (!acc.ok) GM_setValue('acc:' + site, { ...acc, ok: 1 }); return; }
+      if (acc && same(acc.user, t.user) && acc.pass === t.pass) { forget(); resetTries(site); GM_setValue('acc:' + site, { ...acc, ok: Date.now() }); return; }
       // chỉ ở tab chủ nhà đang nhìn (không che các tab tiện ích tự mở); chưa chọn thì trang sau hỏi lại, quá 15 phút thì quên
       if (!document.hasFocus()) { addEventListener('focus', () => setTimeout(signedIn, 800), { once: true }); return; }
       if (document.getElementById('tdn-box')) return;
@@ -146,11 +166,11 @@
         '</p><div class="r"><button class="no">Không</button><button class="ok">💾 Lưu</button></div>', true);
       b.$('.w').textContent = t.user;
       b.$('.no').onclick = () => { forget(); b.close(); };
-      b.$('.ok').onclick = () => { forget(); GM_setValue('acc:' + site, { user: t.user, pass: t.pass, ok: 1 }); resetTries(site); b.close(); };
+      b.$('.ok').onclick = () => { forget(); GM_setValue('acc:' + site, { user: t.user, pass: t.pass, ok: Date.now() }); resetTries(site); b.close(); };
       return;
     }
     // (không gỡ "hold" ở đây: có thể chủ nhà vào bằng tài khoản khác)
-    if (auto && Date.now() - auto < 15 * 60e3) { if (acc && !acc.ok) GM_setValue('acc:' + site, { ...acc, ok: 1 }); GM_deleteValue('tries:' + site + ':pass'); }
+    if (auto && Date.now() - auto < 15 * 60e3) { if (acc) GM_setValue('acc:' + site, { ...acc, ok: Date.now() }); GM_deleteValue('tries:' + site + ':pass'); }
   };
   if (location.hostname === 'admin.booking.com') setTimeout(signedIn, 4000);
 

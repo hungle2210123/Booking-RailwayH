@@ -25,6 +25,7 @@ Dùng được cho trang khác (báo...): dán link trang đó, mỗi trang mộ
 - Bước email tối đa 4 lần / 5 phút. Bước **mật khẩu tối đa 3 lần / 24 giờ** (2.9, 2/1/2027: Booking khoá tài khoản vì sai
   nhiều lần); vào được trang quản lý thì đếm lại. Booking báo sai mật khẩu / khoá tài khoản / hết 3 lần → **dừng hẳn**
   (nhãn đỏ, `hold:<trang>` trong Tampermonkey của hồ sơ đó) tới khi bấm "🔑 Đổi tài khoản" hoặc "▶ Cho chạy lại".
+- **3.1:** menu "👁 Kiểm tra mật khẩu đang lưu": ✅ đã vào được (kèm giờ gần nhất) / ⚠️ chưa vào được lần nào / ❌ đang dừng; nút Hiện.
 - **3.0 (2/1/2027, chủ nhà: "phải nhập thật là chính xác"):** cách nạp tài khoản CHUẨN NHẤT = tự gõ tay đăng nhập cho được → vào tới
   trang quản lý, thẻ "💾 Lưu để lần sau tự đăng nhập?" hiện ở góc trên phải → Lưu = đúng mật khẩu vừa vào được (gỡ luôn
   "đã dừng hẳn"). Chưa lưu gì thì script không hỏi, không làm gì. Menu "🔑 Đổi tài khoản" mở khung thấy rõ mật khẩu, báo dấu cách
